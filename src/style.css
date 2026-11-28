@@ -60,6 +60,14 @@ button.primary:hover:not(:disabled) { background: #e3eac6; }
 .return-roster { margin-top:20px; }
 .advancement-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
 .advancement-controls button { padding:8px; overflow-wrap:anywhere; }
+.equipment-summary { margin: 12px 0; }
+.equipment-summary p { margin: 0 0 6px; }
+.equipment-picker { display: grid; gap: 8px; min-width: 0; padding: 12px; margin: 12px 0 0; border: 1px solid #52605a; border-radius: 8px; }
+.equipment-picker label { display: grid; gap: 4px; min-width: 0; }
+.equipment-picker select { min-width: 0; width: 100%; min-height: 48px; padding: 8px; color: #e8ebd9; background: #172b2b; border: 1px solid #52605a; border-radius: 8px; font: inherit; font-size: 16px; }
+.equipment-picker p { margin: 0; }
+.equipment-picker button { min-height: 48px; }
+.equipment-picker:disabled select { opacity: .6; }
 .confirmation .actions button { min-width:0;overflow-wrap:anywhere; }
 .creating .play-area { display:block; }
 .creating .world-frame { display:none; }

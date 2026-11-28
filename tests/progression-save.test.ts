@@ -5,7 +5,7 @@ import { awardXp, createProgression, progressionSummary } from '../src/game/prog
 import { makeCheckpoint } from './fixtures';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v13';
+const key = 'game.save.v14';
 const previousKey = 'game.save.v12';
 
 test('Iteration 13 characters keep their flat curve while new slots use linear thresholds', async () => {
@@ -24,7 +24,7 @@ test('Iteration 13 characters keep their flat curve while new slots use linear t
   expect(upgraded.kind).toBe('saved');
   const [legacy] = store.read().roster!.slots;
   expect(legacy).toMatchObject({ id, revision: 3, status: 'active', checkpoint: {
-    ...previous.slots[0].checkpoint, version: 12, progression: { ...previous.slots[0].checkpoint.progression, curve: 'flat-v1' },
+    ...previous.slots[0].checkpoint, version: 13, progression: { ...previous.slots[0].checkpoint.progression, curve: 'flat-v1' },
   } });
   expect(progressionSummary(legacy.checkpoint.progression)).toBe('Level 3 · 13 / 15 total XP · 1 point available');
   expect(values.get(previousKey)).toBe(raw);
@@ -82,9 +82,9 @@ function oldSave() {
 test('v6 upgrade preserves all slots and never awards historical XP', () => {
   const old = oldSave();
   const upgraded = upgradeRoster(JSON.stringify(old))!;
-  expect(upgraded.version).toBe(13);
+  expect(upgraded.version).toBe(14);
   expect(upgraded.slots).toEqual(old.slots.map(slot => ({
-    ...slot, checkpoint: { ...slot.checkpoint, slimeLevel: 1, version: 12, initialSlimes: slot.checkpoint.world.slimes, progression: createProgression('flat-v1') },
+    ...slot, checkpoint: { ...slot.checkpoint, slimeLevel: 1, version: 13, initialSlimes: slot.checkpoint.world.slimes, progression: createProgression('flat-v1') },
   })));
   expect(loadRoster({ getItem: name => name === key ? 'broken' : JSON.stringify(old) }, key).status).toBe('invalid');
 });
@@ -110,7 +110,7 @@ test('failed upgrade preserves legacy data and a late legacy write cannot replac
 test('autosave accepts accumulated victories once and guards transactional spends and waves', async () => {
   const checkpoint = makeCheckpoint();
   checkpoint.progression = awardXp(createProgression(), 4);
-  let raw = JSON.stringify({ version: 13, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  let raw = JSON.stringify({ version: 14, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
   const store = createRosterStore({ getItem: () => raw, setItem: (_key, next) => { raw = next; } }, { request: async (_name, fn) => fn() }, key, { newWaveRandom: () => 0 });
   const cleared = { ...checkpoint, completedEncounterIds: checkpoint.world.slimes.map(s => s.id) };
   const update = { type: 'update', id, expectedRevision: 1, checkpoint: cleared, status: 'active' } as const;
@@ -144,7 +144,7 @@ test('a spend at the dice pool limit does not consume the point', async () => {
   const checkpoint = makeCheckpoint();
   checkpoint.progression.level = 1021;
   checkpoint.progression.investments.skills.combat = 1019;
-  const raw = JSON.stringify({ version: 13, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  const raw = JSON.stringify({ version: 14, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
   const store = createRosterStore({ getItem: () => raw, setItem: () => { throw Error('Unexpected write'); } }, { request: async (_name, fn) => fn() }, key);
   expect(store.read().roster?.slots).toHaveLength(1);
   expect((await store.transact({ type:'spendPoint', id, expectedRevision:1, rating:{group:'skills',key:'combat'} })).kind).toBe('invalid');

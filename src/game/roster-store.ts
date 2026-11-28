@@ -6,6 +6,7 @@ import {isValidCharacter} from './character';
 import {createCheckpoint,findMoreSlimes,generateWorld,restartCheckpoint} from './world';
 import {awardXp,effectiveCharacter,hasSupportedCombatPools,spendPoint,type Rating} from './progression';
 import {slimeStats} from './slime';
+import {parseEquipment,type Loadout} from './equipment';
 
 export type RosterCommand=
  |{type:'create';character:Character}
@@ -14,6 +15,7 @@ export type RosterCommand=
  |{type:'delete';id:string;expectedRevision:number}
  |{type:'findMoreSlimes';id:string;expectedRevision:number}
  |{type:'spendPoint';id:string;expectedRevision:number;rating:Rating}
+ |{type:'equip';id:string;expectedRevision:number;loadout:Loadout}
  |{type:'upgrade'}
  |{type:'reset';expectedRaw:string;legacy?:LegacyRosterVersion};
 export type RosterResult={kind:'saved';roster:RosterSave;slot:RosterSlot|null}
@@ -32,7 +34,7 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
    }else if(command.type==='reset'){
     if(observation.raw!==command.expectedRaw||observation.legacy!==command.legacy)return fail('stale');
     if(observation.status!=='invalid')return fail('invalid');
-    roster={version:13,slots:[]};
+    roster={version:14,slots:[]};
    }else{
     if(!roster)return fail('invalid');
     if(command.type==='create'){
@@ -57,6 +59,11 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
        if(command.type==='findMoreSlimes'){
         checkpoint=findMoreSlimes(previous.checkpoint,dependencies.newWaveRandom);
         if(checkpoint===previous.checkpoint)return fail('invalid');
+       }else if(command.type==='equip'){
+        const {equipment: current,slimeLevel}=previous.checkpoint;
+        const equipment=parseEquipment({...command.loadout,unlockedTier:current.unlockedTier},slimeLevel);
+        if(!equipment||(equipment.weapon===current.weapon&&equipment.armor===current.armor))return fail('invalid');
+        checkpoint={...previous.checkpoint,equipment};
        }else if(command.type==='spendPoint'){
         const progression=spendPoint(previous.checkpoint.progression,command.rating);
         if(progression===previous.checkpoint.progression||!hasSupportedCombatPools(effectiveCharacter(previous.checkpoint.character,progression)))return fail('invalid');
@@ -81,7 +88,7 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
 
 function validUpdate(previous:Checkpoint,next:Checkpoint):boolean{
  const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
- if(previous.slimeLevel!==next.slimeLevel||!same(previous.character,next.character)||!same(previous.world,next.world)||!same(previous.initialSlimes,next.initialSlimes))return false;
+ if(previous.slimeLevel!==next.slimeLevel||!same(previous.character,next.character)||!same(previous.world,next.world)||!same(previous.initialSlimes,next.initialSlimes)||!same(previous.equipment,next.equipment))return false;
  if(!previous.completedEncounterIds.every(id=>next.completedEncounterIds.includes(id)))return false;
  const wins=next.completedEncounterIds.length-previous.completedEncounterIds.length;
  return same(awardXp(previous.progression,wins*slimeStats(previous.slimeLevel).xp),next.progression);

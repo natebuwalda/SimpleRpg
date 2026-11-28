@@ -1,8 +1,9 @@
 import type { BattleClassAction, BattleState, Character, Combatant, InitiativeResult, TurnOrder, TurnRolls } from './types';
 import { deriveStats } from './character';
-import { CLASS_DEFINITIONS, getClericPool, getCombatPools, getNukeDamage, startingResources, type CombatCommand } from './combat-actions';
+import { CLASS_DEFINITIONS, getClericPool, getNukeDamage, startingResources, type CombatCommand } from './combat-actions';
 import { MAX_COMBAT_POOL, rollOpposed, rollPool, type RandomSource } from './dice';
 import { FIRST_SLIME_LEVEL, slimeStats } from './slime';
+import { createEquipment, getEquippedCombatStats, type Loadout } from './equipment';
 
 function createClassAction(character: Character, stats: ReturnType<typeof deriveStats>, currentResources?: number): BattleClassAction {
   const maxResources = stats.resourceCapacity;
@@ -23,17 +24,18 @@ function rankInitiative(hero: InitiativeResult, slime: InitiativeResult): TurnOr
   return slimeGoesFirst ? [slime, hero] : [hero, slime];
 }
 
-export function createBattle(heroHp: number, character: Character, slimeLevel = FIRST_SLIME_LEVEL, rng: RandomSource = Math.random, currentResources?: number): BattleState {
+export function createBattle(heroHp: number, character: Character, slimeLevel = FIRST_SLIME_LEVEL, rng: RandomSource = Math.random, currentResources?: number, loadout: Loadout = createEquipment()): BattleState {
   const { offense } = CLASS_DEFINITIONS[character.classId];
   const enemy = slimeStats(slimeLevel);
-  const rollInitiative = (combatant: Combatant, rawInitiative: number): InitiativeResult => ({
-    combatant, rawInitiative, successes: rollPool(Math.min(rawInitiative, MAX_COMBAT_POOL), rng).successes,
+  const rollInitiative = (combatant: Combatant, rawInitiative: number, dice: number): InitiativeResult => ({
+    combatant, rawInitiative, successes: rollPool(dice, rng).successes,
   });
   const stats = deriveStats(character);
-  const hero = rollInitiative('hero', stats.initiative);
-  const slime = rollInitiative('slime', enemy.initiative);
+  const { attack, defense, initiativeDice, rawInitiative } = getEquippedCombatStats(character, loadout);
+  const hero = rollInitiative('hero', rawInitiative, initiativeDice);
+  const slime = rollInitiative('slime', enemy.initiative, Math.min(enemy.initiative, MAX_COMBAT_POOL));
   return {
-    offense, heroHp, slimeLevel, enemyHp: enemy.maxHp, heroPools: getCombatPools(character, offense),
+    offense, heroHp, slimeLevel, enemyHp: enemy.maxHp, heroPools: { attack, defense },
     classAction: createClassAction(character, stats, currentResources),
     turnOrder: rankInitiative(hero, slime), lastTurn: null, result: 'active',
   };

@@ -3,6 +3,7 @@ import type { Character } from './character';
 import type { OpposedRoll, PoolRoll } from './dice';
 import type { Progression, Rating } from './progression';
 import type { LegacyRosterVersion } from './roster';
+import type { EquipmentState, Loadout } from './equipment';
 export type { Character } from './character';
 export type Position = { x: number; y: number };
 export type Direction = 'up' | 'down' | 'left' | 'right';
@@ -11,7 +12,7 @@ export type SlimeId = typeof SLIME_IDS[number];
 export type SlimePlacement = { id: SlimeId; position: Position };
 export type WorldGeometry = { layout: 'woodland' | 'legacy-expanded'; width: number; height: number };
 export type WorldDefinition = WorldGeometry & { version: 2; slimes: SlimePlacement[] };
-export type Checkpoint = { version: 12; character: Character; world: WorldDefinition; position: Position; hp: number; currentResources?: number; completedEncounterIds: SlimeId[]; progression: Progression; initialSlimes: SlimePlacement[]; slimeLevel: number };
+export type Checkpoint = { version: 13; equipment: EquipmentState; character: Character; world: WorldDefinition; position: Position; hp: number; currentResources?: number; completedEncounterIds: SlimeId[]; progression: Progression; initialSlimes: SlimePlacement[]; slimeLevel: number };
 export type Combatant = 'hero' | 'slime';
 export type InitiativeResult = { combatant: Combatant; rawInitiative: number; successes: number };
 export type TurnOrder = readonly [InitiativeResult, InitiativeResult];
@@ -52,4 +53,4 @@ export type Action =
 export type UiAction = Exclude<Action, { type: 'newGame' }> | { type: 'newGame'; character: Character }
  |{type:'resumeSlot';id:string}|{type:'restartSlot'|'deleteSlot';id:string;revision:number}
  |{type:'resetRoster';raw:string;legacy?:LegacyRosterVersion}|{type:'discardProgress'|'retrySave'|'upgradeRoster'}
- |{type:'findMoreSlimes'}|{type:'spendPoint';rating:Rating};
+ |{type:'findMoreSlimes'}|{type:'spendPoint';rating:Rating}|{type:'equip';loadout:Loadout};

@@ -8,11 +8,11 @@ import { makeCheckpoint } from './fixtures';
 import type { Checkpoint } from '../src/game/types';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v13';
+const key = 'game.save.v14';
 const locks: SaveLocks = { request: async (_name, run) => run() };
 
 function fixture(checkpoint: Checkpoint) {
-  const data = new Map([[key, JSON.stringify({ version: 13, slots: [{ id, revision: 1, status: 'active', checkpoint }] })]]);
+  const data = new Map([[key, JSON.stringify({ version: 14, slots: [{ id, revision: 1, status: 'active', checkpoint }] })]]);
   let blocked = false;
   const storage = {
     getItem: (name: string) => data.get(name) ?? null,
@@ -60,7 +60,7 @@ test('Find persists level and placements together and stops at the dice limit', 
   expect((await store.transact(find)).kind).toBe('saved');
   expect((await store.transact(find)).kind).toBe('stale');
   expect(store.read().roster?.slots[0].checkpoint).toMatchObject({ slimeLevel:2, completedEncounterIds:[] });
-  expect((await fixture({...checkpoint,slimeLevel:MAX_SLIME_LEVEL}).store.transact(find)).kind).toBe('invalid');
+  expect((await fixture({...checkpoint,slimeLevel:MAX_SLIME_LEVEL,equipment:{...checkpoint.equipment,unlockedTier:3}}).store.transact(find)).kind).toBe('invalid');
 });
 
 test('a level three autosave requires six XP for two wins and cannot change wave level', async () => {
@@ -78,6 +78,7 @@ test('a level three autosave requires six XP for two wins and cannot change wave
 
 test('a grouped retry matches sequential wins at the player numeric ceiling', async () => {
   const checkpoint = { ...makeCheckpoint(), slimeLevel: 4 };
+  checkpoint.equipment.unlockedTier = 2;
   checkpoint.progression.curve = 'flat-v1';
   checkpoint.progression.level = Number.MAX_SAFE_INTEGER - 11;
   const { store } = fixture(checkpoint);

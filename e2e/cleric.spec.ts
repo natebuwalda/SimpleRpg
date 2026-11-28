@@ -46,10 +46,10 @@ test('an Iteration 12 Cleric keeps their saved Resources after migration', async
   await expect(balance(page)).toHaveText('4 / 5 Resources');
   const saves = await page.evaluate(() => ({
     previous: localStorage.getItem('simple-rpg.save.v11'),
-    current: JSON.parse(localStorage.getItem('simple-rpg.save.v13') ?? 'null'),
+    current: JSON.parse(localStorage.getItem('simple-rpg.save.v14') ?? 'null'),
   }));
   expect(saves.previous).toBe(raw);
-  expect(saves.current).toMatchObject({ version: 13, slots: [{ checkpoint: { version: 12, currentResources: 4 } }] });
+  expect(saves.current).toMatchObject({ version: 14, slots: [{ checkpoint: { version: 13, currentResources: 4 } }] });
 });
 
 test('Heal stops at zero and a failed Smite victory save retries Health, XP and Resources together', async ({ page }) => {
@@ -63,12 +63,12 @@ test('Heal stops at zero and a failed Smite victory save retries Health, XP and 
   await expect(command(page, 'Heal')).toBeDisabled();
   await expect(command(page, 'Heal')).toHaveAccessibleDescription('Heal requires at least one Resource.');
   await expect(command(page, 'Melee')).toBeFocused();
-  const before = await page.evaluate(() => localStorage.getItem('simple-rpg.save.v13'));
+  const before = await page.evaluate(() => localStorage.getItem('simple-rpg.save.v14'));
   await page.evaluate(() => {
     const setItem = Storage.prototype.setItem;
     let failOnce = true;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v13') && failOnce) { failOnce = false; throw Error('quota'); }
+      if (key.endsWith('.save.v14') && failOnce) { failOnce = false; throw Error('quota'); }
       setItem.call(this, key, value);
     };
   });
@@ -76,7 +76,7 @@ test('Heal stops at zero and a failed Smite victory save retries Health, XP and 
   await command(page, 'Smite').tap();
   await expect(command(page, 'Retry save')).toBeVisible();
   await expect(balance(page)).toHaveText('1 / 5 Resources');
-  expect(await page.evaluate(() => localStorage.getItem('simple-rpg.save.v13'))).toBe(before);
+  expect(await page.evaluate(() => localStorage.getItem('simple-rpg.save.v14'))).toBe(before);
   await command(page, 'Retry save').tap();
   await expect(command(page, 'Retry save')).toHaveCount(0);
   await page.reload();
