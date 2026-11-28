@@ -37,9 +37,10 @@ test('raw Initiative breaks ties, then the player wins exact ties', () => {
 test('existing high-Cunning saves roll at most 1,024 player dice and keep the raw tiebreaker', () => {
   const checkpoint = atEncounter();
   checkpoint.slimeLevel = 1022;
+  checkpoint.equipment.unlockedTier = 3;
   checkpoint.progression.level = 2001;
   checkpoint.progression.investments.attributes.cunning = 2000;
-  const raw = JSON.stringify({ version: 13, slots: [{
+  const raw = JSON.stringify({ version: 14, slots: [{
     id: '00000000-0000-4000-8000-000000000001', revision: 1, status: 'active', checkpoint,
   }] });
   const saved = parseRoster(raw)?.slots[0].checkpoint;

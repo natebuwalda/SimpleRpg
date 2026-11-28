@@ -5,7 +5,7 @@ A small browser RPG built with TypeScript, Phaser and Vite. Each roster characte
 **[Play SimpleRpg](https://natebuwalda.github.io/SimpleRpg/)** — main follows accepted releases. Iteration 5 shipped in [PR #6](https://github.com/natebuwalda/SimpleRpg/pull/6).
 **[Acceptance game](https://natebuwalda.github.io/SimpleRpg/acceptance/)** — separately pinned candidate, with isolated browser saves.
 
-Iteration 14 introduces cumulative XP milestones for new characters. Existing characters keep their original progression curve.
+Iteration 15 adds a shared equipment catalog with three tiers.
 
 ## Development
 
@@ -35,13 +35,13 @@ A Warrior starts each encounter at zero Resources and gains one on each Melee an
 
 A Wizard starts each encounter at full Resources. **Nuke** spends one Resource to deal Cunning + Lore damage. The target rolls defense and blocks one damage per success, down to zero. **Study** reserves a chosen amount for Shield, which absorbs up to that amount on each hit. Use **Release Shield** on a later turn to return the reserved points.
 
-A Rogue starts or Restarts at zero Resources, carries their balance between encounters, and enters combat with at least one Resource. Each Melee adds an Exploit stack, even on a miss. **Exploit** requires a stack and first place in Turn Order. Convert all stacks to Resources up to the cap, then deal direct damage equal to the resulting balance. **Prepare** spends one Resource to add an initiative success and rerank Turn Order for the next round.
+A Rogue starts or Restarts at zero Resources, carries their balance between encounters, and enters combat with at least one Resource. Each Melee adds an Exploit stack, even on a miss. **Exploit** requires a stack and first place in Turn Order. Convert all stacks to Resources up to the cap, then deal direct damage equal to the resulting balance. **Prepare** spends one Resource to gain Stealth and add an initiative success for the next round. After the opening initiative roll, **Opening Prepare** is available once for the same cost and applies its bonus before round one. While Stealth is active, the Rogue rolls Cunning against an acting enemy’s Initiative. The enemy skips its action if the Rogue wins outright. Stealth lasts until Melee, Exploit, or the encounter ends.
 
 Clerics start or Restart with half of maximum Resources, rounded up. **Heal** rolls Resistance + Lore to restore one HP per success, up to current Resources and missing HP, then spends one Resource. **Smite** uses the same pool for direct damage, up to the unused capacity, then restores one Resource. The one-point change still happens on zero successes. Heal is available above zero Resources and Smite below maximum. Victory and escape carry the resulting Resources into the next encounter.
 
 ## Saves and limits
 
-The current game upgrades supported Iteration 5–13 rosters to v13. Characters created before classes existed become Warriors. Existing Warriors and Wizards keep their classes. Builds, adventures, and earned advancement carry over. Iteration 5 characters begin at player level 1 and 0 XP. Refresh older tabs so future play uses the upgraded roster.
+The current game upgrades supported Iteration 5–14 rosters to v14. Equipment starts empty for existing characters, with tiers unlocked according to the saved wave. Characters created before classes existed become Warriors. Existing Warriors and Wizards keep their classes. Builds, adventures, and earned advancement carry over. Iteration 5 characters begin at player level 1 and 0 XP. Refresh older tabs so future play uses the upgraded roster.
 
 Saves remain browser/device-local and do not sync. Clearing browser data loses them. Main and acceptance use distinct keys. Every write uses a browser Web Lock and re-reads current data; different characters' updates merge, while an outdated tab stops saving a changed/deleted character. A deleted character is never recreated by stale autosave.
 
@@ -54,6 +54,12 @@ A slime victory earns XP equal to the slime's level. New characters reach levels
 After clearing all three slimes, select **Find more slimes** to start another wave one slime level higher on the same map. Slimes start with 3 Health and 3d10 for Attack, Defense, and Initiative, then gain one in each per level. Reload preserves the wave level and placements. Restart after defeat restores the original level 1 wave and full Health while preserving player levels, XP and points. If an autosave fails, use **Retry save** before spending a point, finding more slimes or restarting.
 
 For phone acceptance, clear wave 1, choose Find more slimes and check the next battle shows level 2 and 4 Health. A victory now awards 2 XP, taking a fresh character to player level 2 and 5 / 15 total XP. Reload and confirm the wave and progress remain saved. Lose a fight, choose Restart, and check that the original slimes return at level 1 while player advancement stays intact.
+
+## Equipment
+
+Open **Character** during exploration to preview and equip a weapon setup and armor. Each slot can be empty. The catalog is free and shared across classes. Each character unlocks all four items in Tier 1 at the start, Tier 2 at wave 4, and Tier 3 at wave 8.
+
+Equipment adds bonuses to the standard Melee or Magic pool, Defense, and Initiative. The picker shows the combined values before **Apply equipment** saves the new loadout. Resume and Restart retain that character’s unlocks and equipment.
 
 ## Iteration 5 manual acceptance
 
@@ -70,4 +76,4 @@ For phone acceptance, clear wave 1, choose Find more slimes and check the next b
 
 GitHub Pages serves `/SimpleRpg/` and pinned `/SimpleRpg/acceptance/`. Checks run on pushes/PRs. Publish game repeats checks, builds both paths and deploys after success. `ACCEPTANCE_REF` stores the acceptance commit; manual input can override it. See [acceptance hosting](docs/superpowers/acceptance-hosting.md).
 
-With Playwright Chromium installed, run `node scripts/verify-deployment.mjs https://natebuwalda.github.io/SimpleRpg/ [expected-main-entry]`. The verifier exercises independent roster slots, cumulative XP, higher-wave XP and reload, all four classes, turn order, the class actions, class Resource rules, and separation between the main and acceptance saves.
+With Playwright Chromium installed, run `node scripts/verify-deployment.mjs https://natebuwalda.github.io/SimpleRpg/ [expected-main-entry]`. The verifier exercises equipment, independent roster slots, cumulative XP, higher-wave XP and reload, all four classes, opening Prepare and Stealth, turn order, the class actions, class Resource rules, and separation between the main and acceptance saves.

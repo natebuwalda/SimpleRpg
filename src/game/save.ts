@@ -1,13 +1,14 @@
 import type {Checkpoint} from './types';
 import {decodeRecord,parsePlacedProgress,parsePlacements} from './save-validation';
 import {deriveStats,isValidCharacter} from './character';
+import { createEquipment, parseEquipment } from './equipment';
 import {getSaveKeys} from './save-keys';
 import {MAX_CHARACTERS,type LegacyRosterVersion,type RosterSave,type RosterObservation} from './roster';
 import {createProgression,effectiveCharacter,hasSupportedCombatPools,parseProgression} from './progression';
 import { FIRST_SLIME_LEVEL, isSlimeLevel } from './slime';
 export const ROSTER_KEY=getSaveKeys(import.meta.env.BASE_URL).current;
 export function parseCheckpoint(raw: string | null): Checkpoint | null {
-  return decodeCheckpoint(raw, 12);
+  return decodeCheckpoint(raw, 13);
 }
 function decodeCheckpoint(raw: string | null, version: number): Checkpoint | null {
   const v = decodeRecord(raw);
@@ -21,6 +22,8 @@ function decodeCheckpoint(raw: string | null, version: number): Checkpoint | nul
   const progression = version === 5 ? createProgression('flat-v1') : parseProgression(v.progression, version < 12);
   const slimeLevel = version >= 7 ? v.slimeLevel : FIRST_SLIME_LEVEL;
   if (!progression || !isSlimeLevel(slimeLevel)) return null;
+  const equipment = version < 13 ? createEquipment(slimeLevel) : parseEquipment(v.equipment, slimeLevel);
+  if (!equipment) return null;
   const hero = effectiveCharacter(character, progression);
   if (!hasSupportedCombatPools(hero)) return null;
   const { maxHp, resourceCapacity } = deriveStats(hero);
@@ -37,18 +40,18 @@ function decodeCheckpoint(raw: string | null, version: number): Checkpoint | nul
   if (!progress) return null;
   const initialSlimes = parsePlacements(progress.world, version === 5 ? progress.world.slimes : v.initialSlimes);
   return initialSlimes ? {
-    ...progress, version: 12, character, progression, initialSlimes, slimeLevel,
+    ...progress, version: 13, equipment, character, progression, initialSlimes, slimeLevel,
     ...resources,
   } : null;
 }
 
 export function parseRoster(raw:string|null):RosterSave|null{
-  return decodeRoster(raw, 13);
+  return decodeRoster(raw, 14);
 }
 
 export function upgradeRoster(raw: string | null): RosterSave | null {
   const version = decodeRecord(raw)?.version;
-  return version === 6 || version === 7 || version === 8 || version === 9 || version === 10 || version === 11 || version === 12 ? decodeRoster(raw, version) : null;
+  return version === 6 || version === 7 || version === 8 || version === 9 || version === 10 || version === 11 || version === 12 || version === 13 ? decodeRoster(raw, version) : null;
 }
 
 function decodeRoster(raw: string | null, version: LegacyRosterVersion | RosterSave['version']): RosterSave | null {
@@ -61,7 +64,7 @@ function decodeRoster(raw: string | null, version: LegacyRosterVersion | RosterS
     const checkpoint=decodeCheckpoint(JSON.stringify(item.checkpoint), version - 1);if(!checkpoint)return null;
     ids.add(item.id);slots.push({id:item.id,revision:item.revision,status:item.status,checkpoint});
   }
-  return {version:13,slots};
+  return {version:14,slots};
 }
 export function loadRoster(storage:Pick<Storage,'getItem'>,key=ROSTER_KEY):RosterObservation{
   try {
@@ -70,16 +73,16 @@ export function loadRoster(storage:Pick<Storage,'getItem'>,key=ROSTER_KEY):Roste
       const roster = parseRoster(raw);
       return { status: roster ? 'ready' : 'invalid', raw, roster };
     }
-    if (key.endsWith('.v13')) {
-      for (const legacy of [12, 11, 10, 9, 8, 7, 6] as const) {
-        const previous = storage.getItem(key.replace(/\.v13$/, `.v${legacy}`));
+    if (key.endsWith('.v14')) {
+      for (const legacy of [13, 12, 11, 10, 9, 8, 7, 6] as const) {
+        const previous = storage.getItem(key.replace(/\.v14$/, `.v${legacy}`));
         if (previous !== null) {
           const roster = decodeRoster(previous, legacy);
           return { status: roster ? 'ready' : 'invalid', raw: previous, roster, legacy };
         }
       }
     }
-    return { status: 'empty', raw, roster: { version: 13, slots: [] } };
+    return { status: 'empty', raw, roster: { version: 14, slots: [] } };
   }catch{return {status:'unavailable',raw:null,roster:null};}
 }
 export function writeRoster(storage:Pick<Storage,'setItem'>,save:RosterSave,key=ROSTER_KEY):boolean{

@@ -2,6 +2,7 @@ import { SLIME_IDS, type Checkpoint, type Direction, type Position, type WorldDe
 
 import { createStarterCharacter, deriveStats, type Character } from './character';
 import { startingResources } from './combat-actions';
+import { createEquipment, tierForWave } from './equipment';
 import { SIGHT_BUFFER } from './viewport';
 import { createProgression, effectiveCharacter } from './progression';
 import { FIRST_SLIME_LEVEL, MAX_SLIME_LEVEL } from './slime';
@@ -29,7 +30,7 @@ export function createCheckpoint(world: WorldDefinition, chosen: Character = cre
   const character = {name:chosen.name,classId:chosen.classId,attributes:{...chosen.attributes},skills:{...chosen.skills}};
   const stats = deriveStats(character);
   return {
-    version: 12, character, world, position: getLandmarks(world).spawn, slimeLevel: FIRST_SLIME_LEVEL,
+    version: 13, equipment: createEquipment(), character, world, position: getLandmarks(world).spawn, slimeLevel: FIRST_SLIME_LEVEL,
     hp: stats.maxHp, completedEncounterIds: [],
     ...(character.classId === 'cleric' ? { currentResources: startingResources(stats.resourceCapacity) } : {}),
     ...(character.classId === 'rogue' ? { currentResources: 0 } : {}),
@@ -55,7 +56,10 @@ export function canFindMoreSlimes(checkpoint: Checkpoint): boolean {
 export function findMoreSlimes(checkpoint: Checkpoint, random = Math.random): Checkpoint {
   if (!canFindMoreSlimes(checkpoint)) return checkpoint;
   const slimes = placeSlimes(checkpoint.world, [], [checkpoint.position], random);
-  return { ...checkpoint, world: { ...checkpoint.world, slimes }, completedEncounterIds: [], slimeLevel: checkpoint.slimeLevel + 1 };
+  const slimeLevel = checkpoint.slimeLevel + 1;
+  const unlockedTier = tierForWave(slimeLevel);
+  const equipment = unlockedTier > checkpoint.equipment.unlockedTier ? { ...checkpoint.equipment, unlockedTier } : checkpoint.equipment;
+  return { ...checkpoint, world: { ...checkpoint.world, slimes }, completedEncounterIds: [], slimeLevel, equipment };
 }
 
 export function placeSlimes(world: WorldGeometry, preserved: SlimePlacement[] = [], excluded: Position[] = [], random: () => number = Math.random): SlimePlacement[] {

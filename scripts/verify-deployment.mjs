@@ -54,13 +54,14 @@ try{
   await resume('Smoke one');await expect(page.getByLabel('Position')).toHaveText('4, 3');await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
   await page.reload();await resume('Smoke two');await expect(page.getByLabel('Position')).toHaveText('3, 4');await expect(page.getByLabel('Hero health')).toHaveText('7 / 7 HP');
   const edition=await page.locator('.edition').textContent();
-  const hasCumulativeXp=edition==='ITERATION 14';
+  const hasEquipment=edition==='ITERATION 15';
+  const hasCumulativeXp=edition==='ITERATION 14'||hasEquipment;
   const hasClassResources=edition==='ITERATION 13'||hasCumulativeXp;
   const hasCleric=edition==='ITERATION 12'||hasClassResources;
   const hasNewClassActions=edition==='ITERATION 11'||hasCleric;
   const hasRogue=edition==='ITERATION 10'||hasNewClassActions;
   const hasInitiative=edition==='ITERATION 09'||hasRogue;
-  if(['ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14'].includes(edition)){
+  if(['ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15'].includes(edition)){
    await page.getByRole('button',{name:'Return to characters',exact:true}).click();
    await begin('Smoke progression',true,0);
    await steps(page,'right');
@@ -202,7 +203,46 @@ try{
      await expect(resources).toHaveText('2 / 5 Resources');
      verifiedClasses.push('Cleric');
     }
-    return {...checks,verifiedClasses,...(hasInitiative?{verifiedTurnOrder:true}:{}),...(hasRogue?{verifiedExploit:true}:{}),...(hasNewClassActions?{verifiedMomentum:true,verifiedNuke:true}:{}),...(hasCleric?{verifiedClericResources:true}:{}),...(hasClassResources?{verifiedClassResources:true}:{})};
+    if(hasEquipment){
+     await page.getByRole('button',{name:'Return to characters',exact:true}).click();
+     await begin('Smoke Stealth',false,0,'rogue');
+     await steps(page,'right',1,[1,1,1,1,1,1,8,8,1]);
+     const order=page.getByRole('list',{name:'Turn Order'}).getByRole('listitem');
+     await expect(order).toHaveText(['Meadow slime · 2 successes','You · 0 successes']);
+     const opening=page.getByRole('button',{name:'Opening Prepare',exact:true});
+     const combatResult=page.getByRole('status',{name:'Combat result'});
+     await expect(opening).toHaveAccessibleDescription(/The slime would act first.*The slime acts on a Stealth tie/);
+     await opening.tap();
+     await expect(combatResult).toHaveText(/^Opening Prepare:/);
+     await expect(order).toHaveText(['Meadow slime · 2 successes','You · 1 success']);
+     await expect(page.getByLabel('Resources',{exact:true})).toHaveText('0 / 5 Resources');
+     await expect(page.getByLabel('Stealth',{exact:true})).toHaveText('Stealth active');
+     await expect(opening).toHaveCount(0);
+     await attack(page,[8,1,1,1,1,1,8,8,8,1,1,1,1,1]);
+     await expect(page.getByRole('heading',{name:'Victory!'})).toBeVisible();
+     await expect(combatResult).toHaveText(/^Turn 1\. Stealth:.*slime skips its action/i);
+     await page.getByRole('button',{name:'Return to characters',exact:true}).click();
+     await begin('Smoke equipment',false,0);
+     await page.getByText('Character',{exact:true}).click();
+     const weapon=page.getByRole('combobox',{name:'Weapon setup',exact:true});
+     const armor=page.getByRole('combobox',{name:'Armor',exact:true});
+     const apply=page.getByRole('button',{name:'Apply equipment',exact:true});
+     await expect(apply).toBeDisabled();
+     await expect(weapon.getByRole('option',{name:/Tier 2 Weapon 1.*Wave 4/})).toBeDisabled();
+     await weapon.selectOption('t1-weapon-1');
+     await armor.selectOption('t1-armor-1');
+     await expect(page.getByRole('status',{name:'Equipment preview'})).toHaveText('Melee 6d10 · Defense 4d10 · Initiative 7d10');
+     await expect(page.getByLabel('Combat pools')).toHaveText('Melee 5d10 · Defense 4d10');
+     await apply.tap();
+     await expect(page.getByRole('status',{name:'Save status'})).toHaveText('Equipment saved.');
+     await page.reload();await resume('Smoke equipment');
+     await page.getByText('Character',{exact:true}).click();
+     await expect(page.getByLabel('Equipped weapon')).toHaveText('Tier 1 Weapon 1');
+     await expect(page.getByLabel('Equipped armor')).toHaveText('Tier 1 Armor 1');
+     await steps(page,'right');
+     await expect(page.locator('.combat-result')).toHaveText('Melee 6d10 vs 3d10 defense.');
+    }
+    return {...checks,verifiedClasses,...(hasEquipment?{verifiedEquipment:true,verifiedRogueStealth:true}:{}),...(hasInitiative?{verifiedTurnOrder:true}:{}),...(hasRogue?{verifiedExploit:true}:{}),...(hasNewClassActions?{verifiedMomentum:true,verifiedNuke:true}:{}),...(hasCleric?{verifiedClericResources:true}:{}),...(hasClassResources?{verifiedClassResources:true}:{})};
    }
    await page.reload();await resume('Smoke progression');
    await page.getByText('Character',{exact:true}).click();
@@ -212,12 +252,12 @@ try{
   return {roster:true,independentPlaythroughs:2};
  }
  const mainEdition=await open(root,expectedMainScript);
- assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
+ assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
  const mainChecks=await exercise();
  const mainSaves=await snapshot('simple-rpg.save.');
  const acceptance=new URL('acceptance/',root);
  const acceptanceEdition=await open(acceptance);
- assert.equal(acceptanceEdition,'ITERATION 14','Acceptance must serve Iteration 14');
+ assert.equal(acceptanceEdition,'ITERATION 15','Acceptance must serve Iteration 15');
  const acceptanceChecks=await exercise();
  assert.deepEqual(await snapshot('simple-rpg.save.'),mainSaves,'Acceptance changed main saves');
  const acceptanceSaves=await snapshot('simple-rpg.acceptance.save.');

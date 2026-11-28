@@ -63,13 +63,13 @@ async function process(action:UiAction){
    if(o.legacy)saveStatus='Your older save is available. It will upgrade when saving succeeds.';
   }else{saveStatus='This character is no longer available.';ui.showRosterMessage(saveStatus);}return;
  }
- if(action.type==='findMoreSlimes'||action.type==='spendPoint'){
+ if(action.type==='findMoreSlimes'||action.type==='spendPoint'||action.type==='equip'){
   if(!selected||state.kind!=='exploring'||dirty||stale||!canMutate)return;
   const result=await store.transact({...action,id:selected.id,expectedRevision:selected.revision});
   if(result.kind==='saved'&&result.slot){
    selected=result.slot;
    state={kind:'exploring',checkpoint:result.slot.checkpoint};
-   saveStatus='Three more slimes appeared.';
+   saveStatus=action.type==='equip'?'Equipment saved.':'Three more slimes appeared.';
    if(action.type==='spendPoint'){
     const {group,key}=action.rating;
     const hero=effectiveCharacter(state.checkpoint.character,state.checkpoint.progression);
