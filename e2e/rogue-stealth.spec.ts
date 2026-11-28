@@ -28,7 +28,7 @@ test('Opening Prepare spends once and Stealth can protect a Rogue who still acts
   await seed(page, { ...checkpoint, character: rogue, position: adjacent, currentResources: 0 });
   await steps(page, 'right', 1, behind);
   await expect(order(page)).toHaveText(['Meadow slime · 3 successes', 'You · 1 success']);
-  await expect(opening(page)).toHaveAccessibleDescription(/1 Resource/);
+  await expect(opening(page)).toHaveAccessibleDescription(/1 Resource.*The slime would act first.*The slime acts on a Stealth tie/);
   await opening(page).tap();
   await expect(result(page)).toHaveText(/^Opening Prepare:/);
   await expect(order(page)).toHaveText(['Meadow slime · 3 successes', 'You · 2 successes']);
@@ -44,6 +44,17 @@ test('Opening Prepare spends once and Stealth can protect a Rogue who still acts
   await expect(page.getByLabel('Your Stealth dice')).toContainText('Successes: 1');
   await expect(page.getByLabel('Slime detection dice')).toContainText('Successes: 0');
   await expect(page.getByLabel('Slime attack dice')).toHaveCount(0);
+});
+
+test('the preview shows when Opening Prepare would win the initiative tiebreaker', async ({ page }) => {
+  await seed(page, { ...checkpoint, character: rogue, position: adjacent, currentResources: 2 });
+  await steps(page, 'right', 1, [8, ...misses(5), 8, 8, 1]);
+  await expect(order(page)).toHaveText(['Meadow slime · 2 successes', 'You · 1 success']);
+  await expect(opening(page)).toHaveAccessibleDescription(/You would act first.*The slime acts on a Stealth tie/);
+  await expect(resources(page)).toHaveText('2 / 5 Resources');
+  await opening(page).tap();
+  await expect(order(page)).toHaveText(['You · 2 successes', 'Meadow slime · 2 successes']);
+  await expect(resources(page)).toHaveText('1 / 5 Resources');
 });
 
 test('an undetected Rogue can Run and still see the check that prevented the hit', async ({ page }) => {

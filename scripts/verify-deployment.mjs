@@ -211,6 +211,7 @@ try{
      await expect(order).toHaveText(['Meadow slime · 2 successes','You · 0 successes']);
      const opening=page.getByRole('button',{name:'Opening Prepare',exact:true});
      const combatResult=page.getByRole('status',{name:'Combat result'});
+     await expect(opening).toHaveAccessibleDescription(/The slime would act first.*The slime acts on a Stealth tie/);
      await opening.tap();
      await expect(combatResult).toHaveText(/^Opening Prepare:/);
      await expect(order).toHaveText(['Meadow slime · 2 successes','You · 1 success']);

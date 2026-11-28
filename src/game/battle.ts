@@ -92,6 +92,11 @@ export function canUseCombatCommand(state: BattleState, command: CombatCommand, 
   return combatCommandUnavailableReason(state, command, studyAmount) === null;
 }
 
+export function previewOpeningPrepare(state: BattleState): TurnOrder | null {
+  if (state.classAction.kind !== 'exploit' || !canUseCombatCommand(state, 'openingPrepare')) return null;
+  return prepareRogue(state.classAction, state.turnOrder).turnOrder;
+}
+
 export function getBattlePools({ heroPools, classAction }: Pick<BattleState, 'heroPools' | 'classAction'>): BattleState['heroPools'] {
   if (classAction.kind !== 'momentum') return heroPools;
   const ceiling = BigInt(MAX_COMBAT_POOL);

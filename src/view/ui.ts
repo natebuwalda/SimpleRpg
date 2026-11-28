@@ -2,7 +2,7 @@ import type { UiAction, Character, Checkpoint, Direction, GameState, BattleState
 import { deriveStats } from '../game/character';
 import { CLASS_ACTION_DEFINITIONS, CLASS_DEFINITIONS, OFFENSIVE_ACTIONS, offenseFor } from '../game/combat-actions';
 import type { PoolRoll } from '../game/dice';
-import { combatCommandUnavailableReason, getBattlePools } from '../game/battle';
+import { combatCommandUnavailableReason, getBattlePools, previewOpeningPrepare } from '../game/battle';
 import { slimeStats } from '../game/slime';
 import { getEquippedCombatStats, parseEquipment, type Loadout } from '../game/equipment';
 import { equipmentPicker, equipmentPreview, equipmentSummary, initiativeText, loadoutChanged } from './equipment';
@@ -119,11 +119,13 @@ function turnSummary(turn: TurnRolls, separator = '<br>'): string {
   return turn.map(describeTurnEntry).join(separator);
 }
 
-function turnOrderDetails({ turnOrder, classAction }: BattleState): string {
+function turnOrderDetails(battle: BattleState): string {
+  const { turnOrder, classAction } = battle;
   const value = `<span aria-label="Resources">${resourceText(classAction.currentResources, classAction.maxResources)}</span>`;
-  const opening = classAction.kind === 'exploit' && classAction.openingPrepareAvailable
-    ? `<div class="opening-prepare"><button type="button" data-combat-command data-action="openingPrepare" aria-describedby="opening-prepare-effect" ${classAction.currentResources < 1 ? 'disabled data-unavailable' : ''}>Opening Prepare</button>
-      <p id="opening-prepare-effect">1 Resource · +1 initiative success and Stealth before round one</p></div>` : '';
+  const afterOpening = previewOpeningPrepare(battle);
+  const opening = afterOpening
+    ? `<div class="opening-prepare"><button type="button" data-combat-command data-action="openingPrepare" aria-describedby="opening-prepare-effect">Opening Prepare</button>
+      <p id="opening-prepare-effect">1 Resource · +1 initiative success and Stealth. ${afterOpening[0].combatant === 'hero' ? 'You' : 'The slime'} would act first. The slime acts on a Stealth tie.</p></div>` : '';
   return `<section class="turn-order"><div class="turn-order-heading"><h2 id="turn-order-label">Turn Order</h2>${value}</div><ol aria-labelledby="turn-order-label">
     ${turnOrder.map(({ combatant, successes }) => `<li>${combatant === 'hero' ? 'You' : 'Meadow slime'} · ${successes} ${successes === 1 ? 'success' : 'successes'}</li>`).join('')}
   </ol>${opening}</section>`;
