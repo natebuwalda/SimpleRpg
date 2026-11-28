@@ -205,6 +205,22 @@ try{
     }
     if(hasEquipment){
      await page.getByRole('button',{name:'Return to characters',exact:true}).click();
+     await begin('Smoke Stealth',false,0,'rogue');
+     await steps(page,'right',1,[1,1,1,1,1,1,8,8,1]);
+     const order=page.getByRole('list',{name:'Turn Order'}).getByRole('listitem');
+     await expect(order).toHaveText(['Meadow slime · 2 successes','You · 0 successes']);
+     const opening=page.getByRole('button',{name:'Opening Prepare',exact:true});
+     const combatResult=page.getByRole('status',{name:'Combat result'});
+     await opening.tap();
+     await expect(combatResult).toHaveText(/^Opening Prepare:/);
+     await expect(order).toHaveText(['Meadow slime · 2 successes','You · 1 success']);
+     await expect(page.getByLabel('Resources',{exact:true})).toHaveText('0 / 5 Resources');
+     await expect(page.getByLabel('Stealth',{exact:true})).toHaveText('Stealth active');
+     await expect(opening).toHaveCount(0);
+     await attack(page,[8,1,1,1,1,1,8,8,8,1,1,1,1,1]);
+     await expect(page.getByRole('heading',{name:'Victory!'})).toBeVisible();
+     await expect(combatResult).toHaveText(/^Turn 1\. Stealth:.*slime skips its action/i);
+     await page.getByRole('button',{name:'Return to characters',exact:true}).click();
      await begin('Smoke equipment',false,0);
      await page.getByText('Character',{exact:true}).click();
      const weapon=page.getByRole('combobox',{name:'Weapon setup',exact:true});
@@ -225,7 +241,7 @@ try{
      await steps(page,'right');
      await expect(page.locator('.combat-result')).toHaveText('Melee 6d10 vs 3d10 defense.');
     }
-    return {...checks,verifiedClasses,...(hasEquipment?{verifiedEquipment:true}:{}),...(hasInitiative?{verifiedTurnOrder:true}:{}),...(hasRogue?{verifiedExploit:true}:{}),...(hasNewClassActions?{verifiedMomentum:true,verifiedNuke:true}:{}),...(hasCleric?{verifiedClericResources:true}:{}),...(hasClassResources?{verifiedClassResources:true}:{})};
+    return {...checks,verifiedClasses,...(hasEquipment?{verifiedEquipment:true,verifiedRogueStealth:true}:{}),...(hasInitiative?{verifiedTurnOrder:true}:{}),...(hasRogue?{verifiedExploit:true}:{}),...(hasNewClassActions?{verifiedMomentum:true,verifiedNuke:true}:{}),...(hasCleric?{verifiedClericResources:true}:{}),...(hasClassResources?{verifiedClassResources:true}:{})};
    }
    await page.reload();await resume('Smoke progression');
    await page.getByText('Character',{exact:true}).click();

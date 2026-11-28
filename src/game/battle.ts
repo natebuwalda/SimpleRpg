@@ -10,7 +10,10 @@ function createClassAction(character: Character, stats: ReturnType<typeof derive
   switch (character.classId) {
     case 'warrior': return { kind: 'momentum', stacks: 0n, currentResources: 0, maxResources };
     case 'wizard': return { kind: 'nuke', damage: getNukeDamage(character), reservedResources: 0, currentResources: maxResources, maxResources };
-    case 'rogue': return { kind: 'exploit', stacks: 0n, currentResources: Math.max(1, currentResources ?? 0), maxResources };
+    case 'rogue': return {
+      kind: 'exploit', stacks: 0n, currentResources: Math.max(1, currentResources ?? 0), maxResources,
+      openingPrepareAvailable: true, stealthed: false, stealthPool: Math.min(character.attributes.cunning, MAX_COMBAT_POOL),
+    };
     case 'cleric': return {
       kind: 'cleric', pool: getClericPool(character), maxHp: stats.maxHp, maxResources,
       currentResources: currentResources ?? startingResources(maxResources),
@@ -22,6 +25,17 @@ function rankInitiative(hero: InitiativeResult, slime: InitiativeResult): TurnOr
   const slimeGoesFirst = slime.successes > hero.successes
     || (slime.successes === hero.successes && slime.rawInitiative > hero.rawInitiative);
   return slimeGoesFirst ? [slime, hero] : [hero, slime];
+}
+
+function prepareRogue(action: Extract<BattleClassAction, { kind: 'exploit' }>, order: TurnOrder) {
+  const [first, second] = order;
+  const [hero, slime] = first.combatant === 'hero' ? [first, second] : [second, first];
+  const successes = hero.successes + 1;
+  return {
+    successes,
+    turnOrder: rankInitiative({ ...hero, successes }, slime),
+    classAction: { ...action, currentResources: action.currentResources - 1, openingPrepareAvailable: false, stealthed: true },
+  };
 }
 
 export function createBattle(heroHp: number, character: Character, slimeLevel = FIRST_SLIME_LEVEL, rng: RandomSource = Math.random, currentResources?: number, loadout: Loadout = createEquipment()): BattleState {
@@ -51,7 +65,8 @@ export function combatCommandUnavailableReason(state: BattleState, command: Comb
     if (command === 'execute') return state.enemyHp < currentResources ? null : 'Execute requires less target Health than your current Resources.';
   }
   if (action.kind === 'exploit') {
-    if (command === 'prepare') return currentResources > 0 ? null : 'Prepare requires one Resource.';
+    if (command === 'openingPrepare' && !action.openingPrepareAvailable) return 'Opening Prepare is available before the first round.';
+    if (command === 'prepare' || command === 'openingPrepare') return currentResources > 0 ? null : 'Prepare requires one Resource.';
     if (command === 'exploit') {
       if (state.turnOrder[0].combatant !== 'hero') return 'Exploit requires acting before the target.';
       return action.stacks > 0n ? null : 'Exploit requires at least one stack.';
@@ -89,10 +104,18 @@ export function getBattlePools({ heroPools, classAction }: Pick<BattleState, 'he
 
 export function resolveTurn(state: BattleState, command: CombatCommand, rng: RandomSource = Math.random, studyAmount?: number): BattleState {
   if (!canUseCombatCommand(state, command, studyAmount)) return state;
+  if (command === 'openingPrepare' && state.classAction.kind === 'exploit') {
+    const prepared = prepareRogue(state.classAction, state.turnOrder);
+    return {
+      ...state, classAction: prepared.classAction, turnOrder: prepared.turnOrder,
+      lastTurn: [{ kind: 'openingPrepare', successes: prepared.successes, currentResources: prepared.classAction.currentResources }],
+    };
+  }
   const enemy = slimeStats(state.slimeLevel);
   const rolls: TurnRolls[number][] = [];
   const { heroPools } = state;
   let { heroHp, enemyHp, classAction, turnOrder } = state;
+  if (classAction.kind === 'exploit' && classAction.openingPrepareAvailable) classAction = { ...classAction, openingPrepareAvailable: false };
   let result: BattleState['result'] = 'active';
   for (const { combatant } of state.turnOrder) {
     if (combatant === 'hero') {
@@ -112,16 +135,14 @@ export function resolveTurn(state: BattleState, command: CombatCommand, rng: Ran
         const space = BigInt(maxResources - currentResources);
         const resourceGain = Number(stacks < space ? stacks : space);
         const damage = currentResources + resourceGain;
-        classAction = { ...classAction, stacks: 0n, currentResources: damage };
+        classAction = { ...classAction, stacks: 0n, currentResources: damage, stealthed: false };
         enemyHp = Math.max(0, enemyHp - damage);
         rolls.push({ kind: 'exploit', damage, stacks, resourceGain, currentResources: damage });
       } else if (command === 'prepare' && classAction.kind === 'exploit') {
-        const [first, second] = state.turnOrder;
-        const [hero, slime] = first.combatant === 'hero' ? [first, second] : [second, first];
-        const successes = hero.successes + 1;
-        turnOrder = rankInitiative({ ...hero, successes }, slime);
-        classAction = { ...classAction, currentResources: classAction.currentResources - 1 };
-        rolls.push({ kind: 'prepare', successes, currentResources: classAction.currentResources });
+        const prepared = prepareRogue(classAction, state.turnOrder);
+        turnOrder = prepared.turnOrder;
+        classAction = prepared.classAction;
+        rolls.push({ kind: 'prepare', successes: prepared.successes, currentResources: classAction.currentResources });
       } else if (command === 'study' && classAction.kind === 'nuke') {
         const released = classAction.reservedResources;
         const reservedResources = released > 0 ? 0 : studyAmount!;
@@ -149,7 +170,7 @@ export function resolveTurn(state: BattleState, command: CombatCommand, rng: Ran
         const resourceGain = classAction.kind === 'momentum' && classAction.currentResources < classAction.maxResources ? 1 : 0;
         const stacksAdded = classAction.kind === 'exploit' ? 1 : 0;
         if (resourceGain) classAction = { ...classAction, currentResources: classAction.currentResources + resourceGain };
-        if (classAction.kind === 'exploit') classAction = { ...classAction, stacks: classAction.stacks + 1n };
+        if (classAction.kind === 'exploit') classAction = { ...classAction, stacks: classAction.stacks + 1n, stealthed: false };
         rolls.push({ kind: 'attack', attacker: 'hero', roll, resourceGain, stacksAdded });
         enemyHp = Math.max(0, enemyHp - roll.damage);
       }
@@ -158,6 +179,13 @@ export function resolveTurn(state: BattleState, command: CombatCommand, rng: Ran
         break;
       }
     } else {
+      if (classAction.kind === 'exploit' && classAction.stealthed) {
+        const cunning = rollPool(classAction.stealthPool, rng);
+        const detection = rollPool(Math.min(enemy.initiative, MAX_COMBAT_POOL), rng);
+        const detected = detection.successes >= cunning.successes;
+        rolls.push({ kind: 'stealth', cunning, detection, detected });
+        if (!detected) continue;
+      }
       const roll = rollOpposed(enemy.attack, getBattlePools({ heroPools, classAction }).defense, rng);
       const absorbed = classAction.kind === 'nuke' ? Math.min(roll.damage, classAction.reservedResources) : 0;
       const damage = roll.damage - absorbed;
@@ -173,7 +201,7 @@ export function resolveTurn(state: BattleState, command: CombatCommand, rng: Ran
   }
   if (result !== 'active') {
     if (classAction.kind === 'momentum') classAction = { ...classAction, stacks: 0n, currentResources: 0 };
-    if (classAction.kind === 'exploit') classAction = { ...classAction, stacks: 0n };
+    if (classAction.kind === 'exploit') classAction = { ...classAction, stacks: 0n, stealthed: false };
     if (classAction.kind === 'nuke') classAction = { ...classAction, reservedResources: 0 };
   }
   return { ...state, heroHp, enemyHp, classAction, turnOrder, lastTurn: rolls.length ? rolls : null, result };

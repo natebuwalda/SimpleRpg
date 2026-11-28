@@ -23,7 +23,8 @@ export type TurnRolls = readonly (
   | { kind: 'momentum'; stacks: bigint; cost: number; currentResources: number }
   | { kind: 'nuke'; baseDamage: number; defense: PoolRoll; damage: number; currentResources: number }
   | { kind: 'execute' }
-  | { kind: 'prepare'; successes: number; currentResources: number }
+  | { kind: 'prepare' | 'openingPrepare'; successes: number; currentResources: number }
+  | { kind: 'stealth'; cunning: PoolRoll; detection: PoolRoll; detected: boolean }
   | { kind: 'study'; reservedResources: number; released: number; currentResources: number }
   | ({ kind: 'heal' } & ResourceActionRoll)
   | ({ kind: 'smite' } & ResourceActionRoll)
@@ -31,13 +32,13 @@ export type TurnRolls = readonly (
 export type BattleClassAction = { currentResources: number; maxResources: number } & (
   | { kind: 'momentum'; stacks: bigint }
   | { kind: 'nuke'; damage: number; reservedResources: number }
-  | { kind: 'exploit'; stacks: bigint }
+  | { kind: 'exploit'; stacks: bigint; openingPrepareAvailable: boolean; stealthed: boolean; stealthPool: number }
   | { kind: 'cleric'; pool: number; maxHp: number }
 );
 export type BattleState = { offense: OffensiveAction; heroHp: number; enemyHp: number; slimeLevel: number; heroPools: { attack: number; defense: number }; turnOrder: TurnOrder; classAction: BattleClassAction; lastTurn: TurnRolls | null; result: 'active' | 'victory' | 'defeat' | 'escaped' };
 export type GameState =
   | { kind: 'title' }
-  | { kind: 'exploring'; checkpoint: Checkpoint }
+  | { kind: 'exploring'; checkpoint: Checkpoint; lastTurn?: TurnRolls | null }
   | { kind: 'battle'; checkpoint: Checkpoint; returnPosition: Position; battle: BattleState; encounterId: SlimeId }
   | { kind: 'victory'; checkpoint: Checkpoint; lastTurn?: TurnRolls | null; levelGained?: boolean; xpAwarded: number }
   | { kind: 'defeat'; checkpoint: Checkpoint; lastTurn?: TurnRolls | null };

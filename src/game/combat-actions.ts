@@ -3,7 +3,7 @@ import { MAX_COMBAT_POOL } from './dice';
 
 export type OffensiveAction = 'melee' | 'magic';
 export type ClassAction = 'momentum' | 'nuke' | 'exploit' | 'heal' | 'smite' | 'execute' | 'prepare' | 'study';
-export type CombatCommand = OffensiveAction | ClassAction | 'run';
+export type CombatCommand = OffensiveAction | ClassAction | 'run' | 'openingPrepare';
 export type ClassId = 'warrior' | 'wizard' | 'rogue' | 'cleric';
 
 export const CLASS_DEFINITIONS = {
@@ -19,7 +19,7 @@ export const CLASS_ACTION_DEFINITIONS = {
   nuke: { label: 'Nuke', description: 'Spend one Resource to deal Cunning + Lore damage, reduced by the target’s defense successes.' },
   study: { label: 'Study', description: 'Reserve Resources for Shield. Study again to release them.' },
   exploit: { label: 'Exploit', description: 'Act first to convert Melee stacks into Resources and deal damage equal to the resulting balance.' },
-  prepare: { label: 'Prepare', description: 'Spend one Resource to add one initiative success starting next round.' },
+  prepare: { label: 'Prepare', description: 'Spend one Resource to gain Stealth and add one initiative success starting next round.' },
   heal: { label: 'Heal', description: 'Restore Health up to current Resources, then spend one Resource.' },
   smite: { label: 'Smite', description: 'Deal direct damage up to missing Resources, then gain one Resource.' },
 } as const satisfies Record<ClassAction, { label: string; description: string }>;
@@ -34,7 +34,7 @@ export function isClassId(value: unknown): value is ClassId {
 }
 
 export function isCombatCommand(value: string): value is CombatCommand {
-  return value === 'run' || Object.hasOwn(OFFENSIVE_ACTIONS, value) || Object.hasOwn(CLASS_ACTION_DEFINITIONS, value);
+  return value === 'run' || value === 'openingPrepare' || Object.hasOwn(OFFENSIVE_ACTIONS, value) || Object.hasOwn(CLASS_ACTION_DEFINITIONS, value);
 }
 
 export function offenseFor(classId: ClassId): OffensiveAction {

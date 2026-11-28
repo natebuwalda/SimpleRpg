@@ -74,7 +74,12 @@ function describeTurnEntry(entry: TurnRolls[number]): string {
     case 'momentum': return `Momentum: 1 stack gained (${entry.stacks} total). Spent ${entry.cost} Resources. ${entry.currentResources} remaining.`;
     case 'nuke': return `Nuke: ${entry.damage} damage. Slime blocked ${entry.baseDamage - entry.damage} of ${entry.baseDamage}. Spent 1 Resource. ${entry.currentResources} remaining.`;
     case 'execute': return 'Execute: Target defeated.';
-    case 'prepare': return `Prepare: ${entry.successes} initiative successes next round. Spent 1 Resource. ${entry.currentResources} remaining.`;
+    case 'openingPrepare': return `Opening Prepare: ${entry.successes} initiative successes for round one. Stealth active. Spent 1 Resource. ${entry.currentResources} remaining.`;
+    case 'prepare': return `Prepare: ${entry.successes} initiative successes next round. Stealth active. Spent 1 Resource. ${entry.currentResources} remaining.`;
+    case 'stealth': {
+      const outcome = entry.detected ? 'The slime detects you and acts.' : 'The slime skips its action.';
+      return `Stealth: ${entry.cunning.successes} vs ${entry.detection.successes}. ${outcome}`;
+    }
     case 'study': return entry.released
       ? `Study: Released ${entry.released} reserved Resources. ${entry.currentResources} available.`
       : `Study: Reserved ${entry.reservedResources} Resources for Shield. ${entry.currentResources} available.`;
@@ -93,6 +98,8 @@ function rollDetails(turn: TurnRolls | null | undefined): string {
   const exchanges = turn.map(entry => {
     if (entry.kind === 'momentum') return `<p>Momentum gained. No roll.</p><p>${describeTurnEntry(entry)}</p>`;
     if (entry.kind === 'nuke') return diceText('Slime defense dice', entry.defense) + `<p>${describeTurnEntry(entry)}</p>`;
+    if (entry.kind === 'stealth') return diceText('Your Stealth dice', entry.cunning)
+      + diceText('Slime detection dice', entry.detection) + `<p>${describeTurnEntry(entry)}</p>`;
     if (entry.kind === 'heal' || entry.kind === 'smite') {
       return diceText(`${CLASS_ACTION_DEFINITIONS[entry.kind].label} dice`, entry.roll) + `<p>${describeTurnEntry(entry)}</p>`;
     }
@@ -106,7 +113,7 @@ function rollDetails(turn: TurnRolls | null | undefined): string {
   const noCounterattack = turn.length === 1 && turn[0].kind === 'attack' && turn[0].attacker === 'hero';
   return `<details class="game-details"><summary>Roll details</summary><div class="detail-content">
     ${exchanges}${noCounterattack ? '<p>No counterattack.</p>' : ''}
-    <p>8–10 succeeds. Each original 10 adds one bonus die; bonus dice never add another. Ties favor the defender.</p></div></details>`;
+    <p>8–10 succeeds. Each original 10 adds one bonus die. Bonus dice never add another. Ties favor the defender.</p>${turn.some(entry => entry.kind === 'stealth') ? '<p>The slime detects Stealth on a tie.</p>' : ''}</div></details>`;
 }
 function turnSummary(turn: TurnRolls, separator = '<br>'): string {
   return turn.map(describeTurnEntry).join(separator);
@@ -114,9 +121,12 @@ function turnSummary(turn: TurnRolls, separator = '<br>'): string {
 
 function turnOrderDetails({ turnOrder, classAction }: BattleState): string {
   const value = `<span aria-label="Resources">${resourceText(classAction.currentResources, classAction.maxResources)}</span>`;
+  const opening = classAction.kind === 'exploit' && classAction.openingPrepareAvailable
+    ? `<div class="opening-prepare"><button type="button" data-combat-command data-action="openingPrepare" aria-describedby="opening-prepare-effect" ${classAction.currentResources < 1 ? 'disabled data-unavailable' : ''}>Opening Prepare</button>
+      <p id="opening-prepare-effect">1 Resource · +1 initiative success and Stealth before round one</p></div>` : '';
   return `<section class="turn-order"><div class="turn-order-heading"><h2 id="turn-order-label">Turn Order</h2>${value}</div><ol aria-labelledby="turn-order-label">
     ${turnOrder.map(({ combatant, successes }) => `<li>${combatant === 'hero' ? 'You' : 'Meadow slime'} · ${successes} ${successes === 1 ? 'success' : 'successes'}</li>`).join('')}
-  </ol></section>`;
+  </ol>${opening}</section>`;
 }
 
 function classBattleDetails(battle: BattleState): string {
@@ -129,7 +139,8 @@ function classBattleDetails(battle: BattleState): string {
         <span aria-label="Battle Melee and Defense">Melee ${pools.attack}d10 · Defense ${pools.defense}d10</span>
         <span aria-label="Execute threshold">Execute requires target HP below ${action.currentResources}</span></div>`;
     }
-    case 'exploit': return `<p class="battle-pools" aria-label="Exploit stacks">Exploit stacks · ${action.stacks}</p>`;
+    case 'exploit': return `<div class="battle-class-values"><span aria-label="Exploit stacks">Exploit stacks · ${action.stacks}</span>
+      ${action.stealthed ? '<span aria-label="Stealth">Stealth active</span>' : ''}</div>`;
     case 'nuke': return `<div class="battle-class-values"><span aria-label="Nuke damage">Nuke · ${action.damage} base damage</span>
       ${action.reservedResources > 0 ? `<span aria-label="Shield reservation">Shield · ${action.reservedResources} reserved · blocks up to ${action.reservedResources} damage per hit</span>` : ''}</div>`;
     case 'cleric': return '';
@@ -375,10 +386,10 @@ export function mountUi(root: HTMLElement): Ui {
         root.querySelector('#screen')!.innerHTML = `<div class="eyebrow">${won ? remaining === 0 ? 'CLEARING COMPLETE' : 'SLIME DEFEATED' : 'ADVENTURE INTERRUPTED'}</div><h1>${won ? 'Victory!' : 'Defeated'}</h1><p class="description">${won ? `The slime slips away. Health restored.<br>${remainingText}<br>${reward}` : 'Even small adventures take practice.<br>Take a breath and begin again.'}</p><div class="actions"><button class="primary" data-action="${won ? 'acknowledgeVictory' : 'restart'}" ${!won&&!canChange?'disabled':''}>${won ? 'Back to clearing' : 'Restart'}</button></div>`;
       }
       {
-        const turn = state.kind === 'battle' ? state.battle.lastTurn : state.kind === 'victory' || state.kind === 'defeat' ? state.lastTurn : null;
+        const turn = state.kind === 'battle' ? state.battle.lastTurn : state.lastTurn;
         const screen = root.querySelector('#screen')!;
         if (state.kind === 'victory') screen.insertAdjacentHTML('beforeend', checkpointResources);
-        if ((state.kind === 'victory' || state.kind === 'defeat') && turn) screen.insertAdjacentHTML('beforeend', `<p class="description combat-result">${turnSummary(turn)}</p>`);
+        if (state.kind !== 'battle' && turn) screen.insertAdjacentHTML('beforeend', `<p class="description combat-result">${turnSummary(turn)}</p>`);
         if(canFind)screen.insertAdjacentHTML('beforeend',`<button class="roster-wide" data-action="findMoreSlimes" ${canChange?'':'disabled'}>Find more slimes</button>`);
         screen.insertAdjacentHTML('beforeend', rollDetails(turn) + characterDetails(state.checkpoint,state.kind==='exploring'&&canChange,keepSheetOpen,
           state.kind==='exploring' ? equipmentDraft ?? state.checkpoint.equipment : null));
@@ -388,8 +399,11 @@ export function mountUi(root: HTMLElement): Ui {
         const announcement = root.querySelector('#combat-announcement')!;
         if (turn && turn !== announcedTurn) {
           announcedTurn = turn;
-          turnNumber++;
-          announcement.textContent = `Turn ${turnNumber}. ${turnSummary(turn, ' ')}${reward?' '+reward:''}`;
+          if (turn[0]?.kind === 'openingPrepare') announcement.textContent = turnSummary(turn, ' ');
+          else {
+            turnNumber++;
+            announcement.textContent = `Turn ${turnNumber}. ${turnSummary(turn, ' ')}${reward?' '+reward:''}`;
+          }
         } else if (!turn) {
           announcedTurn = null;
           turnNumber = 0;

@@ -29,7 +29,13 @@ export function transition(state: GameState, action: Action, rng: RandomSource =
     if (battle === state.battle) return state;
     const resources = battle.classAction.kind === 'cleric' || battle.classAction.kind === 'exploit'
       ? { currentResources: battle.classAction.currentResources } : {};
-    if (battle.result === 'escaped') return { kind: 'exploring', checkpoint: { ...state.checkpoint, ...resources, position: state.returnPosition, hp: battle.heroHp } };
+    if (battle.result === 'escaped') {
+      const lastTurn = battle.lastTurn?.some(entry => entry.kind === 'stealth') ? battle.lastTurn : null;
+      return {
+        kind: 'exploring', checkpoint: { ...state.checkpoint, ...resources, position: state.returnPosition, hp: battle.heroHp },
+        ...(lastTurn ? { lastTurn } : {}),
+      };
+    }
     if (battle.result === 'victory') {
       const { checkpoint } = state;
       const completed = checkpoint.completedEncounterIds.includes(state.encounterId);
