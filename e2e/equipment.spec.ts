@@ -8,7 +8,7 @@ const apply = (page: Page) => page.getByRole('button', { name: 'Apply equipment'
 const preview = (page: Page) => page.getByRole('status', { name: 'Equipment preview', exact: true });
 const pools = (page: Page) => page.getByLabel('Combat pools', { exact: true });
 const saveStatus = (page: Page) => page.getByRole('status', { name: 'Save status', exact: true });
-const readSave = (page: Page) => page.evaluate(() => localStorage.getItem('simple-rpg.save.v16'));
+const readSave = (page: Page) => page.evaluate(() => localStorage.getItem('simple-rpg.save.v17'));
 
 test('a preview is separate from saved gear, and equipped pools reach combat and reload', async ({ page }) => {
   await seed(page, { ...checkpoint, position: { x: 14, y: 15 } });
@@ -91,7 +91,7 @@ test('a failed save retains the draft for retry and a stale tab cannot overwrite
     const write = Storage.prototype.setItem;
     let failed = false;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v16') && !failed) { failed = true; throw Error('quota'); }
+      if (key.endsWith('.save.v17') && !failed) { failed = true; throw Error('quota'); }
       write.call(this, key, value);
     };
   });

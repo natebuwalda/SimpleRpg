@@ -5,7 +5,7 @@ import { parseCheckpoint } from '../src/game/save';
 import { transition } from '../src/game/session';
 import { makeCheckpoint, worldWithSpecies } from './fixtures';
 
-const key = 'game.save.v16';
+const key = 'game.save.v17';
 const first = '00000000-0000-4000-8000-000000000001';
 const second = '00000000-0000-4000-8000-000000000002';
 const empty: Loadout = { weapon: null, armor: null };
@@ -26,7 +26,7 @@ function open(values: Map<string, string>) {
 
 
 test('modern saves validate the current wave, equipped slot, and unlocked tier', () => {
-  const checkpoint = { ...makeCheckpoint(), version: 15 };
+  const checkpoint = { ...makeCheckpoint(), version: 16 };
   for (const equipment of [undefined, null, [], { ...empty, unlockedTier: 4 },
     { ...empty, unlockedTier: 1, armor: 't1-weapon-2' }, { ...empty, unlockedTier: 1, weapon: 'bogus' },
     { ...empty, unlockedTier: 1, weapon: 't2-weapon-2' }, { unlockedTier: 1, armor: null }]) {
@@ -45,7 +45,7 @@ test('Find and equip commit under the same lock, and a failed or stale write pre
       equipment: { ...empty, unlockedTier: index ? 2 : 1 },
     } };
   });
-  const initial = JSON.stringify({ version: 16, slots });
+  const initial = JSON.stringify({ version: 17, slots });
   const values = new Map([[key, initial]]);
   const { store, block } = open(values);
   const tierTwo: Loadout = { weapon: 't2-weapon-1', armor: 't2-armor-1' };
@@ -77,7 +77,7 @@ test('Find and equip commit under the same lock, and a failed or stale write pre
 
 test('equipped stats reach combat and autosave cannot replace gear or tier on victory', async () => {
   const checkpoint = { ...makeCheckpoint(), position: { x: 14, y: 15 }, equipment: { ...defensive, unlockedTier: 3 as const } };
-  const values = new Map([[key, JSON.stringify({ version: 16, slots: [{ id: first, revision: 1, status: 'active', checkpoint }] })]]);
+  const values = new Map([[key, JSON.stringify({ version: 17, slots: [{ id: first, revision: 1, status: 'active', checkpoint }] })]]);
   const { store } = open(values);
   const battle = transition({ kind: 'exploring', checkpoint }, { type: 'move', direction: 'right' }, () => 0);
   expect(battle).toMatchObject({ kind: 'battle', battle: { heroPools: { attack: 5, defense: 9 } } });

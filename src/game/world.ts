@@ -3,20 +3,22 @@ import { ENCOUNTER_IDS, type Checkpoint, type Direction, type Position, type Wor
 import { createStarterCharacter, deriveStats, type Character } from './character';
 import { startingResources } from './combat-actions';
 import { createEquipment, tierForWave } from './equipment';
-import { generateForest } from './forest';
+import { generateTerrain } from './forest';
+import { nextBiome, restartBiomeRotation } from './biome-rotation';
+import type { BiomeId } from './biomes';
 import { isWalkable, isValidLayout, STEP_OFFSETS } from './terrain';
 export { isWalkable } from './terrain';
 import { createProgression, effectiveCharacter } from './progression';
 import { FIRST_WAVE, MAX_WAVE, selectWaveMonsters } from './waves';
 import type { MonsterId } from './monsters';
 export function generateWorld(random: () => number = Math.random): WorldDefinition {
-  return worldForWave(FIRST_WAVE, random);
+  return worldForWave(FIRST_WAVE, 'forest', random);
 }
 
-function worldForWave(wave: number, rng: () => number, previous?: WorldGeometry): WorldDefinition {
-  const geometry = generateForest(rng, previous);
+function worldForWave(wave: number, tileset: BiomeId, rng: () => number, previous?: WorldGeometry): WorldDefinition {
+  const geometry = generateTerrain(tileset, rng, previous);
   const encounters = placeMonsters(geometry, selectWaveMonsters(wave, rng), [], [], rng);
-  if (!isValidLayout(geometry, encounters.map(encounter => encounter.position))) throw new Error('Invalid generated Forest');
+  if (!isValidLayout(geometry, encounters.map(encounter => encounter.position))) throw new Error('Invalid generated terrain');
   return { ...geometry, version: 4, encounters };
 }
 export function move(world: WorldGeometry, position: Position, direction: Direction): Position {
@@ -28,7 +30,7 @@ export function createCheckpoint(world: WorldDefinition, chosen: Character = cre
   const character = {name:chosen.name,classId:chosen.classId,attributes:{...chosen.attributes},skills:{...chosen.skills}};
   const stats = deriveStats(character);
   return {
-    version: 15, equipment: createEquipment(), character, world, position: { ...world.spawn }, wave: FIRST_WAVE, waveRules: 'bestiary',
+    version: 16, biomeRotation: null, equipment: createEquipment(), character, world, position: { ...world.spawn }, wave: FIRST_WAVE, waveRules: 'bestiary',
     hp: stats.maxHp, completedEncounterIds: [],
     ...(character.classId === 'cleric' ? { currentResources: startingResources(stats.resourceCapacity) } : {}),
     ...(character.classId === 'rogue' ? { currentResources: 0 } : {}),
@@ -39,7 +41,7 @@ export function createCheckpoint(world: WorldDefinition, chosen: Character = cre
 export function restartCheckpoint(checkpoint: Checkpoint): Checkpoint {
   const stats = deriveStats(effectiveCharacter(checkpoint.character, checkpoint.progression));
   return {
-    ...checkpoint, world: structuredClone(checkpoint.initialWorld),
+    ...checkpoint, world: structuredClone(checkpoint.initialWorld), biomeRotation: restartBiomeRotation(checkpoint.biomeRotation),
     position: { ...checkpoint.initialWorld.spawn }, completedEncounterIds: [], wave: FIRST_WAVE, waveRules: 'bestiary',
     hp: stats.maxHp,
     ...(checkpoint.character.classId === 'cleric' ? { currentResources: startingResources(stats.resourceCapacity) } : {}),
@@ -51,13 +53,14 @@ export function canFindMoreMonsters(checkpoint: Checkpoint): boolean {
   return checkpoint.wave < MAX_WAVE && getRemainingMonsterCount(checkpoint) === 0;
 }
 
-export function findMoreMonsters(checkpoint: Checkpoint, random = Math.random): Checkpoint {
+export function findMoreMonsters(checkpoint: Checkpoint, random = Math.random, early = false): Checkpoint {
   if (!canFindMoreMonsters(checkpoint)) return checkpoint;
   const wave = checkpoint.wave + 1;
-  const world = worldForWave(wave, random, checkpoint.world);
+  const { tileset, rotation: biomeRotation } = nextBiome(checkpoint.wave, checkpoint.biomeRotation, random, early);
+  const world = worldForWave(wave, tileset, random, checkpoint.world);
   const unlockedTier = tierForWave(wave);
   const equipment = unlockedTier > checkpoint.equipment.unlockedTier ? { ...checkpoint.equipment, unlockedTier } : checkpoint.equipment;
-  return { ...checkpoint, world, position: { ...world.spawn }, completedEncounterIds: [], wave, waveRules: 'bestiary', equipment };
+  return { ...checkpoint, world, biomeRotation, position: { ...world.spawn }, completedEncounterIds: [], wave, waveRules: 'bestiary', equipment };
 }
 
 export function placeMonsters(world: WorldGeometry, species: readonly [MonsterId, MonsterId, MonsterId], preserved: EncounterPlacement[] = [], excluded: Position[] = [], random: () => number = Math.random): EncounterPlacement[] {

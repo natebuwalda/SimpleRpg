@@ -77,7 +77,7 @@ async function process(action:UiAction){
  if(action.type==='deleteSlot'||action.type==='resetRoster'||action.type==='restartSlot'||action.type==='restart'){
   if(action.type==='restart'&&(!selected||state.kind!=='defeat'||dirty||stale||!canMutate))return;
   if(action.type!=='restart'&&state.kind!=='title')return;
-  const command=action.type==='resetRoster'?{type:'reset' as const,expectedRaw:action.raw}:!('id' in action)?{type:'restart' as const,id:selected!.id,expectedRevision:selected!.revision}:{type:action.type==='deleteSlot'?'delete' as const:'restart' as const,id:action.id,expectedRevision:action.revision};
+  const command=action.type==='resetRoster'?{type:'reset' as const,expectedRaw:action.raw,source:action.source}:!('id' in action)?{type:'restart' as const,id:selected!.id,expectedRevision:selected!.revision}:{type:action.type==='deleteSlot'?'delete' as const:'restart' as const,id:action.id,expectedRevision:action.revision};
   const result=await store.transact(command);
   if(result.kind==='saved'){
    if(result.slot)enter(result.slot);else{
