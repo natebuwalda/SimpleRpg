@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {chromium,expect} from '@playwright/test';
 import {attack,createCharacter,checkpoint,setCombatFaces,steps} from '../e2e/helpers.ts';
+import {BESTIARY} from '../src/game/monsters.ts';
 
 const root=new URL(process.argv[2]??'http://127.0.0.1:4181/SimpleRpg/');
 const expectedMainScript=process.argv[3],browser=await chromium.launch({headless:true});
@@ -54,7 +55,8 @@ try{
   await resume('Smoke one');await expect(page.getByLabel('Position')).toHaveText('4, 3');await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
   await page.reload();await resume('Smoke two');await expect(page.getByLabel('Position')).toHaveText('3, 4');await expect(page.getByLabel('Hero health')).toHaveText('7 / 7 HP');
   const edition=await page.locator('.edition').textContent();
-  const hasClassSprites=edition==='ITERATION 17';
+  const hasMonsterSprites=edition==='ITERATION 18';
+  const hasClassSprites=edition==='ITERATION 17'||hasMonsterSprites;
   const hasBestiary=edition==='ITERATION 16'||hasClassSprites;
   if(hasClassSprites){
    const dimensions=await page.evaluate(async()=>Promise.all(['warrior','wizard','rogue','cleric'].flatMap(classId=>
@@ -63,6 +65,14 @@ try{
      return [image.naturalWidth,image.naturalHeight];
     }))));
    assert.deepEqual(dimensions,Array.from({length:4},()=>[[64,32],[32,32]]).flat());
+  }
+  if(hasMonsterSprites){
+   const dimensions=await page.evaluate(async ids=>Promise.all(ids.flatMap(id=>
+    ['map','battle'].map(async view=>{
+     const image=new Image(); image.src=`./sprites/monsters/${id}-${view}.png`; await image.decode();
+     return [image.naturalWidth,image.naturalHeight];
+    }))),Object.keys(BESTIARY));
+   assert.deepEqual(dimensions,Array.from({length:Object.keys(BESTIARY).length},()=>[[16,16],[40,40]]).flat());
   }
   const hasEquipment=edition==='ITERATION 15'||hasBestiary;
   const slimeName=hasBestiary?'Slime':'Meadow slime';
@@ -73,7 +83,7 @@ try{
   const hasNewClassActions=edition==='ITERATION 11'||hasCleric;
   const hasRogue=edition==='ITERATION 10'||hasNewClassActions;
   const hasInitiative=edition==='ITERATION 09'||hasRogue;
-  if(['ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17'].includes(edition)){
+  if(['ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18'].includes(edition)){
    await page.getByRole('button',{name:'Return to characters',exact:true}).click();
    await begin('Smoke progression',true,0);
    await steps(page,'right');
@@ -125,7 +135,7 @@ try{
     await page.getByText('Character',{exact:true}).click();
     const progression = hasCumulativeXp ? 'Level 2 · 5 / 15 total XP · 1 point available' : 'Level 2 · 0 / 5 XP · 1 point available';
     await expect(page.getByLabel('Character progression')).toContainText(progression);
-    const checks={roster:true,independentPlaythroughs:2,persistedVictoryXp:true,persistedWave:2,...(hasBestiary?{verifiedBestiary:true}:{}),...(hasClassSprites?{verifiedClassSpriteFiles:true}:{}),...(hasCumulativeXp?{verifiedCumulativeXp:true}:{})};
+    const checks={roster:true,independentPlaythroughs:2,persistedVictoryXp:true,persistedWave:2,...(hasBestiary?{verifiedBestiary:true}:{}),...(hasClassSprites?{verifiedClassSpriteFiles:true}:{}),...(hasMonsterSprites?{verifiedMonsterSpriteFiles:true}:{}),...(hasCumulativeXp?{verifiedCumulativeXp:true}:{})};
     if(edition!=='ITERATION 08'&&!hasInitiative)return checks;
     await page.getByRole('button',{name:'Return to characters',exact:true}).click();
     if(hasClassResources){
@@ -280,12 +290,12 @@ try{
   return {roster:true,independentPlaythroughs:2};
  }
  const mainEdition=await open(root,expectedMainScript);
- assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
+ assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
  const mainChecks=await exercise();
  const mainSaves=await snapshot('simple-rpg.save.');
  const acceptance=new URL('acceptance/',root);
  const acceptanceEdition=await open(acceptance);
- assert.equal(acceptanceEdition,'ITERATION 17','Acceptance must serve Iteration 17');
+ assert.equal(acceptanceEdition,'ITERATION 18','Acceptance must serve Iteration 18');
  const acceptanceChecks=await exercise();
  assert.deepEqual(await snapshot('simple-rpg.save.'),mainSaves,'Acceptance changed main saves');
  const acceptanceSaves=await snapshot('simple-rpg.acceptance.save.');

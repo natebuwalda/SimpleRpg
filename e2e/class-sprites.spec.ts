@@ -1,59 +1,18 @@
 import { expect, test, type Page } from '@playwright/test';
 import { attack, checkpoint, losingFaces, seed, startAdventure, steps, wrapCheckpoint } from './helpers';
 
-const battleOrigin = { x: 28, y: 80 };
-// Sample the game buffer without fractional viewport scaling or subpixel positioning.
-const nativeScreenshot = {
-  scale: 'css',
-  style: `#canvas {
-    position: fixed !important; top: 0 !important; left: 0 !important; margin: 0 !important;
-    width: 160px !important; height: 160px !important; max-width: none !important;
-    border-radius: 0 !important; z-index: 100 !important;
-  }`,
-} as const;
+import { mapSpriteOrigin, nativeScreenshot, spritePixelMismatches } from './sprite-pixels';
 
+const battleOrigin = { x: 28, y: 80 };
 async function expectSprite(page: Page, file: string, frame?: number) {
-  const stage = page.locator('#canvas');
-  await expect(stage).toHaveAttribute('aria-description', frame === undefined ? 'Battle scene.' : /^World columns /);
-  const map = await stage.getAttribute('aria-description');
-  const origin = { ...battleOrigin };
-  if (frame !== undefined) {
-    const scope = map?.match(/World columns (\d+)–\d+, rows (\d+)–\d+/);
-    if (!scope) throw Error('Expected the overworld');
+  let origin = battleOrigin;
+  if (frame === undefined) {
+    await expect(page.locator('#canvas')).toHaveAttribute('aria-description', 'Battle scene.');
+  } else {
     const [x, y] = (await page.getByLabel('Position', { exact: true }).innerText()).split(', ').map(Number);
-    origin.x = (x - Number(scope[1])) * 16;
-    origin.y = (y - Number(scope[2])) * 16;
+    origin = await mapSpriteOrigin(page, { x, y });
   }
-  const screenshot = await stage.locator('canvas').screenshot(nativeScreenshot);
-  const mismatches = await page.evaluate(async ({ file, frame, origin, shot }) => {
-    const decode = async (src: string) => {
-      const image = new Image();
-      image.src = src;
-      await image.decode();
-      const canvas = document.createElement('canvas');
-      canvas.width = image.naturalWidth;
-      canvas.height = image.naturalHeight;
-      const context = canvas.getContext('2d')!;
-      context.drawImage(image, 0, 0);
-      return context.getImageData(0, 0, canvas.width, canvas.height);
-    };
-    const source = await decode(`./sprites/classes/${file}.png`);
-    const actual = await decode(`data:image/png;base64,${shot}`);
-    if (actual.width !== 160 || actual.height !== 160) throw Error(`Expected a 160×160 canvas screenshot, received ${actual.width}×${actual.height}`);
-    const size = frame === undefined ? 32 : 16;
-    const sx = frame === undefined ? 0 : frame % 4 * size;
-    const sy = frame === undefined ? 0 : Math.floor(frame / 4) * size;
-    let differences = 0;
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const expected = ((sy + y) * source.width + sx + x) * 4;
-        if (source.data[expected + 3] !== 255) continue;
-        const observed = ((origin.y + y) * actual.width + origin.x + x) * 4;
-        if ([0, 1, 2].some(channel => Math.abs(source.data[expected + channel] - actual.data[observed + channel]) > 2)) differences++;
-      }
-    }
-    return differences;
-  }, { file, frame, origin, shot: screenshot.toString('base64') });
+  const mismatches = await spritePixelMismatches(page, `./sprites/classes/${file}.png`, origin, frame);
   expect(mismatches, `Rendered pixels for ${file} frame ${frame ?? 'battle'}`).toBeLessThanOrEqual(1);
 }
 
