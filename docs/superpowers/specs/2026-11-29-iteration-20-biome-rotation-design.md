@@ -16,6 +16,12 @@ Shuffle Forest, Swamp, Grass, Desert, Badlands, Cave, Dungeon, and Crypt once pe
 
 Each Find still generates a different walkable layout and moves the hero to its spawn. Each map uses one tileset throughout. The switch changes overworld terrain. Current wave budgets, monster families, combat rules, and rewards apply across all biomes.
 
+## Acceptance shortcut
+
+From Wave 2 onward, the acceptance build offers **Find in next biome** alongside **Find more monsters** once the current wave is cleared and another wave is available. It generates the next wave in the next biome in the adventure’s shuffled order. That wave starts a new three-wave block. At a normal boundary, either button advances to the same biome. An imported Forest adventure without an assigned rotation can use the shortcut to start its rotation early.
+
+The shortcut advances exactly one wave with the standard encounter budget and save rules. It commits the map and adjusted rotation together. Reload keeps that state, and Restart restores the tutorial and starts the regular three-wave schedule from Wave 2 using the saved order. Gate the control and its command on the acceptance build configuration. Production uses the regular schedule.
+
 ## Terrain
 
 Use one generator and one validation path for all eight biomes. Keep the 16×16 tiles, independently sized 20–40 tile axes, 10×10 view, and three-tile sight buffer. Every walkable tile and encounter is reachable from the spawn. Empty terminal branches are at most four steps long. The original encounter placement continues to validate a longer branch after its monster is defeated.
@@ -41,3 +47,4 @@ A fixed order makes playtests easier to compare. A per-adventure shuffle adds va
 - Reload within a block and across a boundary. Restart and verify the exact original Forest map and the same post-tutorial order.
 - Load Iteration 19 saves from Wave 1, mid-block, and the last wave of a block. Verify that adoption occurs on the intended wave and that the source saves and the other site’s saves remain intact.
 - Simulate a failed or concurrent Find at a biome boundary. Verify the durable map and rotation change together exactly once.
+- Verify the shortcut appears on acceptance after clearing Wave 2, advances one wave into the next biome, and can cycle through the shuffled order. Check reload, Restart, and failure handling after an early switch. Verify production neither renders nor accepts the shortcut and that regular Find follows the normal schedule on both builds.
