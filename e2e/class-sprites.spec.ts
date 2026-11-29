@@ -2,6 +2,15 @@ import { expect, test, type Page } from '@playwright/test';
 import { attack, checkpoint, losingFaces, seed, startAdventure, steps, wrapCheckpoint } from './helpers';
 
 const battleOrigin = { x: 28, y: 80 };
+// Sample the game buffer without fractional viewport scaling or subpixel positioning.
+const nativeScreenshot = {
+  scale: 'css',
+  style: `#canvas {
+    position: fixed !important; top: 0 !important; left: 0 !important; margin: 0 !important;
+    width: 160px !important; height: 160px !important; max-width: none !important;
+    border-radius: 0 !important; z-index: 100 !important;
+  }`,
+} as const;
 
 async function expectSprite(page: Page, file: string, frame?: number) {
   const stage = page.locator('#canvas');
@@ -15,7 +24,7 @@ async function expectSprite(page: Page, file: string, frame?: number) {
     origin.x = (x - Number(scope[1])) * 16;
     origin.y = (y - Number(scope[2])) * 16;
   }
-  const screenshot = await stage.locator('canvas').screenshot({ scale: 'css' });
+  const screenshot = await stage.locator('canvas').screenshot(nativeScreenshot);
   const mismatches = await page.evaluate(async ({ file, frame, origin, shot }) => {
     const decode = async (src: string) => {
       const image = new Image();
@@ -30,6 +39,7 @@ async function expectSprite(page: Page, file: string, frame?: number) {
     };
     const source = await decode(`./sprites/classes/${file}.png`);
     const actual = await decode(`data:image/png;base64,${shot}`);
+    if (actual.width !== 160 || actual.height !== 160) throw Error(`Expected a 160×160 canvas screenshot, received ${actual.width}×${actual.height}`);
     const size = frame === undefined ? 32 : 16;
     const sx = frame === undefined ? 0 : frame % 4 * size;
     const sy = frame === undefined ? 0 : Math.floor(frame / 4) * size;
@@ -38,9 +48,7 @@ async function expectSprite(page: Page, file: string, frame?: number) {
       for (let x = 0; x < size; x++) {
         const expected = ((sy + y) * source.width + sx + x) * 4;
         if (source.data[expected + 3] !== 255) continue;
-        const ax = Math.floor((origin.x + x + .5) * actual.width / 160);
-        const ay = Math.floor((origin.y + y + .5) * actual.height / 160);
-        const observed = (ay * actual.width + ax) * 4;
+        const observed = ((origin.y + y) * actual.width + origin.x + x) * 4;
         if ([0, 1, 2].some(channel => Math.abs(source.data[expected + channel] - actual.data[observed + channel]) > 2)) differences++;
       }
     }
@@ -157,7 +165,7 @@ test('a missing class sprite still leaves a visible fallback hero', async ({ pag
   await page.route('**/sprites/classes/warrior*.png', route => route.abort());
   await page.goto('./');
   await startAdventure(page);
-  const screenshot = await page.locator('#canvas canvas').screenshot({ scale: 'css' });
+  const screenshot = await page.locator('#canvas canvas').screenshot(nativeScreenshot);
   const pixel = await page.evaluate(async shot => {
     const image = new Image();
     image.src = `data:image/png;base64,${shot}`;
@@ -167,8 +175,7 @@ test('a missing class sprite still leaves a visible fallback hero', async ({ pag
     canvas.height = image.height;
     const context = canvas.getContext('2d')!;
     context.drawImage(image, 0, 0);
-    return [...context.getImageData(Math.floor(56.5 * image.width / 160),
-      Math.floor(52.5 * image.height / 160), 1, 1).data];
+    return [...context.getImageData(56, 52, 1, 1).data];
   }, screenshot.toString('base64'));
   expect(pixel).toEqual([0xe4, 0xc6, 0x9a, 255]);
 });
