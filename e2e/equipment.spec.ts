@@ -66,7 +66,7 @@ test('wave 8 unlocks all Tier 3 options and a Warrior retains the loadout on Res
   await expect(pools(page)).toHaveText('Melee 5d10 · Defense 9d10');
   await steps(page, 'right');
   await expect(page.getByRole('heading', { name: 'Ooze', exact: true })).toBeVisible();
-  await attack(page, [...Array(10).fill(1), ...Array(5).fill(8), ...Array(9).fill(1)]);
+  await attack(page, [...Array(12).fill(1), ...Array(7).fill(8), ...Array(9).fill(1)]);
   await expect(page.getByRole('heading', { name: 'Defeated' })).toBeVisible();
   await page.getByRole('button', { name: 'Restart', exact: true }).tap();
   await expect(page.getByLabel('Current wave')).toHaveText('Wave 1');

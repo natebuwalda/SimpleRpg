@@ -24,13 +24,13 @@ test('Find saves named monsters and pays their individual threat as XP', async (
   await steps(page, 'right');
   await expect(page.getByRole('heading', { name: 'Thug', exact: true })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Turn Order' })).toContainText('Thug');
-  await expect(page.getByLabel('Enemy health')).toHaveText('3 / 3 HP');
-  await expect(page.locator('.combat-result')).toContainText('vs 3d10 defense');
+  await expect(page.getByLabel('Enemy health')).toHaveText('4 / 4 HP');
+  await expect(page.locator('.combat-result')).toContainText('vs 4d10 defense');
   await page.getByRole('button', {name:'Run', exact:true}).click();
   await expect(page.getByLabel('Position')).toHaveText('3, 3');
   await steps(page, 'right');
   await expect(page.getByRole('heading', { name: 'Thug', exact: true })).toBeVisible();
-  await attack(page, [8,8,8,8,8,1,1,1]);
+  await attack(page, [8,8,8,8,8,1,1,1,1]);
   await expect(page.locator('#screen')).toContainText('Thug defeated.');
   await expect(page.locator('#screen')).toContainText('+1 XP.');
   await page.getByText('Roll details', { exact: true }).click();

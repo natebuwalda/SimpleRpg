@@ -104,17 +104,17 @@ for(const viewport of [{width:320,height:568},{width:390,height:844},{width:844,
 test('a Combat-zero adventure retains damage, heals to its max and Restarts the same build/map',async({page})=>{
   const character={...scholar,name:'Moss'};
   await seed(page,{...checkpoint,character,position:{x:15,y:14},hp:3});await steps(page,'down');
-  await expect(page.locator('.combat-result')).toHaveText('Melee 1d10 vs 3d10 defense.');
-  await attack(page,[1,1,1,1, 8,1,1, 1,1]);
+  await expect(page.locator('.combat-result')).toHaveText('Melee 1d10 vs 4d10 defense.');
+  await attack(page,[1,1,1,1,1, 8,1,1, 1,1]);
   await expect(page.getByLabel('Hero health')).toHaveText('2 / 3 HP');
   await page.getByRole('button',{name:'Run',exact:true}).click();
   await expect(page.getByLabel('Position')).toHaveText('15, 14');
   await page.reload();await page.getByRole('button',{name:'Resume',exact:true}).click();
   await expect(page.getByLabel('Hero health')).toHaveText('2 / 3 HP');await steps(page,'down');
-  await attack(page,[10,10, 1,1,1, 1,1,1, 1,1]);await attack(page,[8, 1,1,1]);
+  await attack(page,[10,10, 1,1,1,1, 1,1,1, 1,1]);await attack(page,[10,8, 1,1,1,1]);
   await page.getByRole('button',{name:'Back to clearing'}).click();await expect(page.getByLabel('Hero health')).toHaveText('3 / 3 HP');
   await steps(page,'left',7);await steps(page,'up',6);
-  await attack(page,[1,1,1,1, 8,8,8, 1,1]);await expect(page.getByRole('heading',{name:'Defeated',exact:true})).toBeVisible();
+  await attack(page,[1,1,1,1,1, 8,8,8, 1,1]);await expect(page.getByRole('heading',{name:'Defeated',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Restart',exact:true}).click();
   await expect(page.getByLabel('Hero health')).toHaveText('3 / 3 HP');
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v15')!).slots[0].checkpoint)).toEqual({...checkpoint,character,hp:3,progression:{...checkpoint.progression,xp:1}});

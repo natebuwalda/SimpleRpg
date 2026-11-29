@@ -174,18 +174,18 @@ test('each enemy contributes its own attack, Defense, initiative, and Stealth de
   const base = makeCheckpoint().character;
   const atEight = (species: MonsterId) => ({ species, stats: monsterStats(species, 8, 'bestiary') });
   const mantis = createBattle(5, base, atEight('mantis'), miss);
-  expect(mantis.turnOrder[0]).toMatchObject({ combatant: 'enemy', rawInitiative: 8 });
+  expect(mantis.turnOrder[0]).toMatchObject({ combatant: 'enemy', rawInitiative: 10 });
   const traded = resolveTurn(mantis, 'melee', miss);
-  expect(traded.lastTurn?.[0]).toMatchObject({ attacker: 'enemy', roll: { attack: { original: misses(12) } } });
-  expect(traded.lastTurn?.[1]).toMatchObject({ attacker: 'hero', roll: { defense: { original: misses(5) } } });
-  const wizard = createBattle(5, { ...base, classId: 'wizard' }, atEight('ghast'), miss);
+  expect(traded.lastTurn?.[0]).toMatchObject({ attacker: 'enemy', roll: { attack: { original: misses(14) } } });
+  expect(traded.lastTurn?.[1]).toMatchObject({ attacker: 'hero', roll: { defense: { original: misses(7) } } });
+  const wizard = createBattle(5, { ...base, classId: 'wizard' }, atEight('ghast'), scriptedFaces(8, ...misses(13)));
   expect(getBattlePools(wizard).attack).toBe(4);
-  expect(resolveTurn(wizard, 'magic', miss).lastTurn?.[0]).toMatchObject({ attacker: 'hero', roll: { defense: { original: misses(11) } } });
-  expect(resolveTurn(wizard, 'nuke', miss).lastTurn?.[0]).toMatchObject({ kind: 'nuke', defense: { original: misses(11) } });
-  const rogue = createBattle(5, { ...base, classId: 'rogue' }, atEight('cerberus'), scriptedFaces(...misses(6), 8, 8, ...misses(10)));
+  expect(resolveTurn(wizard, 'magic', miss).lastTurn?.[0]).toMatchObject({ attacker: 'hero', roll: { defense: { original: misses(13) } } });
+  expect(resolveTurn(wizard, 'nuke', miss).lastTurn?.[0]).toMatchObject({ kind: 'nuke', defense: { original: misses(13) } });
+  const rogue = createBattle(5, { ...base, classId: 'rogue' }, atEight('cerberus'), scriptedFaces(...misses(6), 8, 8, ...misses(12)));
   const opening = resolveTurn(rogue, 'openingPrepare', miss);
-  expect(resolveTurn(opening, 'run', scriptedFaces(8,1,1,...misses(12))).lastTurn)
-    .toMatchObject([{ kind: 'stealth', detected: false, detection: { original: misses(12) } }]);
+  expect(resolveTurn(opening, 'run', scriptedFaces(8,1,1,...misses(14))).lastTurn)
+    .toMatchObject([{ kind: 'stealth', detected: false, detection: { original: misses(14) } }]);
 });
 
 test('running returns to the prior tile and each Easy, Medium, or Hard victory pays its own threat', () => {

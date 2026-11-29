@@ -33,7 +33,7 @@ test('a Wizard keeps the draft through Back and a failed Begin, then casts Magic
   await expect(page.getByLabel('Position')).toHaveText('3, 3');
   await steps(page, 'right');
   await expect(page.getByRole('button', { name: 'Melee', exact: true })).toHaveCount(0);
-  await attack(page, [8,8,8,1, 1,1,1]);
+  await attack(page, [8,8,8,8, 1,1,1,1]);
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
 });
 
@@ -54,15 +54,15 @@ test('Lore improves Magic and Reload and Restart keep the Wizard action', async 
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
   await steps(page, 'right');
   const magic = page.getByRole('button', { name: 'Magic', exact: true });
-  await expect(page.locator('.combat-result')).toHaveText('Magic 5d10 vs 3d10 defense.');
-  await setCombatFaces(page, [1,1,1,1,1, 1,1,1, 8,1,1, 1,1,1,1]);
+  await expect(page.locator('.combat-result')).toHaveText('Magic 5d10 vs 4d10 defense.');
+  await setCombatFaces(page, [1,1,1,1,1, 1,1,1,1, 8,1,1, 1,1,1,1]);
   await magic.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Defeated' })).toBeVisible();
   await page.getByRole('button', { name: 'Restart', exact: true }).click();
   await steps(page, 'right');
   await expect(magic).toBeEnabled();
-  await expect(page.locator('.combat-result')).toHaveText('Magic 5d10 vs 3d10 defense.');
+  await expect(page.locator('.combat-result')).toHaveText('Magic 5d10 vs 4d10 defense.');
 });
 
 test('an Iteration 7 save opens as Warrior with the current wave and Melee pool', async ({ page }) => {
@@ -99,7 +99,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     const now = new Date();
     await page.clock.install({ time: now });
     await page.clock.pauseAt(new Date(now.getTime() + 60_000));
-    await setCombatFaces(page, [8,8,1,1, 1,1,1, 1,1,1, 1,1,1,1]);
+    await setCombatFaces(page, [8,8,1,1, 1,1,1,1, 1,1,1, 1,1,1,1]);
     await magic.focus();
     await page.keyboard.press('Enter');
     await page.keyboard.down(' ');
@@ -108,6 +108,6 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     await expect(magic).toBeEnabled();
     await page.keyboard.up(' ');
     await expect(magic).toBeFocused();
-    await expect(page.getByLabel('Enemy health')).toHaveText('1 / 3 HP');
+    await expect(page.getByLabel('Enemy health')).toHaveText('2 / 4 HP');
   });
 }

@@ -17,15 +17,15 @@ test('a new Rogue enters combat with one Resource, then builds stacks and Exploi
   const exploit = page.getByRole('button', { name: 'Exploit', exact: true });
   await expect(exploit).toBeDisabled();
   await expect(exploit).toHaveAccessibleDescription('Exploit requires at least one stack.');
-  for (const total of [1, 2]) {
-    await attack(page, Array(15).fill(1));
+  for (const total of [1, 2, 3]) {
+    await attack(page, Array(16).fill(1));
     await expect(page.getByLabel('Exploit stacks')).toHaveText(`Exploit stacks · ${total}`);
   }
-  await expect(page.getByLabel('Enemy health')).toHaveText('3 / 3 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('4 / 4 HP');
   await exploit.tap();
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
-  await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Exploit: 3 direct damage.');
-  await expect(page.getByLabel('Resources', { exact: true })).toHaveText('3 / 5 Resources');
+  await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Exploit: 4 direct damage.');
+  await expect(page.getByLabel('Resources', { exact: true })).toHaveText('4 / 5 Resources');
   await page.getByText('Roll details', { exact: true }).click();
   await expect(page.getByLabel('Slime attack dice')).toHaveCount(0);
 });

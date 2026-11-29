@@ -68,9 +68,10 @@ test('Rogue escape and victory carry balances, and a failed write retries the co
   const checkpoint = { ...createCheckpoint(makeWorld(), rogue), currentResources: 2, hp: 2, position: { x: 14, y: 15 } };
   const battle = transition({ kind: 'exploring', checkpoint }, right, miss);
   const stacked = transition(battle, { type: 'melee' }, miss);
-  const victory = transition(stacked, { type: 'exploit' }, miss);
+  const ready = transition(stacked, { type: 'melee' }, miss);
+  const victory = transition(ready, { type: 'exploit' }, miss);
   if (victory.kind !== 'victory') throw Error('Expected Exploit victory');
-  expect(victory.checkpoint).toMatchObject({ currentResources: 3, hp: 5, progression: { xp: 1 } });
+  expect(victory.checkpoint).toMatchObject({ currentResources: 4, hp: 5, progression: { xp: 1 } });
   expect(transition(stacked, { type: 'run' }, miss)).toMatchObject({ kind: 'exploring', checkpoint: { currentResources: 2, hp: 2 } });
   const higher = { ...checkpoint, wave: 2, waveRules: 'legacy-slime' as const };
   const highBattle = transition({ kind: 'exploring', checkpoint: higher }, right, miss);

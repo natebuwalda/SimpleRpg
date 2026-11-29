@@ -68,6 +68,10 @@ try{
    await page.getByRole('button',{name:'Return to characters',exact:true}).click();
    await begin('Smoke progression',true,0);
    await steps(page,'right');
+   const openingHealth=await page.getByLabel(enemyHealthLabel).innerText();
+   const tuned=hasBestiary&&openingHealth==='4 / 4 HP';
+   const slimeHealth=tuned?4:3;
+   const enemyDefenseMisses=Array(slimeHealth).fill(1);
    if(hasNewClassActions){
     await expect(page.getByLabel('Momentum stacks')).toHaveText('Momentum stacks · 0');
     await setCombatFaces(page,Array(11).fill(1));
@@ -75,7 +79,7 @@ try{
     await expect(page.getByLabel('Momentum stacks')).toHaveText('Momentum stacks · 1');
     await expect(page.getByLabel('Battle Melee and Defense')).toHaveText('Melee 11d10 · Defense 8d10');
    }
-   await attack(page,[...Array(hasNewClassActions?11:10).fill(8),1,1,1]);
+   await attack(page,[...Array(hasNewClassActions?11:10).fill(8),...enemyDefenseMisses]);
    await expect(page.locator('#screen')).toContainText('+1 XP.');
    if(edition!=='ITERATION 06'){
     const back=page.getByRole('button',{name:'Back to clearing',exact:true});
@@ -84,23 +88,23 @@ try{
      await steps(page,'right');
      await expect(page.locator('#screen')).toHaveAttribute('aria-busy','false');
      await steps(page,'right');
-     await attack(page,[...Array(10).fill(8),1,1,1]);
+     await attack(page,[...Array(10).fill(8),...enemyDefenseMisses]);
     }
     await back.click();
     await page.evaluate(()=>{Math.random=()=>0;});
     await page.getByRole('button',{name:hasBestiary?'Find more monsters':'Find more slimes',exact:true}).click();
     await expect(page.locator('header').getByLabel('Current wave',{exact:true})).toHaveText('Wave 2');
     await steps(page,hasBestiary?'left':'right');
-    await expect(page.getByLabel(enemyHealthLabel)).toHaveText(hasBestiary?'3 / 3 HP':'4 / 4 HP');
+    await expect(page.getByLabel(enemyHealthLabel)).toHaveText(hasBestiary&&!tuned?'3 / 3 HP':'4 / 4 HP');
     if(hasBestiary)await expect(page.getByRole('heading',{name:'Thug',exact:true})).toBeVisible();
     if(edition==='ITERATION 08'||hasInitiative)await expect(page.getByRole('button',{name:'Melee',exact:true})).toBeVisible();
-    await attack(page,[...Array(10).fill(8),...Array(hasBestiary?3:4).fill(1)]);
+    await attack(page,[...Array(10).fill(8),...Array(hasBestiary?slimeHealth:4).fill(1)]);
     await expect(page.locator('#screen')).toContainText(hasBestiary?'+1 XP.':'+2 XP.');
     if(hasBestiary){
      await back.click();
      await steps(page,'right');
      await expect(page.getByRole('heading',{name:'Warg',exact:true})).toBeVisible();
-     await attack(page,[...Array(10).fill(8),1,1,1]);
+     await attack(page,[...Array(10).fill(8),...enemyDefenseMisses]);
      await expect(page.locator('#screen')).toContainText('+1 XP.');
     }
     await page.reload();await resume('Smoke progression');
@@ -118,8 +122,8 @@ try{
     if(hasClassResources){
      await begin('Smoke Execute',false,0);
      await steps(page,'right');
-     for(let i=0;i<4;i++)await attack(page,Array(15).fill(1));
-     await expect(page.getByLabel('Resources',{exact:true})).toHaveText('4 / 5 Resources');
+     for(let i=0;i<slimeHealth+1;i++)await attack(page,Array(12+slimeHealth).fill(1));
+     await expect(page.getByLabel('Resources',{exact:true})).toHaveText(`${slimeHealth+1} / 5 Resources`);
      await page.getByRole('button',{name:'Execute',exact:true}).tap();
      await expect(page.getByRole('heading',{name:'Victory!'})).toBeVisible();
      await expect(page.getByRole('status',{name:'Combat result'})).toContainText('Execute: Target defeated.');
@@ -138,8 +142,8 @@ try{
      await expect(order.first()).toHaveText('You · 1 success');
     }else await steps(page,'right');
     await expect(page.getByRole('button',{name:'Magic',exact:true})).toBeVisible();
-    await expect(page.locator('.combat-result')).toHaveText('Magic 4d10 vs 3d10 defense.');
-    await attack(page,[8,8,8,1,1,1,1]);
+    await expect(page.locator('.combat-result')).toHaveText(`Magic 4d10 vs ${slimeHealth}d10 defense.`);
+    await attack(page,[8,8,8,tuned?8:1,...enemyDefenseMisses]);
     await expect(page.getByRole('heading',{name:'Victory!'})).toBeVisible();
     if(hasNewClassActions){
      await back.click();
@@ -161,11 +165,11 @@ try{
      const nuke=page.getByRole('button',{name:'Nuke',exact:true});
      const combatResult=page.getByRole('status',{name:'Combat result'});
      if(hasClassResources){
-      await setCombatFaces(page,[8,8,1,...Array(7).fill(1)]);
+      await setCombatFaces(page,[8,8,...Array(slimeHealth-2+7).fill(1)]);
       await nuke.tap();
       await expect(combatResult).toContainText('Nuke: 2 damage. Slime blocked 2 of 4.');
-      await expect(page.getByLabel(enemyHealthLabel)).toHaveText('1 / 3 HP');
-      await setCombatFaces(page,[1,1,1]);
+      await expect(page.getByLabel(enemyHealthLabel)).toHaveText(`${slimeHealth-2} / ${slimeHealth} HP`);
+      await setCombatFaces(page,enemyDefenseMisses);
      }
      await nuke.tap();
      await expect(page.getByRole('heading',{name:'Victory!'})).toBeVisible();
@@ -181,13 +185,13 @@ try{
       await expect(page.getByLabel('Resources',{exact:true})).toHaveText('1 / 5 Resources');
       await expect(page.getByRole('button',{name:'Prepare',exact:true})).toBeEnabled();
       await expect(exploit).toBeDisabled();
-      for(let i=0;i<2;i++)await attack(page,Array(15).fill(1));
-      await expect(page.getByLabel('Exploit stacks')).toHaveText('Exploit stacks · 2');
+      for(let i=0;i<slimeHealth-1;i++)await attack(page,Array(12+slimeHealth).fill(1));
+      await expect(page.getByLabel('Exploit stacks')).toHaveText(`Exploit stacks · ${slimeHealth-1}`);
       await exploit.tap();
       await expect(page.getByRole('heading',{name:'Victory!'})).toBeVisible();
-      await expect(page.getByRole('status',{name:'Combat result'})).toContainText('Exploit: 3 direct damage.');
+      await expect(page.getByRole('status',{name:'Combat result'})).toContainText(`Exploit: ${slimeHealth} direct damage.`);
       await page.reload();await resume('Smoke Rogue');
-      await expect(page.getByLabel('Resources',{exact:true})).toHaveText('3 / 5 Resources');
+      await expect(page.getByLabel('Resources',{exact:true})).toHaveText(`${slimeHealth} / 5 Resources`);
      }else{
       await expect(exploit).toBeEnabled();
       await setCombatFaces(page,[8,8,1,1,1,1,1,1,1,1,1,1]);
@@ -205,17 +209,17 @@ try{
      const resources=page.getByLabel('Resources',{exact:true});
      await expect(resources).toHaveText('3 / 5 Resources');
      await steps(page,'right');
-     for(const current of [2,1]){
+     for(const current of tuned?[2,1,0]:[2,1]){
       await setCombatFaces(page,Array(10).fill(1));
       await page.getByRole('button',{name:'Heal',exact:true}).tap();
       await expect(resources).toHaveText(`${current} / 5 Resources`);
      }
-     await setCombatFaces(page,[8,8,8]);
+     await setCombatFaces(page,tuned?[10,8,8,8]:[8,8,8]);
      await page.getByRole('button',{name:'Smite',exact:true}).tap();
      await expect(page.getByRole('heading',{name:'Victory!'})).toBeVisible();
-     await expect(resources).toHaveText('2 / 5 Resources');
+     await expect(resources).toHaveText(tuned?'1 / 5 Resources':'2 / 5 Resources');
      await page.reload();await resume('Smoke Cleric');
-     await expect(resources).toHaveText('2 / 5 Resources');
+     await expect(resources).toHaveText(tuned?'1 / 5 Resources':'2 / 5 Resources');
      verifiedClasses.push('Cleric');
     }
     if(hasEquipment){
@@ -233,7 +237,7 @@ try{
      await expect(page.getByLabel('Resources',{exact:true})).toHaveText('0 / 5 Resources');
      await expect(page.getByLabel('Stealth',{exact:true})).toHaveText('Stealth active');
      await expect(opening).toHaveCount(0);
-     await attack(page,[8,1,1,1,1,1,8,8,8,1,1,1,1,1]);
+     await attack(page,[8,1,1,1,1,1,8,8,8,tuned?8:1,1,...enemyDefenseMisses]);
      await expect(page.getByRole('heading',{name:'Victory!'})).toBeVisible();
      await expect(combatResult).toHaveText(/^Turn 1\. Stealth:.*slime skips its action/i);
      await page.getByRole('button',{name:'Return to characters',exact:true}).click();
@@ -255,7 +259,7 @@ try{
      await expect(page.getByLabel('Equipped weapon')).toHaveText('Tier 1 Weapon 1');
      await expect(page.getByLabel('Equipped armor')).toHaveText('Tier 1 Armor 1');
      await steps(page,'right');
-     await expect(page.locator('.combat-result')).toHaveText('Melee 6d10 vs 3d10 defense.');
+     await expect(page.locator('.combat-result')).toHaveText(`Melee 6d10 vs ${slimeHealth}d10 defense.`);
     }
     return {...checks,verifiedClasses,...(hasEquipment?{verifiedEquipment:true,verifiedRogueStealth:true}:{}),...(hasInitiative?{verifiedTurnOrder:true}:{}),...(hasRogue?{verifiedExploit:true}:{}),...(hasNewClassActions?{verifiedMomentum:true,verifiedNuke:true}:{}),...(hasCleric?{verifiedClericResources:true}:{}),...(hasClassResources?{verifiedClassResources:true}:{})};
    }

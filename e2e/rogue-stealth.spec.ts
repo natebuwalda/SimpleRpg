@@ -18,7 +18,7 @@ test('a Rogue who wins initiative can choose Melee immediately', async ({ page }
   await expect(order(page).first()).toContainText('You');
   await expect(opening(page)).toBeEnabled();
   await expect(resources(page)).toHaveText('1 / 5 Resources');
-  await attack(page, misses(15));
+  await attack(page, misses(16));
   await expect(opening(page)).toHaveCount(0);
   await expect(resources(page)).toHaveText('1 / 5 Resources');
   await expect(result(page)).toHaveText(/^Turn 1\./);
@@ -35,7 +35,7 @@ test('Opening Prepare spends once and Stealth can protect a Rogue who still acts
   await expect(resources(page)).toHaveText('0 / 5 Resources');
   await expect(page.getByLabel('Stealth', { exact: true })).toHaveText('Stealth active');
   await expect(opening(page)).toHaveCount(0);
-  await attack(page, [...hidden, ...misses(8)]);
+  await attack(page, [...hidden, ...misses(9)]);
   await expect(result(page)).toHaveText(/^Turn 1\. Stealth:.*slime skips its action/i);
   await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
   await expect(page.getByLabel('Stealth', { exact: true })).toHaveCount(0);

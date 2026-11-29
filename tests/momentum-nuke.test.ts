@@ -56,7 +56,7 @@ test('Momentum clears after escape and defeat and a new encounter starts empty',
   expect(stacked).toMatchObject({ battle: { classAction: { stacks: 1n } } });
   const escaped = transition(stacked, { type: 'run' }, miss);
   expect(transition(escaped, moveRight, miss)).toMatchObject({ battle: { classAction: { stacks: 0n } } });
-  const defeated = transition(stacked, { type: 'melee' }, scriptedFaces(1,1,1,1,1,1, 1,1,1, 8,1,1, 1,1,1,1,1));
+  const defeated = transition(stacked, { type: 'melee' }, scriptedFaces(1,1,1,1,1,1, 1,1,1,1, 8,1,1, 1,1,1,1,1));
   expect(defeated.kind).toBe('defeat');
   const restarted = transition(defeated, { type: 'restart' });
   if (restarted.kind !== 'exploring') throw Error('Expected exploration');

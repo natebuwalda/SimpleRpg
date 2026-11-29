@@ -65,11 +65,11 @@ export async function enterBattle(page:Page) {
   await seed(page);
   await steps(page,'right',12); await steps(page,'down',12);
   await expect(page.getByRole('button',{name:'Melee',exact:true})).toBeVisible();
-  await setCombatFaces(page, [...tradingFaces, 8,8,8,8,8,1,1,1]);
+  await setCombatFaces(page, [...tradingFaces, 8,8,8,8,8,1,1,1,1]);
 }
 
-export const tradingFaces = [8,8,1,1,1, 1,1,1, 8,8,8, 8,1,1,1];
-export const losingFaces = [1,1,1,1,1, 1,1,1, 8,8,8, 1,1,1,1];
+export const tradingFaces = [8,8,1,1,1, 1,1,1,1, 8,8,8, 8,1,1,1];
+export const losingFaces = [1,1,1,1,1, 1,1,1,1, 8,8,8, 1,1,1,1];
 declare global { interface Window { __combatOriginal?: () => number } }
 export async function setCombatFaces(page: Page, faces: number[]): Promise<void> {
   await page.evaluate(faces => {

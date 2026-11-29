@@ -7,7 +7,7 @@ test('five wins across two waves unlock a spend and save the effective build', a
   const world = { ...checkpoint.world, encounters: checkpoint.world.encounters.map((s, index) => ({ ...s, position: { x: index + 4, y: 3 } })) };
   const character = { ...checkpoint.character, skills: { combat: 5, lore: 0, subterfuge: 0 } };
   await seed(page, { ...checkpoint, character, world });
-  const win = async (direction: string, back = true, defense = 3) => {
+  const win = async (direction: string, back = true, defense = 4) => {
     await steps(page, direction);
     await attack(page, [...Array(8).fill(8), ...Array(defense).fill(1)]);
     if (back) await page.getByRole('button', { name: 'Back to clearing' }).click();
@@ -71,15 +71,15 @@ test('a migrated flat character and a new linear character keep different thresh
   for (let win = 0; win < 3; win++) {
     if (win > 0) await steps(page, 'right');
     await steps(page, 'right');
-    await attack(page, [...Array(8).fill(8), 1,1,1]);
+    await attack(page, [...Array(8).fill(8), 1,1,1,1]);
     await button('Back to clearing').click();
   }
   await button('Find more monsters').tap();
   await steps(page, 'right');
-  await attack(page, [...Array(8).fill(8), 1,1,1]);
+  await attack(page, [...Array(8).fill(8), 1,1,1,1]);
   await button('Back to clearing').click();
   await steps(page, 'left');
-  await attack(page, [...Array(8).fill(8), 1,1,1]);
+  await attack(page, [...Array(8).fill(8), 1,1,1,1]);
   await expect(page.locator('#screen')).toContainText('+1 XP.');
   await page.reload();
   const fresh = page.getByRole('article', { name: 'Fresh', exact: true });

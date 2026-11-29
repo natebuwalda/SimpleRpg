@@ -115,7 +115,7 @@ test('Opening Prepare spends carryover Resources while Stealth and the window st
   expect(hidden).toMatchObject({ checkpoint, battle: { classAction: { stealthed: true } } });
   const fled = transition(hidden, { type: 'run' }, scriptedFaces(...undetected));
   expect(fled).toMatchObject({ kind: 'exploring', checkpoint: { ...checkpoint, currentResources: 1 } });
-  const won = transition(hidden, { type: 'melee' }, scriptedFaces(...undetected, 8, 8, 8, 1, 1, 1, 1, 1));
+  const won = transition(hidden, { type: 'melee' }, scriptedFaces(...undetected, 8, 8, 8, 8, 1, 1, 1, 1, 1));
   expect(won).toMatchObject({ kind: 'victory', checkpoint: { currentResources: 1, progression: { xp: 1 } } });
   if (won.kind !== 'victory' || fled.kind !== 'exploring') throw Error('Expected both exits');
   for (const saved of [won.checkpoint, fled.checkpoint]) {

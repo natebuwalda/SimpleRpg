@@ -3,7 +3,7 @@ import { createSession, transition as reduce } from '../src/game/session';
 import type { GameState } from '../src/game/types';
 import { makeCheckpoint, makeWorld } from './fixtures';
 
-import { scriptedFaces, losingFaces } from './rolls';
+import { scriptedFaces, bestiaryLosingFaces } from './rolls';
 const transition: typeof reduce = (state, action, rng = () => .7) => reduce(state, action, rng);
 const world = makeWorld();
 
@@ -22,7 +22,8 @@ it('entering an encounter blocks movement until battle ends', () => {
   expect(transition(battle, { type: 'move', direction: 'right' })).toEqual(battle);
 });
 it('victory heals and clears the encounter once', () => {
-  const victory = transition(transition(encounter(2), { type: 'melee' }), { type: 'melee' });
+  const first = transition(encounter(2), { type: 'melee' }, scriptedFaces(8,8,1,1,1, 1,1,1,1, 1,1,1, 1,1,1,1));
+  const victory = transition(first, { type: 'melee' }, scriptedFaces(8,8,1,1,1, 1,1,1,1));
   expect(victory).toMatchObject({ kind: 'victory', checkpoint: { hp: 5, position: { x: 14, y: 15 }, completedEncounterIds: ['slime-1'] } });
   expect(victory).toMatchObject({ lastTurn: [{ attacker: 'hero', roll: { damage: 2 } }] });
   if (victory.kind !== 'victory') throw Error('Expected victory');
@@ -36,7 +37,7 @@ it('escape keeps the encounter available', () => {
   expect(transition(escaped, { type: 'move', direction: 'right' }).kind).toBe('battle');
 });
 it('defeat preserves checkpoint and restart creates a fresh game', () => {
-  const defeat = transition(encounter(2), { type: 'melee' }, scriptedFaces(...losingFaces));
+  const defeat = transition(encounter(2), { type: 'melee' }, scriptedFaces(...bestiaryLosingFaces));
   expect(defeat).toMatchObject({ kind: 'defeat', checkpoint: { hp: 2 } });
   expect(transition(defeat, { type: 'restart' })).toEqual({ kind: 'exploring', checkpoint: makeCheckpoint(world) });
 });

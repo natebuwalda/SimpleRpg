@@ -17,7 +17,7 @@ test('shows initiative before combat and keeps the same order across rounds', as
   await expect(order).toHaveText(['Slime · 1 success', 'You · 0 successes']);
   await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
   const summary = page.locator('.combat-result');
-  await attack(page, [...oneDamage, 8,1,1,1,1, 1,1,1]);
+  await attack(page, [...oneDamage, 8,1,1,1,1, 1,1,1,1]);
   await expect(summary).toHaveText(/^Slime:.*You:/);
   await expect(order).toHaveText(['Slime · 1 success', 'You · 0 successes']);
   await page.getByText('Roll details', { exact: true }).click();

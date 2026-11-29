@@ -88,7 +88,7 @@ test.each([6, 7, 8, 9, 10])('legacy roster v%i rejects the Cleric class before c
 test('victory and escape keep battle Resources and a failed save can retry atomically', async () => {
   const checkpoint = { ...createCheckpoint(makeWorld(), cleric), currentResources: 1, hp: 2, position: { x: 14, y: 15 } };
   const battle = transition({ kind: 'exploring', checkpoint }, { type: 'move', direction: 'right' }, () => 0);
-  const victory = transition(battle, { type: 'smite' }, scriptedFaces(8,8,8));
+  const victory = transition(battle, { type: 'smite' }, scriptedFaces(10,8,8,8));
   if (victory.kind !== 'victory') throw Error('Expected Smite victory');
   expect(victory.checkpoint).toMatchObject({ currentResources: 2, hp: 5, progression: { xp: 1 } });
   const healed = transition(battle, { type: 'heal' }, scriptedFaces(8,1,1, 1,1,1, 1,1,1,1));
