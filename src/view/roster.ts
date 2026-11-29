@@ -26,7 +26,7 @@ export function mountRoster(root:HTMLElement,callbacks:Callbacks){
   }else if(mode==='reset'){
    source=observation.raw;
    resetSource=observation.source;
-   confirmation=mountConfirmation(root,{title:'Reset unreadable roster?',message:'This permanently removes the unreadable roster and all adventures in it. This cannot be undone.',cancel:'Keep data',confirm:'Reset roster',onCancel(){mode='list';render();},onConfirm(){if(source!==null)callbacks.onReset(source,resetSource);}});
+   confirmation=mountConfirmation(root,{title:'Reset unreadable roster?',message:resetSource==='previous'?'Start an empty roster for this version. The older roster will stay in browser storage.':'This permanently removes the unreadable roster and all adventures in it. This cannot be undone.',cancel:'Keep data',confirm:'Reset roster',onCancel(){mode='list';render();},onConfirm(){if(source!==null)callbacks.onReset(source,resetSource);}});
   }else if(mode==='detail'&&slot){
    const {progression}=slot.checkpoint;
    const c=effectiveCharacter(slot.checkpoint.character,progression),stats=deriveStats(c),offense=offenseFor(c.classId),pools=getEquippedCombatStats(c,slot.checkpoint.equipment);

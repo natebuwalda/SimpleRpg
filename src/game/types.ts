@@ -58,4 +58,4 @@ export type Action =
 export type UiAction = Exclude<Action, { type: 'newGame' }> | { type: 'newGame'; character: Character }
  |{type:'resumeSlot';id:string}|{type:'restartSlot'|'deleteSlot';id:string;revision:number}
  |{type:'resetRoster';raw:string;source?:'previous'}|{type:'discardProgress'|'retrySave'}
- |{type:'findMoreMonsters'}|{type:'spendPoint';rating:Rating}|{type:'equip';loadout:Loadout};
+ |{type:'findMoreMonsters'}|{type:'findInNextBiome'}|{type:'spendPoint';rating:Rating}|{type:'equip';loadout:Loadout};

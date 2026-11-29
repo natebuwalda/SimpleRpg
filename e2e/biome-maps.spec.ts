@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { BiomeId } from '../src/game/biomes';
-import { checkpoint, seed, steps } from './helpers';
+import { checkpoint, readCheckpoint, seed, steps, worldWithSpecies } from './helpers';
 import { mapSpriteOrigin, spritePixelMismatches } from './sprite-pixels';
 
 const biomes: BiomeId[] = ['swamp', 'grass', 'desert', 'badlands', 'cave', 'dungeon', 'crypt', 'forest'];
@@ -17,6 +17,7 @@ for (const tileset of biomes.slice(0, -1)) {
     await seed(page, { ...checkpoint, world, wave: 2, position: { x: 5, y: 6 },
       biomeRotation: { order, index: 0, blockStartWave: 2 },
     });
+    await expect(page.getByRole('img', { name: `${tileset[0].toUpperCase() + tileset.slice(1)} overworld` })).toBeVisible();
     for (const [frame, x, y] of [[3,4,6], [4,5,5], [6,6,5], [0,6,6]]) {
       const origin = await mapSpriteOrigin(page, { x, y });
       expect(await spritePixelMismatches(page, `./sprites/terrain/${tileset}.png`, origin, frame)).toBe(0);
@@ -31,3 +32,38 @@ for (const tileset of biomes.slice(0, -1)) {
     await expect(page.locator('#canvas')).toHaveAttribute('aria-description', 'World columns 2–11, rows 0–9.');
   });
 }
+
+test('production does not offer or dispatch an early biome switch', async ({ page }) => {
+  const world = { ...worldWithSpecies(checkpoint.world, ['thug', 'warg', 'slime']), tileset: 'swamp' as const };
+  const cleared = { ...checkpoint, wave: 2, world, completedEncounterIds: world.encounters.map(entry => entry.id),
+    biomeRotation: { order: biomes, index: 0, blockStartWave: 2 },
+  };
+  await seed(page, cleared);
+  await expect(page.getByRole('button', { name: 'Find in next biome' })).toHaveCount(0);
+  await page.locator('#screen').evaluate(screen => {
+    const button = document.createElement('button');
+    button.dataset.action = 'findInNextBiome';
+    screen.append(button);
+    button.click();
+  });
+  await expect(page.locator('#screen')).toHaveAttribute('aria-busy', 'false');
+  expect(await readCheckpoint(page)).toEqual(cleared);
+  const find = page.getByRole('button', { name: 'Find more monsters' });
+  await page.evaluate(async () => {
+    await new Promise<void>(resolve => {
+      void navigator.locks.request('simple-rpg.save', () => new Promise<void>(release => {
+        Object.assign(window, { releaseBiomeTestLock: release });
+        resolve();
+      }));
+    });
+  });
+  await find.click();
+  try {
+    await expect(find).toBeDisabled();
+  } finally {
+    await page.evaluate(() => (window as Window & { releaseBiomeTestLock?: () => void }).releaseBiomeTestLock!());
+  }
+  await expect(page.getByLabel('Current wave')).toHaveText('Wave 3');
+  await expect(page.getByRole('button', { name: 'Move up' })).toBeFocused();
+  expect((await readCheckpoint(page)).world.tileset).toBe('swamp');
+});

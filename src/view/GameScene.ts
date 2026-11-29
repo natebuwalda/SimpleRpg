@@ -86,9 +86,11 @@ export class GameScene extends Phaser.Scene {
     this.heroSprite?.setVisible(false);
     for (const sprite of this.monsterSprites) sprite.setVisible(false);
     const classId = state.kind === 'title' ? 'warrior' : state.checkpoint.character.classId;
+    const canvas = document.querySelector('#canvas');
     if (state.kind === 'battle' || state.kind === 'defeat' || state.kind === 'victory') {
       for (const sprite of this.terrainTiles) sprite.setVisible(false);
-      document.querySelector('#canvas')?.setAttribute('aria-description', 'Battle scene.');
+      canvas?.setAttribute('aria-label', 'Battle stage');
+      canvas?.setAttribute('aria-description', 'Battle scene.');
       g.fillStyle(0x213732).fillRect(0, 0, 160, 160);
       g.fillStyle(0x365344).fillRect(0, 100, 160, 60);
       g.lineStyle(1, 0x648268).lineBetween(0, 100, 160, 100);
@@ -146,6 +148,8 @@ export class GameScene extends Phaser.Scene {
         g.fillStyle(0x203b32).fillRect(px + 5, py + 7, 2, 2).fillRect(px + 10, py + 7, 2, 2);
       }
     }
-    document.querySelector('#canvas')?.setAttribute('aria-description', `World columns ${view.x}–${view.x + VIEWPORT_TILES - 1}, rows ${view.y}–${view.y + VIEWPORT_TILES - 1}.`);
+    const biomeName = world.tileset[0].toUpperCase() + world.tileset.slice(1);
+    canvas?.setAttribute('aria-label', `${biomeName} overworld`);
+    canvas?.setAttribute('aria-description', `World columns ${view.x}–${view.x + VIEWPORT_TILES - 1}, rows ${view.y}–${view.y + VIEWPORT_TILES - 1}.`);
   }
 }

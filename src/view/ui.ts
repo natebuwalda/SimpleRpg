@@ -165,13 +165,13 @@ function classBattleDetails(battle: BattleState): string {
   }
 }
 
-export function mountUi(root: HTMLElement): Ui {
+export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   root.innerHTML = `
     <main class="game-shell">
-      <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 19</span></header>
+      <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 20</span></header>
       <p id="combat-announcement" class="sr-only" role="status" aria-label="Combat result" aria-atomic="true"></p>
       <section class="play-area">
-        <div class="world-frame"><div id="canvas" role="img" aria-label="A tiny woodland adventure"></div></div>
+        <div class="world-frame"><div id="canvas" role="img" aria-label="Forest overworld"></div></div>
         <section class="panel" aria-label="Game controls">
           <div id="screen">
           <div class="eyebrow">A LITTLE ADVENTURE</div>
@@ -301,7 +301,7 @@ export function mountUi(root: HTMLElement): Ui {
     },
     setBusy(nextBusy) {
       busy = nextBusy;
-      root.querySelectorAll<HTMLButtonElement>('[data-combat-command]').forEach(button => {
+      root.querySelectorAll<HTMLButtonElement>('[data-combat-command],[data-find-command]').forEach(button => {
         if (busy && document.activeElement === button) pendingFocus = button.dataset.action!;
         button.disabled = busy || button.hasAttribute('data-unavailable');
       });
@@ -324,7 +324,9 @@ export function mountUi(root: HTMLElement): Ui {
       if (!busy && pendingFocus) {
         if (active && document.activeElement === document.body) {
           const target = root.querySelector<HTMLButtonElement>(`[data-action="${pendingFocus}"]`);
-          const next = target && !target.disabled ? target : root.querySelector<HTMLButtonElement>('#screen button:not(:disabled)');
+          const next = target && !target.disabled ? target
+            : root.querySelector<HTMLButtonElement>('[data-direction="up"]:not(:disabled)')
+              ?? root.querySelector<HTMLButtonElement>('#screen button:not(:disabled)');
           next?.focus({ preventScroll: true });
         }
         pendingFocus = null;
@@ -409,7 +411,8 @@ export function mountUi(root: HTMLElement): Ui {
         const screen = root.querySelector('#screen')!;
         if (state.kind === 'victory') screen.insertAdjacentHTML('beforeend', checkpointResources);
         if (state.kind !== 'battle' && turn) screen.insertAdjacentHTML('beforeend', `<p class="description combat-result">${turnSummary(turn, enemyName)}</p>`);
-        if(canFind)screen.insertAdjacentHTML('beforeend',`<button class="roster-wide" data-action="findMoreMonsters" ${canChange?'':'disabled'}>Find more monsters</button>`);
+        if(canFind)screen.insertAdjacentHTML('beforeend',`<button class="roster-wide" data-find-command data-action="findMoreMonsters" ${canChange?'':'disabled data-unavailable'}>Find more monsters</button>`);
+        if(canFind&&allowEarlyBiome&&state.checkpoint.wave>=2)screen.insertAdjacentHTML('beforeend',`<button class="roster-wide" data-find-command data-action="findInNextBiome" ${canChange?'':'disabled data-unavailable'}>Find in next biome</button>`);
         if (state.kind === 'exploring') screen.insertAdjacentHTML('beforeend', waveMonsters(state.checkpoint, keepMonstersOpen));
         screen.insertAdjacentHTML('beforeend', rollDetails(turn, enemyName) + characterDetails(state.checkpoint,state.kind==='exploring'&&canChange,keepSheetOpen,
           state.kind==='exploring' ? equipmentDraft ?? state.checkpoint.equipment : null));
@@ -446,7 +449,7 @@ export function mountUi(root: HTMLElement): Ui {
           (select && !select.matches(':disabled') ? select : root.querySelector<HTMLElement>('[data-character-sheet] summary'))?.focus({ preventScroll: true });
         }
         else if(focused.rating)root.querySelector<HTMLElement>('[data-character-sheet] summary')?.focus();
-        else if(focused.action==='findMoreMonsters')root.querySelector<HTMLButtonElement>('[data-direction="up"]')?.focus();
+        else if(focused.action==='findMoreMonsters'||focused.action==='findInNextBiome')root.querySelector<HTMLButtonElement>('[data-direction="up"]')?.focus();
         else root.querySelector<HTMLButtonElement>('#screen button')?.focus({ preventScroll: true });
       }
     },
