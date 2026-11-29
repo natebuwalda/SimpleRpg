@@ -3,9 +3,9 @@ import {loadRoster,parseCheckpoint,writeRoster} from './save';
 import {MAX_CHARACTERS,type LegacyRosterVersion,type RosterObservation,type RosterSave,type RosterSlot} from './roster';
 import type {Character,Checkpoint,WorldDefinition} from './types';
 import {isValidCharacter} from './character';
-import {createCheckpoint,findMoreSlimes,generateWorld,restartCheckpoint} from './world';
+import {createCheckpoint,findMoreMonsters,generateWorld,restartCheckpoint} from './world';
 import {awardXp,effectiveCharacter,hasSupportedCombatPools,spendPoint,type Rating} from './progression';
-import {slimeStats} from './slime';
+import {monsterStats} from './waves';
 import {parseEquipment,type Loadout} from './equipment';
 
 export type RosterCommand=
@@ -13,7 +13,7 @@ export type RosterCommand=
  |{type:'update';id:string;expectedRevision:number;checkpoint:Checkpoint;status:'active'|'defeated'}
  |{type:'restart';id:string;expectedRevision:number}
  |{type:'delete';id:string;expectedRevision:number}
- |{type:'findMoreSlimes';id:string;expectedRevision:number}
+ |{type:'findMoreMonsters';id:string;expectedRevision:number}
  |{type:'spendPoint';id:string;expectedRevision:number;rating:Rating}
  |{type:'equip';id:string;expectedRevision:number;loadout:Loadout}
  |{type:'upgrade'}
@@ -34,7 +34,7 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
    }else if(command.type==='reset'){
     if(observation.raw!==command.expectedRaw||observation.legacy!==command.legacy)return fail('stale');
     if(observation.status!=='invalid')return fail('invalid');
-    roster={version:14,slots:[]};
+    roster={version:15,slots:[]};
    }else{
     if(!roster)return fail('invalid');
     if(command.type==='create'){
@@ -56,12 +56,12 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
        status='active';
       }else{
        if(previous.status==='defeated')return fail('invalid');
-       if(command.type==='findMoreSlimes'){
-        checkpoint=findMoreSlimes(previous.checkpoint,dependencies.newWaveRandom);
+       if(command.type==='findMoreMonsters'){
+        checkpoint=findMoreMonsters(previous.checkpoint,dependencies.newWaveRandom);
         if(checkpoint===previous.checkpoint)return fail('invalid');
        }else if(command.type==='equip'){
-        const {equipment: current,slimeLevel}=previous.checkpoint;
-        const equipment=parseEquipment({...command.loadout,unlockedTier:current.unlockedTier},slimeLevel);
+        const {equipment: current,wave}=previous.checkpoint;
+        const equipment=parseEquipment({...command.loadout,unlockedTier:current.unlockedTier},wave);
         if(!equipment||(equipment.weapon===current.weapon&&equipment.armor===current.armor))return fail('invalid');
         checkpoint={...previous.checkpoint,equipment};
        }else if(command.type==='spendPoint'){
@@ -88,8 +88,11 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
 
 function validUpdate(previous:Checkpoint,next:Checkpoint):boolean{
  const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
- if(previous.slimeLevel!==next.slimeLevel||!same(previous.character,next.character)||!same(previous.world,next.world)||!same(previous.initialSlimes,next.initialSlimes)||!same(previous.equipment,next.equipment))return false;
+ if(previous.wave!==next.wave||previous.waveRules!==next.waveRules||!same(previous.character,next.character)||!same(previous.world,next.world)||!same(previous.initialEncounters,next.initialEncounters)||!same(previous.equipment,next.equipment))return false;
  if(!previous.completedEncounterIds.every(id=>next.completedEncounterIds.includes(id)))return false;
- const wins=next.completedEncounterIds.length-previous.completedEncounterIds.length;
- return same(awardXp(previous.progression,wins*slimeStats(previous.slimeLevel).xp),next.progression);
+ const earnedXp=previous.world.encounters.reduce((total,encounter)=>{
+  if(previous.completedEncounterIds.includes(encounter.id)||!next.completedEncounterIds.includes(encounter.id))return total;
+  return total+monsterStats(encounter.species,previous.wave,previous.waveRules).xp;
+ },0);
+ return same(awardXp(previous.progression,earnedXp),next.progression);
 }

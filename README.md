@@ -5,7 +5,7 @@ A small browser RPG built with TypeScript, Phaser and Vite. Each roster characte
 **[Play SimpleRpg](https://natebuwalda.github.io/SimpleRpg/)** — main follows accepted releases. Iteration 5 shipped in [PR #6](https://github.com/natebuwalda/SimpleRpg/pull/6).
 **[Acceptance game](https://natebuwalda.github.io/SimpleRpg/acceptance/)** — separately pinned candidate, with isolated browser saves.
 
-Iteration 15 adds a shared equipment catalog with three tiers.
+Iteration 16 adds a bestiary of 18 monsters across six families, with wave budgets and species-specific stats and rewards.
 
 ## Development
 
@@ -19,17 +19,17 @@ The roster lists up to ten characters in creation order. **New Character** opens
 
 At ten slots, creation is disabled; existing playthroughs still Resume/Restart. **View** shows the read-only build and adventure summary. Characters cannot be edited. Duplicate names are allowed; each slot has its own internal identity. **Delete character** requires confirmation and permanently deletes both character and adventure.
 
-**Return to characters** switches out of exploration, victory or defeat. Resume selects that character's own world, position, Health and slain slimes. Returning does not reset progress. Intermediate battles are not saved; reloading during battle resumes the last safe checkpoint. Defeat itself is saved: the roster shows Defeated and offers Restart. **Restart** has no penalty: same character, map and original three placements, full derived Health, original spawn and all slimes restored. It never consumes another slot. Clearing all three slimes leaves a peaceful, resumable map.
+**Return to characters** switches out of exploration, victory or defeat. Resume selects that character's own world, position, Health and defeated monsters. Returning does not reset progress. Intermediate battles are not saved; reloading during battle resumes the last safe checkpoint. Defeat itself is saved: the roster shows Defeated and offers Restart. **Restart** has no penalty: same character, map and original three placements, full derived Health, original spawn and all slimes restored. It never consumes another slot. Clearing all three encounters leaves a peaceful, resumable map.
 
 ## Movement and combat
 
-Tap directions or use arrows/WASD, one tile per press. Worlds independently choose width/height 20–40, with three stationary slimes on distinct traversable tiles away from the hero's start. The panel shows 10x10 tiles and scrolls to retain three visible tiles ahead. A three-tile impassable forest border remains; paths are decoration and there is no fog.
+Tap directions or use arrows/WASD, one tile per press. Worlds independently choose width/height 20–40, with three stationary monsters on distinct traversable tiles away from the hero's start. The panel shows 10x10 tiles and scrolls to retain three visible tiles ahead. A three-tile impassable forest border remains; paths are decoration and there is no fog.
 
 Health = Prowess + Resistance; Initiative = Prowess + Cunning; resource capacity = Cunning + Resistance. Initiative determines combat turn order. Each class uses Resources in combat. **Character** shows the named build and derived values.
 
-Warriors, Rogues, and Clerics roll Melee with Prowess + Combat. Wizards roll Magic with Prowess + Lore. All attacks roll against the slime's current Defense pool. Each 8–10 is a success. An original 10 keeps its success and grants one bonus die, which never chains. Ones do nothing. Ties favor the defender; positive margin is damage. Slimes attack against Resistance + Combat. Zero damage is valid. **Roll details** shows original and bonus dice in the order attacks resolved. Victory fully heals the hero and removes only that slime.
+Warriors, Rogues, and Clerics roll Melee with Prowess + Combat. Wizards roll Magic with Prowess + Lore. All attacks roll against the monster's Defense pool. Each 8–10 is a success. An original 10 keeps its success and grants one bonus die, which never chains. Ones do nothing. Ties favor the defender; positive margin is damage. Monsters attack against Resistance + Combat. Zero damage is valid. **Roll details** shows original and bonus dice in the order attacks resolved. Victory fully heals the hero and removes only that monster.
 
-Before the first action, both sides roll initiative. The player rolls Prowess + Cunning. Slimes start with 3 initiative dice and gain one each level. The roll is capped at 1,024 dice. Most successes go first, followed by highest raw Initiative on a tie, then the player on an exact tie. **Turn Order** stays visible for the encounter. Player actions resolve at the player's place in the order. A lethal hit skips the defeated combatant's turn. If the slime goes first and the player survives a hit while choosing Run, the player escapes with the damage they took.
+Before the first action, both sides roll initiative. The player rolls Prowess + Cunning. Monsters use their species’ Initiative, including any wave scaling. The roll is capped at 1,024 dice. Most successes go first, followed by highest raw Initiative on a tie, then the player on an exact tie. **Turn Order** stays visible for the encounter. Player actions resolve at the player's place in the order. A lethal hit skips the defeated combatant's turn. If the monster goes first and the player survives a hit while choosing Run, the player escapes with the damage they took.
 
 A Warrior starts each encounter at zero Resources and gains one on each Melee and each hit that deals damage. **Momentum** costs one Resource per existing stack before adding a new stack. Each stack adds one die to later Melee and Defense rolls, up to 1,024 dice per pool. **Execute** immediately defeats a target whose remaining Health is below the Warrior's Resources. Both Resources and Momentum clear when the encounter ends.
 
@@ -41,7 +41,7 @@ Clerics start or Restart with half of maximum Resources, rounded up. **Heal** ro
 
 ## Saves and limits
 
-The current game upgrades supported Iteration 5–14 rosters to v14. Equipment starts empty for existing characters, with tiers unlocked according to the saved wave. Characters created before classes existed become Warriors. Existing Warriors and Wizards keep their classes. Builds, adventures, and earned advancement carry over. Iteration 5 characters begin at player level 1 and 0 XP. Refresh older tabs so future play uses the upgraded roster.
+The current game upgrades supported rosters v6–v14 to v15. A migrated wave retains its Slime placements, defeats, scaled Slime stats, and wave-based XP. The next Find generates a bestiary wave. Existing gear and unlocks carry over. Saves from before equipment receive empty loadouts with tiers unlocked according to the saved wave. Characters created before classes existed become Warriors. Existing Warriors and Wizards keep their classes. Builds, adventures, and earned advancement carry over. Iteration 5 characters begin at player level 1 and 0 XP. Refresh older tabs so future play uses the upgraded roster.
 
 Saves remain browser/device-local and do not sync. Clearing browser data loses them. Main and acceptance use distinct keys. Every write uses a browser Web Lock and re-reads current data; different characters' updates merge, while an outdated tab stops saving a changed/deleted character. A deleted character is never recreated by stale autosave.
 
@@ -49,11 +49,15 @@ Creation, deletion, Restart and confirmed roster reset require a successful writ
 
 ## Advancement
 
-A slime victory earns XP equal to the slime's level. New characters reach levels 2, 3, 4, and 5 at 5, 15, 30, and 50 total XP. Advancing from level N costs 5 × N XP. Characters created before Iteration 14 still gain a level every 5 XP. Each level grants one advancement point. The character sheet and roster detail show total XP and the next threshold. Open **Character** during exploration to spend a point on any Attribute or Skill, or bank it for later. Ratings can rise above their creation cap. Raising maximum Health leaves current Health unchanged until the next heal.
+A victory in a new wave earns XP equal to the monster’s base threat. New characters reach levels 2, 3, 4, and 5 at 5, 15, 30, and 50 total XP. Advancing from level N costs 5 × N XP. Characters created before Iteration 14 still gain a level every 5 XP. Each level grants one advancement point. The character sheet and roster detail show total XP and the next threshold. Open **Character** during exploration to spend a point on any Attribute or Skill, or bank it for later. Ratings can rise above their creation cap. Raising maximum Health leaves current Health unchanged until the next heal.
 
-After clearing all three slimes, select **Find more slimes** to start another wave one slime level higher on the same map. Slimes start with 3 Health and 3d10 for Attack, Defense, and Initiative, then gain one in each per level. Reload preserves the wave level and placements. Restart after defeat restores the original level 1 wave and full Health while preserving player levels, XP and points. If an autosave fails, use **Retry save** before spending a point, finding more slimes or restarting.
+After clearing all three encounters, select **Find more monsters** to advance on the same map. Wave 1 has three Slimes. Wave 2 introduces other Easy monsters, wave 4 adds Medium, and wave 7 adds Hard. Later waves always feature three distinct species. Open **Monsters** to see their difficulty, coordinates, and which are defeated.
 
-For phone acceptance, clear wave 1, choose Find more slimes and check the next battle shows level 2 and 4 Health. A victory now awards 2 XP, taking a fresh character to player level 2 and 5 / 15 total XP. Reload and confirm the wave and progress remain saved. Lose a fight, choose Restart, and check that the original slimes return at level 1 while player advancement stays intact.
+Easy, Medium, and Hard cost 1, 2, and 3 threat and award the same amounts in XP. Waves 1–12 have budgets of 3, 3, 3, 4, 4, 5, 5, 6, 6, 7, 8, and 9. The budget is wave number − 3 from wave 13 onward. Once the budget reaches 9, all monsters are Hard. Each point above 9 adds one to every monster’s Health, Attack, Defense, and Initiative. The full-clear XP reward stays at 9 when stats scale.
+
+Reload preserves the wave roster and its placements. Restart restores the original wave 1 Slimes and full Health while preserving XP, levels, and gear. Use **Retry save** after an autosave failure before advancing the wave, spending a point, or restarting.
+
+For the balance playtest, track each character’s first defeat, including class, build, gear, total XP, wave, species, and whether the player acted. The target is around wave 15. A fresh character who clears the first 14 waves enters wave 15 with 81 XP at level 6.
 
 ## Equipment
 
@@ -63,7 +67,7 @@ Equipment adds bonuses to the standard Melee or Magic pool, Defense, and Initiat
 
 ## Iteration 5 manual acceptance
 
-1. Create two different builds and worlds; move/fight, return, Resume each, refresh, and confirm separate positions, Health and slain slimes.
+1. Create two different builds and worlds; move/fight, return, Resume each, refresh, and confirm separate positions, Health and defeated monsters.
 2. Test both allocation budgets/floors/caps, Combat 0, long/Unicode names, Back/Cancel and refresh during creation. Cancelled drafts never consume a slot.
 3. Fill ten slots: creation disables, while View/Resume/Restart remain available. Delete confirmation must name the target; Keep character preserves it. Confirm deletion and create a replacement. Duplicate names must not target the wrong slot.
 4. Lose, refresh and confirm Defeated persists. Restart restores the same build/world/placements and full Health with no penalty. Other characters stay unchanged. Clearing all three slimes remains resumable.
@@ -76,4 +80,4 @@ Equipment adds bonuses to the standard Melee or Magic pool, Defense, and Initiat
 
 GitHub Pages serves `/SimpleRpg/` and pinned `/SimpleRpg/acceptance/`. Checks run on pushes/PRs. Publish game repeats checks, builds both paths and deploys after success. `ACCEPTANCE_REF` stores the acceptance commit; manual input can override it. See [acceptance hosting](docs/superpowers/acceptance-hosting.md).
 
-With Playwright Chromium installed, run `node scripts/verify-deployment.mjs https://natebuwalda.github.io/SimpleRpg/ [expected-main-entry]`. The verifier exercises equipment, independent roster slots, cumulative XP, higher-wave XP and reload, all four classes, opening Prepare and Stealth, turn order, the class actions, class Resource rules, and separation between the main and acceptance saves.
+With Playwright Chromium installed, run `node scripts/verify-deployment.mjs https://natebuwalda.github.io/SimpleRpg/ [expected-main-entry]`. The verifier exercises equipment, independent roster slots, cumulative XP, bestiary wave composition, threat XP and reload, all four classes, opening Prepare and Stealth, turn order, the class actions, class Resource rules, and separation between the main and acceptance saves.

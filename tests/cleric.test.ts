@@ -1,8 +1,8 @@
 import { expect, test, vi } from 'vitest';
-import { canUseCombatCommand, createBattle, resolveTurn } from '../src/game/battle';
+import { canUseCombatCommand, resolveTurn } from '../src/game/battle';
 import { getClericPool } from '../src/game/combat-actions';
 import { effectiveCharacter } from '../src/game/progression';
-import { makeCheckpoint } from './fixtures';
+import { createSlimeBattle as createBattle, makeCheckpoint } from './fixtures';
 import { scriptedFaces } from './rolls';
 
 const starter = makeCheckpoint().character;
@@ -16,7 +16,7 @@ test('Heal uses the pre-spend cap, bonus dice and missing HP', () => {
   const capped = resolveTurn(open(), 'heal', scriptedFaces(...fourSuccesses, ...attackMisses));
   expect(capped).toMatchObject({ heroHp: 4, classAction: { currentResources: 2, maxResources: 5 }, lastTurn: [
     { kind: 'heal', amount: 3, currentResources: 2, roll: { successes: 4, bonus: [10] } },
-    { kind: 'attack', attacker: 'slime' },
+    { kind: 'attack', attacker: 'enemy' },
   ] });
   expect(resolveTurn(open(4), 'heal', scriptedFaces(...fourSuccesses, ...attackMisses))).toMatchObject({
     heroHp: 5, classAction: { currentResources: 2 }, lastTurn: [{ kind: 'heal', amount: 1 }, { kind: 'attack' }],
@@ -30,7 +30,7 @@ test('Heal uses the pre-spend cap, bonus dice and missing HP', () => {
 test('Smite uses the pre-gain empty portion, skips defense and still gains on zero successes', () => {
   const round = resolveTurn(open(), 'smite', scriptedFaces(...fourSuccesses, ...attackMisses));
   expect(round).toMatchObject({ enemyHp: 1, classAction: { currentResources: 4 }, lastTurn: [
-    { kind: 'smite', amount: 2, roll: { successes: 4 } }, { kind: 'attack', attacker: 'slime' },
+    { kind: 'smite', amount: 2, roll: { successes: 4 } }, { kind: 'attack', attacker: 'enemy' },
   ] });
   expect(resolveTurn(open(), 'smite', miss)).toMatchObject({
     enemyHp: 3, classAction: { currentResources: 4 }, lastTurn: [{ kind: 'smite', amount: 0 }, { kind: 'attack' }],
@@ -59,12 +59,12 @@ test('both actions follow initiative, and a lethal earlier attack prevents their
   for (const command of ['heal', 'smite'] as const) {
     const battle = createBattle(1, cleric, 1, scriptedFaces(1,1,1,1,1,1, 8,1,1), 3);
     expect(resolveTurn(battle, command, scriptedFaces(8,1,1, 1,1,1,1))).toMatchObject({
-      result: 'defeat', classAction: { currentResources: 3 }, lastTurn: [{ kind: 'attack', attacker: 'slime' }],
+      result: 'defeat', classAction: { currentResources: 3 }, lastTurn: [{ kind: 'attack', attacker: 'enemy' }],
     });
   }
   const battle = createBattle(2, cleric, 1, scriptedFaces(1,1,1,1,1,1, 8,1,1), 3);
   expect(resolveTurn(battle, 'heal', scriptedFaces(8,1,1, 1,1,1,1, ...fourSuccesses)))
-    .toMatchObject({ heroHp: 4, lastTurn: [{ kind: 'attack', attacker: 'slime' }, { kind: 'heal', amount: 3 }] });
+    .toMatchObject({ heroHp: 4, lastTurn: [{ kind: 'attack', attacker: 'enemy' }, { kind: 'heal', amount: 3 }] });
 });
 
 test('Melee and Run use the normal pools without changing Resources', () => {

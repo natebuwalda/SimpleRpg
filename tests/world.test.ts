@@ -4,7 +4,7 @@ import { makeWorld, makeCheckpoint } from './fixtures';
 
 it.each([[0, .999999, 20, 40], [.999999, 0, 40, 20], [.5, .5, 30, 30]])('draws dimensions independently (%s,%s)', (a,b,width,height) => {
   const draws = [a,b]; let calls = 0;
-  expect(generateWorld(() => draws[calls++] ?? 0)).toMatchObject({ version: 2, layout: 'woodland', width, height });
+  expect(generateWorld(() => draws[calls++] ?? 0)).toMatchObject({ version: 3, layout: 'woodland', width, height });
   expect(calls).toBe(5);
 });
 it.each([[20,40],[40,20],[20,20],[40,40]])('has reachable landmarks in %sx%s', (width,height) => {

@@ -1,6 +1,6 @@
 import { expect, test, vi } from 'vitest';
-import { canUseCombatCommand, createBattle, resolveTurn } from '../src/game/battle';
-import { makeCheckpoint } from './fixtures';
+import { canUseCombatCommand, resolveTurn } from '../src/game/battle';
+import { createSlimeBattle as createBattle, makeCheckpoint } from './fixtures';
 import { scriptedFaces } from './rolls';
 
 const starter = makeCheckpoint().character;
@@ -14,7 +14,7 @@ test('Warrior gains for Melee misses and damaging hits and respects capacity', (
   expect(battle.classAction).toMatchObject({ kind: 'momentum', currentResources: 0, maxResources: 5 });
   const melee = resolveTurn(battle, 'melee', scriptedFaces(1,1,1,1,1, 1,1,1, 8,1,1, 1,1,1,1));
   expect(melee).toMatchObject({ heroHp: 4, classAction: { currentResources: 2 }, lastTurn: [
-    { attacker: 'hero', resourceGain: 1 }, { attacker: 'slime', resourceGain: 1 },
+    { attacker: 'hero', resourceGain: 1 }, { attacker: 'enemy', resourceGain: 1 },
   ] });
   const noDamage = resolveTurn(melee, 'melee', miss);
   expect(noDamage.classAction).toMatchObject({ currentResources: 3 });
@@ -42,7 +42,7 @@ test('Momentum charges existing stacks; Execute is strict and clears encounter s
   expect(resolveTurn(executable, 'run', rng).classAction).toMatchObject({ stacks: 0n, currentResources: 0 });
   const doomed = { ...createBattle(1, starter, 1, slimeFirst()), enemyHp: 2, classAction: equal.classAction };
   expect(resolveTurn(doomed, 'execute', scriptedFaces(8,1,1, 1,1,1,1,1,1))).toMatchObject({
-    result: 'defeat', enemyHp: 2, classAction: { stacks: 0n, currentResources: 0 }, lastTurn: [{ attacker: 'slime' }],
+    result: 'defeat', enemyHp: 2, classAction: { stacks: 0n, currentResources: 0 }, lastTurn: [{ attacker: 'enemy' }],
   });
 });
 
@@ -71,8 +71,8 @@ test('a Rogue entering at zero can Prepare and win the next round’s initiative
   expect(canUseCombatCommand(stacked, 'exploit')).toBe(false);
   const prepared = resolveTurn(stacked, 'prepare', scriptedFaces(8,1,1, 1,1,1,1));
   expect(prepared).toMatchObject({ heroHp: 4, classAction: { currentResources: 0, stacks: 1n }, turnOrder: [
-    { combatant: 'hero', successes: 1 }, { combatant: 'slime', successes: 1 },
-  ], lastTurn: [{ attacker: 'slime' }, { kind: 'prepare', successes: 1 }] });
+    { combatant: 'hero', successes: 1 }, { combatant: 'enemy', successes: 1 },
+  ], lastTurn: [{ attacker: 'enemy' }, { kind: 'prepare', successes: 1 }] });
   expect(canUseCombatCommand(prepared, 'prepare')).toBe(false);
   expect(canUseCombatCommand(prepared, 'exploit')).toBe(true);
 });
@@ -88,18 +88,18 @@ test('Study reserves a chosen amount, shields every hit, and releases at zero av
   const incoming = [8,8,8, ...Array(8).fill(1), 1,1,1,1];
   const shield = resolveTurn(battle, 'study', scriptedFaces(...incoming), 3);
   expect(shield).toMatchObject({ heroHp: 5, classAction: { currentResources: 2, reservedResources: 3 }, lastTurn: [
-    { kind: 'study', reservedResources: 3 }, { attacker: 'slime', absorbed: 3 },
+    { kind: 'study', reservedResources: 3 }, { attacker: 'enemy', absorbed: 3 },
   ] });
   const nukeRound = [...Array(11).fill(1), ...incoming];
   const once = resolveTurn(shield, 'nuke', scriptedFaces(...nukeRound));
   const twice = resolveTurn(once, 'nuke', scriptedFaces(...nukeRound));
   expect(twice).toMatchObject({ heroHp: 5, enemyHp: 3, classAction: { currentResources: 0, reservedResources: 3 }, lastTurn: [
-    { kind: 'nuke', damage: 4, currentResources: 0 }, { attacker: 'slime', absorbed: 3 },
+    { kind: 'nuke', damage: 4, currentResources: 0 }, { attacker: 'enemy', absorbed: 3 },
   ] });
   expect(resolveTurn(twice, 'nuke', rng)).toBe(twice);
   const released = resolveTurn(twice, 'study', scriptedFaces(...incoming));
   expect(released).toMatchObject({ heroHp: 2, classAction: { currentResources: 3, reservedResources: 0 }, lastTurn: [
-    { kind: 'study', reservedResources: 0 }, { attacker: 'slime' },
+    { kind: 'study', reservedResources: 0 }, { attacker: 'enemy' },
   ] });
 });
 
@@ -107,11 +107,11 @@ test('a later Study cannot change an earlier hit and an earlier defeat prevents 
   const opening = createBattle(5, wizard, 1, slimeFirst());
   const hit = [8,8,1, 1,1,1,1];
   const reserved = resolveTurn(opening, 'study', scriptedFaces(...hit), 2);
-  expect(reserved).toMatchObject({ heroHp: 3, lastTurn: [{ attacker: 'slime' }, { kind: 'study', reservedResources: 2 }] });
+  expect(reserved).toMatchObject({ heroHp: 3, lastTurn: [{ attacker: 'enemy' }, { kind: 'study', reservedResources: 2 }] });
   expect(resolveTurn(reserved, 'study', scriptedFaces(...hit))).toMatchObject({
-    heroHp: 3, lastTurn: [{ attacker: 'slime', absorbed: 2 }, { kind: 'study', reservedResources: 0 }],
+    heroHp: 3, lastTurn: [{ attacker: 'enemy', absorbed: 2 }, { kind: 'study', reservedResources: 0 }],
   });
   expect(resolveTurn({ ...opening, heroHp: 1 }, 'study', scriptedFaces(...hit), 2)).toMatchObject({
-    result: 'defeat', lastTurn: [{ attacker: 'slime' }], classAction: { reservedResources: 0 },
+    result: 'defeat', lastTurn: [{ attacker: 'enemy' }], classAction: { reservedResources: 0 },
   });
 });

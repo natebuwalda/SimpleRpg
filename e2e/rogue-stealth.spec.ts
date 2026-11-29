@@ -18,7 +18,7 @@ test('a Rogue who wins initiative can choose Melee immediately', async ({ page }
   await expect(order(page).first()).toContainText('You');
   await expect(opening(page)).toBeEnabled();
   await expect(resources(page)).toHaveText('1 / 5 Resources');
-  await attack(page, misses(15));
+  await attack(page, misses(16));
   await expect(opening(page)).toHaveCount(0);
   await expect(resources(page)).toHaveText('1 / 5 Resources');
   await expect(result(page)).toHaveText(/^Turn 1\./);
@@ -27,15 +27,15 @@ test('a Rogue who wins initiative can choose Melee immediately', async ({ page }
 test('Opening Prepare spends once and Stealth can protect a Rogue who still acts second', async ({ page }) => {
   await seed(page, { ...checkpoint, character: rogue, position: adjacent, currentResources: 0 });
   await steps(page, 'right', 1, behind);
-  await expect(order(page)).toHaveText(['Meadow slime · 3 successes', 'You · 1 success']);
-  await expect(opening(page)).toHaveAccessibleDescription(/1 Resource.*The slime would act first.*The slime acts on a Stealth tie/);
+  await expect(order(page)).toHaveText(['Slime · 3 successes', 'You · 1 success']);
+  await expect(opening(page)).toHaveAccessibleDescription(/1 Resource.*Slime would act first.*Slime acts on a Stealth tie/);
   await opening(page).tap();
   await expect(result(page)).toHaveText(/^Opening Prepare:/);
-  await expect(order(page)).toHaveText(['Meadow slime · 3 successes', 'You · 2 successes']);
+  await expect(order(page)).toHaveText(['Slime · 3 successes', 'You · 2 successes']);
   await expect(resources(page)).toHaveText('0 / 5 Resources');
   await expect(page.getByLabel('Stealth', { exact: true })).toHaveText('Stealth active');
   await expect(opening(page)).toHaveCount(0);
-  await attack(page, [...hidden, ...misses(8)]);
+  await attack(page, [...hidden, ...misses(9)]);
   await expect(result(page)).toHaveText(/^Turn 1\. Stealth:.*slime skips its action/i);
   await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
   await expect(page.getByLabel('Stealth', { exact: true })).toHaveCount(0);
@@ -49,11 +49,11 @@ test('Opening Prepare spends once and Stealth can protect a Rogue who still acts
 test('the preview shows when Opening Prepare would win the initiative tiebreaker', async ({ page }) => {
   await seed(page, { ...checkpoint, character: rogue, position: adjacent, currentResources: 2 });
   await steps(page, 'right', 1, [8, ...misses(5), 8, 8, 1]);
-  await expect(order(page)).toHaveText(['Meadow slime · 2 successes', 'You · 1 success']);
-  await expect(opening(page)).toHaveAccessibleDescription(/You would act first.*The slime acts on a Stealth tie/);
+  await expect(order(page)).toHaveText(['Slime · 2 successes', 'You · 1 success']);
+  await expect(opening(page)).toHaveAccessibleDescription(/You would act first.*Slime acts on a Stealth tie/);
   await expect(resources(page)).toHaveText('2 / 5 Resources');
   await opening(page).tap();
-  await expect(order(page)).toHaveText(['You · 2 successes', 'Meadow slime · 2 successes']);
+  await expect(order(page)).toHaveText(['You · 2 successes', 'Slime · 2 successes']);
   await expect(resources(page)).toHaveText('1 / 5 Resources');
 });
 

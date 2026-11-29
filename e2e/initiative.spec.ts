@@ -14,12 +14,12 @@ async function beginEncounter(page: Page, faces: number[]) {
 test('shows initiative before combat and keeps the same order across rounds', async ({ page }) => {
   await seed(page, { ...checkpoint, position });
   const order = await beginEncounter(page, slimeFirst);
-  await expect(order).toHaveText(['Meadow slime · 1 success', 'You · 0 successes']);
+  await expect(order).toHaveText(['Slime · 1 success', 'You · 0 successes']);
   await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
   const summary = page.locator('.combat-result');
-  await attack(page, [...oneDamage, 8,1,1,1,1, 1,1,1]);
+  await attack(page, [...oneDamage, 8,1,1,1,1, 1,1,1,1]);
   await expect(summary).toHaveText(/^Slime:.*You:/);
-  await expect(order).toHaveText(['Meadow slime · 1 success', 'You · 0 successes']);
+  await expect(order).toHaveText(['Slime · 1 success', 'You · 0 successes']);
   await page.getByText('Roll details', { exact: true }).click();
   const rollLabels = await page.locator('.detail-content > [aria-label]').filter({ visible: true }).evaluateAll(
     nodes => nodes.map(node => node.getAttribute('aria-label')),
@@ -30,12 +30,12 @@ test('shows initiative before combat and keeps the same order across rounds', as
 test('Run uses initiative and saves surviving damage without persisting the order', async ({ page }) => {
   await seed(page, { ...checkpoint, position });
   const order = await beginEncounter(page, slimeFirst);
-  await expect(order.first()).toContainText('Meadow slime');
+  await expect(order.first()).toContainText('Slime');
   await setCombatFaces(page, oneDamage);
   await page.getByRole('button', { name: 'Run', exact: true }).tap();
   await expect(page.getByLabel('Position')).toHaveText('15, 14');
   await expect(page.getByLabel('Hero health')).toHaveText('4 / 5 HP');
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('simple-rpg.save.v14')!).slots[0].checkpoint);
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('simple-rpg.save.v15')!).slots[0].checkpoint);
   expect(stored).toEqual({ ...checkpoint, position, hp: 4 });
   await page.reload();
   await page.getByRole('button', { name: 'Resume', exact: true }).tap();

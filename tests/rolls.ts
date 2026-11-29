@@ -4,5 +4,6 @@ export function scriptedFaces(...faces: number[]): () => number {
 }
 // Hero misses, slime scores three successes against a missed defense.
 export const losingFaces = [1,1,1,1,1, 1,1,1, 8,8,8, 1,1,1,1];
-// Hero deals two, slime deals two.
-export const tradingFaces = [8,8,1,1,1, 1,1,1, 8,8,8, 8,1,1,1];
+export const bestiaryLosingFaces = [1,1,1,1,1, 1,1,1,1, 8,8,8, 1,1,1,1];
+// Hero deals two, modern Slime deals two.
+export const tradingFaces = [8,8,1,1,1, 1,1,1,1, 8,8,8, 8,1,1,1];

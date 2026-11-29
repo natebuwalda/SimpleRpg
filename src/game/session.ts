@@ -5,7 +5,7 @@ import { deriveStats, isValidCharacter } from './character';
 import type { RandomSource } from './dice';
 import { createBattle, resolveTurn } from './battle';
 import { creditXp, effectiveCharacter } from './progression';
-import { slimeStats } from './slime';
+import { monsterStats } from './waves';
 
 export function createSession(): GameState { return { kind: 'title' }; }
 export function transition(state: GameState, action: Action, rng: RandomSource = Math.random): GameState {
@@ -20,7 +20,9 @@ export function transition(state: GameState, action: Action, rng: RandomSource =
     const encounter = getLivingEncounterAt(state.checkpoint, position);
     if (encounter) {
       const hero = effectiveCharacter(state.checkpoint.character, state.checkpoint.progression);
-      return { kind: 'battle', checkpoint: state.checkpoint, returnPosition: state.checkpoint.position, battle: createBattle(state.checkpoint.hp, hero, state.checkpoint.slimeLevel, rng, state.checkpoint.currentResources, state.checkpoint.equipment), encounterId: encounter.id };
+      const { wave, waveRules } = state.checkpoint;
+      const enemy = { species: encounter.species, stats: monsterStats(encounter.species, wave, waveRules) };
+      return { kind: 'battle', checkpoint: state.checkpoint, returnPosition: state.checkpoint.position, battle: createBattle(state.checkpoint.hp, hero, enemy, rng, state.checkpoint.currentResources, state.checkpoint.equipment), encounterId: encounter.id };
     }
     return { kind: 'exploring', checkpoint: { ...state.checkpoint, position } };
   }
@@ -33,15 +35,15 @@ export function transition(state: GameState, action: Action, rng: RandomSource =
       const lastTurn = battle.lastTurn?.some(entry => entry.kind === 'stealth') ? battle.lastTurn : null;
       return {
         kind: 'exploring', checkpoint: { ...state.checkpoint, ...resources, position: state.returnPosition, hp: battle.heroHp },
-        ...(lastTurn ? { lastTurn } : {}),
+        ...(lastTurn ? { lastTurn, enemySpecies: battle.enemy.species } : {}),
       };
     }
     if (battle.result === 'victory') {
       const { checkpoint } = state;
       const completed = checkpoint.completedEncounterIds.includes(state.encounterId);
-      const { progression, creditedXp } = creditXp(checkpoint.progression, completed ? 0 : slimeStats(battle.slimeLevel).xp);
+      const { progression, creditedXp } = creditXp(checkpoint.progression, completed ? 0 : battle.enemy.stats.xp);
       return {
-        kind: 'victory', lastTurn: battle.lastTurn, xpAwarded: creditedXp, levelGained: progression.level > checkpoint.progression.level,
+        kind: 'victory', enemySpecies: battle.enemy.species, lastTurn: battle.lastTurn, xpAwarded: creditedXp, levelGained: progression.level > checkpoint.progression.level,
         checkpoint: {
           ...checkpoint, ...resources, progression, position: state.returnPosition,
           hp: deriveStats(effectiveCharacter(checkpoint.character, progression)).maxHp,
@@ -49,7 +51,7 @@ export function transition(state: GameState, action: Action, rng: RandomSource =
         },
       };
     }
-    if (battle.result === 'defeat') return { kind: 'defeat', checkpoint: state.checkpoint, lastTurn: battle.lastTurn };
+    if (battle.result === 'defeat') return { kind: 'defeat', checkpoint: state.checkpoint, enemySpecies: battle.enemy.species, lastTurn: battle.lastTurn };
     return { ...state, battle };
   }
   if (state.kind === 'victory' && action.type === 'acknowledgeVictory') return { kind: 'exploring', checkpoint: state.checkpoint };

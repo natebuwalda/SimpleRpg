@@ -1,4 +1,5 @@
-import {SLIME_IDS,type Checkpoint,type WorldGeometry,type WorldDefinition,type SlimePlacement,type Position} from './types';
+import {ENCOUNTER_IDS,type Checkpoint,type WorldGeometry,type EncounterPlacement,type Position} from './types';
+import {isMonsterId} from './monsters';
 import {getLandmarks,getLivingEncounterAt,isWalkable} from './world';
 
 export function decodeRecord(raw: string | null): Record<string, unknown> | null {
@@ -20,26 +21,29 @@ export function validGeometry(value: unknown): value is WorldGeometry {
     && (v.layout !== 'legacy-expanded' || (v.width === 20 && v.height === 20));
 }
 export type PlacedProgress=Pick<Checkpoint,'world'|'position'|'hp'|'completedEncounterIds'>;
-export function parsePlacements(world: WorldGeometry, value: unknown): SlimePlacement[] | null {
-  if (!Array.isArray(value) || value.length !== SLIME_IDS.length) return null;
+export function parsePlacements(world: WorldGeometry, value: unknown, legacy: boolean): EncounterPlacement[] | null {
+  if (!Array.isArray(value) || value.length !== ENCOUNTER_IDS.length) return null;
   const spawn = getLandmarks(world).spawn;
   const ids = new Set<string>(), tiles = new Set<string>();
-  const slimes: SlimePlacement[] = [];
-  for (const slime of value) {
-    if (!slime || !SLIME_IDS.includes(slime.id) || ids.has(slime.id) || !slime.position || typeof slime.position !== 'object' || !isWalkable(world, slime.position)) return null;
-    const p = slime.position, key = `${p.x},${p.y}`;
+  const encounters: EncounterPlacement[] = [];
+  for (const placement of value) {
+    if (!placement || !ENCOUNTER_IDS.includes(placement.id) || ids.has(placement.id) || !placement.position || typeof placement.position !== 'object' || !isWalkable(world, placement.position)) return null;
+    const species = legacy ? 'slime' : placement.species;
+    if (!isMonsterId(species)) return null;
+    const p = placement.position, key = `${p.x},${p.y}`;
     if (tiles.has(key) || (p.x === spawn.x && p.y === spawn.y)) return null;
-    ids.add(slime.id); tiles.add(key); slimes.push({ id: slime.id, position: { x: p.x, y: p.y } });
+    ids.add(placement.id); tiles.add(key); encounters.push({ id: placement.id, species, position: { x: p.x, y: p.y } });
   }
-  return slimes;
+  return encounters;
 }
-export function parsePlacedProgress(v: Record<string, unknown>, maxHp: number): PlacedProgress | null {
-  if (!validProgress(v, SLIME_IDS, maxHp) || !validGeometry(v.world) || !v.position || typeof v.position !== 'object') return null;
-  const world = v.world as WorldDefinition;
-  const slimes = world.version === 2 ? parsePlacements(world, world.slimes) : null;
-  if (!slimes) return null;
+export function parsePlacedProgress(v: Record<string, unknown>, maxHp: number, legacy: boolean): PlacedProgress | null {
+  if (!validProgress(v, ENCOUNTER_IDS, maxHp) || !validGeometry(v.world) || !v.position || typeof v.position !== 'object') return null;
+  const world = v.world as WorldGeometry & { version?: unknown; slimes?: unknown; encounters?: unknown };
+  const encounters = world.version === (legacy ? 2 : 3)
+    ? parsePlacements(world, legacy ? world.slimes : world.encounters, legacy) : null;
+  if (!encounters) return null;
   const position = v.position as Position;
   if (!isWalkable(world, position)) return null;
-  const progress: PlacedProgress = { world: { version: 2, layout: world.layout, width: world.width, height: world.height, slimes }, position: { x: position.x, y: position.y }, hp: v.hp as number, completedEncounterIds: [...v.completedEncounterIds as Checkpoint['completedEncounterIds']] };
+  const progress: PlacedProgress = { world: { version: 3, layout: world.layout, width: world.width, height: world.height, encounters }, position: { x: position.x, y: position.y }, hp: v.hp as number, completedEncounterIds: [...v.completedEncounterIds as Checkpoint['completedEncounterIds']] };
   return getLivingEncounterAt(progress, position) ? null : progress;
 }

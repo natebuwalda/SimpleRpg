@@ -12,26 +12,26 @@ test('fixed character and exact bonus dice are understandable through victory', 
   await expect(page.getByLabel('Combat pools')).toHaveText('Melee 5d10 · Defense 4d10');
   await steps(page, 'down');
   // One original ten and a bonus ten: two successes; defense gets one.
-  await attack(page, [10,1,1,1,1, 10, 8,1,1, 1,1,1, 1,1,1,1]);
-  await expect(page.getByLabel('Slime health')).toHaveText('2 / 3 HP');
+  await attack(page, [10,1,1,1,1, 10, 8,1,1,1, 1,1,1, 1,1,1,1]);
+  await expect(page.getByLabel('Enemy health')).toHaveText('3 / 4 HP');
   await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
   await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('You: 2 vs 1 → 1 damage.');
   await page.getByText('Roll details', { exact: true }).click();
   await expect(page.getByLabel('Your attack dice')).toContainText('Original: 10, 1, 1, 1, 1. Bonus: 10. Successes: 2.');
-  await attack(page, [8,8,8,8,8, 1,1,1]);
+  await attack(page, [8,8,8,8,8, 1,1,1,1]);
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
   await page.getByText('Roll details', { exact: true }).click();
   await expect(page.getByLabel('Your attack dice')).toContainText('Successes: 5');
   await expect(page.getByText('No counterattack.', { exact: true })).toBeVisible();
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('simple-rpg.save.v14')!).slots[0].checkpoint);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('simple-rpg.save.v15')!).slots[0].checkpoint);
   expect(saved.hp).toBe(5); expect(saved.character).toEqual(checkpoint.character);
   expect(saved).not.toHaveProperty('lastTurn');
 });
 
 test('zero-success ties cause no damage and Run preserves prior damage', async ({ page }) => {
   await seed(page, { ...checkpoint, position: { x: 15, y: 14 } }); await steps(page, 'down');
-  await attack(page, Array(15).fill(1));
-  await expect(page.getByLabel('Slime health')).toHaveText('3 / 3 HP');
+  await attack(page, Array(16).fill(1));
+  await expect(page.getByLabel('Enemy health')).toHaveText('4 / 4 HP');
   await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
   await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('You: 0 vs 0 → 0 damage.');
   await attack(page);
@@ -55,7 +55,7 @@ test('defeat explains the finishing counterattack', async ({ page }) => {
 test('arrow keys read open battle details without replacing the disclosure or focus', async ({ page }) => {
   await page.setViewportSize({width:320,height:568});
   await seed(page,{...checkpoint,position:{x:15,y:14}}); await steps(page,'down');
-  await attack(page,Array(15).fill(1));
+  await attack(page,Array(16).fill(1));
   const summary=page.locator('summary').filter({hasText:'Roll details'});
   await summary.focus();await page.keyboard.press('Enter');
   await expect(summary.locator('..')).toHaveAttribute('open','');
@@ -83,10 +83,10 @@ test('combat announcements retain their live region and distinguish identical tu
     new MutationObserver(()=>mutations++).observe(node,{childList:true,characterData:true,subtree:true});
     Object.defineProperty(node,'__mutations',{get:()=>mutations});
   });
-  await attack(page,Array(15).fill(1));
+  await attack(page,Array(16).fill(1));
   expect(await live!.evaluate(node=>node.isConnected)).toBe(true);
   await expect(page.getByRole('status',{name:'Combat result'})).toContainText('Turn 1.');
-  await attack(page,Array(15).fill(1));
+  await attack(page,Array(16).fill(1));
   expect(await live!.evaluate(node=>node.isConnected)).toBe(true);
   await expect(page.getByRole('status',{name:'Combat result'})).toContainText('Turn 2.');
   expect(await save.evaluate(node=>(node as HTMLElement & {__mutations:number}).__mutations)).toBe(0);
@@ -97,7 +97,7 @@ for (const viewport of [{ width:320,height:568 }, { width:390,height:844 }, { wi
     await page.setViewportSize(viewport);
     await seed(page, { ...checkpoint, position: { x:15,y:14 } }); await steps(page, 'down');
     await page.addStyleTag({content:'.description { font-family: monospace; font-size: 18px; }'});
-    await attack(page, Array(15).fill(1));
+    await attack(page, Array(16).fill(1));
     await page.locator('.four-combat-actions').evaluate(group => group.scrollIntoView({ block: 'center' }));
     for (const button of await page.getByRole('button').filter({hasNotText:'Return to characters'}).all()) {
       const box = (await button.boundingBox())!;
@@ -105,8 +105,9 @@ for (const viewport of [{ width:320,height:568 }, { width:390,height:844 }, { wi
       expect(box.y + box.height).toBeLessThanOrEqual(viewport.height);
     }
     await page.screenshot({path:`test-results/iteration-3-battle-${viewport.width}.png`,fullPage:true});
-    // Both hero and slime defense roll their maximum bonus dice: a lethal margin of four.
-    await attack(page, Array(16).fill(10));
+    await attack(page);
+    // Both pools roll their maximum bonus dice. The two-damage margin finishes the Slime.
+    await attack(page, Array(18).fill(10));
     await page.addStyleTag({content:'.description { font-family: monospace; font-size: 18px; }'});
     for (const button of await page.getByRole('button').filter({hasNotText:'Return to characters'}).all()) {
       const box = (await button.boundingBox())!;

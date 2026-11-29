@@ -9,7 +9,7 @@ test('attack resolves one turn per activation', async ({ page }) => {
     document.querySelector<HTMLButtonElement>('[data-action="melee"]')!.click();
   });
   await expect(page.getByLabel('Hero health')).toHaveText('3 / 5 HP');
-  await expect(page.getByLabel('Slime health')).toHaveText('1 / 3 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('2 / 4 HP');
 });
 
 test('win and return', async ({ page }) => {
@@ -131,13 +131,13 @@ test('battle ignores commands while hidden and resumes cleanly', async ({ page }
     document.dispatchEvent(new Event('visibilitychange'));
     document.querySelector<HTMLButtonElement>('[data-action="melee"]')!.click();
   });
-  await expect(page.getByLabel('Slime health')).toHaveText('3 / 3 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('4 / 4 HP');
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, value: false });
     document.dispatchEvent(new Event('visibilitychange'));
   });
   await attack(page);
-  await expect(page.getByLabel('Slime health')).toHaveText('1 / 3 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('2 / 4 HP');
 });
 
 test('production base path loads assets and survives refresh', async ({ page }) => {
@@ -172,7 +172,7 @@ test('a press begun during resolution cannot queue an attack', async ({ page }) 
   await page.clock.runFor(300);
   await expect(button).toBeEnabled();
   await page.mouse.up();
-  await expect(page.getByLabel('Slime health')).toHaveText('1 / 3 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('2 / 4 HP');
 });
 
 test('keyboard focus survives battle resolution', async ({ page }) => {
@@ -182,7 +182,7 @@ test('keyboard focus survives battle resolution', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(attack).toBeEnabled();
   await expect(attack).toBeFocused();
-  await setCombatFaces(page, [8,8,8,8,8,1,1,1]);
+  await setCombatFaces(page, [8,8,8,8,8,1,1,1,1]);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
 });
@@ -200,5 +200,5 @@ test('space held during resolution cannot queue an attack', async ({ page }) => 
   await page.clock.runFor(300);
   await expect(attack).toBeEnabled();
   await page.keyboard.up(' ');
-  await expect(page.getByLabel('Slime health')).toHaveText('1 / 3 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('2 / 4 HP');
 });

@@ -1,9 +1,9 @@
 import { expect, test, vi } from 'vitest';
-import { createBattle, resolveTurn } from '../src/game/battle';
+import { resolveTurn } from '../src/game/battle';
 import { createCharacterDraft, finishCharacter } from '../src/game/creation';
 import { effectiveCharacter, spendPoint } from '../src/game/progression';
 import { transition } from '../src/game/session';
-import { makeCheckpoint } from './fixtures';
+import { createSlimeBattle as createBattle, makeCheckpoint } from './fixtures';
 
 test('class selects the offense and Lore improves only Magic', () => {
   const checkpoint = makeCheckpoint();

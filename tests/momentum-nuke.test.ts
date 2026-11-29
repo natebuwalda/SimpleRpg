@@ -1,8 +1,8 @@
 import { expect, test, vi } from 'vitest';
-import { canUseCombatCommand, createBattle, getBattlePools, resolveTurn } from '../src/game/battle';
+import { canUseCombatCommand, getBattlePools, resolveTurn } from '../src/game/battle';
 import { transition } from '../src/game/session';
 import type { BattleState } from '../src/game/types';
-import { makeCheckpoint } from './fixtures';
+import { createSlimeBattle as createBattle, makeCheckpoint } from './fixtures';
 import { scriptedFaces } from './rolls';
 
 const miss = () => 0;
@@ -15,11 +15,11 @@ test('a Momentum stack boosts only defense rolls that happen after it is gained'
   const first = resolveTurn(createBattle(5, starter, 1, miss), 'momentum', scriptedFaces(8,1,1, 1,1,1,1,8));
   expect(first).toMatchObject({ heroHp: 5, enemyHp: 3, classAction: { kind: 'momentum', stacks: 1n }, lastTurn: [
     { kind: 'momentum', stacks: 1n },
-    { kind: 'attack', attacker: 'slime', roll: { damage: 0, defense: { original: [1,1,1,1,8] } } },
+    { kind: 'attack', attacker: 'enemy', roll: { damage: 0, defense: { original: [1,1,1,1,8] } } },
   ] });
   const later = resolveTurn(createBattle(5, starter, 1, slimeFirst()), 'momentum', scriptedFaces(8,1,1, 1,1,1,1));
   expect(later).toMatchObject({ heroHp: 4, classAction: { stacks: 1n }, lastTurn: [
-    { kind: 'attack', attacker: 'slime', roll: { damage: 1, defense: { original: [1,1,1,1] } } },
+    { kind: 'attack', attacker: 'enemy', roll: { damage: 1, defense: { original: [1,1,1,1] } } },
     { kind: 'momentum', stacks: 1n },
   ] });
 });
@@ -32,7 +32,7 @@ test('Momentum accumulates and remains after using boosted Melee and Defense', (
   const round = resolveTurn(two, 'melee', scriptedFaces(8,1,1,1,1,1,1, 1,1,1, 1,1,1, 1,1,1,1,1,1));
   expect(round).toMatchObject({ enemyHp: 2, classAction: { stacks: 2n }, lastTurn: [
     { kind: 'attack', attacker: 'hero', roll: { attack: { original: [8,1,1,1,1,1,1] } } },
-    { kind: 'attack', attacker: 'slime', roll: { defense: { original: Array(6).fill(1) } } },
+    { kind: 'attack', attacker: 'enemy', roll: { defense: { original: Array(6).fill(1) } } },
   ] });
   expect(round.heroPools).toEqual({ attack: 5, defense: 4 });
 });
@@ -56,7 +56,7 @@ test('Momentum clears after escape and defeat and a new encounter starts empty',
   expect(stacked).toMatchObject({ battle: { classAction: { stacks: 1n } } });
   const escaped = transition(stacked, { type: 'run' }, miss);
   expect(transition(escaped, moveRight, miss)).toMatchObject({ battle: { classAction: { stacks: 0n } } });
-  const defeated = transition(stacked, { type: 'melee' }, scriptedFaces(1,1,1,1,1,1, 1,1,1, 8,1,1, 1,1,1,1,1));
+  const defeated = transition(stacked, { type: 'melee' }, scriptedFaces(1,1,1,1,1,1, 1,1,1,1, 8,1,1, 1,1,1,1,1));
   expect(defeated.kind).toBe('defeat');
   const restarted = transition(defeated, { type: 'restart' });
   if (restarted.kind !== 'exploring') throw Error('Expected exploration');
@@ -78,12 +78,12 @@ test('defense successes reduce Nuke damage, including a full block that still co
   const partial = resolveTurn(battle, 'nuke', scriptedFaces(10,1,1, 8, 1,1,1, 1,1,1,1));
   expect(partial).toMatchObject({ result: 'active', enemyHp: 1, lastTurn: [
     { kind: 'nuke', defense: { original: [10,1,1], bonus: [8], successes: 2 }, damage: 2, currentResources: 4 },
-    { kind: 'attack', attacker: 'slime' },
+    { kind: 'attack', attacker: 'enemy' },
   ] });
   const blocked = resolveTurn(battle, 'nuke', scriptedFaces(10,10,8, 8,8, 1,1,1, 1,1,1,1));
   expect(blocked).toMatchObject({ result: 'active', enemyHp: 3, lastTurn: [
     { kind: 'nuke', defense: { successes: 5 }, damage: 0, currentResources: 4 },
-    { kind: 'attack', attacker: 'slime' },
+    { kind: 'attack', attacker: 'enemy' },
   ] });
 });
 
@@ -91,17 +91,17 @@ test('a surviving slime attacks once and an earlier defeat cancels Nuke', () => 
   const rng = vi.fn(scriptedFaces(1,1,1,1,1, 8,1,1,1,1, 1,1,1,1));
   const result = resolveTurn(createBattle(5, wizard, 3, miss), 'nuke', rng);
   expect(result).toMatchObject({ result: 'active', enemyHp: 1, heroHp: 4, lastTurn: [
-    { kind: 'nuke', damage: 4 }, { kind: 'attack', attacker: 'slime' },
+    { kind: 'nuke', damage: 4 }, { kind: 'attack', attacker: 'enemy' },
   ] });
   expect(rng).toHaveBeenCalledTimes(14);
   expect(resolveTurn(createBattle(1, wizard, 1, slimeFirst()), 'nuke', scriptedFaces(8,1,1, 1,1,1,1)))
-    .toMatchObject({ result: 'defeat', enemyHp: 3, lastTurn: [{ kind: 'attack', attacker: 'slime' }] });
+    .toMatchObject({ result: 'defeat', enemyHp: 3, lastTurn: [{ kind: 'attack', attacker: 'enemy' }] });
   expect(resolveTurn(createBattle(5, wizard, 1, slimeFirst()), 'nuke', scriptedFaces(8,1,1, 1,1,1,1, 1,1,1)))
-    .toMatchObject({ result: 'victory', lastTurn: [{ kind: 'attack', attacker: 'slime' }, { kind: 'nuke', damage: 4 }] });
+    .toMatchObject({ result: 'victory', lastTurn: [{ kind: 'attack', attacker: 'enemy' }, { kind: 'nuke', damage: 4 }] });
 });
 
 test('advanced Cunning and Lore raise Nuke damage and victory credits XP and healing', () => {
-  const checkpoint = { ...makeCheckpoint(), character: wizard, hp: 2, slimeLevel: 4, position: { x: 14, y: 15 } };
+  const checkpoint = { ...makeCheckpoint(), character: wizard, hp: 2, wave: 4, waveRules: 'legacy-slime' as const, position: { x: 14, y: 15 } };
   checkpoint.progression.level = 4;
   checkpoint.progression.investments.attributes.cunning = 1;
   checkpoint.progression.investments.skills.lore = 2;
