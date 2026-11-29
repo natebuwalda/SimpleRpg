@@ -1,3 +1,5 @@
+import type { BiomeRotation } from '../src/game/biome-rotation';
+import type { BiomeId } from '../src/game/biomes';
 import type { MonsterId } from '../src/game/monsters';
 import type { WaveRules } from '../src/game/waves';
 import type { ClassId } from '../src/game/combat-actions';
@@ -7,7 +9,7 @@ export function fixtureGeometry(width = 20, height = 20) {
   const tiles = Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) =>
     x < 3 || y < 3 || x >= width - 3 || y >= height - 3 || (x === 6 && y === 5) ? '4' : '0',
   ).join(''));
-  return { version: 4 as const, tileset: 'forest' as const, width, height, spawn: { x: 3, y: 3 }, tiles };
+  return { version: 4 as const, tileset: 'forest' as BiomeId, width, height, spawn: { x: 3, y: 3 }, tiles };
 }
 
 export const world = {...fixtureGeometry(),encounters:[
@@ -17,13 +19,13 @@ export function worldWithSpecies(geometry : typeof world, species: readonly [Mon
   return { ...geometry, encounters: geometry.encounters.map((encounter, i) => ({ ...encounter, species: species[i] })) };
 }
 
-export const checkpoint = {version:15,equipment:{unlockedTier:1,weapon:null,armor:null} as EquipmentState,wave:1,waveRules:'bestiary' as WaveRules,progression:{curve:'linear-v1' as const,level:1,xp:0,investments:{attributes:{prowess:0,cunning:0,resistance:0},skills:{combat:0,subterfuge:0,lore:0}}},initialWorld:world,character:{classId:'warrior' as ClassId,name:'Adventurer',attributes:{prowess:3,cunning:3,resistance:2},skills:{combat:2,subterfuge:2,lore:1}},world,position:{x:3,y:3},hp:5,completedEncounterIds:[] as string[]};
+export const checkpoint = {version:16,biomeRotation:null as BiomeRotation|null,equipment:{unlockedTier:1,weapon:null,armor:null} as EquipmentState,wave:1,waveRules:'bestiary' as WaveRules,progression:{curve:'linear-v1' as const,level:1,xp:0,investments:{attributes:{prowess:0,cunning:0,resistance:0},skills:{combat:0,subterfuge:0,lore:0}}},initialWorld:world,character:{classId:'warrior' as ClassId,name:'Adventurer',attributes:{prowess:3,cunning:3,resistance:2},skills:{combat:2,subterfuge:2,lore:1}},world,position:{x:3,y:3},hp:5,completedEncounterIds:[] as string[]};
 export const slotId='00000000-0000-4000-8000-000000000001';
 type BrowserCheckpoint = typeof checkpoint & { currentResources?: number; equipment: EquipmentState };
 export function wrapCheckpoint(value: BrowserCheckpoint = checkpoint) {
   const tier: EquipmentTier = value.wave >= 8 ? 3 : value.wave >= 4 ? 2 : 1;
   const equipment = tier > value.equipment.unlockedTier ? { ...value.equipment, unlockedTier: tier } : value.equipment;
-  return { version:16, slots: [{ id: slotId, revision: 1, status: 'active', checkpoint: {
+  return { version:17, slots: [{ id: slotId, revision: 1, status: 'active', checkpoint: {
     ...value, equipment,
     initialWorld: value.wave === 1 ? value.world : value.initialWorld,
   } }] };
@@ -46,7 +48,7 @@ export async function startAdventure(page:Page,build=checkpoint.character) {
 }
 export async function seed(page:Page, value: BrowserCheckpoint = checkpoint) {
   await page.goto('./');
-  await page.evaluate(value => localStorage.setItem('simple-rpg.save.v16',JSON.stringify(value)), wrapCheckpoint(value));
+  await page.evaluate(value => localStorage.setItem('simple-rpg.save.v17',JSON.stringify(value)), wrapCheckpoint(value));
   await page.reload();
   await page.getByRole('button',{name:'Resume',exact:true}).tap();
   await expect(page.getByLabel('Position')).toBeVisible();
@@ -63,7 +65,7 @@ export async function steps(page:Page, direction:string, count=1, initiativeFace
     await random.dispose();
   }
 }
-export const readCheckpoint = (page: Page, key = 'simple-rpg.save.v16') =>
+export const readCheckpoint = (page: Page, key = 'simple-rpg.save.v17') =>
   page.evaluate(key => JSON.parse(localStorage.getItem(key)!).slots[0].checkpoint as BrowserCheckpoint, key);
 
 export async function walkToEncounter(page: Page, species?: MonsterId, key?: string) {

@@ -1,4 +1,5 @@
 import type { Direction, Position, WorldGeometry } from './types';
+import { isBiomeId } from './biomes';
 import { SIGHT_BUFFER } from './viewport';
 
 export const MAP_BORDER = SIGHT_BUFFER;
@@ -16,7 +17,7 @@ export function isWalkable(world: WorldGeometry, { x, y }: Position): boolean {
 
 export function isValidLayout(world: WorldGeometry, encounterTiles: readonly Position[]): boolean {
   const { width, height, spawn, tiles } = world;
-  if (world.tileset !== 'forest' || !Number.isInteger(width) || width < 20 || width > 40
+  if (!isBiomeId(world.tileset) || !Number.isInteger(width) || width < 20 || width > 40
     || !Number.isInteger(height) || height < 20 || height > 40
     || !Array.isArray(tiles) || tiles.length !== height || !spawn
     || tiles.some(row => typeof row !== 'string' || row.length !== width || /[^0-7]/.test(row))

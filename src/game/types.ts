@@ -4,6 +4,8 @@ import type { OpposedRoll, PoolRoll } from './dice';
 import type { Progression, Rating } from './progression';
 import type { EquipmentState, Loadout } from './equipment';
 import type { MonsterId, MonsterStats } from './monsters';
+import type { BiomeRotation } from './biome-rotation';
+import type { BiomeId } from './biomes';
 import type { WaveRules } from './waves';
 export type { Character } from './character';
 export type Position = { x: number; y: number };
@@ -11,9 +13,9 @@ export type Direction = 'up' | 'down' | 'left' | 'right';
 export const ENCOUNTER_IDS = ['slime-1', 'slime-2', 'slime-3'] as const;
 export type EncounterId = typeof ENCOUNTER_IDS[number];
 export type EncounterPlacement = { id: EncounterId; position: Position; species: MonsterId };
-export type WorldGeometry = { tileset: 'forest'; width: number; height: number; spawn: Position; tiles: string[] };
+export type WorldGeometry = { tileset: BiomeId; width: number; height: number; spawn: Position; tiles: string[] };
 export type WorldDefinition = WorldGeometry & { version: 4; encounters: EncounterPlacement[] };
-export type Checkpoint = { version: 15; equipment: EquipmentState; character: Character; world: WorldDefinition; position: Position; hp: number; currentResources?: number; completedEncounterIds: EncounterId[]; progression: Progression; initialWorld: WorldDefinition; wave: number; waveRules: WaveRules };
+export type Checkpoint = { version: 16; biomeRotation: BiomeRotation | null; equipment: EquipmentState; character: Character; world: WorldDefinition; position: Position; hp: number; currentResources?: number; completedEncounterIds: EncounterId[]; progression: Progression; initialWorld: WorldDefinition; wave: number; waveRules: WaveRules };
 export type Combatant = 'hero' | 'enemy';
 export type InitiativeResult = { combatant: Combatant; rawInitiative: number; successes: number };
 export type TurnOrder = readonly [InitiativeResult, InitiativeResult];
@@ -55,5 +57,5 @@ export type Action =
 
 export type UiAction = Exclude<Action, { type: 'newGame' }> | { type: 'newGame'; character: Character }
  |{type:'resumeSlot';id:string}|{type:'restartSlot'|'deleteSlot';id:string;revision:number}
- |{type:'resetRoster';raw:string}|{type:'discardProgress'|'retrySave'}
- |{type:'findMoreMonsters'}|{type:'spendPoint';rating:Rating}|{type:'equip';loadout:Loadout};
+ |{type:'resetRoster';raw:string;source?:'previous'}|{type:'discardProgress'|'retrySave'}
+ |{type:'findMoreMonsters'}|{type:'findInNextBiome'}|{type:'spendPoint';rating:Rating}|{type:'equip';loadout:Loadout};

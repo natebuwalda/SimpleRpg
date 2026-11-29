@@ -6,7 +6,7 @@ import { createCheckpoint, findMoreMonsters, generateWorld, restartCheckpoint } 
 import type { WorldDefinition } from '../src/game/types';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'simple-rpg.save.v16';
+const key = 'simple-rpg.save.v17';
 const slot = (checkpoint = createCheckpoint(generateWorld(() => 0))) => ({
   id, revision: 1, status: 'active' as const, checkpoint,
 });
@@ -15,11 +15,11 @@ test('pre-pilot saves are ignored and the two site keys are separate', () => {
   for (const base of ['/SimpleRpg/', '/SimpleRpg/acceptance/']) {
     const current = getSaveKeys(base).current;
     const reads: string[] = [];
-    const old = current.replace(/\.v16$/, '.v15');
+    const old = current.replace(/\.v17$/, '.v15');
     const storage = { getItem(name: string) { reads.push(name); return name === old ? 'previous roster' : null; } };
-    expect(current).toMatch(/\.save\.v16$/);
-    expect(loadRoster(storage, current)).toMatchObject({ status: 'empty', roster: { version: 16, slots: [] } });
-    expect(reads).toEqual([current]);
+    expect(current).toMatch(/\.save\.v17$/);
+    expect(loadRoster(storage, current)).toMatchObject({ status: 'empty', roster: { version: 17, slots: [] } });
+    expect(reads).toEqual([current, getSaveKeys(base).previous]);
   }
   expect(getSaveKeys('/SimpleRpg/').current).not.toBe(getSaveKeys('/SimpleRpg/acceptance/').current);
 });
@@ -40,7 +40,7 @@ test('Find changes world and spawn, and Restart and reload recover the exact app
 test('failed and competing Find requests keep the prior durable map until exactly one succeeds', async () => {
   const checkpoint = createCheckpoint(generateWorld(() => 0));
   const cleared = { ...checkpoint, completedEncounterIds: checkpoint.world.encounters.map(e => e.id) };
-  const raw = JSON.stringify({ version: 16, slots: [slot(cleared)] });
+  const raw = JSON.stringify({ version: 17, slots: [slot(cleared)] });
   let value = raw;
   let writable = false;
   let queue = Promise.resolve();

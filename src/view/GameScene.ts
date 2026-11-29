@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { CLASS_DEFINITIONS } from '../game/combat-actions';
+import { BIOME_IDS } from '../game/biomes';
 import { BESTIARY } from '../game/monsters';
 import { ENCOUNTER_IDS, type GameState, type Position } from '../game/types';
 import { generateWorld } from '../game/world';
@@ -35,7 +36,9 @@ export class GameScene extends Phaser.Scene {
 
   preload() {
     const path = `${import.meta.env.BASE_URL}sprites/`;
-    this.load.spritesheet('forest-terrain', `${path}terrain/forest.png`, { frameWidth: TILE_SIZE, frameHeight: TILE_SIZE });
+    for (const biome of BIOME_IDS) {
+      this.load.spritesheet(`terrain-${biome}`, `${path}terrain/${biome}.png`, { frameWidth: TILE_SIZE, frameHeight: TILE_SIZE });
+    }
     for (const classId of Object.keys(CLASS_DEFINITIONS)) {
       this.load.spritesheet(`walk-${classId}`, `${path}classes/${classId}.png`, { frameWidth: TILE_SIZE, frameHeight: TILE_SIZE });
       this.load.image(`battle-${classId}`, `${path}classes/${classId}-battle.png`);
@@ -83,9 +86,11 @@ export class GameScene extends Phaser.Scene {
     this.heroSprite?.setVisible(false);
     for (const sprite of this.monsterSprites) sprite.setVisible(false);
     const classId = state.kind === 'title' ? 'warrior' : state.checkpoint.character.classId;
+    const canvas = document.querySelector('#canvas');
     if (state.kind === 'battle' || state.kind === 'defeat' || state.kind === 'victory') {
       for (const sprite of this.terrainTiles) sprite.setVisible(false);
-      document.querySelector('#canvas')?.setAttribute('aria-description', 'Battle scene.');
+      canvas?.setAttribute('aria-label', 'Battle stage');
+      canvas?.setAttribute('aria-description', 'Battle scene.');
       g.fillStyle(0x213732).fillRect(0, 0, 160, 160);
       g.fillStyle(0x365344).fillRect(0, 100, 160, 60);
       g.lineStyle(1, 0x648268).lineBetween(0, 100, 160, 100);
@@ -109,6 +114,7 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     const world = state.kind === 'title' ? PREVIEW_WORLD : state.checkpoint.world;
+    const terrainTexture = `terrain-${world.tileset}`;
     const hero = state.kind === 'title' ? world.spawn : state.checkpoint.position;
     this.viewport = updateViewport(world, hero, this.viewport);
     const view = this.viewport;
@@ -117,7 +123,8 @@ export class GameScene extends Phaser.Scene {
       const frame = Number(world.tiles[y + view.y][x + view.x]);
       const sprite = this.terrainTiles[y * VIEWPORT_TILES + x];
       const px = x * TILE_SIZE, py = y * TILE_SIZE;
-      if (!this.showSprite(sprite, 'forest-terrain', px, py, frame)) {
+      if (!this.showSprite(sprite, terrainTexture, px, py, frame)) {
+        sprite.setVisible(false);
         g.fillStyle(FALLBACK_TERRAIN[frame]).fillRect(px, py, TILE_SIZE, TILE_SIZE);
       }
     }
@@ -141,6 +148,8 @@ export class GameScene extends Phaser.Scene {
         g.fillStyle(0x203b32).fillRect(px + 5, py + 7, 2, 2).fillRect(px + 10, py + 7, 2, 2);
       }
     }
-    document.querySelector('#canvas')?.setAttribute('aria-description', `World columns ${view.x}–${view.x + VIEWPORT_TILES - 1}, rows ${view.y}–${view.y + VIEWPORT_TILES - 1}.`);
+    const biomeName = world.tileset[0].toUpperCase() + world.tileset.slice(1);
+    canvas?.setAttribute('aria-label', `${biomeName} overworld`);
+    canvas?.setAttribute('aria-description', `World columns ${view.x}–${view.x + VIEWPORT_TILES - 1}, rows ${view.y}–${view.y + VIEWPORT_TILES - 1}.`);
   }
 }

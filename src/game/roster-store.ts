@@ -13,13 +13,13 @@ export type RosterCommand=
  |{type:'update';id:string;expectedRevision:number;checkpoint:Checkpoint;status:'active'|'defeated'}
  |{type:'restart';id:string;expectedRevision:number}
  |{type:'delete';id:string;expectedRevision:number}
- |{type:'findMoreMonsters';id:string;expectedRevision:number}
+ |{type:'findMoreMonsters';id:string;expectedRevision:number;early?:boolean}
  |{type:'spendPoint';id:string;expectedRevision:number;rating:Rating}
  |{type:'equip';id:string;expectedRevision:number;loadout:Loadout}
- |{type:'reset';expectedRaw:string};
+ |{type:'reset';expectedRaw:string;source?:'previous'};
 export type RosterResult={kind:'saved';roster:RosterSave;slot:RosterSlot|null}
  |{kind:'full'|'stale'|'missing'|'invalid'|'unavailable'|'write-failed';observation:RosterObservation};
-export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null,locks:SaveLocks|undefined,key:string,dependencies:{newId?:()=>string;newWorld?:()=>WorldDefinition;newWaveRandom?:()=>number}={}){
+export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null,locks:SaveLocks|undefined,key:string,dependencies:{newId?:()=>string;newWorld?:()=>WorldDefinition;newWaveRandom?:()=>number;allowEarlyBiome?:boolean}={}){
  const coordinator=createSaveCoordinator(locks,key.replace(/\.v\d+$/,''));
  const read=():RosterObservation=>storage?loadRoster(storage,key):{status:'unavailable',raw:null,roster:null};
  return {read,transact(command:RosterCommand):Promise<RosterResult>{
@@ -28,9 +28,9 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
    if(!canWrite||!storage||observation.status==='unavailable')return fail('unavailable');
    let roster=observation.roster,slot:RosterSlot|null=null;
    if(command.type==='reset'){
-    if(observation.raw!==command.expectedRaw)return fail('stale');
+    if(observation.raw!==command.expectedRaw||observation.source!==command.source)return fail('stale');
     if(observation.status!=='invalid')return fail('invalid');
-    roster={version:16,slots:[]};
+    roster={version:17,slots:[]};
    }else{
     if(!roster)return fail('invalid');
     if(command.type==='create'){
@@ -53,7 +53,8 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
       }else{
        if(previous.status==='defeated')return fail('invalid');
        if(command.type==='findMoreMonsters'){
-        checkpoint=findMoreMonsters(previous.checkpoint,dependencies.newWaveRandom);
+        if(command.early&&(!dependencies.allowEarlyBiome||previous.checkpoint.wave<2))return fail('invalid');
+        checkpoint=findMoreMonsters(previous.checkpoint,dependencies.newWaveRandom,command.early);
         if(checkpoint===previous.checkpoint)return fail('invalid');
        }else if(command.type==='equip'){
         const {equipment: current,wave}=previous.checkpoint;
@@ -84,7 +85,7 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
 
 function validUpdate(previous:Checkpoint,next:Checkpoint):boolean{
  const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
- if(previous.wave!==next.wave||previous.waveRules!==next.waveRules||!same(previous.character,next.character)||!same(previous.world,next.world)||!same(previous.initialWorld,next.initialWorld)||!same(previous.equipment,next.equipment))return false;
+ if(previous.wave!==next.wave||previous.waveRules!==next.waveRules||!same(previous.character,next.character)||!same(previous.world,next.world)||!same(previous.initialWorld,next.initialWorld)||!same(previous.biomeRotation,next.biomeRotation)||!same(previous.equipment,next.equipment))return false;
  if(!previous.completedEncounterIds.every(id=>next.completedEncounterIds.includes(id)))return false;
  const earnedXp=previous.world.encounters.reduce((total,encounter)=>{
   if(previous.completedEncounterIds.includes(encounter.id)||!next.completedEncounterIds.includes(encounter.id))return total;

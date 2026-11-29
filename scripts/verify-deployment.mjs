@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import {chromium,expect} from '@playwright/test';
 import {attack,createCharacter,checkpoint,setCombatFaces,steps,readCheckpoint,walkToEncounter} from '../e2e/helpers.ts';
+import {BIOME_IDS} from '../src/game/biomes.ts';
 import {BESTIARY} from '../src/game/monsters.ts';
 
 const root=new URL(process.argv[2]??'http://127.0.0.1:4181/SimpleRpg/');
@@ -10,7 +11,7 @@ try{
  const page=await context.newPage(),failures=[];
  page.on('pageerror',e=>failures.push(e.message));
  page.on('response',r=>{if(r.status()>=400)failures.push(r.status()+' '+r.url())});
- page.on('requestfailed',r=>failures.push(r.url()));
+ page.on('requestfailed',r=>failures.push(`${r.failure()?.errorText} ${r.url()}`));
  const snapshot=prefix=>page.evaluate(prefix=>Object.fromEntries(Object.entries(localStorage).filter(([key])=>key.startsWith(prefix))),prefix);
  async function open(url,expected){
   const response=await page.goto(url.href);assert.equal(response.status(),200);
@@ -74,7 +75,129 @@ try{
   assert.equal((await snapshot(prefix))[old], previousRoster);
   return {roster:true, verifiedForestAtlas:true, freshWaveMap:true, persistedForest:true};
  }
+ async function exerciseBiomes(){
+  const acceptance = new URL(page.url()).pathname.includes('/acceptance/');
+  const prefix = acceptance ? 'simple-rpg.acceptance.save.' : 'simple-rpg.save.';
+  const key = prefix + 'v17', previous = prefix + 'v16';
+  const readyWorld = () => expect(page.locator('#canvas')).toHaveAttribute('aria-description', /^World columns/);
+  await readyWorld();
+  const starter = { ...checkpoint, character: { ...checkpoint.character, name: 'Smoke two',
+    attributes: { prowess: 5, cunning: 1, resistance: 2 }, skills: { combat: 5, subterfuge: 0, lore: 0 },
+  }, hp: 7, completedEncounterIds: checkpoint.world.encounters.map(entry => entry.id) };
+  const old = JSON.stringify({version:16, slots:[{id:'00000000-0000-4000-8000-000000000001', revision:1,
+    status:'active', checkpoint:{...starter, version:15, biomeRotation:undefined}}]});
+  await page.evaluate(({previous, old}) => localStorage.setItem(previous, old), {previous, old});
+  await page.reload();
+  await expect(page.getByLabel('Roster capacity')).toHaveText('1 / 10 slots');
+  await resume('Smoke two');
+  await readyWorld();
+  assert.equal((await snapshot(prefix))[key], undefined);
+  assert.deepEqual(await page.evaluate(async ids => Promise.all(ids.map(async id => {
+   const atlas = new Image();
+   atlas.src = `./sprites/terrain/${id}.png`;
+   await atlas.decode();
+   return [atlas.naturalWidth, atlas.naturalHeight];
+  })), BIOME_IDS), BIOME_IDS.map(() => [64, 32]));
+  const shortcut = page.getByRole('button', {name:'Find in next biome', exact:true});
+  const find = page.getByRole('button', {name:'Find more monsters', exact:true});
+  async function next(wave, button = find) {
+   await page.evaluate(() => { Math.random = () => 0; });
+   await button.click();
+   await expect(page.getByLabel('Current wave')).toHaveText(`Wave ${wave}`);
+   const saved = await readCheckpoint(page, key);
+   assert.deepEqual(saved.position, saved.world.spawn);
+   await expect(shortcut).toHaveCount(0);
+   return saved;
+  }
+  async function markCleared(shortcutAvailable = acceptance) {
+   await page.evaluate(key => {
+    const roster = JSON.parse(localStorage.getItem(key));
+    const saved = roster.slots[0].checkpoint;
+    saved.completedEncounterIds = saved.world.encounters.map(entry => entry.id);
+    localStorage.setItem(key, JSON.stringify(roster));
+   }, key);
+   await page.reload();
+   await resume('Smoke two');
+   await readyWorld();
+   await expect(shortcut).toHaveCount(shortcutAvailable ? 1 : 0);
+  }
+  await expect(shortcut).toHaveCount(0);
+  let latest = await next(2);
+  const { order } = latest.biomeRotation;
+  assert.notEqual(latest.world.tileset, 'forest');
+  assert.deepEqual(latest.initialWorld, starter.world);
+  assert.deepEqual([...new Set(order)].sort(), [...BIOME_IDS].sort());
+  const collision = world => world.tiles.join('|').replace(/[0-3]/g, '0').replace(/[4-7]/g, '4');
+  for (let wave = 3; wave <= 26; wave++) {
+   const prior = latest.world;
+   await markCleared();
+   latest = await next(wave);
+   assert.equal(latest.world.tileset, order[Math.floor((wave - 2) / 3) % 8]);
+   assert.notEqual(collision(latest.world), collision(prior));
+  }
+  if (acceptance) {
+   await markCleared();
+   const beforeEarlyFind = (await snapshot(prefix))[key];
+   await page.evaluate(key => {
+    const original = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (name, value) {
+     if (name !== key) return original.call(this, name, value);
+     Storage.prototype.setItem = original;
+     throw Error('Simulated storage quota');
+    };
+   }, key);
+   await shortcut.click();
+   await expect(page.getByRole('status',{name:'Save status'})).toContainText('cannot be saved');
+   await expect(page.getByLabel('Current wave')).toHaveText('Wave 26');
+   await expect(shortcut).toBeFocused();
+   assert.equal((await snapshot(prefix))[key], beforeEarlyFind);
+   latest = await next(27, shortcut);
+   assert.equal(latest.world.tileset, order[1]);
+   assert.equal(latest.biomeRotation.blockStartWave, 27);
+   await walkToEncounter(page, undefined, key);
+   await expect(page.getByRole('button',{name:'Run',exact:true})).toBeVisible();
+   await expect(shortcut).toHaveCount(0);
+   await page.getByRole('button',{name:'Run',exact:true}).click();
+   await expect(page.locator('#screen')).toHaveAttribute('aria-busy','false');
+   const escaped = await readCheckpoint(page, key);
+   assert.deepEqual(escaped.world, latest.world);
+   assert.deepEqual(escaped.biomeRotation, latest.biomeRotation);
+   for (let wave = 28; wave <= 34; wave++) {
+    await markCleared();
+    latest = await next(wave, shortcut);
+    assert.equal(latest.world.tileset, order[(wave - 26) % order.length]);
+   }
+   for (let wave = 35; wave <= 37; wave++) {
+    await markCleared();
+    latest = await next(wave);
+    assert.equal(latest.world.tileset, order[wave === 37 ? 1 : 0]);
+   }
+  }
+  await page.reload();
+  await resume('Smoke two');
+  await readyWorld();
+  assert.deepEqual(await readCheckpoint(page, key), latest);
+  await page.evaluate(key => {
+   const roster = JSON.parse(localStorage.getItem(key));
+   roster.slots[0].status = 'defeated';
+   localStorage.setItem(key, JSON.stringify(roster));
+  }, key);
+  await page.reload();
+  await page.getByRole('article',{name:'Smoke two',exact:true}).getByRole('button',{name:'Restart',exact:true}).click();
+  await expect(page.getByLabel('Current wave')).toHaveText('Wave 1');
+  await readyWorld();
+  const restarted = await readCheckpoint(page, key);
+  assert.deepEqual(restarted.world, starter.world);
+  assert.deepEqual(restarted.biomeRotation, { order, index:0, blockStartWave:2 });
+  await markCleared(false);
+  assert.deepEqual((await next(2)).biomeRotation, { order, index:0, blockStartWave:2 });
+  await markCleared();
+  assert.equal((await next(3)).world.tileset, order[0]);
+  assert.equal((await snapshot(prefix))[previous], old);
+  return { roster:true, verifiedBiomeAtlases:true, fullRotation:true, acceptanceShortcut:acceptance, migratedForest:true, restartedForest:true };
+ }
  async function exercise(){
+  if (await page.locator('.edition').textContent() === 'ITERATION 20') return exerciseBiomes();
   if (await page.locator('.edition').textContent() === 'ITERATION 19') return exerciseForest();
   const roster=await page.getByRole('button',{name:'New Character',exact:true}).count()>0;
   if(roster)await expect(page.getByLabel('Roster capacity')).toHaveText('0 / 10 slots');
@@ -329,12 +452,12 @@ try{
   return {roster:true,independentPlaythroughs:2};
  }
  const mainEdition=await open(root,expectedMainScript);
- assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18','ITERATION 19'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
+ assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18','ITERATION 19','ITERATION 20'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
  const mainChecks=await exercise();
  const mainSaves=await snapshot('simple-rpg.save.');
  const acceptance=new URL('acceptance/',root);
  const acceptanceEdition=await open(acceptance);
- assert.equal(acceptanceEdition,'ITERATION 19','Acceptance must serve Iteration 19');
+ assert.equal(acceptanceEdition,'ITERATION 20','Acceptance must serve Iteration 20');
  const acceptanceChecks=await exercise();
  assert.deepEqual(await snapshot('simple-rpg.save.'),mainSaves,'Acceptance changed main saves');
  const acceptanceSaves=await snapshot('simple-rpg.acceptance.save.');

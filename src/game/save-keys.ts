@@ -1,4 +1,8 @@
+export function isAcceptanceBase(baseUrl: string): boolean {
+  return baseUrl.startsWith('/SimpleRpg/acceptance/');
+}
+
 export function getSaveKeys(baseUrl: string) {
-  const prefix = baseUrl.startsWith('/SimpleRpg/acceptance/') ? 'simple-rpg.acceptance' : 'simple-rpg';
-  return { current: `${prefix}.save.v16` };
+  const prefix = isAcceptanceBase(baseUrl) ? 'simple-rpg.acceptance' : 'simple-rpg';
+  return { current: `${prefix}.save.v17`, previous: `${prefix}.save.v16` };
 }

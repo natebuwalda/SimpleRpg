@@ -7,17 +7,19 @@ import {createSession,transition} from './game/session';
 import {createRosterStore,type RosterResult} from './game/roster-store';
 import type {RosterSlot} from './game/roster';
 import {ROSTER_KEY} from './game/save';
+import {isAcceptanceBase} from './game/save-keys';
 import type {SaveLocks} from './game/save-coordinator';
 import {VIEWPORT_TILES,TILE_SIZE} from './game/viewport';
 import './style.css';
 import { availablePoints, effectiveCharacter } from './game/progression';
 
-const ui=mountUi(document.querySelector<HTMLElement>('#app')!);
+const allowEarlyBiome=isAcceptanceBase(import.meta.env.BASE_URL);
+const ui=mountUi(document.querySelector<HTMLElement>('#app')!,allowEarlyBiome);
 const scene=new GameScene();let state=createSession(),selected:RosterSlot|null=null;
 let storage:Storage|null=null,locks:SaveLocks|undefined;
 try{storage=window.localStorage;}catch{/* Read failure is visible in the roster. */}
 try{locks=navigator.locks;}catch{/* Browsers without locks can resume read-only. */}
-const store=createRosterStore(storage,locks,ROSTER_KEY);
+const store=createRosterStore(storage,locks,ROSTER_KEY,{allowEarlyBiome});
 let canMutate=!!storage&&!!locks,dirty=false,stale=false,active=true,busy=false,pending=0,queue=Promise.resolve();
 const unsaved='Progress cannot be saved in this browser. You can still play.';
 let saveStatus='';
@@ -56,13 +58,17 @@ async function process(action:UiAction){
    enter(slot);
   }else{saveStatus='This character is no longer available.';ui.showRosterMessage(saveStatus);}return;
  }
- if(action.type==='findMoreMonsters'||action.type==='spendPoint'||action.type==='equip'){
+ if(action.type==='findMoreMonsters'||action.type==='findInNextBiome'||action.type==='spendPoint'||action.type==='equip'){
+  if(action.type==='findInNextBiome'&&!allowEarlyBiome)return;
   if(!selected||state.kind!=='exploring'||dirty||stale||!canMutate)return;
-  const result=await store.transact({...action,id:selected.id,expectedRevision:selected.revision});
+  const id=selected.id,expectedRevision=selected.revision;
+  const result=await store.transact(action.type==='findMoreMonsters'||action.type==='findInNextBiome'
+   ? {type:'findMoreMonsters',id,expectedRevision,early:action.type==='findInNextBiome'}
+   : {...action,id,expectedRevision});
   if(result.kind==='saved'&&result.slot){
    selected=result.slot;
    state={kind:'exploring',checkpoint:result.slot.checkpoint};
-   if(action.type==='findMoreMonsters')scene.resetViewport();
+   if(action.type==='findMoreMonsters'||action.type==='findInNextBiome')scene.resetViewport();
    saveStatus=action.type==='equip'?'Equipment saved.':'Three more monsters appeared.';
    if(action.type==='spendPoint'){
     const {group,key}=action.rating;
@@ -77,7 +83,7 @@ async function process(action:UiAction){
  if(action.type==='deleteSlot'||action.type==='resetRoster'||action.type==='restartSlot'||action.type==='restart'){
   if(action.type==='restart'&&(!selected||state.kind!=='defeat'||dirty||stale||!canMutate))return;
   if(action.type!=='restart'&&state.kind!=='title')return;
-  const command=action.type==='resetRoster'?{type:'reset' as const,expectedRaw:action.raw}:!('id' in action)?{type:'restart' as const,id:selected!.id,expectedRevision:selected!.revision}:{type:action.type==='deleteSlot'?'delete' as const:'restart' as const,id:action.id,expectedRevision:action.revision};
+  const command=action.type==='resetRoster'?{type:'reset' as const,expectedRaw:action.raw,source:action.source}:!('id' in action)?{type:'restart' as const,id:selected!.id,expectedRevision:selected!.revision}:{type:action.type==='deleteSlot'?'delete' as const:'restart' as const,id:action.id,expectedRevision:action.revision};
   const result=await store.transact(command);
   if(result.kind==='saved'){
    if(result.slot)enter(result.slot);else{

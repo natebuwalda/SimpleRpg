@@ -1,4 +1,5 @@
 import { ENCOUNTER_IDS, type Checkpoint, type EncounterPlacement, type Position, type WorldDefinition } from './types';
+import { isBiomeId } from './biomes';
 import { isMonsterId } from './monsters';
 import { isValidLayout, isWalkable } from './terrain';
 import { getLivingEncounterAt } from './world';
@@ -17,7 +18,7 @@ export function validProgress(value: Record<string, unknown>, allowedIds: readon
 function parseWorld(value: unknown): WorldDefinition | null {
   if (!value || typeof value !== 'object') return null;
   const world = value as WorldDefinition;
-  if (world.version !== 4 || world.tileset !== 'forest' || !Array.isArray(world.tiles)
+  if (world.version !== 4 || !isBiomeId(world.tileset) || !Array.isArray(world.tiles)
     || !world.spawn || typeof world.spawn !== 'object'
     || !Array.isArray(world.encounters) || world.encounters.length !== ENCOUNTER_IDS.length) return null;
   const spawn = { x: world.spawn.x, y: world.spawn.y };
@@ -33,14 +34,14 @@ function parseWorld(value: unknown): WorldDefinition | null {
     ids.add(entry.id);
     encounters.push({ id: entry.id, species: entry.species, position: { x, y } });
   }
-  const normalized: WorldDefinition = { version: 4, tileset: 'forest', width: world.width, height: world.height,
+  const normalized: WorldDefinition = { version: 4, tileset: world.tileset, width: world.width, height: world.height,
     spawn, tiles: [...world.tiles], encounters };
   return isValidLayout(normalized, encounters.map(entry => entry.position)) ? normalized : null;
 }
 
 export function parseInitialWorld(value: unknown): WorldDefinition | null {
   const world = parseWorld(value);
-  return world?.encounters.every(entry => entry.species === 'slime') ? world : null;
+  return world?.tileset === 'forest' && world.encounters.every(entry => entry.species === 'slime') ? world : null;
 }
 
 type PlacedProgress = Pick<Checkpoint, 'world' | 'position' | 'hp' | 'completedEncounterIds'>;
