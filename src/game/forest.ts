@@ -1,10 +1,11 @@
+import type { BiomeId } from './biomes';
 import type { RandomSource } from './dice';
 import { isValidLayout, MAP_BORDER } from './terrain';
 import type { WorldGeometry } from './types';
 
 const MAX_CANDIDATES = 6;
 
-function carveForest(width: number, height: number, rng: RandomSource): WorldGeometry {
+function carveTerrain(tileset: BiomeId, width: number, height: number, rng: RandomSource): WorldGeometry {
   const randomInt = (range: number) => Math.floor(rng() * range);
   const variation = (base: number) => String(base + Number(rng() < .25));
   const tiles = Array.from({ length: height }, () => Array.from({ length: width }, () => variation(4)));
@@ -41,7 +42,7 @@ function carveForest(width: number, height: number, rng: RandomSource): WorldGeo
     const [{ x, y }] = rocks.splice(randomInt(rocks.length), 1);
     tiles[y][x] = variation(6);
   }
-  return { tileset: 'forest', width, height, spawn: { x: west, y: north }, tiles: tiles.map(row => row.join('')) };
+  return { tileset, width, height, spawn: { x: west, y: north }, tiles: tiles.map(row => row.join('')) };
 }
 
 function repeatsLayout(world: WorldGeometry, previous?: WorldGeometry): boolean {
@@ -50,14 +51,18 @@ function repeatsLayout(world: WorldGeometry, previous?: WorldGeometry): boolean 
   return world.tiles.every((row, y) => mask(row) === mask(previous.tiles[y]));
 }
 
-export function generateForest(rng: RandomSource, previous?: WorldGeometry): WorldGeometry {
+export function generateTerrain(tileset: BiomeId, rng: RandomSource, previous?: WorldGeometry): WorldGeometry {
   const width = 20 + Math.floor(rng() * 21);
   const height = 20 + Math.floor(rng() * 21);
   for (let attempt = 0; attempt < MAX_CANDIDATES; attempt++) {
-    const candidate = carveForest(width, height, rng);
+    const candidate = carveTerrain(tileset, width, height, rng);
     if (!repeatsLayout(candidate, previous) && isValidLayout(candidate, [])) return candidate;
   }
   // Opposite fixed draws place the ring differently, even if the caller repeats every random draw.
-  const firstFallback = carveForest(width, height, () => 0);
-  return repeatsLayout(firstFallback, previous) ? carveForest(width, height, () => .999) : firstFallback;
+  const firstFallback = carveTerrain(tileset, width, height, () => 0);
+  return repeatsLayout(firstFallback, previous) ? carveTerrain(tileset, width, height, () => .999) : firstFallback;
+}
+
+export function generateForest(rng: RandomSource, previous?: WorldGeometry): WorldGeometry {
+  return generateTerrain('forest', rng, previous);
 }
