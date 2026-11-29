@@ -1,8 +1,8 @@
 import { expect, test, vi } from 'vitest';
-import { createBattle, resolveTurn } from '../src/game/battle';
+import { resolveTurn } from '../src/game/battle';
 import { parseRoster } from '../src/game/save';
 import { transition } from '../src/game/session';
-import { makeCheckpoint } from './fixtures';
+import { createSlimeBattle as createBattle, makeCheckpoint } from './fixtures';
 import { scriptedFaces } from './rolls';
 
 const moveRight = { type: 'move', direction: 'right' } as const;
@@ -20,7 +20,7 @@ test('successes outrank raw Initiative and an original 10 adds one bonus die', (
   const rng = vi.fn(scriptedFaces(10,1,1,1,1,1,10, 8,8,8));
   const battle = createBattle(5, makeCheckpoint().character, 1, rng);
   expect(battle.turnOrder).toEqual([
-    { combatant: 'slime', rawInitiative: 3, successes: 3 },
+    { combatant: 'enemy', rawInitiative: 3, successes: 3 },
     { combatant: 'hero', rawInitiative: 6, successes: 2 },
   ]);
   expect(rng).toHaveBeenCalledTimes(10);
@@ -30,17 +30,18 @@ test('successes outrank raw Initiative and an original 10 adds one bonus die', (
 
 test('raw Initiative breaks ties, then the player wins exact ties', () => {
   const { character } = makeCheckpoint();
-  expect(createBattle(5, character, 5, miss).turnOrder[0]).toEqual({ combatant: 'slime', rawInitiative: 7, successes: 0 });
+  expect(createBattle(5, character, 5, miss).turnOrder[0]).toEqual({ combatant: 'enemy', rawInitiative: 7, successes: 0 });
   expect(createBattle(5, character, 4, miss).turnOrder[0]).toEqual({ combatant: 'hero', rawInitiative: 6, successes: 0 });
 });
 
 test('existing high-Cunning saves roll at most 1,024 player dice and keep the raw tiebreaker', () => {
   const checkpoint = atEncounter();
-  checkpoint.slimeLevel = 1022;
+  checkpoint.wave = 1022;
+  checkpoint.waveRules = 'legacy-slime';
   checkpoint.equipment.unlockedTier = 3;
   checkpoint.progression.level = 2001;
   checkpoint.progression.investments.attributes.cunning = 2000;
-  const raw = JSON.stringify({ version: 14, slots: [{
+  const raw = JSON.stringify({ version:15, slots: [{
     id: '00000000-0000-4000-8000-000000000001', revision: 1, status: 'active', checkpoint,
   }] });
   const saved = parseRoster(raw)?.slots[0].checkpoint;
@@ -50,7 +51,7 @@ test('existing high-Cunning saves roll at most 1,024 player dice and keep the ra
   expect(rng).toHaveBeenCalledTimes(2048);
   expect(state).toMatchObject({ kind: 'battle', battle: { turnOrder: [
     { combatant: 'hero', rawInitiative: 2006, successes: 0 },
-    { combatant: 'slime', rawInitiative: 1024, successes: 0 },
+    { combatant: 'enemy', rawInitiative: 1024, successes: 0 },
   ] } });
 });
 
@@ -63,7 +64,7 @@ test('initiative draws only on living encounter entry and rerolls when the playe
   expect(firstRng).toHaveBeenCalledTimes(9);
   const secondRng = vi.fn(scriptedFaces(1,1,1,1,1,1, 8,1,1));
   expect(transition(escaped, moveRight, secondRng)).toMatchObject({ kind: 'battle', battle: {
-    turnOrder: [{ combatant: 'slime' }, { combatant: 'hero' }],
+    turnOrder: [{ combatant: 'enemy' }, { combatant: 'hero' }],
   } });
   expect(secondRng).toHaveBeenCalledTimes(9);
   const noEncounter = vi.fn(miss);
@@ -79,9 +80,9 @@ test('attacks are logged in order and a defeated combatant never acts', () => {
   expect(held).not.toHaveBeenCalled();
   const round = resolveTurn(battle, 'melee', miss);
   expect(round.turnOrder).toBe(battle.turnOrder);
-  expect(round.lastTurn?.map(entry => entry.kind === 'attack' ? entry.attacker : entry.kind)).toEqual(['slime', 'hero']);
+  expect(round.lastTurn?.map(entry => entry.kind === 'attack' ? entry.attacker : entry.kind)).toEqual(['enemy','hero']);
   expect(resolveTurn(slimeFirst(1), 'melee', scriptedFaces(8,1,1, 1,1,1,1))).toMatchObject({
-    result: 'defeat', heroHp: 0, lastTurn: [{ attacker: 'slime', roll: { damage: 1 } }],
+    result: 'defeat', heroHp: 0, lastTurn: [{ attacker: 'enemy', roll: { damage: 1 } }],
   });
   expect(resolveTurn(createBattle(5, makeCheckpoint().character, 1, miss), 'melee', scriptedFaces(8,8,8,1,1, 1,1,1))).toMatchObject({
     result: 'victory', enemyHp: 0, lastTurn: [{ attacker: 'hero', roll: { damage: 3 } }],
@@ -93,6 +94,6 @@ test('slime-first Run carries damage out or saves a normal defeat if lethal', ()
   const run = (hp: number) => transition(start(hp), { type: 'run' }, scriptedFaces(8,1,1, 1,1,1,1));
   expect(run(5)).toEqual({ kind: 'exploring', checkpoint: atEncounter(4) });
   const defeated = run(1);
-  expect(defeated).toMatchObject({ kind: 'defeat', checkpoint: atEncounter(1), lastTurn: [{ attacker: 'slime' }] });
+  expect(defeated).toMatchObject({ kind: 'defeat', checkpoint: atEncounter(1), lastTurn: [{ attacker: 'enemy' }] });
   expect(transition(defeated, { type: 'restart' })).toEqual({ kind: 'exploring', checkpoint: makeCheckpoint() });
 });

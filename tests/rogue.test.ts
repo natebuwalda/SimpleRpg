@@ -1,7 +1,7 @@
 import { expect, test, vi } from 'vitest';
-import { canUseCombatCommand, createBattle, resolveTurn } from '../src/game/battle';
+import { canUseCombatCommand, resolveTurn } from '../src/game/battle';
 import { transition } from '../src/game/session';
-import { makeCheckpoint } from './fixtures';
+import { createSlimeBattle as createBattle, makeCheckpoint } from './fixtures';
 import { scriptedFaces } from './rolls';
 
 const rogue = { ...makeCheckpoint().character, classId: 'rogue' as const };

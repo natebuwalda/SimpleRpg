@@ -1,5 +1,6 @@
 import { expect, test, vi } from 'vitest';
-import { createBattle, getBattlePools } from '../src/game/battle';
+import { getBattlePools } from '../src/game/battle';
+import { createSlimeBattle as createBattle } from './fixtures';
 import { createStarterCharacter } from '../src/game/character';
 import { MAX_COMBAT_POOL } from '../src/game/dice';
 import { createEquipment, EQUIPMENT_CATALOG, getEquippedCombatStats, tierForWave } from '../src/game/equipment';
@@ -37,7 +38,7 @@ test('gear boosts the standard rolls and leaves class-action formulas intact', (
 });
 
 test('equipment changes initiative dice and the raw initiative tiebreaker', () => {
-  expect(createBattle(5, starter, 5, () => 0).turnOrder[0].combatant).toBe('slime');
+  expect(createBattle(5, starter, 5, () => 0).turnOrder[0].combatant).toBe('enemy');
   const rng = vi.fn(() => 0);
   const battle = createBattle(5, starter, 5, rng, 0, { weapon: null, armor: 't3-armor-1' });
   expect(battle.turnOrder[0]).toEqual({ combatant: 'hero', rawInitiative: 8, successes: 0 });

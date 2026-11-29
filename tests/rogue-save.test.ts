@@ -2,9 +2,9 @@ import { expect, test } from 'vitest';
 import { awardXp } from '../src/game/progression';
 import { createRosterStore } from '../src/game/roster-store';
 import { loadRoster, parseRoster, upgradeRoster } from '../src/game/save';
-import { makeCheckpoint, makeWorld } from './fixtures';
+import { makeCheckpoint, makeWorld, toLegacyCheckpoint } from './fixtures';
 
-const current = 'game.save.v14';
+const current = 'game.save.v15';
 const prior = 'game.save.v9';
 const firstId = '00000000-0000-4000-8000-000000000001';
 const secondId = '00000000-0000-4000-8000-000000000002';
@@ -17,26 +17,27 @@ function storageWith(data: Map<string, string>) {
 test('locked v9 migration preserves classes, slot state and source bytes', async () => {
   const warrior = makeCheckpoint();
   warrior.progression = awardXp({ ...warrior.progression, curve: 'flat-v1' }, 8);
+  warrior.waveRules = 'legacy-slime';
   warrior.position = { x: 4, y: 3 };
   const wizard = makeCheckpoint();
   wizard.character.classId = 'wizard';
   wizard.progression.curve = 'flat-v1';
-  wizard.slimeLevel = 4;
+  wizard.wave = 4; wizard.waveRules = 'legacy-slime';
   wizard.equipment.unlockedTier = 2;
   wizard.completedEncounterIds = ['slime-2'];
   const slots = [
     { id: firstId, revision: 4, status: 'active', checkpoint: warrior },
     { id: secondId, revision: 7, status: 'defeated', checkpoint: wizard },
   ];
-  const legacy = { version: 9, slots: slots.map(slot => ({ ...slot, checkpoint: { ...slot.checkpoint, version: 8 } })) };
+  const legacy = { version: 9, slots: slots.map(slot => ({ ...slot, checkpoint: toLegacyCheckpoint(slot.checkpoint, 8) })) };
   const raw = JSON.stringify(legacy);
   const data = new Map([[prior, raw]]);
   const storage = storageWith(data);
   const store = createRosterStore(storage, locks, current);
   expect(store.read()).toMatchObject({ legacy: 9, status: 'ready' });
-  expect(await store.transact({ type: 'upgrade' })).toMatchObject({ kind: 'saved', roster: { version: 14, slots } });
+  expect(await store.transact({ type: 'upgrade' })).toMatchObject({ kind: 'saved', roster: { version:15, slots } });
   expect(data.get(prior)).toBe(raw);
-  expect(parseRoster(data.get(current)!)).toEqual({ version: 14, slots });
+  expect(parseRoster(data.get(current)!)).toEqual({ version:15, slots });
   data.set(current, 'broken');
   expect(loadRoster(storage, current)).toMatchObject({ status: 'invalid', raw: 'broken', roster: null });
   legacy.slots[0].checkpoint.character = { ...warrior.character, classId: 'rogue' };
@@ -59,6 +60,6 @@ test('Rogue saves preserve class through reload and Restart and reject class edi
   })).toMatchObject({ kind: 'invalid' });
   expect(await reloaded.transact({ type: 'update', id: firstId, expectedRevision: 1, status: 'defeated', checkpoint })).toMatchObject({ kind: 'saved' });
   expect(await reloaded.transact({ type: 'restart', id: firstId, expectedRevision: 2 })).toMatchObject({
-    kind: 'saved', slot: { status: 'active', checkpoint: { version: 13, character, currentResources: 0 } },
+    kind: 'saved', slot: { status: 'active', checkpoint: { version:14, character, currentResources: 0 } },
   });
 });

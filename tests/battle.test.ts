@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
-import { createBattle, resolveTurn } from '../src/game/battle';
+import { resolveTurn } from '../src/game/battle';
+import { createSlimeBattle as createBattle } from './fixtures';
 import { createStarterCharacter } from '../src/game/character';
 import { scriptedFaces, losingFaces } from './rolls';
 

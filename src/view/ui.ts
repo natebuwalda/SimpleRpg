@@ -3,10 +3,10 @@ import { deriveStats } from '../game/character';
 import { CLASS_ACTION_DEFINITIONS, CLASS_DEFINITIONS, OFFENSIVE_ACTIONS, offenseFor } from '../game/combat-actions';
 import type { PoolRoll } from '../game/dice';
 import { combatCommandUnavailableReason, getBattlePools, previewOpeningPrepare } from '../game/battle';
-import { slimeStats } from '../game/slime';
+import { BESTIARY, type MonsterId } from '../game/monsters';
 import { getEquippedCombatStats, parseEquipment, type Loadout } from '../game/equipment';
 import { equipmentPicker, equipmentPreview, equipmentSummary, initiativeText, loadoutChanged } from './equipment';
-import { canFindMoreSlimes, getRemainingSlimeCount } from '../game/world';
+import { canFindMoreMonsters, getRemainingMonsterCount } from '../game/world';
 import { mountCharacterCreation } from './character-creation';
 import { classActionDetails, resourceText } from './class-action';
 import {mountRoster} from './roster';
@@ -68,16 +68,16 @@ function attackEffects({ resourceGain, stacksAdded, absorbed }: Extract<TurnRoll
   ].filter(Boolean).join(' ');
 }
 
-function describeTurnEntry(entry: TurnRolls[number]): string {
+function describeTurnEntry(entry: TurnRolls[number], enemyName: string): string {
   switch (entry.kind) {
     case 'exploit': return `Exploit: ${entry.damage} direct damage. Converted ${entry.stacks} stacks and gained ${entry.resourceGain} Resources. ${entry.currentResources} remaining.`;
     case 'momentum': return `Momentum: 1 stack gained (${entry.stacks} total). Spent ${entry.cost} Resources. ${entry.currentResources} remaining.`;
-    case 'nuke': return `Nuke: ${entry.damage} damage. Slime blocked ${entry.baseDamage - entry.damage} of ${entry.baseDamage}. Spent 1 Resource. ${entry.currentResources} remaining.`;
+    case 'nuke': return `Nuke: ${entry.damage} damage. ${enemyName} blocked ${entry.baseDamage - entry.damage} of ${entry.baseDamage}. Spent 1 Resource. ${entry.currentResources} remaining.`;
     case 'execute': return 'Execute: Target defeated.';
     case 'openingPrepare': return `Opening Prepare: ${entry.successes} initiative successes for round one. Stealth active. Spent 1 Resource. ${entry.currentResources} remaining.`;
     case 'prepare': return `Prepare: ${entry.successes} initiative successes next round. Stealth active. Spent 1 Resource. ${entry.currentResources} remaining.`;
     case 'stealth': {
-      const outcome = entry.detected ? 'The slime detects you and acts.' : 'The slime skips its action.';
+      const outcome = entry.detected ? `${enemyName} detects you and acts.` : `${enemyName} skips its action.`;
       return `Stealth: ${entry.cunning.successes} vs ${entry.detection.successes}. ${outcome}`;
     }
     case 'study': return entry.released
@@ -88,47 +88,64 @@ function describeTurnEntry(entry: TurnRolls[number]): string {
     case 'attack': {
       const { attacker, roll, absorbed = 0 } = entry;
       const effects = attackEffects(entry);
-      return `${attacker === 'hero' ? 'You' : 'Slime'}: ${roll.attack.successes} vs ${roll.defense.successes} → ${roll.damage - absorbed} damage.${effects ? ' ' + effects : ''}`;
+      return `${attacker === 'hero' ? 'You' : enemyName}: ${roll.attack.successes} vs ${roll.defense.successes} → ${roll.damage - absorbed} damage.${effects ? ' ' + effects : ''}`;
     }
   }
 }
 
-function rollDetails(turn: TurnRolls | null | undefined): string {
+function rollDetails(turn: TurnRolls | null | undefined, enemyName: string): string {
   if (!turn) return '';
   const exchanges = turn.map(entry => {
-    if (entry.kind === 'momentum') return `<p>Momentum gained. No roll.</p><p>${describeTurnEntry(entry)}</p>`;
-    if (entry.kind === 'nuke') return diceText('Slime defense dice', entry.defense) + `<p>${describeTurnEntry(entry)}</p>`;
+    if (entry.kind === 'momentum') return `<p>Momentum gained. No roll.</p><p>${describeTurnEntry(entry, enemyName)}</p>`;
+    if (entry.kind === 'nuke') return diceText(`${enemyName} defense dice`, entry.defense) + `<p>${describeTurnEntry(entry, enemyName)}</p>`;
     if (entry.kind === 'stealth') return diceText('Your Stealth dice', entry.cunning)
-      + diceText('Slime detection dice', entry.detection) + `<p>${describeTurnEntry(entry)}</p>`;
+      + diceText(`${enemyName} detection dice`, entry.detection) + `<p>${describeTurnEntry(entry, enemyName)}</p>`;
     if (entry.kind === 'heal' || entry.kind === 'smite') {
-      return diceText(`${CLASS_ACTION_DEFINITIONS[entry.kind].label} dice`, entry.roll) + `<p>${describeTurnEntry(entry)}</p>`;
+      return diceText(`${CLASS_ACTION_DEFINITIONS[entry.kind].label} dice`, entry.roll) + `<p>${describeTurnEntry(entry, enemyName)}</p>`;
     }
-    if (entry.kind !== 'attack') return `<p>${describeTurnEntry(entry)} No roll.</p>`;
+    if (entry.kind !== 'attack') return `<p>${describeTurnEntry(entry, enemyName)} No roll.</p>`;
     const hero = entry.attacker === 'hero';
     const effects = attackEffects(entry);
-    return diceText(hero ? 'Your attack dice' : 'Slime attack dice', entry.roll.attack)
-      + diceText(hero ? 'Slime defense dice' : 'Your defense dice', entry.roll.defense)
+    return diceText(hero ? 'Your attack dice' : `${enemyName} attack dice`, entry.roll.attack)
+      + diceText(hero ? `${enemyName} defense dice` : 'Your defense dice', entry.roll.defense)
       + (effects ? `<p>${effects}</p>` : '');
   }).join('');
   const noCounterattack = turn.length === 1 && turn[0].kind === 'attack' && turn[0].attacker === 'hero';
   return `<details class="game-details"><summary>Roll details</summary><div class="detail-content">
     ${exchanges}${noCounterattack ? '<p>No counterattack.</p>' : ''}
-    <p>8–10 succeeds. Each original 10 adds one bonus die. Bonus dice never add another. Ties favor the defender.</p>${turn.some(entry => entry.kind === 'stealth') ? '<p>The slime detects Stealth on a tie.</p>' : ''}</div></details>`;
+    <p>8–10 succeeds. Each original 10 adds one bonus die. Bonus dice never add another. Ties favor the defender.</p>${turn.some(entry => entry.kind === 'stealth') ? `<p>${enemyName} detects Stealth on a tie.</p>` : ''}</div></details>`;
 }
-function turnSummary(turn: TurnRolls, separator = '<br>'): string {
-  return turn.map(describeTurnEntry).join(separator);
+function turnSummary(turn: TurnRolls, enemyName: string, separator = '<br>'): string {
+  return turn.map(entry => describeTurnEntry(entry, enemyName)).join(separator);
 }
 
-function turnOrderDetails(battle: BattleState): string {
+function turnOrderDetails(battle: BattleState, enemyName: string): string {
   const { turnOrder, classAction } = battle;
   const value = `<span aria-label="Resources">${resourceText(classAction.currentResources, classAction.maxResources)}</span>`;
   const afterOpening = previewOpeningPrepare(battle);
   const opening = afterOpening
     ? `<div class="opening-prepare"><button type="button" data-combat-command data-action="openingPrepare" aria-describedby="opening-prepare-effect">Opening Prepare</button>
-      <p id="opening-prepare-effect">1 Resource · +1 initiative success and Stealth. ${afterOpening[0].combatant === 'hero' ? 'You' : 'The slime'} would act first. The slime acts on a Stealth tie.</p></div>` : '';
+      <p id="opening-prepare-effect">1 Resource · +1 initiative success and Stealth. ${afterOpening[0].combatant === 'hero' ? 'You' : enemyName} would act first. ${enemyName} acts on a Stealth tie.</p></div>` : '';
   return `<section class="turn-order"><div class="turn-order-heading"><h2 id="turn-order-label">Turn Order</h2>${value}</div><ol aria-labelledby="turn-order-label">
-    ${turnOrder.map(({ combatant, successes }) => `<li>${combatant === 'hero' ? 'You' : 'Meadow slime'} · ${successes} ${successes === 1 ? 'success' : 'successes'}</li>`).join('')}
+    ${turnOrder.map(({ combatant, successes }) => `<li>${combatant === 'hero' ? 'You' : enemyName} · ${successes} ${successes === 1 ? 'success' : 'successes'}</li>`).join('')}
   </ol>${opening}</section>`;
+}
+
+function monsterDifficulty(species: MonsterId, { wave, waveRules }: Checkpoint): string {
+  if (waveRules === 'legacy-slime' && wave > 1) return `Legacy level ${wave}`;
+  const { tier } = BESTIARY[species];
+  return tier[0].toUpperCase() + tier.slice(1);
+}
+
+function waveMonsters(checkpoint: Checkpoint, open: boolean): string {
+  const monsters = checkpoint.world.encounters.map(({ id, species, position }) => {
+    const { name } = BESTIARY[species];
+    const difficulty = monsterDifficulty(species, checkpoint);
+    const status = checkpoint.completedEncounterIds.includes(id) ? ' · Defeated' : '';
+    return `<li><strong>${name}</strong> · ${difficulty} · (${position.x}, ${position.y})${status}</li>`;
+  });
+  return `<details class="game-details" data-wave-monsters ${open ? 'open' : ''}><summary>Monsters</summary>
+    <div class="detail-content"><ul>${monsters.join('')}</ul></div></details>`;
 }
 
 function classBattleDetails(battle: BattleState): string {
@@ -152,7 +169,7 @@ function classBattleDetails(battle: BattleState): string {
 export function mountUi(root: HTMLElement): Ui {
   root.innerHTML = `
     <main class="game-shell">
-      <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 15</span></header>
+      <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 16</span></header>
       <p id="combat-announcement" class="sr-only" role="status" aria-label="Combat result" aria-atomic="true"></p>
       <section class="play-area">
         <div class="world-frame"><div id="canvas" role="img" aria-label="A tiny woodland adventure"></div></div>
@@ -169,7 +186,7 @@ export function mountUi(root: HTMLElement): Ui {
       <footer><span>A WORLD IN YOUR POCKET</span><span>TOUCH · KEYBOARD</span></footer>
     </main>`;
   let handler: (action: UiAction) => void = () => {};
-  let observation:RosterObservation={status:'empty',raw:null,roster:{version:14,slots:[]}},canMutate=false;
+  let observation:RosterObservation={status:'empty',raw:null,roster:{version:15,slots:[]}},canMutate=false;
   let roster:ReturnType<typeof mountRoster>|null=null;
   let discard:ReturnType<typeof mountConfirmation>|null=null;
   let creation: ReturnType<typeof mountCharacterCreation> | null = null;
@@ -249,7 +266,7 @@ export function mountUi(root: HTMLElement): Ui {
       unlockedTier: checkpoint.equipment.unlockedTier,
       weapon: picker.querySelector<HTMLSelectElement>('[data-equipment-slot="weapon"]')!.value || null,
       armor: picker.querySelector<HTMLSelectElement>('[data-equipment-slot="armor"]')!.value || null,
-    }, checkpoint.slimeLevel);
+    }, checkpoint.wave);
     if (!proposed) return;
     equipmentDraft = { weapon: proposed.weapon, armor: proposed.armor };
     const character = effectiveCharacter(checkpoint.character, checkpoint.progression);
@@ -315,8 +332,8 @@ export function mountUi(root: HTMLElement): Ui {
       }
     },
     render(state, saveStatus, unsavedProgress=false, canSave=true) {
-      const remaining = state.kind === 'title' ? 3 : getRemainingSlimeCount(state.checkpoint);
-      const remainingText = `${remaining} ${remaining === 1 ? 'slime remains' : 'slimes remain'}.`;
+      const remaining = state.kind === 'title' ? 3 : getRemainingMonsterCount(state.checkpoint);
+      const remainingText = `${remaining} ${remaining === 1 ? 'monster remains' : 'monsters remain'}.`;
       if (state.kind === 'battle' && (currentState.kind !== 'battle' || (state.battle.classAction.kind === 'nuke' && state.battle.classAction.reservedResources > 0))) studyDraft = '1';
       if (state.kind === 'title' || focusNewAdventure) equipmentDraft = null;
       currentState = state;
@@ -325,8 +342,9 @@ export function mountUi(root: HTMLElement): Ui {
       currentCanSave=canSave;
       const waveIndicator = root.querySelector<HTMLElement>('.wave-indicator')!;
       waveIndicator.hidden = state.kind === 'title';
-      waveIndicator.textContent = state.kind === 'title' ? '' : `Wave ${state.checkpoint.slimeLevel}`;
+      waveIndicator.textContent = state.kind === 'title' ? '' : `Wave ${state.checkpoint.wave}`;
       const canChange=canSave&&!unsavedProgress;
+      const keepMonstersOpen = !!root.querySelector('[data-wave-monsters][open]');
       const keepSheetOpen=!!root.querySelector('[data-character-sheet][open]');
       const focused = document.activeElement instanceof HTMLButtonElement && root.contains(document.activeElement) ? { action: document.activeElement.dataset.action, direction: document.activeElement.dataset.direction, rating: document.activeElement.dataset.rating } : null;
       const focusedEquipment = document.activeElement instanceof HTMLSelectElement && root.contains(document.activeElement)
@@ -346,13 +364,13 @@ export function mountUi(root: HTMLElement): Ui {
       const checkpointResources = currentResources === undefined ? ''
         : `<p class="battle-pools" aria-label="Resources">${resourceText(currentResources, resourceCapacity)}</p>`;
       const reward=state.kind==='victory'?`+${state.xpAwarded} XP.${state.levelGained?` Level ${state.checkpoint.progression.level} reached.`:''}`:'';
-      const slimeLevel = state.checkpoint.slimeLevel;
-      const slimeLevelLabel = `<span aria-label="Slime level">Slime level ${slimeLevel}</span>`;
-      const canFind = state.kind === 'exploring' && canFindMoreSlimes(state.checkpoint);
+      const species = state.kind === 'battle' ? state.battle.enemy.species : state.enemySpecies;
+      const enemyName = species ? BESTIARY[species].name : 'Monster';
+      const canFind = state.kind === 'exploring' && canFindMoreMonsters(state.checkpoint);
       if (state.kind === 'exploring') root.querySelector('#screen')!.innerHTML = `
         <h1>Find your way.</h1>
         <div class="stats"><span>HERO <strong aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</strong></span><span>POSITION <strong aria-label="Position">${state.checkpoint.position.x}, ${state.checkpoint.position.y}</strong></span><span>WORLD <strong aria-label="World size">${state.checkpoint.world.width} × ${state.checkpoint.world.height} tiles</strong></span></div>
-        ${checkpointResources}<p class="description"><span aria-label="Slimes remaining">${remainingText}</span><br>${remaining === 0 ? canFind ? 'The clearing is peaceful.' : 'There are no higher waves.' : 'Explore the clearing.'}</p>
+        ${checkpointResources}<p class="description"><span aria-label="Monsters remaining">${remainingText}</span><br>${remaining === 0 ? canFind ? 'The clearing is peaceful.' : 'There are no higher waves.' : 'Explore the clearing.'}</p>
         <nav class="dpad" aria-label="Movement"><button data-direction="up" aria-label="Move up">↑</button><button data-direction="left" aria-label="Move left">←</button><button data-direction="down" aria-label="Move down">↓</button><button data-direction="right" aria-label="Move right">→</button></nav>`;
       if (state.kind === 'battle') {
         const { battle } = state;
@@ -371,10 +389,10 @@ export function mountUi(root: HTMLElement): Ui {
         ).join('');
         const pools = getBattlePools(battle);
         root.querySelector('#screen')!.innerHTML = `
-        <div class="eyebrow">${slimeLevelLabel}</div><h1>Meadow slime</h1>
-        <div class="stats"><span>HERO <strong aria-label="Hero health">${state.battle.heroHp} / ${maxHp} HP</strong></span><span>SLIME <strong aria-label="Slime health">${state.battle.enemyHp} / ${slimeStats(state.battle.slimeLevel).maxHp} HP</strong></span></div>
-        ${turnOrderDetails(state.battle)}
-        <p class="description combat-result">${battle.lastTurn ? turnSummary(battle.lastTurn) : `${OFFENSIVE_ACTIONS[battle.offense].label} ${pools.attack}d10 vs ${slimeStats(battle.slimeLevel).defense}d10 defense.`}</p>
+        <div class="eyebrow" aria-label="Monster difficulty">${monsterDifficulty(battle.enemy.species, state.checkpoint)}</div><h1>${enemyName}</h1>
+        <div class="stats"><span>HERO <strong aria-label="Hero health">${state.battle.heroHp} / ${maxHp} HP</strong></span><span>ENEMY <strong aria-label="Enemy health">${battle.enemyHp} / ${battle.enemy.stats.maxHp} HP</strong></span></div>
+        ${turnOrderDetails(battle, enemyName)}
+        <p class="description combat-result">${battle.lastTurn ? turnSummary(battle.lastTurn, enemyName) : `${OFFENSIVE_ACTIONS[battle.offense].label} ${pools.attack}d10 vs ${battle.enemy.stats.defense}d10 defense.`}</p>
         <div class="actions four-combat-actions"><button class="primary" data-combat-command data-action="${battle.offense}">${OFFENSIVE_ACTIONS[battle.offense].label}</button>
           ${actionButtons}<button data-combat-command data-action="run">Run</button></div>
         ${classBattleDetails(battle)}
@@ -385,15 +403,16 @@ export function mountUi(root: HTMLElement): Ui {
       }
       if (state.kind === 'victory' || state.kind === 'defeat') {
         const won = state.kind === 'victory';
-        root.querySelector('#screen')!.innerHTML = `<div class="eyebrow">${won ? remaining === 0 ? 'CLEARING COMPLETE' : 'SLIME DEFEATED' : 'ADVENTURE INTERRUPTED'}</div><h1>${won ? 'Victory!' : 'Defeated'}</h1><p class="description">${won ? `The slime slips away. Health restored.<br>${remainingText}<br>${reward}` : 'Even small adventures take practice.<br>Take a breath and begin again.'}</p><div class="actions"><button class="primary" data-action="${won ? 'acknowledgeVictory' : 'restart'}" ${!won&&!canChange?'disabled':''}>${won ? 'Back to clearing' : 'Restart'}</button></div>`;
+        root.querySelector('#screen')!.innerHTML = `<div class="eyebrow">${won ? remaining === 0 ? 'CLEARING COMPLETE' : 'MONSTER DEFEATED' : 'ADVENTURE INTERRUPTED'}</div><h1>${won ? 'Victory!' : 'Defeated'}</h1><p class="description">${won ? `${enemyName} defeated. Health restored.<br>${remainingText}<br>${reward}` : 'Even small adventures take practice.<br>Take a breath and begin again.'}</p><div class="actions"><button class="primary" data-action="${won ? 'acknowledgeVictory' : 'restart'}" ${!won&&!canChange?'disabled':''}>${won ? 'Back to clearing' : 'Restart'}</button></div>`;
       }
       {
         const turn = state.kind === 'battle' ? state.battle.lastTurn : state.lastTurn;
         const screen = root.querySelector('#screen')!;
         if (state.kind === 'victory') screen.insertAdjacentHTML('beforeend', checkpointResources);
-        if (state.kind !== 'battle' && turn) screen.insertAdjacentHTML('beforeend', `<p class="description combat-result">${turnSummary(turn)}</p>`);
-        if(canFind)screen.insertAdjacentHTML('beforeend',`<button class="roster-wide" data-action="findMoreSlimes" ${canChange?'':'disabled'}>Find more slimes</button>`);
-        screen.insertAdjacentHTML('beforeend', rollDetails(turn) + characterDetails(state.checkpoint,state.kind==='exploring'&&canChange,keepSheetOpen,
+        if (state.kind !== 'battle' && turn) screen.insertAdjacentHTML('beforeend', `<p class="description combat-result">${turnSummary(turn, enemyName)}</p>`);
+        if(canFind)screen.insertAdjacentHTML('beforeend',`<button class="roster-wide" data-action="findMoreMonsters" ${canChange?'':'disabled'}>Find more monsters</button>`);
+        if (state.kind === 'exploring') screen.insertAdjacentHTML('beforeend', waveMonsters(state.checkpoint, keepMonstersOpen));
+        screen.insertAdjacentHTML('beforeend', rollDetails(turn, enemyName) + characterDetails(state.checkpoint,state.kind==='exploring'&&canChange,keepSheetOpen,
           state.kind==='exploring' ? equipmentDraft ?? state.checkpoint.equipment : null));
         if(state.kind!=='battle')screen.insertAdjacentHTML('beforeend','<button class="roster-wide return-roster" data-action="returnToRoster">Return to characters</button>');
         if(unsavedProgress&&saveStatus.includes('cannot be saved')&&state.kind!=='battle')screen.insertAdjacentHTML('beforeend','<button class="roster-wide" data-action="retrySave">Retry save</button>');
@@ -401,10 +420,10 @@ export function mountUi(root: HTMLElement): Ui {
         const announcement = root.querySelector('#combat-announcement')!;
         if (turn && turn !== announcedTurn) {
           announcedTurn = turn;
-          if (turn[0]?.kind === 'openingPrepare') announcement.textContent = turnSummary(turn, ' ');
+          if (turn[0]?.kind === 'openingPrepare') announcement.textContent = turnSummary(turn, enemyName, ' ');
           else {
             turnNumber++;
-            announcement.textContent = `Turn ${turnNumber}. ${turnSummary(turn, ' ')}${reward?' '+reward:''}`;
+            announcement.textContent = `Turn ${turnNumber}. ${turnSummary(turn, enemyName, ' ')}${reward?' '+reward:''}`;
           }
         } else if (!turn) {
           announcedTurn = null;
@@ -428,7 +447,7 @@ export function mountUi(root: HTMLElement): Ui {
           (select && !select.matches(':disabled') ? select : root.querySelector<HTMLElement>('[data-character-sheet] summary'))?.focus({ preventScroll: true });
         }
         else if(focused.rating)root.querySelector<HTMLElement>('[data-character-sheet] summary')?.focus();
-        else if(focused.action==='findMoreSlimes')root.querySelector<HTMLButtonElement>('[data-direction="up"]')?.focus();
+        else if(focused.action==='findMoreMonsters')root.querySelector<HTMLButtonElement>('[data-direction="up"]')?.focus();
         else root.querySelector<HTMLButtonElement>('#screen button')?.focus({ preventScroll: true });
       }
     },

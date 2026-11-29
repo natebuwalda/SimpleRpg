@@ -53,7 +53,7 @@ test('a slime can defend against Nuke and the Wizard’s later victory persists'
   await setCombatFaces(page, [10,1,1, 8, ...Array(7).fill(1)]);
   await nuke.tap();
   await expect(result).toContainText('Nuke: 2 damage. Slime blocked 2 of 4.');
-  await expect(page.getByLabel('Slime health')).toHaveText('1 / 3 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('1 / 3 HP');
   await page.getByText('Roll details', { exact: true }).click();
   await expect(page.getByLabel('Slime defense dice')).toContainText('Original: 10, 1, 1. Bonus: 8. Successes: 2.');
   await expect(page.getByLabel('Your attack dice')).toHaveCount(0);
@@ -61,8 +61,8 @@ test('a slime can defend against Nuke and the Wizard’s later victory persists'
   await nuke.tap();
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
   await expect(result).toContainText('Nuke: 4 damage. Slime blocked 0 of 4.');
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('simple-rpg.save.v14')!));
-  expect(stored.version).toBe(14);
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('simple-rpg.save.v15')!));
+  expect(stored.version).toBe(15);
   expect(stored.slots[0].checkpoint).toEqual({
     ...checkpoint, position: adjacent, character: wizard, hp: 5, completedEncounterIds: ['slime-1'],
     progression: { ...checkpoint.progression, xp: 1 },
@@ -90,7 +90,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     test(`${name} stays reachable and ignores held input at ${viewport.width}×${viewport.height}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       const character = name === 'Momentum' ? checkpoint.character : wizard;
-      await seed(page, { ...checkpoint, character, position: adjacent, slimeLevel: 3 });
+      await seed(page, { ...checkpoint, character, position: adjacent, wave: 3 });
       await steps(page, 'right');
       const action = page.getByRole('button', { name, exact: true });
       await expect(action).toBeEnabled();
@@ -116,7 +116,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
       await expect(name === 'Momentum' ? page.getByRole('button', { name: 'Melee', exact: true }) : action).toBeFocused();
       await expect(page.getByRole('status', { name: 'Combat result' })).toHaveText(/^Turn 1\./);
       if (name === 'Momentum') await expect(page.getByLabel('Momentum stacks')).toHaveText('Momentum stacks · 1');
-      else await expect(page.getByLabel('Slime health')).toHaveText('1 / 5 HP');
+      else await expect(page.getByLabel('Enemy health')).toHaveText('1 / 5 HP');
     });
   }
 }

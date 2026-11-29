@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { attack, checkpoint, createCharacter, seed, setCombatFaces, steps, wrapCheckpoint } from './helpers';
+import { attack, checkpoint, createCharacter, legacyCheckpoint, seed, setCombatFaces, steps, wrapCheckpoint } from './helpers';
 
 const character = { ...checkpoint.character, name: 'Fern', classId: 'rogue' as const };
 const adjacent = { x: 14, y: 15 };
@@ -21,7 +21,7 @@ test('a new Rogue enters combat with one Resource, then builds stacks and Exploi
     await attack(page, Array(15).fill(1));
     await expect(page.getByLabel('Exploit stacks')).toHaveText(`Exploit stacks · ${total}`);
   }
-  await expect(page.getByLabel('Slime health')).toHaveText('3 / 3 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('3 / 3 HP');
   await exploit.tap();
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
   await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Exploit: 3 direct damage.');
@@ -52,7 +52,7 @@ test('a late Rogue keeps Exploit disabled, then Restart keeps the class and clea
 
 test('a legacy Wizard keeps Magic and a current Warrior keeps Melee without Exploit', async ({ page }) => {
   const { slots } = wrapCheckpoint({ ...checkpoint, character: { ...character, classId: 'wizard' }, position: adjacent });
-  const raw = JSON.stringify({ version: 9, slots: slots.map(slot => ({ ...slot, checkpoint: { ...slot.checkpoint, version: 8 } })) });
+  const raw = JSON.stringify({ version: 9, slots: slots.map(slot => ({ ...slot, checkpoint: legacyCheckpoint(slot.checkpoint, 8) })) });
   await page.goto('./');
   await page.evaluate(data => localStorage.setItem('simple-rpg.save.v9', data), raw);
   await page.reload();

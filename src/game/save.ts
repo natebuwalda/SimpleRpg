@@ -5,10 +5,11 @@ import { createEquipment, parseEquipment } from './equipment';
 import {getSaveKeys} from './save-keys';
 import {MAX_CHARACTERS,type LegacyRosterVersion,type RosterSave,type RosterObservation} from './roster';
 import {createProgression,effectiveCharacter,hasSupportedCombatPools,parseProgression} from './progression';
-import { FIRST_SLIME_LEVEL, isSlimeLevel } from './slime';
+import { FIRST_WAVE, isWave, isValidWaveRoster } from './waves';
+const LEGACY_ROSTER_VERSIONS = [14, 13, 12, 11, 10, 9, 8, 7, 6] as const;
 export const ROSTER_KEY=getSaveKeys(import.meta.env.BASE_URL).current;
 export function parseCheckpoint(raw: string | null): Checkpoint | null {
-  return decodeCheckpoint(raw, 13);
+  return decodeCheckpoint(raw, 14);
 }
 function decodeCheckpoint(raw: string | null, version: number): Checkpoint | null {
   const v = decodeRecord(raw);
@@ -20,9 +21,11 @@ function decodeCheckpoint(raw: string | null, version: number): Checkpoint | nul
   const {name,classId,attributes:a,skills:s}=stored;
   const character={name,classId,attributes:{prowess:a.prowess,cunning:a.cunning,resistance:a.resistance},skills:{combat:s.combat,subterfuge:s.subterfuge,lore:s.lore}};
   const progression = version === 5 ? createProgression('flat-v1') : parseProgression(v.progression, version < 12);
-  const slimeLevel = version >= 7 ? v.slimeLevel : FIRST_SLIME_LEVEL;
-  if (!progression || !isSlimeLevel(slimeLevel)) return null;
-  const equipment = version < 13 ? createEquipment(slimeLevel) : parseEquipment(v.equipment, slimeLevel);
+  const legacy = version < 14;
+  const wave = legacy ? (version >= 7 ? v.slimeLevel : FIRST_WAVE) : v.wave;
+  const waveRules = legacy ? 'legacy-slime' : v.waveRules;
+  if (!progression || !isWave(wave) || (waveRules !== 'legacy-slime' && waveRules !== 'bestiary')) return null;
+  const equipment = version < 13 ? createEquipment(wave) : parseEquipment(v.equipment, wave);
   if (!equipment) return null;
   const hero = effectiveCharacter(character, progression);
   if (!hasSupportedCombatPools(hero)) return null;
@@ -36,22 +39,24 @@ function decodeCheckpoint(raw: string | null, version: number): Checkpoint | nul
     if (version >= 10 && currentResources !== undefined) return null;
     if (classId === 'rogue') resources = { currentResources: 0 };
   }
-  const progress = parsePlacedProgress(v, maxHp);
-  if (!progress) return null;
-  const initialSlimes = parsePlacements(progress.world, version === 5 ? progress.world.slimes : v.initialSlimes);
-  return initialSlimes ? {
-    ...progress, version: 13, equipment, character, progression, initialSlimes, slimeLevel,
+  const progress = parsePlacedProgress(v, maxHp, legacy);
+  if (!progress || !isValidWaveRoster(progress.world.encounters.map(encounter => encounter.species), wave, waveRules)) return null;
+  const initialEncounters = version === 5 ? progress.world.encounters
+    : parsePlacements(progress.world, legacy ? v.initialSlimes : v.initialEncounters, legacy);
+  return initialEncounters && isValidWaveRoster(initialEncounters.map(encounter => encounter.species), FIRST_WAVE, 'bestiary') ? {
+    ...progress, version: 14, equipment, character, progression, initialEncounters, wave, waveRules,
     ...resources,
   } : null;
 }
 
 export function parseRoster(raw:string|null):RosterSave|null{
-  return decodeRoster(raw, 14);
+  return decodeRoster(raw, 15);
 }
 
 export function upgradeRoster(raw: string | null): RosterSave | null {
-  const version = decodeRecord(raw)?.version;
-  return version === 6 || version === 7 || version === 8 || version === 9 || version === 10 || version === 11 || version === 12 || version === 13 ? decodeRoster(raw, version) : null;
+  const storedVersion = decodeRecord(raw)?.version;
+  const version = LEGACY_ROSTER_VERSIONS.find(candidate => candidate === storedVersion);
+  return version === undefined ? null : decodeRoster(raw, version);
 }
 
 function decodeRoster(raw: string | null, version: LegacyRosterVersion | RosterSave['version']): RosterSave | null {
@@ -64,7 +69,7 @@ function decodeRoster(raw: string | null, version: LegacyRosterVersion | RosterS
     const checkpoint=decodeCheckpoint(JSON.stringify(item.checkpoint), version - 1);if(!checkpoint)return null;
     ids.add(item.id);slots.push({id:item.id,revision:item.revision,status:item.status,checkpoint});
   }
-  return {version:14,slots};
+  return {version: 15,slots};
 }
 export function loadRoster(storage:Pick<Storage,'getItem'>,key=ROSTER_KEY):RosterObservation{
   try {
@@ -73,16 +78,16 @@ export function loadRoster(storage:Pick<Storage,'getItem'>,key=ROSTER_KEY):Roste
       const roster = parseRoster(raw);
       return { status: roster ? 'ready' : 'invalid', raw, roster };
     }
-    if (key.endsWith('.v14')) {
-      for (const legacy of [13, 12, 11, 10, 9, 8, 7, 6] as const) {
-        const previous = storage.getItem(key.replace(/\.v14$/, `.v${legacy}`));
+    if (key.endsWith('.v15')) {
+      for (const legacy of LEGACY_ROSTER_VERSIONS) {
+        const previous = storage.getItem(key.replace(/\.v15$/, `.v${legacy}`));
         if (previous !== null) {
           const roster = decodeRoster(previous, legacy);
           return { status: roster ? 'ready' : 'invalid', raw: previous, roster, legacy };
         }
       }
     }
-    return { status: 'empty', raw, roster: { version: 14, slots: [] } };
+    return { status: 'empty', raw, roster: { version: 15, slots: [] } };
   }catch{return {status:'unavailable',raw:null,roster:null};}
 }
 export function writeRoster(storage:Pick<Storage,'setItem'>,save:RosterSave,key=ROSTER_KEY):boolean{

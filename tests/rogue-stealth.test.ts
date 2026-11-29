@@ -1,8 +1,8 @@
 import { expect, test, vi } from 'vitest';
-import { canUseCombatCommand, createBattle, resolveTurn } from '../src/game/battle';
+import { canUseCombatCommand, resolveTurn } from '../src/game/battle';
 import { MAX_COMBAT_POOL } from '../src/game/dice';
 import { transition } from '../src/game/session';
-import { makeCheckpoint } from './fixtures';
+import { createSlimeBattle as createBattle, makeCheckpoint } from './fixtures';
 import { scriptedFaces } from './rolls';
 
 const starter = makeCheckpoint().character;
@@ -20,7 +20,7 @@ test('Opening Prepare updates the first-round order once without rolling or taki
   expect(canUseCombatCommand(battle, 'openingPrepare')).toBe(true);
   const opening = resolveTurn(battle, 'openingPrepare', rng);
   expect(opening).toMatchObject({ heroHp: 5, enemyHp: 3, turnOrder: [
-    { combatant: 'slime', successes: 3 }, { combatant: 'hero', successes: 2 },
+    { combatant: 'enemy', successes: 3 }, { combatant: 'hero', successes: 2 },
   ], classAction: { openingPrepareAvailable: false, currentResources: 0, stealthed: true, stacks: 0n },
   lastTurn: [{ kind: 'openingPrepare', successes: 2, currentResources: 0 }] });
   expect(resolveTurn(opening, 'openingPrepare', rng)).toBe(opening);
@@ -57,7 +57,7 @@ test.each([[0, misses(6)], [1, [1, 1, 1, 8, 1, 1]]] as const)('enemy detection a
   const opening = resolveTurn(battle, 'openingPrepare', miss);
   const round = resolveTurn(opening, 'prepare', scriptedFaces(...checks, ...hit));
   expect(round).toMatchObject({ heroHp: 4, classAction: { stealthed: true, currentResources: 0 }, lastTurn: [
-    { kind: 'stealth', detected: true, detection: { successes } }, { kind: 'attack', attacker: 'slime' },
+    { kind: 'stealth', detected: true, detection: { successes } }, { kind: 'attack', attacker: 'enemy' },
     { kind: 'prepare', successes: 3 },
   ] });
   expect(round.turnOrder[0].combatant).toBe('hero');
@@ -67,7 +67,7 @@ test('normal Prepare protects later in its round and each later enemy action get
   const battle = createBattle(5, rogue, 1, miss, 3);
   const first = resolveTurn(battle, 'prepare', scriptedFaces(...misses(6), ...hit));
   expect(first).toMatchObject({ heroHp: 4, classAction: { openingPrepareAvailable: false, stealthed: true, currentResources: 2 }, lastTurn: [
-    { kind: 'prepare', successes: 1 }, { kind: 'stealth', detected: true }, { kind: 'attack', attacker: 'slime' },
+    { kind: 'prepare', successes: 1 }, { kind: 'stealth', detected: true }, { kind: 'attack', attacker: 'enemy' },
   ] });
   const second = resolveTurn(first, 'prepare', scriptedFaces(...undetected));
   expect(second).toMatchObject({ heroHp: 4, classAction: { stealthed: true, currentResources: 1 }, lastTurn: [
@@ -75,20 +75,20 @@ test('normal Prepare protects later in its round and each later enemy action get
   ] });
   const melee = resolveTurn(second, 'melee', scriptedFaces(...misses(15)));
   expect(melee).toMatchObject({ classAction: { stealthed: false }, lastTurn: [
-    { kind: 'attack', attacker: 'hero' }, { kind: 'attack', attacker: 'slime' },
+    { kind: 'attack', attacker: 'hero' }, { kind: 'attack', attacker: 'enemy' },
   ] });
 });
 
 test('an earlier lethal attack cancels normal Prepare, and Exploit breaks existing Stealth', () => {
   const doomed = createBattle(1, rogue, 1, losesByTwo());
   expect(resolveTurn(doomed, 'prepare', scriptedFaces(...hit))).toMatchObject({ result: 'defeat',
-    classAction: { openingPrepareAvailable: false, currentResources: 1, stealthed: false }, lastTurn: [{ kind: 'attack', attacker: 'slime' }],
+    classAction: { openingPrepareAvailable: false, currentResources: 1, stealthed: false }, lastTurn: [{ kind: 'attack', attacker: 'enemy' }],
   });
   const opening = createBattle(5, rogue, 1, miss, 2);
   const stacked = resolveTurn(opening, 'melee', miss);
   const prepared = resolveTurn(stacked, 'prepare', scriptedFaces(...undetected));
   expect(resolveTurn(prepared, 'exploit', scriptedFaces(...misses(7)))).toMatchObject({ enemyHp: 1,
-    classAction: { stealthed: false, stacks: 0n }, lastTurn: [{ kind: 'exploit' }, { kind: 'attack', attacker: 'slime' }],
+    classAction: { stealthed: false, stacks: 0n }, lastTurn: [{ kind: 'exploit' }, { kind: 'attack', attacker: 'enemy' }],
   });
 });
 

@@ -1,19 +1,31 @@
+import type { MonsterId } from '../src/game/monsters';
+import type { WaveRules } from '../src/game/waves';
 import type { ClassId } from '../src/game/combat-actions';
-import type { EquipmentState } from '../src/game/equipment';
+import type { EquipmentState, EquipmentTier } from '../src/game/equipment';
 import { expect, type Page } from '@playwright/test';
-export const world = {version:2,layout:'woodland',width:20,height:20,slimes:[
-  {id:'slime-1',position:{x:15,y:15}}, {id:'slime-2',position:{x:8,y:8}}, {id:'slime-3',position:{x:10,y:10}},
+export const world = {version:3,layout:'woodland',width:20,height:20,encounters:[
+  {id:'slime-1',species:'slime' as MonsterId,position:{x:15,y:15}}, {id:'slime-2',species:'slime' as MonsterId,position:{x:8,y:8}}, {id:'slime-3',species:'slime' as MonsterId,position:{x:10,y:10}},
 ]};
-export const checkpoint = {version:13,equipment:{unlockedTier:1,weapon:null,armor:null} as EquipmentState,slimeLevel:1,progression:{curve:'linear-v1' as const,level:1,xp:0,investments:{attributes:{prowess:0,cunning:0,resistance:0},skills:{combat:0,subterfuge:0,lore:0}}},initialSlimes:world.slimes,character:{classId:'warrior' as ClassId,name:'Adventurer',attributes:{prowess:3,cunning:3,resistance:2},skills:{combat:2,subterfuge:2,lore:1}},world,position:{x:3,y:3},hp:5,completedEncounterIds:[] as string[]};
+export const checkpoint = {version:14,equipment:{unlockedTier:1,weapon:null,armor:null} as EquipmentState,wave:1,waveRules:'bestiary' as WaveRules,progression:{curve:'linear-v1' as const,level:1,xp:0,investments:{attributes:{prowess:0,cunning:0,resistance:0},skills:{combat:0,subterfuge:0,lore:0}}},initialEncounters:world.encounters,character:{classId:'warrior' as ClassId,name:'Adventurer',attributes:{prowess:3,cunning:3,resistance:2},skills:{combat:2,subterfuge:2,lore:1}},world,position:{x:3,y:3},hp:5,completedEncounterIds:[] as string[]};
 export const slotId='00000000-0000-4000-8000-000000000001';
 type BrowserCheckpoint = typeof checkpoint & { currentResources?: number; equipment: EquipmentState };
 export function wrapCheckpoint(value: BrowserCheckpoint = checkpoint) {
-  const tier = value.slimeLevel >= 8 ? 3 : value.slimeLevel >= 4 ? 2 : 1;
+  const tier: EquipmentTier = value.wave >= 8 ? 3 : value.wave >= 4 ? 2 : 1;
   const equipment = tier > value.equipment.unlockedTier ? { ...value.equipment, unlockedTier: tier } : value.equipment;
-  return { version: 14, slots: [{ id: slotId, revision: 1, status: 'active', checkpoint: {
-    ...value, equipment, initialSlimes: value.world === world ? value.initialSlimes : value.world.slimes,
+  return { version:15, slots: [{ id: slotId, revision: 1, status: 'active', checkpoint: {
+    ...value, equipment,
+    waveRules: value.wave > 1 && value.world.encounters.every(entry => entry.species === 'slime') ? 'legacy-slime' : value.waveRules,
+    initialEncounters: value.wave === 1 && value.world !== world ? value.world.encounters : value.initialEncounters,
   } }] };
 }
+export function legacyCheckpoint(value: BrowserCheckpoint, version: number) {
+  const { wave, waveRules: _rules, world, initialEncounters, ...fields } = value;
+  const { version: _version, encounters, ...geometry } = world;
+  const placements = (entries: typeof encounters) => entries.map(({ id, position }) => ({ id, position }));
+  return { ...fields, version, slimeLevel: wave, initialSlimes: placements(initialEncounters),
+    world: { ...geometry, version: 2, slimes: placements(encounters) } };
+}
+
 export async function createCharacter(page:Page, build: Omit<typeof checkpoint.character,'classId'> & {classId?:ClassId}=checkpoint.character) {
   await page.getByRole('textbox',{name:'Character name',exact:true}).fill(build.name);
   const classPicker = page.getByRole('combobox', { name: 'Class', exact: true });
@@ -32,7 +44,7 @@ export async function startAdventure(page:Page,build=checkpoint.character) {
 }
 export async function seed(page:Page, value: BrowserCheckpoint = checkpoint) {
   await page.goto('./');
-  await page.evaluate(value => localStorage.setItem('simple-rpg.save.v14',JSON.stringify(value)), wrapCheckpoint(value));
+  await page.evaluate(value => localStorage.setItem('simple-rpg.save.v15',JSON.stringify(value)), wrapCheckpoint(value));
   await page.reload();
   await page.getByRole('button',{name:'Resume',exact:true}).tap();
   await expect(page.getByLabel('Position')).toBeVisible();

@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { availablePoints, awardXp, createProgression, creditXp, effectiveCharacter, progressionSummary, spendPoint, xpForLevel } from '../src/game/progression';
-import { createCheckpoint, findMoreSlimes, generateWorld, restartCheckpoint } from '../src/game/world';
+import { createCheckpoint, findMoreMonsters, generateWorld, restartCheckpoint } from '../src/game/world';
 import { transition } from '../src/game/session';
 import { makeCheckpoint } from './fixtures';
 
@@ -71,11 +71,11 @@ test('winning grants one XP once, and entering battle uses the effective build',
 
 test('finds a wave only after clearing and restarts with original placements and advancement', () => {
   const checkpoint = createCheckpoint(generateWorld(() => 0));
-  expect(findMoreSlimes(checkpoint)).toBe(checkpoint);
-  const cleared = { ...checkpoint, position: { x: 4, y: 3 }, completedEncounterIds: checkpoint.world.slimes.map(slime => slime.id), progression: awardXp(createProgression(), 10) };
-  const wave = findMoreSlimes(cleared, () => 0);
+  expect(findMoreMonsters(checkpoint)).toBe(checkpoint);
+  const cleared = { ...checkpoint, position: { x: 4, y: 3 }, completedEncounterIds: checkpoint.world.encounters.map(slime => slime.id), progression: awardXp(createProgression(), 10) };
+  const wave = findMoreMonsters(cleared, () => 0);
   expect(wave.completedEncounterIds).toEqual([]);
-  expect(wave.world.slimes.map(slime => slime.position)).toEqual([{ x: 5, y: 3 }, { x: 6, y: 3 }, { x: 7, y: 3 }]);
+  expect(wave.world.encounters.map(slime => slime.position)).toEqual([{ x: 5, y: 3 }, { x: 6, y: 3 }, { x: 7, y: 3 }]);
   expect(wave.position).toEqual(cleared.position);
   expect(restartCheckpoint(wave)).toMatchObject({ world: checkpoint.world, progression: cleared.progression, hp: 5, position: { x: 3, y: 3 } });
 });

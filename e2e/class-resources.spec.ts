@@ -33,7 +33,7 @@ test('Warrior gains and spends Resources, and Execute uses a strict Health thres
   await expect(page.getByLabel('Momentum stacks')).toHaveText('Momentum stacks · 2');
   await expect(page.getByLabel('Momentum cost')).toHaveText('Momentum cost · 2');
   await attack(page, [8, ...Array(18).fill(1)]);
-  await expect(page.getByLabel('Slime health')).toHaveText('2 / 3 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('2 / 3 HP');
   await expect(resources(page)).toHaveText('2 / 5 Resources');
   await expect(button(page, 'Execute')).toBeDisabled();
   await attack(page, Array(19).fill(1));
@@ -47,7 +47,7 @@ test('a Rogue entering at zero can Prepare despite losing initiative and carry E
   await seed(page, { ...checkpoint, character: rogue, position: adjacent, currentResources: 0 });
   await steps(page, 'right', 1, [1,1,1,1,1,1, 8,1,1]);
   const order = page.getByRole('list', { name: 'Turn Order' }).getByRole('listitem');
-  await expect(order.first()).toContainText('Meadow slime');
+  await expect(order.first()).toContainText('Slime');
   await expect(resources(page)).toHaveText('1 / 5 Resources');
   await attack(page, Array(15).fill(1));
   await expect(button(page, 'Exploit')).toBeDisabled();
@@ -57,7 +57,7 @@ test('a Rogue entering at zero can Prepare despite losing initiative and carry E
   await expect(resources(page)).toHaveText('0 / 5 Resources');
   await expect(button(page, 'Prepare')).toBeDisabled();
   await commandWithDice(page, 'Exploit', Array(7).fill(1));
-  await expect(page.getByLabel('Slime health')).toHaveText('2 / 3 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('2 / 3 HP');
   await expect(page.getByLabel('Exploit stacks')).toHaveText('Exploit stacks · 0');
   await expect(button(page, 'Exploit')).toBeDisabled();
   await button(page, 'Run').tap();
@@ -68,7 +68,7 @@ test('a Rogue entering at zero can Prepare despite losing initiative and carry E
 });
 
 test('Wizard reserves a chosen amount, shields hits, and can release at zero available', async ({ page }) => {
-  await seed(page, { ...checkpoint, character: wizard, position: adjacent, slimeLevel: 9 });
+  await seed(page, { ...checkpoint, character: wizard, position: adjacent, wave: 9 });
   await steps(page, 'right', 1, [8,1,1,1,1,1, ...Array(11).fill(1)]);
   const amount = page.getByRole('spinbutton', { name: 'Resources to reserve' });
   const incoming = [8,8,8, ...Array(12).fill(1)];

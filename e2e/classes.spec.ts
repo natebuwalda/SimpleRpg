@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { attack, checkpoint, createCharacter, seed, setCombatFaces, steps, wrapCheckpoint } from './helpers';
+import { attack, checkpoint, createCharacter, legacyCheckpoint, seed, setCombatFaces, steps, wrapCheckpoint } from './helpers';
 
 test('a Wizard keeps the draft through Back and a failed Begin, then casts Magic', async ({ page }) => {
   await page.goto('./');
@@ -17,7 +17,7 @@ test('a Wizard keeps the draft through Back and a failed Begin, then casts Magic
     const setItem = Storage.prototype.setItem;
     let failOnce = true;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v14') && failOnce) {
+      if (key.endsWith('.save.v15') && failOnce) {
         failOnce = false;
         throw Error('quota');
       }
@@ -41,8 +41,8 @@ test('Lore improves Magic and Reload and Restart keep the Wizard action', async 
   await seed(page, {
     ...checkpoint, position: { x: 3, y: 3 }, hp: 1,
     character: { ...checkpoint.character, classId: 'wizard' },
-    world: { ...checkpoint.world, slimes: [
-      { id: 'slime-1', position: { x: 4, y: 3 } }, ...checkpoint.world.slimes.slice(1),
+    world: { ...checkpoint.world, encounters: [
+      { id: 'slime-1', species: 'slime' as const, position: { x: 4, y: 3 } }, ...checkpoint.world.encounters.slice(1),
     ] },
     progression: { ...checkpoint.progression, level: 2 },
   });
@@ -67,9 +67,9 @@ test('Lore improves Magic and Reload and Restart keep the Wizard action', async 
 
 test('an Iteration 7 save opens as Warrior with the current wave and Melee pool', async ({ page }) => {
   const { classId, ...character } = checkpoint.character;
-  const roster = wrapCheckpoint({ ...checkpoint, position: { x: 14, y: 15 }, slimeLevel: 3 });
+  const roster = wrapCheckpoint({ ...checkpoint, position: { x: 14, y: 15 }, wave: 3 });
   const old = { version: 8, slots: roster.slots.map(slot => ({
-    ...slot, checkpoint: { ...slot.checkpoint, version: 7, character },
+    ...slot, checkpoint: { ...legacyCheckpoint(slot.checkpoint, 7), character },
   })) };
   await page.goto('./');
   await page.evaluate(data => localStorage.setItem('simple-rpg.save.v8', data), JSON.stringify(old));
@@ -81,7 +81,7 @@ test('an Iteration 7 save opens as Warrior with the current wave and Melee pool'
   await expect(page.locator('.combat-result')).toHaveText('Melee 5d10 vs 5d10 defense.');
   const saved = await page.evaluate(() => ({
     old: localStorage.getItem('simple-rpg.save.v8'),
-    current: JSON.parse(localStorage.getItem('simple-rpg.save.v14')!),
+    current: JSON.parse(localStorage.getItem('simple-rpg.save.v15')!),
   }));
   expect(saved.old).toBe(JSON.stringify(old));
   expect(saved.current.slots[0].checkpoint.character.classId).toBe('warrior');
@@ -108,6 +108,6 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     await expect(magic).toBeEnabled();
     await page.keyboard.up(' ');
     await expect(magic).toBeFocused();
-    await expect(page.getByLabel('Slime health')).toHaveText('1 / 3 HP');
+    await expect(page.getByLabel('Enemy health')).toHaveText('1 / 3 HP');
   });
 }

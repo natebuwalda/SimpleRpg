@@ -13,7 +13,7 @@ test('fixed character and exact bonus dice are understandable through victory', 
   await steps(page, 'down');
   // One original ten and a bonus ten: two successes; defense gets one.
   await attack(page, [10,1,1,1,1, 10, 8,1,1, 1,1,1, 1,1,1,1]);
-  await expect(page.getByLabel('Slime health')).toHaveText('2 / 3 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('2 / 3 HP');
   await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
   await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('You: 2 vs 1 → 1 damage.');
   await page.getByText('Roll details', { exact: true }).click();
@@ -23,7 +23,7 @@ test('fixed character and exact bonus dice are understandable through victory', 
   await page.getByText('Roll details', { exact: true }).click();
   await expect(page.getByLabel('Your attack dice')).toContainText('Successes: 5');
   await expect(page.getByText('No counterattack.', { exact: true })).toBeVisible();
-  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('simple-rpg.save.v14')!).slots[0].checkpoint);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('simple-rpg.save.v15')!).slots[0].checkpoint);
   expect(saved.hp).toBe(5); expect(saved.character).toEqual(checkpoint.character);
   expect(saved).not.toHaveProperty('lastTurn');
 });
@@ -31,7 +31,7 @@ test('fixed character and exact bonus dice are understandable through victory', 
 test('zero-success ties cause no damage and Run preserves prior damage', async ({ page }) => {
   await seed(page, { ...checkpoint, position: { x: 15, y: 14 } }); await steps(page, 'down');
   await attack(page, Array(15).fill(1));
-  await expect(page.getByLabel('Slime health')).toHaveText('3 / 3 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('3 / 3 HP');
   await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
   await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('You: 0 vs 0 → 0 damage.');
   await attack(page);
