@@ -7,11 +7,10 @@ import { parseCheckpoint } from '../src/game/save';
 import { transition } from '../src/game/session';
 import type { Checkpoint } from '../src/game/types';
 import { monsterStats } from '../src/game/waves';
-import { makeCheckpoint, toLegacyCheckpoint } from './fixtures';
+import { makeCheckpoint } from './fixtures';
 import { scriptedFaces } from './rolls';
 
-const key = 'game.save.v15';
-const oldKey = 'game.save.v14';
+const key = 'game.save.v16';
 const id = '00000000-0000-4000-8000-000000000001';
 const miss = () => 0;
 const misses = (count: number): number[] => Array(count).fill(1);
@@ -27,7 +26,7 @@ function waveCheckpoint(wave: number, species: [MonsterId, MonsterId, MonsterId]
 }
 
 function stored(checkpoint: Checkpoint) {
-  return JSON.stringify({ version: 15, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  return JSON.stringify({ version: 16, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
 }
 
 function open(values: Map<string, string>) {
@@ -51,41 +50,6 @@ function open(values: Map<string, string>) {
   };
 }
 
-test('a saved legacy wave retains its encounters and rewards until the next Find', async () => {
-  const starting = makeCheckpoint();
-  const legacy = { ...toLegacyCheckpoint(starting, 13),
-    slimeLevel: 8, equipment: { unlockedTier: 3, weapon: 't3-weapon-1', armor: null },
-    completedEncounterIds: ['slime-1', 'slime-3'], position: { x: 7, y: 8 },
-    progression: { ...awardXp(starting.progression, 105), investments: {
-      ...starting.progression.investments, skills: { ...starting.progression.investments.skills, combat: 6 },
-    } },
-  };
-  const raw = JSON.stringify({ version: 14, slots: [{ id, revision: 3, status: 'active', checkpoint: legacy }] });
-  const values = new Map([[oldKey, raw]]);
-  const { store } = open(values);
-  expect(store.read()).toMatchObject({ status: 'ready', legacy: 14 });
-  expect((await store.transact({ type: 'upgrade' })).kind).toBe('saved');
-  const checkpoint = store.read().roster!.slots[0].checkpoint;
-  expect(checkpoint).toMatchObject({ wave: 8, waveRules: 'legacy-slime', completedEncounterIds: ['slime-1','slime-3'],
-    position: { x: 7, y: 8 }, equipment: legacy.equipment,
-    world: { encounters: starting.world.encounters }, initialEncounters: starting.initialEncounters,
-  });
-  const battle = transition({ kind: 'exploring', checkpoint }, step, miss);
-  expect(battle).toMatchObject({ kind: 'battle', battle: { enemy: { species: 'slime', stats: { defense: 10, xp: 8 } } } });
-  const victory = transition(battle, { type: 'melee' }, scriptedFaces(...misses(20), ...hits(13), ...misses(10)));
-  if (victory.kind !== 'victory') throw Error('Expected victory');
-  expect(victory.xpAwarded).toBe(8);
-  expect((await store.transact({ type: 'update', id, expectedRevision: 3, checkpoint: victory.checkpoint, status: 'active' })).kind).toBe('saved');
-  expect((await store.transact({ type: 'findMoreMonsters', id, expectedRevision: 4 })).kind).toBe('saved');
-  const next = store.read().roster!.slots[0].checkpoint;
-  expect(next).toMatchObject({ wave: 9, waveRules: 'bestiary', equipment: legacy.equipment, completedEncounterIds: [] });
-  expect(new Set(next.world.encounters.map(placement => placement.species)).size).toBe(3);
-  expect(next.world.encounters.reduce((xp, placement) => xp + monsterStats(placement.species, 9, 'bestiary').xp, 0)).toBe(6);
-  expect((await store.transact({ type: 'restart', id, expectedRevision: 5 })).kind).toBe('saved');
-  expect(store.read().roster!.slots[0].checkpoint).toMatchObject({ wave: 1, waveRules: 'bestiary',
-    world: { encounters: checkpoint.initialEncounters }, equipment: legacy.equipment, progression: victory.checkpoint.progression });
-  expect(values.get(oldKey)).toBe(raw);
-});
 
 test('current saves reject unknown species, duplicates, illegal tiers, mismatched budgets, and invalid tiles', () => {
   const checkpoint = waveCheckpoint(7, ['pudding', 'slime', 'thug']);
@@ -98,7 +62,7 @@ test('current saves reject unknown species, duplicates, illegal tiers, mismatche
     { world: { ...checkpoint.world, encounters: placements.map(p => ({ ...p, species: 'slime' })) } },
     { world: { ...checkpoint.world, encounters: [{ ...placements[0], species: 'ooze' }, ...placements.slice(1)] } },
     { world: { ...checkpoint.world, encounters: [{ ...placements[0], position: { x: 0, y: 0 } }, ...placements.slice(1)] } },
-    { initialEncounters: placements },
+    { initialWorld: { ...checkpoint.initialWorld, encounters: placements } },
   ]) expect(parseCheckpoint(JSON.stringify({ ...checkpoint, ...bad }))).toBeNull();
 });
 

@@ -1,0 +1,91 @@
+import { expect, test } from 'vitest';
+import { createRosterStore } from '../src/game/roster-store';
+import { parseCheckpoint, loadRoster } from '../src/game/save';
+import { getSaveKeys } from '../src/game/save-keys';
+import { createCheckpoint, findMoreMonsters, generateWorld, restartCheckpoint } from '../src/game/world';
+import type { WorldDefinition } from '../src/game/types';
+
+const id = '00000000-0000-4000-8000-000000000001';
+const key = 'simple-rpg.save.v16';
+const slot = (checkpoint = createCheckpoint(generateWorld(() => 0))) => ({
+  id, revision: 1, status: 'active' as const, checkpoint,
+});
+
+test('pre-pilot saves are ignored and the two site keys are separate', () => {
+  for (const base of ['/SimpleRpg/', '/SimpleRpg/acceptance/']) {
+    const current = getSaveKeys(base).current;
+    const reads: string[] = [];
+    const old = current.replace(/\.v16$/, '.v15');
+    const storage = { getItem(name: string) { reads.push(name); return name === old ? 'previous roster' : null; } };
+    expect(current).toMatch(/\.save\.v16$/);
+    expect(loadRoster(storage, current)).toMatchObject({ status: 'empty', roster: { version: 16, slots: [] } });
+    expect(reads).toEqual([current]);
+  }
+  expect(getSaveKeys('/SimpleRpg/').current).not.toBe(getSaveKeys('/SimpleRpg/acceptance/').current);
+});
+
+test('Find changes world and spawn, and Restart and reload recover the exact appropriate maps', () => {
+  const initial = createCheckpoint(generateWorld(() => 0));
+  const found = findMoreMonsters({ ...initial, completedEncounterIds: initial.world.encounters.map(e => e.id) }, () => .99);
+  expect(found.world.tiles).not.toEqual(initial.world.tiles);
+  expect(found).toMatchObject({ wave: 2, position: found.world.spawn, initialWorld: initial.world });
+  expect(parseCheckpoint(JSON.stringify(found))).toEqual(found);
+  const restarted = restartCheckpoint(found);
+  expect(restarted).toMatchObject({ wave: 1, world: initial.world, position: initial.world.spawn, completedEncounterIds: [] });
+  expect(restarted.world).not.toBe(restarted.initialWorld);
+  expect(parseCheckpoint(JSON.stringify({ ...found, initialWorld: { ...initial.world, tiles: [] } }))).toBeNull();
+  expect(parseCheckpoint(JSON.stringify({ ...found, world: { ...found.world, tiles: [] } }))).toBeNull();
+});
+
+test('failed and competing Find requests keep the prior durable map until exactly one succeeds', async () => {
+  const checkpoint = createCheckpoint(generateWorld(() => 0));
+  const cleared = { ...checkpoint, completedEncounterIds: checkpoint.world.encounters.map(e => e.id) };
+  const raw = JSON.stringify({ version: 16, slots: [slot(cleared)] });
+  let value = raw;
+  let writable = false;
+  let queue = Promise.resolve();
+  const store = createRosterStore({ getItem: () => value, setItem: (_key, next) => {
+    if (!writable) throw Error('quota');
+    value = next;
+  } }, { request<T>(_key: string, run: () => T | Promise<T>) {
+    const next = queue.then(run);
+    queue = next.then(() => undefined);
+    return next;
+  } }, key, { newWaveRandom: () => .99 });
+  const find = { type: 'findMoreMonsters', id, expectedRevision: 1 } as const;
+  const update = { type: 'update', id, expectedRevision: 1, status: 'active' } as const;
+  for (const replacement of [
+    { ...cleared, initialWorld: generateWorld(() => .99) },
+    { ...cleared, world: generateWorld(() => .99), position: { x: 7, y: 7 } },
+  ]) {
+    expect(parseCheckpoint(JSON.stringify(replacement))).toEqual(replacement);
+    expect((await store.transact({ ...update, checkpoint: replacement })).kind).toBe('invalid');
+    expect(value).toBe(raw);
+  }
+  expect((await store.transact(find)).kind).toBe('write-failed');
+  expect(value).toBe(raw);
+  writable = true;
+  expect((await Promise.all([store.transact(find), store.transact(find)])).map(result => result.kind)).toEqual(['saved', 'stale']);
+  const saved = store.read().roster?.slots[0];
+  expect(saved?.revision).toBe(2);
+  expect(saved?.checkpoint).toMatchObject({ wave: 2, progression: checkpoint.progression, initialWorld: checkpoint.world });
+  expect(saved?.checkpoint.world.tiles).not.toEqual(checkpoint.world.tiles);
+});
+
+test('defeating a monster on a five-step branch leaves the saved map valid', () => {
+  const world: WorldDefinition = {
+    version: 4, tileset: 'forest', width: 20, height: 20, spawn: { x: 4, y: 4 },
+    tiles: Array.from({ length: 20 }, (_, y) => Array.from({ length: 20 }, (_, x) =>
+      (x >= 3 && x <= 5 && y >= 3 && y <= 5) || (x >= 6 && x <= 10 && y === 4) ? '0' : '4',
+    ).join('')),
+    encounters: [
+      { id: 'slime-1', species: 'slime', position: { x: 10, y: 4 } },
+      { id: 'slime-2', species: 'slime', position: { x: 3, y: 3 } },
+      { id: 'slime-3', species: 'slime', position: { x: 3, y: 5 } },
+    ],
+  };
+  const checkpoint = createCheckpoint(world);
+  checkpoint.completedEncounterIds = ['slime-1'];
+  checkpoint.position = { x: 10, y: 4 };
+  expect(parseCheckpoint(JSON.stringify(checkpoint))).toEqual(checkpoint);
+});

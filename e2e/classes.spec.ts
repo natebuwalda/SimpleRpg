@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { attack, checkpoint, createCharacter, legacyCheckpoint, seed, setCombatFaces, steps, wrapCheckpoint } from './helpers';
+import { attack, checkpoint, createCharacter, seed, setCombatFaces, steps, walkToEncounter } from './helpers';
 
 test('a Wizard keeps the draft through Back and a failed Begin, then casts Magic', async ({ page }) => {
   await page.goto('./');
@@ -17,7 +17,7 @@ test('a Wizard keeps the draft through Back and a failed Begin, then casts Magic
     const setItem = Storage.prototype.setItem;
     let failOnce = true;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v15') && failOnce) {
+      if (key.endsWith('.save.v16') && failOnce) {
         failOnce = false;
         throw Error('quota');
       }
@@ -30,8 +30,8 @@ test('a Wizard keeps the draft through Back and a failed Begin, then casts Magic
   await expect(page.getByRole('status', { name: 'Creation result' })).toBeVisible();
   await expect(page.getByLabel('Character class')).toHaveText('Wizard');
   await begin.click();
-  await expect(page.getByLabel('Position')).toHaveText('3, 3');
-  await steps(page, 'right');
+  await expect(page.getByLabel('Position')).toHaveText('6, 6');
+  await walkToEncounter(page);
   await expect(page.getByRole('button', { name: 'Melee', exact: true })).toHaveCount(0);
   await attack(page, [8,8,8,8, 1,1,1,1]);
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
@@ -65,27 +65,6 @@ test('Lore improves Magic and Reload and Restart keep the Wizard action', async 
   await expect(page.locator('.combat-result')).toHaveText('Magic 5d10 vs 4d10 defense.');
 });
 
-test('an Iteration 7 save opens as Warrior with the current wave and Melee pool', async ({ page }) => {
-  const { classId, ...character } = checkpoint.character;
-  const roster = wrapCheckpoint({ ...checkpoint, position: { x: 14, y: 15 }, wave: 3 });
-  const old = { version: 8, slots: roster.slots.map(slot => ({
-    ...slot, checkpoint: { ...legacyCheckpoint(slot.checkpoint, 7), character },
-  })) };
-  await page.goto('./');
-  await page.evaluate(data => localStorage.setItem('simple-rpg.save.v8', data), JSON.stringify(old));
-  await page.reload();
-  await page.getByRole('button', { name: 'Resume', exact: true }).click();
-  await expect(page.getByLabel('Current wave')).toHaveText('Wave 3');
-  await steps(page, 'right');
-  await expect(page.getByRole('button', { name: 'Melee', exact: true })).toBeVisible();
-  await expect(page.locator('.combat-result')).toHaveText('Melee 5d10 vs 5d10 defense.');
-  const saved = await page.evaluate(() => ({
-    old: localStorage.getItem('simple-rpg.save.v8'),
-    current: JSON.parse(localStorage.getItem('simple-rpg.save.v15')!),
-  }));
-  expect(saved.old).toBe(JSON.stringify(old));
-  expect(saved.current.slots[0].checkpoint.character.classId).toBe('warrior');
-});
 
 for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
   test(`held Magic input cannot queue a turn at ${viewport.width}×${viewport.height}`, async ({ page }) => {

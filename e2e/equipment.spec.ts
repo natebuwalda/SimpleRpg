@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { attack, checkpoint, seed, steps } from './helpers';
+import { attack, checkpoint, seed, steps, walkToEncounter, worldWithSpecies } from './helpers';
 
 const sheet = (page: Page) => page.getByText('Character', { exact: true });
 const weapon = (page: Page) => page.getByRole('combobox', { name: 'Weapon setup', exact: true });
@@ -8,7 +8,7 @@ const apply = (page: Page) => page.getByRole('button', { name: 'Apply equipment'
 const preview = (page: Page) => page.getByRole('status', { name: 'Equipment preview', exact: true });
 const pools = (page: Page) => page.getByLabel('Combat pools', { exact: true });
 const saveStatus = (page: Page) => page.getByRole('status', { name: 'Save status', exact: true });
-const readSave = (page: Page) => page.evaluate(() => localStorage.getItem('simple-rpg.save.v15'));
+const readSave = (page: Page) => page.evaluate(() => localStorage.getItem('simple-rpg.save.v16'));
 
 test('a preview is separate from saved gear, and equipped pools reach combat and reload', async ({ page }) => {
   await seed(page, { ...checkpoint, position: { x: 14, y: 15 } });
@@ -46,7 +46,7 @@ test('a preview is separate from saved gear, and equipped pools reach combat and
 });
 
 test('wave 8 unlocks all Tier 3 options and a Warrior retains the loadout on Restart', async ({ page }) => {
-  await seed(page, { ...checkpoint, wave: 7, completedEncounterIds: checkpoint.world.encounters.map(slime => slime.id) });
+  await seed(page, { ...checkpoint, wave: 7, world: worldWithSpecies(checkpoint.world, ['pudding', 'thug', 'warg']), completedEncounterIds: checkpoint.world.encounters.map(slime => slime.id) });
   await sheet(page).click();
   await expect(armor(page).getByRole('option', { name: /Tier 3 Armor 1.*Wave 8/ })).toBeDisabled();
   await page.evaluate(() => { Math.random = () => 0; });
@@ -64,7 +64,7 @@ test('wave 8 unlocks all Tier 3 options and a Warrior retains the loadout on Res
   await expect(preview(page)).toHaveText('Melee 5d10 · Defense 9d10 · Initiative 6d10');
   await apply(page).tap();
   await expect(pools(page)).toHaveText('Melee 5d10 · Defense 9d10');
-  await steps(page, 'right');
+  await walkToEncounter(page, 'ooze');
   await expect(page.getByRole('heading', { name: 'Ooze', exact: true })).toBeVisible();
   await attack(page, [...Array(12).fill(1), ...Array(7).fill(8), ...Array(9).fill(1)]);
   await expect(page.getByRole('heading', { name: 'Defeated' })).toBeVisible();
@@ -91,7 +91,7 @@ test('a failed save retains the draft for retry and a stale tab cannot overwrite
     const write = Storage.prototype.setItem;
     let failed = false;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v15') && !failed) { failed = true; throw Error('quota'); }
+      if (key.endsWith('.save.v16') && !failed) { failed = true; throw Error('quota'); }
       write.call(this, key, value);
     };
   });

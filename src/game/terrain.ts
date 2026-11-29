@@ -1,0 +1,63 @@
+import type { Direction, Position, WorldGeometry } from './types';
+import { SIGHT_BUFFER } from './viewport';
+
+export const MAP_BORDER = SIGHT_BUFFER;
+export const MAX_EMPTY_BRANCH_STEPS = 4;
+export const STEP_OFFSETS: Record<Direction, Position> = {
+  up: { x: 0, y: -1 }, down: { x: 0, y: 1 }, left: { x: -1, y: 0 }, right: { x: 1, y: 0 },
+};
+const cardinal = Object.values(STEP_OFFSETS);
+
+export function isWalkable(world: WorldGeometry, { x, y }: Position): boolean {
+  if (!Number.isInteger(x) || !Number.isInteger(y)) return false;
+  const tile = world.tiles[y]?.[x];
+  return tile === '0' || tile === '1' || tile === '2' || tile === '3';
+}
+
+export function isValidLayout(world: WorldGeometry, encounterTiles: readonly Position[]): boolean {
+  const { width, height, spawn, tiles } = world;
+  if (world.tileset !== 'forest' || !Number.isInteger(width) || width < 20 || width > 40
+    || !Number.isInteger(height) || height < 20 || height > 40
+    || !Array.isArray(tiles) || tiles.length !== height || !spawn
+    || tiles.some(row => typeof row !== 'string' || row.length !== width || /[^0-7]/.test(row))
+    || !isWalkable(world, spawn)) return false;
+
+  const graph = new Map<number, number[]>();
+  const index = ({ x, y }: Position) => y * width + x;
+  for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
+    if (!isWalkable(world, { x, y })) continue;
+    if (x < MAP_BORDER || y < MAP_BORDER || x >= width - MAP_BORDER || y >= height - MAP_BORDER) return false;
+    const neighbors = cardinal.map(offset => ({ x: x + offset.x, y: y + offset.y })).filter(tile => isWalkable(world, tile));
+    graph.set(index({ x, y }), neighbors.map(index));
+  }
+
+  const start = index(spawn);
+  const reachable = new Set([start]);
+  const queue = [start];
+  for (let cursor = 0; cursor < queue.length; cursor++) {
+    for (const neighbor of graph.get(queue[cursor])!) {
+      if (reachable.has(neighbor)) continue;
+      reachable.add(neighbor);
+      queue.push(neighbor);
+    }
+  }
+  if (reachable.size !== graph.size || encounterTiles.some(tile => !isWalkable(world, tile))) return false;
+  const inhabited = new Set(encounterTiles.map(index));
+  for (const [tip, exits] of graph) {
+    if (exits.length !== 1) continue;
+    let previous = tip;
+    let current = exits[0];
+    let length = 1;
+    let hasMonster = inhabited.has(tip);
+    while (graph.get(current)!.length === 2) {
+      hasMonster ||= inhabited.has(current);
+      const next = graph.get(current)!.find(neighbor => neighbor !== previous)!;
+      previous = current;
+      current = next;
+      length++;
+    }
+    if (graph.get(current)!.length === 1) hasMonster ||= inhabited.has(current);
+    if (length > MAX_EMPTY_BRANCH_STEPS && !hasMonster) return false;
+  }
+  return true;
+}

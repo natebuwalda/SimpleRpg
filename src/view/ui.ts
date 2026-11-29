@@ -131,8 +131,7 @@ function turnOrderDetails(battle: BattleState, enemyName: string): string {
   </ol>${opening}</section>`;
 }
 
-function monsterDifficulty(species: MonsterId, { wave, waveRules }: Checkpoint): string {
-  if (waveRules === 'legacy-slime' && wave > 1) return `Legacy level ${wave}`;
+function monsterDifficulty(species: MonsterId): string {
   const { tier } = BESTIARY[species];
   return tier[0].toUpperCase() + tier.slice(1);
 }
@@ -140,7 +139,7 @@ function monsterDifficulty(species: MonsterId, { wave, waveRules }: Checkpoint):
 function waveMonsters(checkpoint: Checkpoint, open: boolean): string {
   const monsters = checkpoint.world.encounters.map(({ id, species, position }) => {
     const { name } = BESTIARY[species];
-    const difficulty = monsterDifficulty(species, checkpoint);
+    const difficulty = monsterDifficulty(species);
     const status = checkpoint.completedEncounterIds.includes(id) ? ' · Defeated' : '';
     return `<li><strong>${name}</strong> · ${difficulty} · (${position.x}, ${position.y})${status}</li>`;
   });
@@ -169,7 +168,7 @@ function classBattleDetails(battle: BattleState): string {
 export function mountUi(root: HTMLElement): Ui {
   root.innerHTML = `
     <main class="game-shell">
-      <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 18</span></header>
+      <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 19</span></header>
       <p id="combat-announcement" class="sr-only" role="status" aria-label="Combat result" aria-atomic="true"></p>
       <section class="play-area">
         <div class="world-frame"><div id="canvas" role="img" aria-label="A tiny woodland adventure"></div></div>
@@ -186,7 +185,7 @@ export function mountUi(root: HTMLElement): Ui {
       <footer><span>A WORLD IN YOUR POCKET</span><span>TOUCH · KEYBOARD</span></footer>
     </main>`;
   let handler: (action: UiAction) => void = () => {};
-  let observation:RosterObservation={status:'empty',raw:null,roster:{version:15,slots:[]}},canMutate=false;
+  let observation:RosterObservation={status:'empty',raw:null,roster:{version:16,slots:[]}},canMutate=false;
   let roster:ReturnType<typeof mountRoster>|null=null;
   let discard:ReturnType<typeof mountConfirmation>|null=null;
   let creation: ReturnType<typeof mountCharacterCreation> | null = null;
@@ -355,7 +354,7 @@ export function mountUi(root: HTMLElement): Ui {
       if(state.kind==='title'){
         root.querySelector('.game-shell')!.classList.add('roster-visible');
         if(creation)return;
-        if(!roster)roster=mountRoster(root.querySelector<HTMLElement>('#screen')!,{onCreate:openCreation,onResume(id){focusNewAdventure=true;handler({type:'resumeSlot',id});},onRestart(id,revision){focusNewAdventure=true;handler({type:'restartSlot',id,revision});},onDelete(id,revision){handler({type:'deleteSlot',id,revision});},onReset(raw,legacy){handler({type:'resetRoster',raw,legacy});}});
+        if(!roster)roster=mountRoster(root.querySelector<HTMLElement>('#screen')!,{onCreate:openCreation,onResume(id){focusNewAdventure=true;handler({type:'resumeSlot',id});},onRestart(id,revision){focusNewAdventure=true;handler({type:'restartSlot',id,revision});},onDelete(id,revision){handler({type:'deleteSlot',id,revision});},onReset(raw){handler({type:'resetRoster',raw});}});
         roster.update(observation,canMutate);return;
       }
       roster?.destroy();roster=null;root.querySelector('.game-shell')!.classList.remove('roster-visible');
@@ -389,7 +388,7 @@ export function mountUi(root: HTMLElement): Ui {
         ).join('');
         const pools = getBattlePools(battle);
         root.querySelector('#screen')!.innerHTML = `
-        <div class="eyebrow" aria-label="Monster difficulty">${monsterDifficulty(battle.enemy.species, state.checkpoint)}</div><h1>${enemyName}</h1>
+        <div class="eyebrow" aria-label="Monster difficulty">${monsterDifficulty(battle.enemy.species)}</div><h1>${enemyName}</h1>
         <div class="stats"><span>HERO <strong aria-label="Hero health">${state.battle.heroHp} / ${maxHp} HP</strong></span><span>ENEMY <strong aria-label="Enemy health">${battle.enemyHp} / ${battle.enemy.stats.maxHp} HP</strong></span></div>
         ${turnOrderDetails(battle, enemyName)}
         <p class="description combat-result">${battle.lastTurn ? turnSummary(battle.lastTurn, enemyName) : `${OFFENSIVE_ACTIONS[battle.offense].label} ${pools.attack}d10 vs ${battle.enemy.stats.defense}d10 defense.`}</p>

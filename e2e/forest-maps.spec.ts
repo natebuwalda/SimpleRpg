@@ -1,0 +1,45 @@
+import { expect, test } from '@playwright/test';
+import { checkpoint, readCheckpoint, seed, steps } from './helpers';
+import { mapSpriteOrigin, spritePixelMismatches } from './sprite-pixels';
+
+test('Forest tiles render from saved codes and retain collision through rotation', async ({ page }) => {
+  const tiles = [...checkpoint.world.tiles];
+  // The start has two blocked neighbors and two routes that lead into the clearing.
+  tiles[5] = tiles[5].slice(0, 5) + '46' + tiles[5].slice(7);
+  tiles[6] = tiles[6].slice(0, 4) + '32' + tiles[6].slice(6);
+  const world = { ...checkpoint.world, tiles };
+  const position = { x: 5, y: 6 };
+  await page.setViewportSize({ width: 390, height: 844 });
+  await seed(page, { ...checkpoint, world, position });
+  for (const [frame, x, y] of [[3,4,6], [4,5,5], [6,6,5], [0,6,6]]) {
+    const origin = await mapSpriteOrigin(page, { x, y });
+    expect(await spritePixelMismatches(page, './sprites/terrain/forest.png', origin, frame)).toBe(0);
+  }
+  await steps(page, 'up');
+  await expect(page.getByLabel('Position')).toHaveText('5, 6');
+  await steps(page, 'right');
+  await steps(page, 'up');
+  await expect(page.getByLabel('Position')).toHaveText('6, 6');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await steps(page, 'right', 2);
+  await expect(page.getByLabel('Position')).toHaveText('8, 6');
+  await expect(page.locator('#canvas')).toHaveAttribute('aria-description', 'World columns 2–11, rows 0–9.');
+  expect((await readCheckpoint(page)).world).toEqual(world);
+});
+
+test('Find recenters the viewport, Resume preserves the new map, and an old roster stays isolated', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('simple-rpg.save.v15', 'previous roster'));
+  await seed(page, { ...checkpoint, position: { x: 16, y: 16 }, completedEncounterIds: ['slime-1', 'slime-2', 'slime-3'] });
+  await expect(page.locator('#canvas')).toHaveAttribute('aria-description', 'World columns 10–19, rows 10–19.');
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.getByRole('button', { name: 'Find more monsters' }).click();
+  await expect(page.getByLabel('Current wave')).toHaveText('Wave 2');
+  const found = await readCheckpoint(page);
+  expect(found.world.tiles).not.toEqual(checkpoint.world.tiles);
+  expect(found.position).toEqual(found.world.spawn);
+  await expect(page.locator('#canvas')).toHaveAttribute('aria-description', 'World columns 0–9, rows 0–9.');
+  await page.reload();
+  await page.getByRole('button', { name: 'Resume', exact: true }).click();
+  expect(await readCheckpoint(page)).toEqual(found);
+  expect(await page.evaluate(() => localStorage.getItem('simple-rpg.save.v15'))).toBe('previous roster');
+});

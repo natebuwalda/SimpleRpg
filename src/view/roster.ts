@@ -1,17 +1,16 @@
 import {deriveStats} from '../game/character';
 import {CLASS_DEFINITIONS,OFFENSIVE_ACTIONS,offenseFor} from '../game/combat-actions';
-import {MAX_CHARACTERS,type LegacyRosterVersion,type RosterObservation} from '../game/roster';
+import {MAX_CHARACTERS,type RosterObservation} from '../game/roster';
 import {classActionDetails,resourceText} from './class-action';
 import {getEquippedCombatStats} from '../game/equipment';
 import {equipmentSummary,initiativeText} from './equipment';
 import {mountConfirmation} from './confirmation';
 import {effectiveCharacter,progressionSummary} from '../game/progression';
-type Callbacks={onCreate():void;onResume(id:string):void;onRestart(id:string,revision:number):void;onDelete(id:string,revision:number):void;onReset(raw:string,legacy?:LegacyRosterVersion):void};
+type Callbacks={onCreate():void;onResume(id:string):void;onRestart(id:string,revision:number):void;onDelete(id:string,revision:number):void;onReset(raw:string):void};
 export function mountRoster(root:HTMLElement,callbacks:Callbacks){
- let observation:RosterObservation={status:'empty',raw:null,roster:{version:15,slots:[]}},canMutate=false,pending=false;
+ let observation:RosterObservation={status:'empty',raw:null,roster:{version:16,slots:[]}},canMutate=false,pending=false;
  let rendered=false;
  let selected:string|null=null,mode:'list'|'detail'|'delete'|'reset'='list',source:string|null=null,message='';
- let resetLegacy:LegacyRosterVersion|undefined;
  let confirmation:ReturnType<typeof mountConfirmation>|null=null;
  const controller=new AbortController();
  const find=()=>observation.roster?.slots.find(s=>s.id===selected);
@@ -25,8 +24,7 @@ export function mountRoster(root:HTMLElement,callbacks:Callbacks){
    confirmation=mountConfirmation(root,{title:'End this story?',message:`Delete ${slot.checkpoint.character.name} and their saved adventure? This cannot be undone.`,cancel:'Keep character',confirm:'Delete permanently',onCancel(){mode='detail';render();},onConfirm(){callbacks.onDelete(slot.id,slot.revision);}});
   }else if(mode==='reset'){
    source=observation.raw;
-   resetLegacy=observation.legacy;
-   confirmation=mountConfirmation(root,{title:'Reset unreadable roster?',message:'This permanently removes the unreadable roster and all adventures in it. This cannot be undone.',cancel:'Keep data',confirm:'Reset roster',onCancel(){mode='list';render();},onConfirm(){if(source!==null)callbacks.onReset(source,resetLegacy);}});
+   confirmation=mountConfirmation(root,{title:'Reset unreadable roster?',message:'This permanently removes the unreadable roster and all adventures in it. This cannot be undone.',cancel:'Keep data',confirm:'Reset roster',onCancel(){mode='list';render();},onConfirm(){if(source!==null)callbacks.onReset(source);}});
   }else if(mode==='detail'&&slot){
    const {progression}=slot.checkpoint;
    const c=effectiveCharacter(slot.checkpoint.character,progression),stats=deriveStats(c),offense=offenseFor(c.classId),pools=getEquippedCombatStats(c,slot.checkpoint.equipment);
@@ -68,7 +66,7 @@ export function mountRoster(root:HTMLElement,callbacks:Callbacks){
  },{signal:controller.signal});
  return {
   update(next:RosterObservation,allow:boolean){const before=observation,oldPermission=canMutate;observation=next;canMutate=allow;
-   if(confirmation&&((mode==='delete'&&source===String(find()?.revision))||(mode==='reset'&&source===next.raw&&resetLegacy===next.legacy)))return;
+   if(confirmation&&((mode==='delete'&&source===String(find()?.revision))||(mode==='reset'&&source===next.raw)))return;
    if(confirmation)message='Saved data changed. Review and confirm again.';
    if(mode==='reset'&&next.status!=='invalid')mode='list';
    if(!rendered||JSON.stringify(before)!==JSON.stringify(next)||oldPermission!==allow)render(!rendered);

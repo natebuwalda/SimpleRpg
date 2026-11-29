@@ -91,7 +91,7 @@ test('switching roster slots swaps the class and resets facing', async ({ page }
   const wizard = wrapCheckpoint({ ...checkpoint, character: { ...checkpoint.character, classId: 'wizard', name: 'Ash' } }).slots[0];
   roster.slots.push({ ...wizard, id: '00000000-0000-4000-8000-000000000002' });
   await page.goto('./');
-  await page.evaluate(value => localStorage.setItem('simple-rpg.save.v15', JSON.stringify(value)), roster);
+  await page.evaluate(value => localStorage.setItem('simple-rpg.save.v16', JSON.stringify(value)), roster);
   await page.reload();
   await page.getByRole('article', { name: 'Adventurer' }).getByRole('button', { name: 'Resume', exact: true }).tap();
   await steps(page, 'right');
@@ -108,7 +108,7 @@ test('movement received while textures load keeps its latest pose', async ({ pag
     await textureGate;
     await route.continue();
   });
-  await page.addInitScript(roster => localStorage.setItem('simple-rpg.save.v15', JSON.stringify(roster)), wrapCheckpoint());
+  await page.addInitScript(roster => localStorage.setItem('simple-rpg.save.v16', JSON.stringify(roster)), wrapCheckpoint());
   try {
     await page.goto('./', { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Resume', exact: true }).tap();
@@ -123,6 +123,7 @@ test('movement received while textures load keeps its latest pose', async ({ pag
 test('a missing class sprite still leaves a visible fallback hero', async ({ page }) => {
   await page.route('**/sprites/classes/warrior*.png', route => route.abort());
   await page.goto('./');
+  await page.evaluate(() => { Math.random = () => 0; });
   await startAdventure(page);
   const screenshot = await page.locator('#canvas canvas').screenshot(nativeScreenshot);
   const pixel = await page.evaluate(async shot => {
@@ -134,7 +135,7 @@ test('a missing class sprite still leaves a visible fallback hero', async ({ pag
     canvas.height = image.height;
     const context = canvas.getContext('2d')!;
     context.drawImage(image, 0, 0);
-    return [...context.getImageData(56, 52, 1, 1).data];
+    return [...context.getImageData(101, 100, 1, 1).data];
   }, screenshot.toString('base64'));
   expect(pixel).toEqual([0xe4, 0xc6, 0x9a, 255]);
 });

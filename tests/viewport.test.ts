@@ -1,7 +1,8 @@
 import {expect,it} from 'vitest';
 import {updateViewport,worldToScreen} from '../src/game/viewport';
 import {move} from '../src/game/world';
-const world={version:1 as const,layout:'woodland' as const,width:20,height:20};
+import { fixtureGeometry } from './fixtures';
+const world=fixtureGeometry();
 it.each([
  [0,0,3,3,0,0],[0,0,6,6,0,0],[0,0,7,6,1,0],[0,0,6,7,0,1],
  [5,5,8,8,5,5],[5,5,7,8,4,5],[5,5,8,7,5,4],[10,10,16,16,10,10],
@@ -14,7 +15,7 @@ it('reverses through the middle before shifting the opposite way',()=>{
  expect(updateViewport(world,{x:7,y:8},view)).toEqual({x:4,y:5});
 });
 it.each([20,40])('keeps three visible tiles at every corner in20x%s',height=>{
- const map={...world,height};let hero={x:3,y:3};let view={x:0,y:0};
+ const map=fixtureGeometry(20,height);let hero={x:3,y:3};let view={x:0,y:0};
  for(const [direction,count] of [['right',13],['down',height-7],['left',13],['up',height-7]] as const) {
    for(let n=0;n<count+1;n++) {
      const next=move(map,hero,direction);const updated=updateViewport(map,next,view);
