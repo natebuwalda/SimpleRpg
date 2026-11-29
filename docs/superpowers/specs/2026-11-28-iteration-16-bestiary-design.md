@@ -48,6 +48,10 @@ Wave 1 always starts with three Slimes. Starting at wave 2, each wave contains t
 
 An exact three-encounter budget makes wave difficulty easy to tune while letting a wave concentrate risk in one Hard encounter or spread it across Medium encounters. Both mixes award the same total XP on a full clear. A budget ceiling would permit lower-threat waves with smaller rewards. A variable encounter count would change how many fights players need to clear a wave.
 
+## Playtest target
+
+Aim for most reasonably geared characters to reach their first defeat around wave 15. Treat this as a balance target across classes and builds. A fresh character who clears the first 14 waves earns 81 XP and enters wave 15 at level 6, where all monsters have +3 to each base stat. In exploratory runs, record the first defeat’s wave and species, the player’s gear and level, and whether the player had a chance to act. Use several runs to distinguish a recurring difficulty spike from one unusual roll.
+
 ## Acceptance
 
 - Verify all 18 entries, wave 1’s three Slimes, distinct species from wave 2, and tier eligibility at waves 4 and 7. Script random choices to exercise both mixes in waves 7, 8, and 10.
