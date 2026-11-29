@@ -58,10 +58,10 @@
 
 **Interfaces** — Load `sprites/terrain/<biome-id>.png` relative to Vite’s base URL. Each atlas is 64×32 pixels, eight opaque 16×16 frames in row-major code order. Derive texture selection from `world.tileset` using `BIOME_IDS`. Keep terrain below markers and use walkable and blocked fallback colors if an atlas fails to load.
 
-- [ ] Add a browser regression that seeds a non-Forest map, compares saved tile codes to the atlas at native pixel size, and verifies that traversable and blocked tiles behave accordingly. Run `npx playwright test biome-maps` against a fresh build and confirm the rendering assertion fails.
-- [ ] Generate original art using ImageGen and export the seven atlases. Keep ground subdued, trails readable, and blockers visually distinct. Verify all frame dimensions and review every palette alongside green monster markers in portrait and landscape.
-- [ ] Render the stored atlas on New Game, Find, Resume, and Restart. Verify the hero and monster markers remain above terrain and the battle stage retains its own background and sprites.
-- [ ] Run `npm run build` and `npx playwright test biome-maps forest-maps`. Commit the art and terrain rendering.
+- [x] Add a browser regression that seeds a non-Forest map, compares saved tile codes to the atlas at native pixel size, and verifies that traversable and blocked tiles behave accordingly. Run `npx playwright test biome-maps` against a fresh build and confirm the rendering assertion fails.
+- [x] Generate original art using ImageGen and export the seven atlases. Keep ground subdued, trails readable, and blockers visually distinct. Verify all frame dimensions and review every palette alongside green monster markers in portrait and landscape.
+- [x] Render the stored atlas on New Game, Find, Resume, and Restart. Verify the hero and monster markers remain above terrain and the battle stage retains its own background and sprites.
+- [x] Run `npm run build` and `npx playwright test biome-maps forest-maps`. Commit the art and terrain rendering.
 
 ## Task 4 — Add the acceptance shortcut and verify both release paths
 

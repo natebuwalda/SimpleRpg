@@ -25,3 +25,9 @@ The enlarged Forest source is in `terrain/forest-source.png`. The game loads `sp
 | 2–3 | Dirt trail | Walkable |
 | 4–5 | Trees | Blocked |
 | 6–7 | Rocks | Blocked |
+
+## Biome terrain
+
+Swamp, Grass, Desert, Badlands, Cave, Dungeon, and Crypt use the same frame order and dimensions. Their opaque atlases are `public/sprites/terrain/<biome>.png`, and their enlarged ImageGen source sheets are `terrain/<biome>-source.png`.
+
+The built-in image generator drew each atlas as a top-down 8-bit, four-column by two-row sheet. Each prompt asked for quiet flat ground, an easy-to-read trail, two pairs of blockers with distinct silhouettes, coarse shapes designed for 16×16 cells, and no spacing between frames. Swamp features dark water and reeds, Grass uses shrubs and hedges, Desert uses boulders and cactus, Badlands uses rock spires and cliffs, Cave uses chasms and formations, Dungeon uses walls and grates, and Crypt uses gravestones and sarcophagi. The exports use center sampling and a constrained palette.
