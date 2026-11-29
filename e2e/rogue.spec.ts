@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { attack, checkpoint, createCharacter, legacyCheckpoint, seed, setCombatFaces, steps, wrapCheckpoint } from './helpers';
+import { attack, checkpoint, createCharacter, seed, setCombatFaces, steps, walkToEncounter } from './helpers';
 
 const character = { ...checkpoint.character, name: 'Fern', classId: 'rogue' as const };
 const adjacent = { x: 14, y: 15 };
@@ -12,7 +12,7 @@ test('a new Rogue enters combat with one Resource, then builds stacks and Exploi
   await page.evaluate(() => { Math.random = () => 0; });
   await page.getByRole('button', { name: 'Begin adventure', exact: true }).click();
   await expect(page.getByLabel('Resources', { exact: true })).toHaveText('0 / 5 Resources');
-  await steps(page, 'right');
+  await walkToEncounter(page);
   await expect(page.getByLabel('Resources', { exact: true })).toHaveText('1 / 5 Resources');
   const exploit = page.getByRole('button', { name: 'Exploit', exact: true });
   await expect(exploit).toBeDisabled();
@@ -50,17 +50,7 @@ test('a late Rogue keeps Exploit disabled, then Restart keeps the class and clea
   await expect(page.getByLabel('Resources', { exact: true })).toHaveText('0 / 5 Resources');
 });
 
-test('a legacy Wizard keeps Magic and a current Warrior keeps Melee without Exploit', async ({ page }) => {
-  const { slots } = wrapCheckpoint({ ...checkpoint, character: { ...character, classId: 'wizard' }, position: adjacent });
-  const raw = JSON.stringify({ version: 9, slots: slots.map(slot => ({ ...slot, checkpoint: legacyCheckpoint(slot.checkpoint, 8) })) });
-  await page.goto('./');
-  await page.evaluate(data => localStorage.setItem('simple-rpg.save.v9', data), raw);
-  await page.reload();
-  await page.getByRole('button', { name: 'Resume', exact: true }).tap();
-  await steps(page, 'right');
-  await expect(page.getByRole('button', { name: 'Magic', exact: true })).toBeEnabled();
-  await expect(page.getByRole('button', { name: 'Exploit', exact: true })).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem('simple-rpg.save.v9'))).toBe(raw);
+test('a Warrior keeps Melee without Exploit', async ({ page }) => {
   await seed(page, { ...checkpoint, position: adjacent });
   await steps(page, 'right');
   await expect(page.getByRole('button', { name: 'Melee', exact: true })).toBeEnabled();

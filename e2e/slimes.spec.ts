@@ -29,7 +29,7 @@ test('three encounters clear independently, persist and become peaceful only at 
  await page.screenshot({path:'test-results/slimes-after.png',fullPage:true});
  await page.reload();await page.getByRole('button',{name:'Resume',exact:true}).tap();
  await expect(page.getByLabel('Monsters remaining')).toHaveText('2 monsters remain.');
- expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v15')!).slots[0].checkpoint.world)).toEqual(threeWorld);
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v16')!).slots[0].checkpoint.world)).toEqual(threeWorld);
  await steps(page,'up',3);await steps(page,'left',2);await win(page);
  await expect(page.getByLabel('Monsters remaining')).toHaveText('1 monster remains.');
  await steps(page,'right',9);await steps(page,'down',12);await win(page);
@@ -38,7 +38,7 @@ test('three encounters clear independently, persist and become peaceful only at 
  await steps(page,'down');await expect(page.getByLabel('Position')).toHaveText('15, 15');
  await page.reload();await page.getByRole('button',{name:'Resume',exact:true}).tap();
  await expect(page.getByLabel('Monsters remaining')).toHaveText('0 monsters remain.');
- expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v15')!).slots[0].checkpoint.completedEncounterIds)).toEqual(['slime-2','slime-1','slime-3']);
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v16')!).slots[0].checkpoint.completedEncounterIds)).toEqual(['slime-2','slime-1','slime-3']);
 });
 
 test('Run and scrolling do not change living placements or defeated states',async({page})=>{
@@ -46,7 +46,7 @@ test('Run and scrolling do not change living placements or defeated states',asyn
  await steps(page,'right');await page.getByRole('button',{name:'Run',exact:true}).tap();
  await expect(page.getByLabel('Position')).toHaveText('7, 6');
  await expect(page.getByLabel('Monsters remaining')).toHaveText('3 monsters remain.');
- expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v15')!).slots[0].checkpoint.world)).toEqual(threeWorld);
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v16')!).slots[0].checkpoint.world)).toEqual(threeWorld);
  await seed(page,{...checkpoint,world:threeWorld,position:{x:15,y:14},completedEncounterIds:['slime-3']});
  await steps(page,'down');await steps(page,'up',10);await steps(page,'down',10);
  await expect(page.getByLabel('Position')).toHaveText('15, 15');
@@ -55,18 +55,19 @@ test('Run and scrolling do not change living placements or defeated states',asyn
 
 test('real New Game produces three unique traversable placements and preserves them on reload',async({page})=>{
  await page.goto('./');await startAdventure(page);
- const original=await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v15')!).slots[0].checkpoint);
+ const original=await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v16')!).slots[0].checkpoint);
  expect(original.world.encounters.map((s:{id:string})=>s.id)).toEqual(['slime-1','slime-2','slime-3']);
  expect(new Set(original.world.encounters.map((s:{position:{x:number;y:number}})=>`${s.position.x},${s.position.y}`)).size).toBe(3);
  for(const s of original.world.encounters){
   expect(Number.isInteger(s.position.x)&&Number.isInteger(s.position.y)).toBe(true);
   expect(s.position.x).toBeGreaterThanOrEqual(3);expect(s.position.x).toBeLessThanOrEqual(original.world.width-4);
   expect(s.position.y).toBeGreaterThanOrEqual(3);expect(s.position.y).toBeLessThanOrEqual(original.world.height-4);
-  expect(s.position).not.toEqual({x:3,y:3});expect(s.position).not.toEqual({x:6,y:5});
+  expect(s.position).not.toEqual(original.world.spawn);
+  expect(original.world.tiles[s.position.y][s.position.x]).toMatch(/^[0-3]$/);
  }
  await expect(page.getByLabel('Monsters remaining')).toHaveText('3 monsters remain.');
  await page.reload();await page.getByRole('button',{name:'Resume',exact:true}).tap();
- expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v15')!).slots[0].checkpoint)).toEqual(original);
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v16')!).slots[0].checkpoint)).toEqual(original);
 });
 
 test('Restart restores the same three after partial progress and defeat',async({page})=>{
@@ -75,13 +76,13 @@ test('Restart restores the same three after partial progress and defeat',async({
  await steps(page,'right');await attack(page,losingFaces);
  await page.getByRole('button',{name:'Restart',exact:true}).tap();
  await expect(page.getByLabel('Monsters remaining')).toHaveText('3 monsters remain.');
- expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v15')!).slots[0].checkpoint)).toEqual({...checkpoint,world:threeWorld,initialEncounters:threeWorld.encounters});
+ expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v16')!).slots[0].checkpoint)).toEqual({...checkpoint,world:threeWorld,initialWorld:threeWorld});
  await steps(page,'right',2);await expect(page.getByRole('button',{name:'Melee',exact:true})).toBeVisible();
 });
 
-test('invalid v12 never resurrects valid older saves in the browser',async({page})=>{
+test('invalid v16 never resurrects valid older saves in the browser',async({page})=>{
  await page.addInitScript(()=>{
-  localStorage.setItem('simple-rpg.save.v15','{broken');
+  localStorage.setItem('simple-rpg.save.v16','{broken');
   localStorage.setItem('simple-rpg.save.v2',JSON.stringify({version:2,world:{version:1,layout:'woodland',width:20,height:20},position:{x:3,y:3},hp:12,completedEncounterIds:[]}));
   localStorage.setItem('simple-rpg.save.v1',JSON.stringify({version:1,position:{x:2,y:2},hp:12,completedEncounterIds:[]}));
  });

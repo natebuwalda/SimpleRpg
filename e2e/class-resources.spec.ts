@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { attack, checkpoint, seed, setCombatFaces, startAdventure, steps } from './helpers';
+import { attack, checkpoint, seed, setCombatFaces, startAdventure, steps, walkToEncounter, worldWithSpecies } from './helpers';
 
 const adjacent = { x: 14, y: 15 };
 const wizard = { ...checkpoint.character, classId: 'wizard' as const };
@@ -21,7 +21,7 @@ test('Warrior gains and spends Resources, and Execute uses a strict Health thres
   await page.goto('./');
   await page.evaluate(() => { Math.random = () => 0; });
   await startAdventure(page);
-  await steps(page, 'right');
+  await walkToEncounter(page);
   await expect(resources(page)).toHaveText('0 / 5 Resources');
   await expect(button(page, 'Execute')).toBeDisabled();
   await attack(page, [1,1,1,1,1, 1,1,1,1, 8,1,1, 1,1,1,1]);
@@ -68,10 +68,10 @@ test('a Rogue entering at zero can Prepare despite losing initiative and carry E
 });
 
 test('Wizard reserves a chosen amount, shields hits, and can release at zero available', async ({ page }) => {
-  await seed(page, { ...checkpoint, character: wizard, position: adjacent, wave: 9 });
-  await steps(page, 'right', 1, [8,1,1,1,1,1, ...Array(11).fill(1)]);
+  await seed(page, { ...checkpoint, character: wizard, position: adjacent, wave: 9, world: worldWithSpecies(checkpoint.world, ['pudding', 'ooze', 'slime']) });
+  await steps(page, 'right', 1, [8,1,1,1,1,1, ...Array(7).fill(1)]);
   const amount = page.getByRole('spinbutton', { name: 'Resources to reserve' });
-  const incoming = [8,8,8, ...Array(12).fill(1)];
+  const incoming = [8,8,8, ...Array(10).fill(1)];
   await expect(resources(page)).toHaveText('5 / 5 Resources');
   await amount.fill('1.5');
   await expect(button(page, 'Study')).toBeDisabled();
@@ -82,7 +82,7 @@ test('Wizard reserves a chosen amount, shields hits, and can release at zero ava
   await expect(page.getByLabel('Shield reservation')).toHaveText('Shield · 3 reserved · blocks up to 3 damage per hit');
   await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
   await expect(announcement(page)).toContainText('Shield absorbed 3');
-  const nukeRound = [...Array(11).fill(1), ...incoming];
+  const nukeRound = [...Array(10).fill(1), ...incoming];
   await commandWithDice(page, 'Nuke', nukeRound);
   await commandWithDice(page, 'Nuke', nukeRound);
   await expect(button(page, 'Nuke')).toBeDisabled();

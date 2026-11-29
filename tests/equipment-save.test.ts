@@ -1,13 +1,11 @@
 import { expect, test } from 'vitest';
 import type { Loadout } from '../src/game/equipment';
-import { awardXp } from '../src/game/progression';
 import { createRosterStore } from '../src/game/roster-store';
 import { parseCheckpoint } from '../src/game/save';
 import { transition } from '../src/game/session';
-import { makeCheckpoint, toLegacyCheckpoint } from './fixtures';
+import { makeCheckpoint, worldWithSpecies } from './fixtures';
 
-const key = 'game.save.v15';
-const oldKey = 'game.save.v13';
+const key = 'game.save.v16';
 const first = '00000000-0000-4000-8000-000000000001';
 const second = '00000000-0000-4000-8000-000000000002';
 const empty: Loadout = { weapon: null, armor: null };
@@ -26,28 +24,9 @@ function open(values: Map<string, string>) {
   return { store, block: (value: boolean) => { blocked = value; } };
 }
 
-test('v13 upgrades from each slot’s saved wave with empty loadouts and preserved character data', async () => {
-  const slots = [8, 3].map((wave, index) => {
-    const checkpoint = makeCheckpoint();
-    checkpoint.progression = awardXp({ ...checkpoint.progression, curve: index ? 'linear-v1' : 'flat-v1' }, 15);
-    checkpoint.progression.investments.skills.combat = 1;
-    const { character, progression, world, initialEncounters } = checkpoint;
-    return { id: index ? second : first, status: index ? 'active' : 'defeated', revision: index + 2, checkpoint: {
-      version: 14 as const, equipment: { ...empty, unlockedTier: (index ? 1 : 3) as 1 | 3 }, character: { ...character, classId: index ? 'cleric' as const : 'rogue' as const }, progression,
-      world, initialEncounters, wave, waveRules: 'legacy-slime' as const, hp: 2, currentResources: 2, position: { x: 4, y: 3 }, completedEncounterIds: ['slime-1' as const],
-    } };
-  });
-  const raw = JSON.stringify({ version: 13, slots: slots.map(slot => ({ ...slot, checkpoint: toLegacyCheckpoint(slot.checkpoint, 12) })) });
-  const values = new Map([[oldKey, raw]]);
-  const { store } = open(values);
-  expect(store.read()).toMatchObject({ status: 'ready', legacy: 13 });
-  expect((await store.transact({ type: 'upgrade' })).kind).toBe('saved');
-  expect(store.read().roster).toEqual({ version: 15, slots });
-  expect(values.get(oldKey)).toBe(raw);
-});
 
 test('modern saves validate the current wave, equipped slot, and unlocked tier', () => {
-  const checkpoint = { ...makeCheckpoint(), version: 14 };
+  const checkpoint = { ...makeCheckpoint(), version: 15 };
   for (const equipment of [undefined, null, [], { ...empty, unlockedTier: 4 },
     { ...empty, unlockedTier: 1, armor: 't1-weapon-2' }, { ...empty, unlockedTier: 1, weapon: 'bogus' },
     { ...empty, unlockedTier: 1, weapon: 't2-weapon-2' }, { unlockedTier: 1, armor: null }]) {
@@ -62,11 +41,11 @@ test('Find and equip commit under the same lock, and a failed or stale write pre
   const slots = [3, 7].map((wave, index) => {
     const checkpoint = makeCheckpoint();
     return { id: index ? second : first, revision: 1, status: 'active', checkpoint: {
-      ...checkpoint, wave, waveRules: 'legacy-slime' as const, completedEncounterIds: checkpoint.world.encounters.map(slime => slime.id),
+      ...checkpoint, wave, world: worldWithSpecies(checkpoint.world, index ? ['pudding', 'thug', 'warg'] : ['slime', 'thug', 'warg']), completedEncounterIds: checkpoint.world.encounters.map(slime => slime.id),
       equipment: { ...empty, unlockedTier: index ? 2 : 1 },
     } };
   });
-  const initial = JSON.stringify({ version: 15, slots });
+  const initial = JSON.stringify({ version: 16, slots });
   const values = new Map([[key, initial]]);
   const { store, block } = open(values);
   const tierTwo: Loadout = { weapon: 't2-weapon-1', armor: 't2-armor-1' };
@@ -98,7 +77,7 @@ test('Find and equip commit under the same lock, and a failed or stale write pre
 
 test('equipped stats reach combat and autosave cannot replace gear or tier on victory', async () => {
   const checkpoint = { ...makeCheckpoint(), position: { x: 14, y: 15 }, equipment: { ...defensive, unlockedTier: 3 as const } };
-  const values = new Map([[key, JSON.stringify({ version: 15, slots: [{ id: first, revision: 1, status: 'active', checkpoint }] })]]);
+  const values = new Map([[key, JSON.stringify({ version: 16, slots: [{ id: first, revision: 1, status: 'active', checkpoint }] })]]);
   const { store } = open(values);
   const battle = transition({ kind: 'exploring', checkpoint }, { type: 'move', direction: 'right' }, () => 0);
   expect(battle).toMatchObject({ kind: 'battle', battle: { heroPools: { attack: 5, defense: 9 } } });

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { attack, checkpoint, createCharacter, seed, setCombatFaces, steps } from './helpers';
+import { attack, checkpoint, createCharacter, seed, setCombatFaces, steps, worldWithSpecies } from './helpers';
 
 const adjacent = { x: 14, y: 15 };
 const wizard = { ...checkpoint.character, classId: 'wizard' as const };
@@ -61,8 +61,8 @@ test('a slime can defend against Nuke and the Wizard’s later victory persists'
   await nuke.tap();
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
   await expect(result).toContainText('Nuke: 4 damage. Slime blocked 0 of 4.');
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('simple-rpg.save.v15')!));
-  expect(stored.version).toBe(15);
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('simple-rpg.save.v16')!));
+  expect(stored.version).toBe(16);
   expect(stored.slots[0].checkpoint).toEqual({
     ...checkpoint, position: adjacent, character: wizard, hp: 5, completedEncounterIds: ['slime-1'],
     progression: { ...checkpoint.progression, xp: 1 },
@@ -90,7 +90,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     test(`${name} stays reachable and ignores held input at ${viewport.width}×${viewport.height}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       const character = name === 'Momentum' ? checkpoint.character : wizard;
-      await seed(page, { ...checkpoint, character, position: adjacent, wave: 3 });
+      await seed(page, { ...checkpoint, character, position: adjacent, wave: 3, world: worldWithSpecies(checkpoint.world, ['zombie', 'thug', 'warg']) });
       await steps(page, 'right');
       const action = page.getByRole('button', { name, exact: true });
       await expect(action).toBeEnabled();
@@ -103,7 +103,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
       const now = new Date();
       await page.clock.install({ time: now });
       await page.clock.pauseAt(new Date(now.getTime() + 60_000));
-      await setCombatFaces(page, Array(name === 'Momentum' ? 10 : 14).fill(1));
+      await setCombatFaces(page, Array(name === 'Momentum' ? 7 : 12).fill(1));
       await action.focus();
       await page.keyboard.press('Enter');
       await page.keyboard.down(' ');

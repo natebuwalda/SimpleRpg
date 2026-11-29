@@ -1,6 +1,6 @@
 import {createSaveCoordinator,type SaveLocks} from './save-coordinator';
 import {loadRoster,parseCheckpoint,writeRoster} from './save';
-import {MAX_CHARACTERS,type LegacyRosterVersion,type RosterObservation,type RosterSave,type RosterSlot} from './roster';
+import {MAX_CHARACTERS,type RosterObservation,type RosterSave,type RosterSlot} from './roster';
 import type {Character,Checkpoint,WorldDefinition} from './types';
 import {isValidCharacter} from './character';
 import {createCheckpoint,findMoreMonsters,generateWorld,restartCheckpoint} from './world';
@@ -16,8 +16,7 @@ export type RosterCommand=
  |{type:'findMoreMonsters';id:string;expectedRevision:number}
  |{type:'spendPoint';id:string;expectedRevision:number;rating:Rating}
  |{type:'equip';id:string;expectedRevision:number;loadout:Loadout}
- |{type:'upgrade'}
- |{type:'reset';expectedRaw:string;legacy?:LegacyRosterVersion};
+ |{type:'reset';expectedRaw:string};
 export type RosterResult={kind:'saved';roster:RosterSave;slot:RosterSlot|null}
  |{kind:'full'|'stale'|'missing'|'invalid'|'unavailable'|'write-failed';observation:RosterObservation};
 export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null,locks:SaveLocks|undefined,key:string,dependencies:{newId?:()=>string;newWorld?:()=>WorldDefinition;newWaveRandom?:()=>number}={}){
@@ -28,13 +27,10 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
    const observation=read();const fail=(kind:Exclude<RosterResult['kind'],'saved'>):RosterResult=>({kind,observation});
    if(!canWrite||!storage||observation.status==='unavailable')return fail('unavailable');
    let roster=observation.roster,slot:RosterSlot|null=null;
-   if(command.type==='upgrade'){
-    if(!roster)return fail('invalid');
-    if(!observation.legacy)return {kind:'saved',roster,slot:null};
-   }else if(command.type==='reset'){
-    if(observation.raw!==command.expectedRaw||observation.legacy!==command.legacy)return fail('stale');
+   if(command.type==='reset'){
+    if(observation.raw!==command.expectedRaw)return fail('stale');
     if(observation.status!=='invalid')return fail('invalid');
-    roster={version:15,slots:[]};
+    roster={version:16,slots:[]};
    }else{
     if(!roster)return fail('invalid');
     if(command.type==='create'){
@@ -88,7 +84,7 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
 
 function validUpdate(previous:Checkpoint,next:Checkpoint):boolean{
  const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
- if(previous.wave!==next.wave||previous.waveRules!==next.waveRules||!same(previous.character,next.character)||!same(previous.world,next.world)||!same(previous.initialEncounters,next.initialEncounters)||!same(previous.equipment,next.equipment))return false;
+ if(previous.wave!==next.wave||previous.waveRules!==next.waveRules||!same(previous.character,next.character)||!same(previous.world,next.world)||!same(previous.initialWorld,next.initialWorld)||!same(previous.equipment,next.equipment))return false;
  if(!previous.completedEncounterIds.every(id=>next.completedEncounterIds.includes(id)))return false;
  const earnedXp=previous.world.encounters.reduce((total,encounter)=>{
   if(previous.completedEncounterIds.includes(encounter.id)||!next.completedEncounterIds.includes(encounter.id))return total;

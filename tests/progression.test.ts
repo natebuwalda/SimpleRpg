@@ -57,7 +57,8 @@ test('can raise a starting five, spend on either group, and reject overspending'
 });
 
 test('winning grants one XP once, and entering battle uses the effective build', () => {
-  const checkpoint = createCheckpoint(generateWorld(() => 0));
+  const checkpoint = makeCheckpoint();
+  checkpoint.position = { x: 14, y: 15 };
   checkpoint.progression = spendPoint(awardXp(createProgression(), 5), { group: 'skills', key: 'combat' });
   const battle = transition({ kind: 'exploring', checkpoint }, { type: 'move', direction: 'right' }, () => 0);
   expect(battle).toMatchObject({ kind: 'battle', battle: { heroPools: { attack: 6 } } });
@@ -75,7 +76,7 @@ test('finds a wave only after clearing and restarts with original placements and
   const cleared = { ...checkpoint, position: { x: 4, y: 3 }, completedEncounterIds: checkpoint.world.encounters.map(slime => slime.id), progression: awardXp(createProgression(), 10) };
   const wave = findMoreMonsters(cleared, () => 0);
   expect(wave.completedEncounterIds).toEqual([]);
-  expect(wave.world.encounters.map(slime => slime.position)).toEqual([{ x: 5, y: 3 }, { x: 6, y: 3 }, { x: 7, y: 3 }]);
-  expect(wave.position).toEqual(cleared.position);
-  expect(restartCheckpoint(wave)).toMatchObject({ world: checkpoint.world, progression: cleared.progression, hp: 5, position: { x: 3, y: 3 } });
+  expect(wave.world.tiles).not.toEqual(cleared.world.tiles);
+  expect(wave.position).toEqual(wave.world.spawn);
+  expect(restartCheckpoint(wave)).toMatchObject({ world: checkpoint.world, progression: cleared.progression, hp: 5, position: checkpoint.world.spawn });
 });

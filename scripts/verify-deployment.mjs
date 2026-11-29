@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {chromium,expect} from '@playwright/test';
-import {attack,createCharacter,checkpoint,setCombatFaces,steps} from '../e2e/helpers.ts';
+import {attack,createCharacter,checkpoint,setCombatFaces,steps,readCheckpoint,walkToEncounter} from '../e2e/helpers.ts';
 import {BESTIARY} from '../src/game/monsters.ts';
 
 const root=new URL(process.argv[2]??'http://127.0.0.1:4181/SimpleRpg/');
@@ -25,7 +25,8 @@ try{
   // Keep generated fixtures reproducible and clear of the first movement tile.
   await page.evaluate(roll=>{window.__smokeRandom=Math.random;Math.random=()=>roll;},worldRoll);
   await page.getByRole('button',{name:'Begin adventure',exact:true}).click();
-  await expect(page.getByLabel('Position')).toHaveText('3, 3');
+  if (await page.locator('.edition').textContent() === 'ITERATION 19') await expect(page.getByLabel('Position')).toBeVisible();
+  else await expect(page.getByLabel('Position')).toHaveText('3, 3');
   await expect(page.locator('#screen')).toHaveAttribute('aria-busy','false');
   await page.evaluate(()=>{Math.random=window.__smokeRandom;});
   return roster;
@@ -36,7 +37,45 @@ try{
   else await page.getByRole('button',{name:'Continue',exact:true}).click();
   await expect(page.locator('#screen')).toHaveAttribute('aria-busy','false');
  }
+ async function exerciseForest(){
+  const prefix = new URL(page.url()).pathname.includes('/acceptance/') ? 'simple-rpg.acceptance.save.' : 'simple-rpg.save.';
+  const key = prefix + 'v16', old = prefix + 'v15';
+  if ((await snapshot(prefix))[old] === undefined) await page.evaluate(old => localStorage.setItem(old, 'pre-pilot roster'), old);
+  const previousRoster = (await snapshot(prefix))[old];
+  const dimensions = await page.evaluate(async () => {
+   const atlas = new Image();
+   atlas.src = './sprites/terrain/forest.png';
+   await atlas.decode();
+   return [atlas.naturalWidth, atlas.naturalHeight];
+  });
+  assert.deepEqual(dimensions, [64, 32]);
+  await expect(page.getByLabel('Roster capacity')).toHaveText('0 / 10 slots');
+  await begin('Smoke two', true, 0);
+  const initial = await readCheckpoint(page, key);
+  assert.equal(initial.world.tileset, 'forest');
+  assert.deepEqual(initial.world.encounters.map(entry => entry.species), ['slime','slime','slime']);
+  assert.deepEqual(initial.position, initial.world.spawn);
+  for (let i = 0; i < 3; i++) {
+   await walkToEncounter(page, 'slime', key);
+   await attack(page, [...Array(10).fill(8), ...Array(4).fill(1)]);
+   await page.getByRole('button',{name:'Back to clearing'}).click();
+  }
+  await page.evaluate(() => { Math.random = () => .99; });
+  await page.getByRole('button',{name:'Find more monsters'}).click();
+  await expect(page.getByLabel('Current wave')).toHaveText('Wave 2');
+  const found = await readCheckpoint(page, key);
+  assert.notDeepEqual(found.world.tiles, initial.world.tiles);
+  assert.deepEqual(found.position, found.world.spawn);
+  assert.deepEqual(found.initialWorld, initial.world);
+  assert.equal(found.progression.xp, 3);
+  await page.reload();
+  await resume('Smoke two');
+  assert.deepEqual(await readCheckpoint(page, key), found);
+  assert.equal((await snapshot(prefix))[old], previousRoster);
+  return {roster:true, verifiedForestAtlas:true, freshWaveMap:true, persistedForest:true};
+ }
  async function exercise(){
+  if (await page.locator('.edition').textContent() === 'ITERATION 19') return exerciseForest();
   const roster=await page.getByRole('button',{name:'New Character',exact:true}).count()>0;
   if(roster)await expect(page.getByLabel('Roster capacity')).toHaveText('0 / 10 slots');
   else await expect(page.getByRole('button',{name:'Continue',exact:true})).toBeDisabled();
@@ -290,12 +329,12 @@ try{
   return {roster:true,independentPlaythroughs:2};
  }
  const mainEdition=await open(root,expectedMainScript);
- assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
+ assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18','ITERATION 19'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
  const mainChecks=await exercise();
  const mainSaves=await snapshot('simple-rpg.save.');
  const acceptance=new URL('acceptance/',root);
  const acceptanceEdition=await open(acceptance);
- assert.equal(acceptanceEdition,'ITERATION 18','Acceptance must serve Iteration 18');
+ assert.equal(acceptanceEdition,'ITERATION 19','Acceptance must serve Iteration 19');
  const acceptanceChecks=await exercise();
  assert.deepEqual(await snapshot('simple-rpg.save.'),mainSaves,'Acceptance changed main saves');
  const acceptanceSaves=await snapshot('simple-rpg.acceptance.save.');

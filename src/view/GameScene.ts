@@ -1,12 +1,11 @@
 import Phaser from 'phaser';
 import { CLASS_DEFINITIONS } from '../game/combat-actions';
 import { BESTIARY } from '../game/monsters';
-import { ENCOUNTER_IDS, type GameState, type Position, type WorldDefinition } from '../game/types';
-import { isWalkable, getLandmarks } from '../game/world';
+import { ENCOUNTER_IDS, type GameState, type Position } from '../game/types';
+import { generateWorld } from '../game/world';
 import { VIEWPORT_TILES, TILE_SIZE, updateViewport, worldToScreen } from '../game/viewport';
-const PREVIEW_WORLD: WorldDefinition = {version:3,layout:'woodland',width:20,height:20,encounters:[
-  {id:'slime-1',species:'slime',position:{x:5,y:3}}, {id:'slime-2',species:'slime',position:{x:8,y:8}}, {id:'slime-3',species:'slime',position:{x:15,y:15}},
-]};
+const PREVIEW_WORLD = generateWorld(() => 0);
+const FALLBACK_TERRAIN = [0x294b3b, 0x2d503e, 0x806c4b, 0x776445, 0x142f2d, 0x193630, 0x434f49, 0x4d5851];
 const FACING_COUNT = 4;
 const BATTLE_HERO_SIZE = 32;
 const BATTLE_HERO_CENTER_X = 44;
@@ -17,6 +16,7 @@ const BATTLE_ENEMY_GROUND_Y = 105;
 const BATTLE_ENEMY_BASELINE = 37;
 
 export class GameScene extends Phaser.Scene {
+  private terrainTiles: Phaser.GameObjects.Image[] = [];
   private drawing?: Phaser.GameObjects.Graphics;
   private heroSprite?: Phaser.GameObjects.Image;
   private monsterSprites: Phaser.GameObjects.Image[] = [];
@@ -35,6 +35,7 @@ export class GameScene extends Phaser.Scene {
 
   preload() {
     const path = `${import.meta.env.BASE_URL}sprites/`;
+    this.load.spritesheet('forest-terrain', `${path}terrain/forest.png`, { frameWidth: TILE_SIZE, frameHeight: TILE_SIZE });
     for (const classId of Object.keys(CLASS_DEFINITIONS)) {
       this.load.spritesheet(`walk-${classId}`, `${path}classes/${classId}.png`, { frameWidth: TILE_SIZE, frameHeight: TILE_SIZE });
       this.load.image(`battle-${classId}`, `${path}classes/${classId}-battle.png`);
@@ -46,6 +47,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   create() {
+    this.terrainTiles = Array.from({ length: VIEWPORT_TILES ** 2 }, (_, index) =>
+      this.add.image(index % VIEWPORT_TILES * TILE_SIZE, Math.floor(index / VIEWPORT_TILES) * TILE_SIZE, '__MISSING').setOrigin(0).setVisible(false));
     this.drawing = this.add.graphics();
     this.heroSprite = this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false);
     this.monsterSprites = ENCOUNTER_IDS.map(() => this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false));
@@ -81,6 +84,7 @@ export class GameScene extends Phaser.Scene {
     for (const sprite of this.monsterSprites) sprite.setVisible(false);
     const classId = state.kind === 'title' ? 'warrior' : state.checkpoint.character.classId;
     if (state.kind === 'battle' || state.kind === 'defeat' || state.kind === 'victory') {
+      for (const sprite of this.terrainTiles) sprite.setVisible(false);
       document.querySelector('#canvas')?.setAttribute('aria-description', 'Battle scene.');
       g.fillStyle(0x213732).fillRect(0, 0, 160, 160);
       g.fillStyle(0x365344).fillRect(0, 100, 160, 60);
@@ -105,21 +109,16 @@ export class GameScene extends Phaser.Scene {
       return;
     }
     const world = state.kind === 'title' ? PREVIEW_WORLD : state.checkpoint.world;
-    const {spawn, encounter} = getLandmarks(world);
-    const hero = state.kind === 'title' ? spawn : state.checkpoint.position;
+    const hero = state.kind === 'title' ? world.spawn : state.checkpoint.position;
     this.viewport = updateViewport(world, hero, this.viewport);
     const view = this.viewport;
     const inView = (p: Position) => p.x >= 0 && p.y >= 0 && p.x < VIEWPORT_TILES && p.y < VIEWPORT_TILES;
     for (let y = 0; y < VIEWPORT_TILES; y++) for (let x = 0; x < VIEWPORT_TILES; x++) {
-      const wx = x + view.x, wy = y + view.y;
+      const frame = Number(world.tiles[y + view.y][x + view.x]);
+      const sprite = this.terrainTiles[y * VIEWPORT_TILES + x];
       const px = x * TILE_SIZE, py = y * TILE_SIZE;
-      g.fillStyle((wx + wy) % 2 ? 0x294b3b : 0x2d503e).fillRect(px, py, TILE_SIZE, TILE_SIZE);
-      g.fillStyle(0x41634a).fillRect(px + 4, py + 5, 2, 1);
-      if (!isWalkable(world, {x:wx,y:wy})) {
-        g.fillStyle(0x142f2d).fillRect(px + 1, py + 3, 14, 12);
-        g.fillStyle(0x3e6248).fillRect(px + 3, py + 1, 10, 8);
-      } else if ((wy === spawn.y && wx >= spawn.x && wx <= encounter.x) || (wx === encounter.x && wy >= spawn.y && wy <= encounter.y)) {
-        g.fillStyle(0xc4b18a).fillRect(px, py, TILE_SIZE, TILE_SIZE);
+      if (!this.showSprite(sprite, 'forest-terrain', px, py, frame)) {
+        g.fillStyle(FALLBACK_TERRAIN[frame]).fillRect(px, py, TILE_SIZE, TILE_SIZE);
       }
     }
     const p = worldToScreen(hero, view);

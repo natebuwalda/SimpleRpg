@@ -1,15 +1,14 @@
 import { expect, it } from 'vitest';
-import { generateWorld, getLandmarks, isWalkable, move, getLivingEncounterAt, createCheckpoint } from '../src/game/world';
+import { generateWorld, isWalkable, move, getLivingEncounterAt, createCheckpoint } from '../src/game/world';
 import { makeWorld, makeCheckpoint } from './fixtures';
 
 it.each([[0, .999999, 20, 40], [.999999, 0, 40, 20], [.5, .5, 30, 30]])('draws dimensions independently (%s,%s)', (a,b,width,height) => {
   const draws = [a,b]; let calls = 0;
-  expect(generateWorld(() => draws[calls++] ?? 0)).toMatchObject({ version: 3, layout: 'woodland', width, height });
-  expect(calls).toBe(5);
+  expect(generateWorld(() => draws[calls++] ?? 0)).toMatchObject({ version: 4, tileset: 'forest', width, height });
 });
 it.each([[20,40],[40,20],[20,20],[40,40]])('has reachable landmarks in %sx%s', (width,height) => {
   const world = makeWorld(width,height);
-  const {spawn, obstacle, encounter} = getLandmarks(world);
+  const {spawn} = world, obstacle = {x:6,y:5}, encounter = world.encounters[0].position;
   expect(spawn).toEqual({x:3,y:3}); expect(obstacle).toEqual({x:6,y:5});
   expect(encounter).toEqual({x:width-5,y:height-5});
   expect(createCheckpoint(world)).toEqual(makeCheckpoint(world));

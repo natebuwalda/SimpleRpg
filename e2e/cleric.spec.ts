@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { checkpoint, createCharacter, legacyCheckpoint, seed, setCombatFaces, steps, wrapCheckpoint } from './helpers';
+import { checkpoint, createCharacter, seed, setCombatFaces, steps, walkToEncounter } from './helpers';
 
 const character = { ...checkpoint.character, name: 'Ash', classId: 'cleric' as const };
 const adjacent = { x: 14, y: 15 };
@@ -16,7 +16,7 @@ test('a Cleric starts with half Resources and can spend or restore one on a turn
   await page.evaluate(() => { Math.random = () => 0; });
   await command(page, 'Begin adventure').click();
   await expect(balance(page)).toHaveText('3 / 6 Resources');
-  await steps(page, 'right');
+  await walkToEncounter(page);
   for (const action of ['Melee', 'Heal', 'Smite', 'Run']) await expect(command(page, action)).toBeEnabled();
   await setCombatFaces(page, Array(10).fill(1));
   await command(page, 'Heal').tap();
@@ -34,23 +34,6 @@ test('a Cleric starts with half Resources and can spend or restore one on a turn
   await expect(page.getByLabel('Slime defense dice')).toHaveCount(0);
 });
 
-test('an Iteration 12 Cleric keeps their saved Resources after migration', async ({ page }) => {
-  const { slots } = wrapCheckpoint({ ...checkpoint, character, currentResources: 4 });
-  const { level, xp, investments } = checkpoint.progression;
-  const previous = { slots: [{ ...slots[0], checkpoint: { ...legacyCheckpoint(slots[0].checkpoint, 10), progression: { level, xp, investments } } }] };
-  const raw = JSON.stringify({ ...previous, version: 11 });
-  await page.goto('./');
-  await page.evaluate(raw => localStorage.setItem('simple-rpg.save.v11', raw), raw);
-  await page.reload();
-  await command(page, 'Resume').tap();
-  await expect(balance(page)).toHaveText('4 / 5 Resources');
-  const saves = await page.evaluate(() => ({
-    previous: localStorage.getItem('simple-rpg.save.v11'),
-    current: JSON.parse(localStorage.getItem('simple-rpg.save.v15') ?? 'null'),
-  }));
-  expect(saves.previous).toBe(raw);
-  expect(saves.current).toMatchObject({ version:15, slots: [{ checkpoint: { version:14, currentResources: 4 } }] });
-});
 
 test('Heal stops at zero and a failed Smite victory save retries Health, XP and Resources together', async ({ page }) => {
   await seed(page, { ...checkpoint, position: adjacent, hp: 2, character, currentResources: 1 });
@@ -63,12 +46,12 @@ test('Heal stops at zero and a failed Smite victory save retries Health, XP and 
   await expect(command(page, 'Heal')).toBeDisabled();
   await expect(command(page, 'Heal')).toHaveAccessibleDescription('Heal requires at least one Resource.');
   await expect(command(page, 'Melee')).toBeFocused();
-  const before = await page.evaluate(() => localStorage.getItem('simple-rpg.save.v15'));
+  const before = await page.evaluate(() => localStorage.getItem('simple-rpg.save.v16'));
   await page.evaluate(() => {
     const setItem = Storage.prototype.setItem;
     let failOnce = true;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v15') && failOnce) { failOnce = false; throw Error('quota'); }
+      if (key.endsWith('.save.v16') && failOnce) { failOnce = false; throw Error('quota'); }
       setItem.call(this, key, value);
     };
   });
@@ -76,7 +59,7 @@ test('Heal stops at zero and a failed Smite victory save retries Health, XP and 
   await command(page, 'Smite').tap();
   await expect(command(page, 'Retry save')).toBeVisible();
   await expect(balance(page)).toHaveText('1 / 5 Resources');
-  expect(await page.evaluate(() => localStorage.getItem('simple-rpg.save.v15'))).toBe(before);
+  expect(await page.evaluate(() => localStorage.getItem('simple-rpg.save.v16'))).toBe(before);
   await command(page, 'Retry save').tap();
   await expect(command(page, 'Retry save')).toHaveCount(0);
   await page.reload();
@@ -106,20 +89,6 @@ test('full Resources disables Smite and Run carries the live balance into Resume
   await expect(balance(page)).toHaveText('5 / 5 Resources');
 });
 
-test('a v10 adventure migrates without gaining Cleric resources or actions', async ({ page }) => {
-  const { slots } = wrapCheckpoint({ ...checkpoint, position: adjacent });
-  const raw = JSON.stringify({ version: 10, slots: slots.map(slot => ({ ...slot, checkpoint: legacyCheckpoint(slot.checkpoint, 9) })) });
-  await page.goto('./');
-  await page.evaluate(value => localStorage.setItem('simple-rpg.save.v10', value), raw);
-  await page.reload();
-  await command(page, 'Resume').tap();
-  await expect(balance(page)).toHaveCount(0);
-  await steps(page, 'right');
-  await expect(command(page, 'Momentum')).toBeEnabled();
-  await expect(command(page, 'Heal')).toHaveCount(0);
-  await expect(command(page, 'Smite')).toHaveCount(0);
-  expect(await page.evaluate(() => localStorage.getItem('simple-rpg.save.v10'))).toBe(raw);
-});
 
 for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
   test(`four Cleric actions fit and held input resolves once at ${viewport.width}×${viewport.height}`, async ({ page }) => {

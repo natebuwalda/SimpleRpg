@@ -3,29 +3,31 @@ import type { WaveRules } from '../src/game/waves';
 import type { ClassId } from '../src/game/combat-actions';
 import type { EquipmentState, EquipmentTier } from '../src/game/equipment';
 import { expect, type Page } from '@playwright/test';
-export const world = {version:3,layout:'woodland',width:20,height:20,encounters:[
+export function fixtureGeometry(width = 20, height = 20) {
+  const tiles = Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) =>
+    x < 3 || y < 3 || x >= width - 3 || y >= height - 3 || (x === 6 && y === 5) ? '4' : '0',
+  ).join(''));
+  return { version: 4 as const, tileset: 'forest' as const, width, height, spawn: { x: 3, y: 3 }, tiles };
+}
+
+export const world = {...fixtureGeometry(),encounters:[
   {id:'slime-1',species:'slime' as MonsterId,position:{x:15,y:15}}, {id:'slime-2',species:'slime' as MonsterId,position:{x:8,y:8}}, {id:'slime-3',species:'slime' as MonsterId,position:{x:10,y:10}},
 ]};
-export const checkpoint = {version:14,equipment:{unlockedTier:1,weapon:null,armor:null} as EquipmentState,wave:1,waveRules:'bestiary' as WaveRules,progression:{curve:'linear-v1' as const,level:1,xp:0,investments:{attributes:{prowess:0,cunning:0,resistance:0},skills:{combat:0,subterfuge:0,lore:0}}},initialEncounters:world.encounters,character:{classId:'warrior' as ClassId,name:'Adventurer',attributes:{prowess:3,cunning:3,resistance:2},skills:{combat:2,subterfuge:2,lore:1}},world,position:{x:3,y:3},hp:5,completedEncounterIds:[] as string[]};
+export function worldWithSpecies(geometry : typeof world, species: readonly [MonsterId, MonsterId, MonsterId]) : typeof world {
+  return { ...geometry, encounters: geometry.encounters.map((encounter, i) => ({ ...encounter, species: species[i] })) };
+}
+
+export const checkpoint = {version:15,equipment:{unlockedTier:1,weapon:null,armor:null} as EquipmentState,wave:1,waveRules:'bestiary' as WaveRules,progression:{curve:'linear-v1' as const,level:1,xp:0,investments:{attributes:{prowess:0,cunning:0,resistance:0},skills:{combat:0,subterfuge:0,lore:0}}},initialWorld:world,character:{classId:'warrior' as ClassId,name:'Adventurer',attributes:{prowess:3,cunning:3,resistance:2},skills:{combat:2,subterfuge:2,lore:1}},world,position:{x:3,y:3},hp:5,completedEncounterIds:[] as string[]};
 export const slotId='00000000-0000-4000-8000-000000000001';
 type BrowserCheckpoint = typeof checkpoint & { currentResources?: number; equipment: EquipmentState };
 export function wrapCheckpoint(value: BrowserCheckpoint = checkpoint) {
   const tier: EquipmentTier = value.wave >= 8 ? 3 : value.wave >= 4 ? 2 : 1;
   const equipment = tier > value.equipment.unlockedTier ? { ...value.equipment, unlockedTier: tier } : value.equipment;
-  return { version:15, slots: [{ id: slotId, revision: 1, status: 'active', checkpoint: {
+  return { version:16, slots: [{ id: slotId, revision: 1, status: 'active', checkpoint: {
     ...value, equipment,
-    waveRules: value.wave > 1 && value.world.encounters.every(entry => entry.species === 'slime') ? 'legacy-slime' : value.waveRules,
-    initialEncounters: value.wave === 1 && value.world !== world ? value.world.encounters : value.initialEncounters,
+    initialWorld: value.wave === 1 ? value.world : value.initialWorld,
   } }] };
 }
-export function legacyCheckpoint(value: BrowserCheckpoint, version: number) {
-  const { wave, waveRules: _rules, world, initialEncounters, ...fields } = value;
-  const { version: _version, encounters, ...geometry } = world;
-  const placements = (entries: typeof encounters) => entries.map(({ id, position }) => ({ id, position }));
-  return { ...fields, version, slimeLevel: wave, initialSlimes: placements(initialEncounters),
-    world: { ...geometry, version: 2, slimes: placements(encounters) } };
-}
-
 export async function createCharacter(page:Page, build: Omit<typeof checkpoint.character,'classId'> & {classId?:ClassId}=checkpoint.character) {
   await page.getByRole('textbox',{name:'Character name',exact:true}).fill(build.name);
   const classPicker = page.getByRole('combobox', { name: 'Class', exact: true });
@@ -44,7 +46,7 @@ export async function startAdventure(page:Page,build=checkpoint.character) {
 }
 export async function seed(page:Page, value: BrowserCheckpoint = checkpoint) {
   await page.goto('./');
-  await page.evaluate(value => localStorage.setItem('simple-rpg.save.v15',JSON.stringify(value)), wrapCheckpoint(value));
+  await page.evaluate(value => localStorage.setItem('simple-rpg.save.v16',JSON.stringify(value)), wrapCheckpoint(value));
   await page.reload();
   await page.getByRole('button',{name:'Resume',exact:true}).tap();
   await expect(page.getByLabel('Position')).toBeVisible();
@@ -61,6 +63,34 @@ export async function steps(page:Page, direction:string, count=1, initiativeFace
     await random.dispose();
   }
 }
+export const readCheckpoint = (page: Page, key = 'simple-rpg.save.v16') =>
+  page.evaluate(key => JSON.parse(localStorage.getItem(key)!).slots[0].checkpoint as BrowserCheckpoint, key);
+
+export async function walkToEncounter(page: Page, species?: MonsterId, key?: string) {
+  const { world, position, completedEncounterIds } = await readCheckpoint(page, key);
+  const living = world.encounters.filter(({ id }) => !completedEncounterIds.includes(id));
+  const queue: Array<{x:number;y:number;path:string[]}> = [{ ...position, path: [] }];
+  const seen = new Set([JSON.stringify([position.x, position.y])]);
+  for (const { x, y, path } of queue) {
+    const encounter = living.find(({ position }) => position.x === x && position.y === y);
+    if (encounter) {
+      if (species && species !== encounter.species) continue;
+      for (const direction of path) await steps(page, direction);
+      return { encounter, prior: path.slice(0, -1).reduce((p, step) => ({
+        x: p.x + Number(step === 'right') - Number(step === 'left'),
+        y: p.y + Number(step === 'down') - Number(step === 'up'),
+      }), position) };
+    }
+    for (const [direction, dx, dy] of [['up',0,-1],['down',0,1],['left',-1,0],['right',1,0]] as const) {
+      const next = JSON.stringify([x + dx, y + dy]);
+      if (!/^[0-3]$/.test(world.tiles[y + dy]?.[x + dx] ?? '') || seen.has(next)) continue;
+      seen.add(next);
+      queue.push({ x: x + dx, y: y + dy, path: [...path, direction] });
+    }
+  }
+  throw Error(`No reachable living encounter${species ? ` of species ${species}` : ''}`);
+}
+
 export async function enterBattle(page:Page) {
   await seed(page);
   await steps(page,'right',12); await steps(page,'down',12);

@@ -1,12 +1,6 @@
 import { expect, it } from 'vitest';
-import { generateWorld, placeMonsters, isWalkable, move, getLivingEncounterAt, getRemainingMonsterCount } from '../src/game/world';
+import { placeMonsters, isWalkable, move, getLivingEncounterAt, getRemainingMonsterCount } from '../src/game/world';
 import { makeWorld, makeCheckpoint } from './fixtures';
-it('draws dimensions independently then three distinct positions',()=>{
-  const draws=[0,.999999,0,0,0];let calls=0;
-  expect(generateWorld(()=>draws[calls++]!)).toEqual({version:3,layout:'woodland',width:20,height:40,encounters:[
-    {id:'slime-1', species: 'slime' as const,position:{x:4,y:3}},{id:'slime-2', species: 'slime' as const,position:{x:5,y:3}},{id:'slime-3', species: 'slime' as const,position:{x:6,y:3}},
-  ]});expect(calls).toBe(5);
-});
 it('constant RNG terminates without duplicate positions',()=>{
   expect(placeMonsters(makeWorld(),['slime','slime','slime'],[],[],()=>0)).toEqual([
     {id:'slime-1', species: 'slime' as const,position:{x:4,y:3}},{id:'slime-2', species: 'slime' as const,position:{x:5,y:3}},{id:'slime-3', species: 'slime' as const,position:{x:6,y:3}},
@@ -19,10 +13,10 @@ it('preserves old placements and excludes the hero and start',()=>{
   expect(placeMonsters(makeWorld(),['slime','slime','slime'],[{id:'slime-1', species: 'slime' as const,position:{x:4,y:3}}],[{x:5,y:3}],()=>0)).toEqual([
     {id:'slime-1', species: 'slime' as const,position:{x:4,y:3}},{id:'slime-2', species: 'slime' as const,position:{x:6,y:3}},{id:'slime-3', species: 'slime' as const,position:{x:7,y:3}},
   ]);
-  expect(()=>placeMonsters({layout:'woodland',width:7,height:7},['slime','slime','slime'],[],[],()=>0)).toThrow(RangeError);
+  expect(()=>placeMonsters(makeWorld(7,7),['slime','slime','slime'],[],[],()=>0)).toThrow(RangeError);
 });
 it.each([[20,20],[20,40],[40,20],[40,40]])('placements are traversable and reachable in %sx%s',(width,height)=>{
-  const geometry={layout:'woodland' as const,width,height};const positions=placeMonsters(geometry,['slime','slime','slime'],[],[],()=>.5);
+  const geometry=makeWorld(width,height);const positions=placeMonsters(geometry,['slime','slime','slime'],[],[],()=>.5);
   const seen=new Set<string>(), queue=[{x:3,y:3}];
   while(queue.length){const p=queue.shift()!,key=`${p.x},${p.y}`;if(seen.has(key))continue;seen.add(key);for(const d of ['up','down','left','right'] as const)queue.push(move(geometry,p,d));}
   expect(new Set(positions.map(s=>s.id)).size).toBe(3);expect(new Set(positions.map(s=>`${s.position.x},${s.position.y}`)).size).toBe(3);
