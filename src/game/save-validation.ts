@@ -1,7 +1,7 @@
 import { ENCOUNTER_IDS, type Checkpoint, type EncounterPlacement, type Position, type WorldDefinition } from './types';
 import { isBiomeId } from './biomes';
 import { isMonsterId } from './monsters';
-import { isValidLayout, isWalkable } from './terrain';
+import { isReachableLayout, isWalkable } from './terrain';
 import { getLivingEncounterAt } from './world';
 
 export function decodeRecord(raw: string | null): Record<string, unknown> | null {
@@ -36,7 +36,7 @@ function parseWorld(value: unknown): WorldDefinition | null {
   }
   const normalized: WorldDefinition = { version: 4, tileset: world.tileset, width: world.width, height: world.height,
     spawn, tiles: [...world.tiles], encounters };
-  return isValidLayout(normalized, encounters.map(entry => entry.position)) ? normalized : null;
+  return isReachableLayout(normalized, encounters.map(entry => entry.position)) ? normalized : null;
 }
 
 export function parseInitialWorld(value: unknown): WorldDefinition | null {

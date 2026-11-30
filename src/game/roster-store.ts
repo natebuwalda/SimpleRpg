@@ -1,3 +1,4 @@
+import type { PreviousRosterVersion } from './save-keys';
 import {createSaveCoordinator,type SaveLocks} from './save-coordinator';
 import {loadRoster,parseCheckpoint,writeRoster} from './save';
 import {MAX_CHARACTERS,type RosterObservation,type RosterSave,type RosterSlot} from './roster';
@@ -16,7 +17,7 @@ export type RosterCommand=
  |{type:'findMoreMonsters';id:string;expectedRevision:number;early?:boolean}
  |{type:'spendPoint';id:string;expectedRevision:number;rating:Rating}
  |{type:'equip';id:string;expectedRevision:number;loadout:Loadout}
- |{type:'reset';expectedRaw:string;source?:'previous'};
+ |{type:'reset';expectedRaw:string;source?:PreviousRosterVersion};
 export type RosterResult={kind:'saved';roster:RosterSave;slot:RosterSlot|null}
  |{kind:'full'|'stale'|'missing'|'invalid'|'unavailable'|'write-failed';observation:RosterObservation};
 export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null,locks:SaveLocks|undefined,key:string,dependencies:{newId?:()=>string;newWorld?:()=>WorldDefinition;newWaveRandom?:()=>number;allowEarlyBiome?:boolean}={}){
@@ -30,7 +31,7 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
    if(command.type==='reset'){
     if(observation.raw!==command.expectedRaw||observation.source!==command.source)return fail('stale');
     if(observation.status!=='invalid')return fail('invalid');
-    roster={version:17,slots:[]};
+    roster={version:18,slots:[]};
    }else{
     if(!roster)return fail('invalid');
     if(command.type==='create'){

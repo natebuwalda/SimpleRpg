@@ -9,7 +9,7 @@ const warrior:Character={classId:'warrior',name:'Fern',attributes:{prowess:5,cun
 test.each([[scholar,3],[warrior,7]] as const)('v11 retains allocated character and its Health range %j', (character,maxHp)=>{
   for(let hp=1;hp<=maxHp;hp++){
     const cp={...makeCheckpoint(),version:16 as const,character,hp,completedEncounterIds:['slime-2' as const]};
-    let value='';expect(writeRoster({setItem(key,raw){expect(key).toBe('simple-rpg.save.v17');value=raw;}},{version:17,slots:[{id:'00000000-0000-4000-8000-000000000001',revision:1,status:'active',checkpoint:cp}]})).toBe(true);
+    let value='';expect(writeRoster({setItem(key,raw){expect(key).toBe('simple-rpg.save.v18');value=raw;}},{version:18,slots:[{id:'00000000-0000-4000-8000-000000000001',revision:1,status:'active',checkpoint:cp}]})).toBe(true);
     expect(parseSave(JSON.stringify(JSON.parse(value).slots[0].checkpoint))).toEqual(cp);
   }
   for(const hp of [0,maxHp+1,1.5])expect(parseSave(JSON.stringify({...makeCheckpoint(),version:16,character,hp}))).toBeNull();

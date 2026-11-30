@@ -45,11 +45,11 @@
 
 **Interfaces** — Roster v18 contains checkpoint v16. Read v17 as checkpoint v16 and v16 as checkpoint v15 with `biomeRotation: null`. Expose the ordered fallback keys via `getSaveKeys`. Carry the precise older roster version in the existing reset observation and command. Keep the per-site Web Lock name.
 
-- [ ] Add tests for loading and resuming on a six-step empty branch, loading a room after its encounter is defeated, and rejecting disconnected or malformed maps. Verify the original tutorial geometry survives Resume and Restart.
-- [ ] Add tests for v17 and v16 conversion, malformed v17 with valid v16, malformed v18 with both older keys present, and separate site keys. Race two first writes. Assert a failed write leaves the source readable and unchanged and a stale confirmation from another key cannot reset matching bytes. Confirm late v16/v17 writes cannot overwrite v18.
-- [ ] Run `npx vitest run tests/side-path-save.test.ts tests/forest-save.test.ts tests/biome-save.test.ts` and confirm the new failures.
-- [ ] Read the first present key under the existing lock and write only canonical v18 data on a successful mutation. Keep old source bytes. Load current and original worlds using structural reachability and placement validation. Keep existing progression, class and gear checks. Update hard-coded current save fixtures and retain intentional older-version fixtures.
-- [ ] Run `npm run typecheck` and `npm test`. Commit the save changes.
+- [x] Add tests for loading and resuming on a six-step empty branch, loading a room after its encounter is defeated, and rejecting disconnected or malformed maps. Verify the original tutorial geometry survives Resume and Restart.
+- [x] Add tests for v17 and v16 conversion, malformed v17 with valid v16, malformed v18 with both older keys present, and separate site keys. Race two first writes. Assert a failed write leaves the source readable and unchanged and a stale confirmation from another key cannot reset matching bytes. Confirm late v16/v17 writes cannot overwrite v18.
+- [x] Run `npx vitest run tests/side-path-save.test.ts tests/forest-save.test.ts tests/biome-save.test.ts` and confirm the new failures.
+- [x] Read the first present key under the existing lock and write only canonical v18 data on a successful mutation. Keep old source bytes. Load current and original worlds using structural reachability and placement validation. Keep existing progression, class and gear checks. Update hard-coded current save fixtures and retain intentional older-version fixtures.
+- [x] Run `npm run typecheck` and `npm test`. Commit the save changes.
 
 ## Task 3 — Verify the exploration flow and release builds
 
