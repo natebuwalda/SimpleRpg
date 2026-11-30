@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {chromium,expect} from '@playwright/test';
 import {attack,createCharacter,checkpoint,setCombatFaces,steps,readCheckpoint,walkToEncounter} from '../e2e/helpers.ts';
+import {iteration20World} from '../e2e/iteration20-world.ts';
+import {interiorTrail} from '../e2e/interior-route.ts';
 import {BIOME_IDS} from '../src/game/biomes.ts';
 import {BESTIARY} from '../src/game/monsters.ts';
 
@@ -75,23 +77,28 @@ try{
   assert.equal((await snapshot(prefix))[old], previousRoster);
   return {roster:true, verifiedForestAtlas:true, freshWaveMap:true, persistedForest:true};
  }
- async function exerciseBiomes(){
+ async function exerciseBiomes(interiorTrails = false){
   const acceptance = new URL(page.url()).pathname.includes('/acceptance/');
   const prefix = acceptance ? 'simple-rpg.acceptance.save.' : 'simple-rpg.save.';
   const key = prefix + 'v17', previous = prefix + 'v16';
   const readyWorld = () => expect(page.locator('#canvas')).toHaveAttribute('aria-description', /^World columns/);
   await readyWorld();
-  const starter = { ...checkpoint, character: { ...checkpoint.character, name: 'Smoke two',
+  const originalWorld = interiorTrails ? iteration20World : checkpoint.world;
+  const starter = { ...checkpoint, world: originalWorld, initialWorld: originalWorld, position: originalWorld.spawn, character: { ...checkpoint.character, name: 'Smoke two',
     attributes: { prowess: 5, cunning: 1, resistance: 2 }, skills: { combat: 5, subterfuge: 0, lore: 0 },
   }, hp: 7, completedEncounterIds: checkpoint.world.encounters.map(entry => entry.id) };
-  const old = JSON.stringify({version:16, slots:[{id:'00000000-0000-4000-8000-000000000001', revision:1,
-    status:'active', checkpoint:{...starter, version:15, biomeRotation:undefined}}]});
-  await page.evaluate(({previous, old}) => localStorage.setItem(previous, old), {previous, old});
+  const old = JSON.stringify({version:interiorTrails ? 17 : 16, slots:[{id:'00000000-0000-4000-8000-000000000001', revision:1,
+    status:'active', checkpoint:interiorTrails ? starter : {...starter, version:15, biomeRotation:undefined}}]});
+  const sourceKey = interiorTrails ? key : previous;
+  await page.evaluate(({sourceKey, old}) => localStorage.setItem(sourceKey, old), {sourceKey, old});
   await page.reload();
   await expect(page.getByLabel('Roster capacity')).toHaveText('1 / 10 slots');
   await resume('Smoke two');
   await readyWorld();
-  assert.equal((await snapshot(prefix))[key], undefined);
+  if (interiorTrails) {
+   assert.deepEqual(await readCheckpoint(page, key), starter);
+   assert.equal(interiorTrail(starter.world), null);
+  } else assert.equal((await snapshot(prefix))[key], undefined);
   assert.deepEqual(await page.evaluate(async ids => Promise.all(ids.map(async id => {
    const atlas = new Image();
    atlas.src = `./sprites/terrain/${id}.png`;
@@ -106,6 +113,7 @@ try{
    await expect(page.getByLabel('Current wave')).toHaveText(`Wave ${wave}`);
    const saved = await readCheckpoint(page, key);
    assert.deepEqual(saved.position, saved.world.spawn);
+   if (interiorTrails) assert.ok(interiorTrail(saved.world), `Wave ${wave} needs a central through-trail`);
    await expect(shortcut).toHaveCount(0);
    return saved;
   }
@@ -123,6 +131,13 @@ try{
   }
   await expect(shortcut).toHaveCount(0);
   let latest = await next(2);
+  if (interiorTrails) {
+   const { x, y } = latest.position;
+   const farSide = latest.world.width - 3 - Math.floor((latest.world.width - 6) / 3);
+   assert.match(latest.world.tiles[y].slice(x, farSide + 1), /^[23]+$/);
+   await steps(page, 'right', farSide - x);
+   await expect(page.getByLabel('Position')).toHaveText(`${farSide}, ${y}`);
+  }
   const { order } = latest.biomeRotation;
   assert.notEqual(latest.world.tileset, 'forest');
   assert.deepEqual(latest.initialWorld, starter.world);
@@ -193,11 +208,14 @@ try{
   assert.deepEqual((await next(2)).biomeRotation, { order, index:0, blockStartWave:2 });
   await markCleared();
   assert.equal((await next(3)).world.tileset, order[0]);
-  assert.equal((await snapshot(prefix))[previous], old);
-  return { roster:true, verifiedBiomeAtlases:true, fullRotation:true, acceptanceShortcut:acceptance, migratedForest:true, restartedForest:true };
+  if (!interiorTrails) assert.equal((await snapshot(prefix))[previous], old);
+  return { roster:true, verifiedBiomeAtlases:true, fullRotation:true, acceptanceShortcut:acceptance,
+   ...(interiorTrails ? { verifiedInteriorTrails:true, legacyMapPreserved:true } : { migratedForest:true }), restartedForest:true };
  }
  async function exercise(){
-  if (await page.locator('.edition').textContent() === 'ITERATION 20') return exerciseBiomes();
+  const currentEdition = await page.locator('.edition').textContent();
+  if (currentEdition === 'ITERATION 21') return exerciseBiomes(true);
+  if (currentEdition === 'ITERATION 20') return exerciseBiomes();
   if (await page.locator('.edition').textContent() === 'ITERATION 19') return exerciseForest();
   const roster=await page.getByRole('button',{name:'New Character',exact:true}).count()>0;
   if(roster)await expect(page.getByLabel('Roster capacity')).toHaveText('0 / 10 slots');
@@ -452,12 +470,12 @@ try{
   return {roster:true,independentPlaythroughs:2};
  }
  const mainEdition=await open(root,expectedMainScript);
- assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18','ITERATION 19','ITERATION 20'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
+ assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18','ITERATION 19','ITERATION 20','ITERATION 21'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
  const mainChecks=await exercise();
  const mainSaves=await snapshot('simple-rpg.save.');
  const acceptance=new URL('acceptance/',root);
  const acceptanceEdition=await open(acceptance);
- assert.equal(acceptanceEdition,'ITERATION 20','Acceptance must serve Iteration 20');
+ assert.equal(acceptanceEdition,'ITERATION 21','Acceptance must serve Iteration 21');
  const acceptanceChecks=await exercise();
  assert.deepEqual(await snapshot('simple-rpg.save.'),mainSaves,'Acceptance changed main saves');
  const acceptanceSaves=await snapshot('simple-rpg.acceptance.save.');

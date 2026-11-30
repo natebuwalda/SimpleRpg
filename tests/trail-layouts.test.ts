@@ -40,6 +40,8 @@ test('only a trail connecting two outside entrances qualifies as a central throu
   const start = { x: 5, y: 9 };
   expect(hasInteriorThroughTrail(grid(20, 20, start, [[start, { x: 14, y: 9 }]]))).toBe(true);
   expect(hasInteriorThroughTrail(grid(20, 20, start, [[start, { x: 10, y: 9 }]]))).toBe(false);
+  const cornerSpur = [[{ x: 6, y: 7 }, { x: 9, y: 7 }], [{ x: 7, y: 6 }, { x: 7, y: 7 }]];
+  expect(hasInteriorThroughTrail(grid(20, 20, start, cornerSpur))).toBe(false);
   expect(hasInteriorThroughTrail(grid(20, 20, start, [], [{ center: { x: 9, y: 9 }, radiusX: 4, radiusY: 4 }]))).toBe(false);
 });
 
@@ -58,8 +60,15 @@ test.each([[20, 20], [20, 40], [40, 20], [40, 40]])('all trail families work on 
     expect(hasInteriorThroughTrail(world), family).toBe(true);
     const last = trails.at(-1)!;
     if (family === 'cross') {
-      expect(clearings.some(({ center: { x, y } }) =>
-        Object.values(STEP_OFFSETS).every(step => world.tiles[y + step.y][x + step.x] === '2'))).toBe(true);
+      const hub = clearings.find(({ center: { x, y } }) =>
+        Object.values(STEP_OFFSETS).every(step => world.tiles[y + step.y][x + step.x] === '2'))!;
+      expect(hub).toBeDefined();
+      const offHub = { ...world, tiles: world.tiles.map((row, y) => {
+        if (Math.abs(y - hub.center.y) > hub.radiusY) return row;
+        return row.slice(0, hub.center.x - hub.radiusX) + '4'.repeat(2 * hub.radiusX + 1) + row.slice(hub.center.x + hub.radiusX + 1);
+      }) };
+      const ends = trails.slice(0, 2).flat();
+      expect(ends.every(end => ends.some(other => other !== end && distance(offHub, end, other) < Infinity))).toBe(true);
     } else {
       const outer = grid(width, height, spawn, trails.slice(0, -1), clearings);
       expect(distance(world, last[0], last.at(-1)!)).toBeLessThan(distance(outer, last[0], last.at(-1)!));

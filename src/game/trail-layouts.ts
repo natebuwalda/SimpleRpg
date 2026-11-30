@@ -22,10 +22,15 @@ export function planTrails(family: TrailFamily, width: number, height: number, r
     const end = point(east, midY);
     const top = point(midX, north);
     const bottom = point(midX, south);
+    // Pair the arms so their outer clearings have another exit.
+    const linkNorth = rng() < .5 ? start : end;
+    const linkSouth = linkNorth === start ? end : start;
     return {
       spawn: start,
       clearings: [clearing(start, 2), clearing(point(midX, midY)), clearing(end, 2), clearing(top), clearing(bottom)],
-      trails: [[start, end], [top, bottom]],
+      trails: [[start, end], [top, bottom],
+        [linkNorth, point(linkNorth.x, north), top],
+        [linkSouth, point(linkSouth.x, south), bottom]],
     };
   }
   if (family === 'offset-loop') {
@@ -91,20 +96,20 @@ export function hasInteriorThroughTrail({ tiles, width, height }: WorldGeometry)
   for (let y = minY; y < maxY; y++) for (let x = minX; x < maxX; x++) {
     const key = y * width + x;
     if (!isTrail(x, y) || visited.has(key)) continue;
-    const exits = new Set<number>();
+    const entrances = new Set<number>();
     const queue = [{ x, y }];
     visited.add(key);
     for (const tile of queue) for (const step of offsets) {
       const nx = tile.x + step.x, ny = tile.y + step.y;
       if (!isTrail(nx, ny)) continue;
       const neighbor = ny * width + nx;
-      if (!inside(nx, ny)) exits.add(neighbor);
+      if (!inside(nx, ny)) entrances.add(tile.y * width + tile.x);
       else if (!visited.has(neighbor)) {
         visited.add(neighbor);
         queue.push({ x: nx, y: ny });
       }
     }
-    if (queue.length > 1 && exits.size > 1) return true;
+    if (entrances.size > 1) return true;
   }
   return false;
 }

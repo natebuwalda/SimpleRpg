@@ -1,5 +1,5 @@
 import {test,expect} from '@playwright/test';
-import {checkpoint,createCharacter,startAdventure,seed,steps,attack} from './helpers';
+import {checkpoint,createCharacter,startAdventure,readCheckpoint,seed,steps,attack} from './helpers';
 declare global { interface Window { __creationWrites:number } }
 const scholar={classId:'warrior' as const,name:'  Moss  ',attributes:{prowess:1,cunning:5,resistance:2},skills:{combat:0,subterfuge:5,lore:0}};
 
@@ -61,7 +61,7 @@ test('focus/storage refresh retains typed input, selection and the mounted form'
 test('repeated Begin creates only one checkpoint',async({page})=>{
   await page.goto('./');await page.getByRole('button',{name:'New Character',exact:true}).click();await createCharacter(page);
   await page.evaluate(()=>{let count=0;const original=Storage.prototype.setItem;Object.defineProperty(window,'__creationWrites',{get:()=>count});Storage.prototype.setItem=function(key,value){if(key==='simple-rpg.save.v17')count++;return original.call(this,key,value);};const button=document.querySelector<HTMLButtonElement>('[data-creation-action="begin"]')!;button.click();button.click();});
-  await expect(page.getByLabel('Position')).toHaveText(/^[67], [67]$/);
+  await expect(page.getByLabel('Position')).toBeVisible();const {spawn}= (await readCheckpoint(page)).world;await expect(page.getByLabel('Position')).toHaveText(`${spawn.x}, ${spawn.y}`);
   expect(await page.evaluate(()=>window.__creationWrites)).toBe(1);
 });
 

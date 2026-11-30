@@ -1,19 +1,22 @@
 import {test,expect} from '@playwright/test';
-import {checkpoint,createCharacter,startAdventure,seed,steps,attack,losingFaces} from './helpers';
+import {checkpoint,createCharacter,startAdventure,readCheckpoint,seed,steps,attack,losingFaces} from './helpers';
 test('creates and resumes independent playthroughs',async({page})=>{
  await page.goto('./');
  await page.evaluate(() => { Math.random = () => 0; });
- await startAdventure(page);await steps(page,'right');
+ await startAdventure(page);
+ const first = (await readCheckpoint(page)).world.spawn;
+ await steps(page,'right');
  await page.getByRole('button',{name:'Return to characters',exact:true}).click();
  await expect(page.getByLabel('Roster capacity')).toHaveText('1 / 10 slots');
  await startAdventure(page,{...checkpoint.character,name:'Mira'});
+ const secondPosition = await page.getByLabel('Position').innerText();
  await page.getByRole('button',{name:'Return to characters',exact:true}).click();
  await expect(page.getByLabel('Roster capacity')).toHaveText('2 / 10 slots');
  await page.getByRole('article',{name:'Adventurer',exact:true}).getByRole('button',{name:'Resume',exact:true}).click();
- await expect(page.getByLabel('Position')).toHaveText('7, 6');
+ await expect(page.getByLabel('Position')).toHaveText(`${first.x + 1}, ${first.y}`);
  await page.reload();await expect(page.getByRole('heading',{name:'Your adventures'})).toBeVisible();
  await page.getByRole('article',{name:'Mira',exact:true}).getByRole('button',{name:'Resume',exact:true}).click();
- await expect(page.getByLabel('Position')).toHaveText('6, 6');
+ await expect(page.getByLabel('Position')).toHaveText(secondPosition);
 });
 test('cancel and refresh do not consume slots',async({page})=>{await page.goto('./');await page.getByRole('button',{name:'New Character',exact:true}).click();await page.getByRole('textbox',{name:'Character name'}).fill('draft');await page.getByRole('button',{name:'Cancel',exact:true}).click();await expect(page.getByLabel('Roster capacity')).toHaveText('0 / 10 slots');await page.getByRole('button',{name:'New Character',exact:true}).click();await createCharacter(page);await page.reload();await expect(page.getByLabel('Roster capacity')).toHaveText('0 / 10 slots');});
 test('defeat survives reload and Restart preserves the playthrough at capacity',async({page})=>{
