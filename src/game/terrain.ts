@@ -15,19 +15,19 @@ export function isWalkable(world: WorldGeometry, { x, y }: Position): boolean {
   return tile === '0' || tile === '1' || tile === '2' || tile === '3';
 }
 
-export function isValidLayout(world: WorldGeometry, encounterTiles: readonly Position[]): boolean {
+function reachableGraph(world: WorldGeometry, encounterTiles: readonly Position[]): Map<number, number[]> | null {
   const { width, height, spawn, tiles } = world;
   if (!isBiomeId(world.tileset) || !Number.isInteger(width) || width < 20 || width > 40
     || !Number.isInteger(height) || height < 20 || height > 40
     || !Array.isArray(tiles) || tiles.length !== height || !spawn
     || tiles.some(row => typeof row !== 'string' || row.length !== width || /[^0-7]/.test(row))
-    || !isWalkable(world, spawn)) return false;
+    || !isWalkable(world, spawn)) return null;
 
   const graph = new Map<number, number[]>();
   const index = ({ x, y }: Position) => y * width + x;
   for (let y = 0; y < height; y++) for (let x = 0; x < width; x++) {
     if (!isWalkable(world, { x, y })) continue;
-    if (x < MAP_BORDER || y < MAP_BORDER || x >= width - MAP_BORDER || y >= height - MAP_BORDER) return false;
+    if (x < MAP_BORDER || y < MAP_BORDER || x >= width - MAP_BORDER || y >= height - MAP_BORDER) return null;
     const neighbors = cardinal.map(offset => ({ x: x + offset.x, y: y + offset.y })).filter(tile => isWalkable(world, tile));
     graph.set(index({ x, y }), neighbors.map(index));
   }
@@ -42,8 +42,17 @@ export function isValidLayout(world: WorldGeometry, encounterTiles: readonly Pos
       queue.push(neighbor);
     }
   }
-  if (reachable.size !== graph.size || encounterTiles.some(tile => !isWalkable(world, tile))) return false;
-  const inhabited = new Set(encounterTiles.map(index));
+  return reachable.size === graph.size && encounterTiles.every(tile => isWalkable(world, tile)) ? graph : null;
+}
+
+export function isReachableLayout(world: WorldGeometry, encounterTiles: readonly Position[]): boolean {
+  return reachableGraph(world, encounterTiles) !== null;
+}
+
+export function isValidLayout(world: WorldGeometry, encounterTiles: readonly Position[]): boolean {
+  const graph = reachableGraph(world, encounterTiles);
+  if (!graph) return false;
+  const inhabited = new Set(encounterTiles.map(({ x, y }) => y * world.width + x));
   for (const [tip, exits] of graph) {
     if (exits.length !== 1) continue;
     let previous = tip;

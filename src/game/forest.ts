@@ -1,7 +1,8 @@
 import type { BiomeId } from './biomes';
 import type { RandomSource } from './dice';
-import { isValidLayout, MAP_BORDER } from './terrain';
+import { isReachableLayout, isValidLayout, MAP_BORDER } from './terrain';
 import { hasInteriorThroughTrail, planTrails, TRAIL_FAMILIES, trailTiles, type TrailFamily } from './trail-layouts';
+import { carveSidePaths } from './side-paths';
 import type { WorldGeometry } from './types';
 
 const MAX_CANDIDATES = 6;
@@ -36,17 +37,18 @@ function repeatsLayout(world: WorldGeometry, previous?: WorldGeometry): boolean 
 export function generateTerrain(tileset: BiomeId, rng: RandomSource, previous?: WorldGeometry): WorldGeometry {
   const width = 20 + Math.floor(rng() * 21);
   const height = 20 + Math.floor(rng() * 21);
-  const usable = (candidate: WorldGeometry) => !repeatsLayout(candidate, previous)
-    && hasInteriorThroughTrail(candidate) && isValidLayout(candidate, []);
+  const validBase = (candidate: WorldGeometry) => hasInteriorThroughTrail(candidate) && isValidLayout(candidate, []);
   for (let attempt = 0; attempt < MAX_CANDIDATES; attempt++) {
     const family = TRAIL_FAMILIES[Math.floor(rng() * TRAIL_FAMILIES.length)];
     const candidate = carveTerrain(tileset, width, height, family, rng);
-    if (usable(candidate)) return candidate;
+    if (!validBase(candidate)) continue;
+    const expanded = carveSidePaths(candidate, rng);
+    if (!repeatsLayout(expanded, previous) && isReachableLayout(expanded, [])) return expanded;
   }
   // Cross and spiral have different masks on every supported rectangle.
   for (const family of ['cross', 'spiral'] as const) {
     const candidate = carveTerrain(tileset, width, height, family, () => 0);
-    if (usable(candidate)) return candidate;
+    if (validBase(candidate) && !repeatsLayout(candidate, previous)) return candidate;
   }
   throw new Error('No valid trail layout found.');
 }

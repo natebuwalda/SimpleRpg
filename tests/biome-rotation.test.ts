@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { BIOME_IDS } from '../src/game/biomes';
 import { nextBiome, restartBiomeRotation, type BiomeRotation } from '../src/game/biome-rotation';
 import { generateTerrain } from '../src/game/forest';
-import { isValidLayout } from '../src/game/terrain';
+import { isReachableLayout } from '../src/game/terrain';
 
 const fixed = () => 0;
 
@@ -47,12 +47,12 @@ test('all biomes share reachable rectangular terrain and changing art does not c
   for (const tileset of BIOME_IDS) {
     const world = generateTerrain(tileset, fixed, previous);
     expect(world.tileset).toBe(tileset);
-    expect(isValidLayout(world, [])).toBe(true);
+    expect(isReachableLayout(world, [])).toBe(true);
     expect(mask(world.tiles)).not.toBe(mask(previous.tiles));
     previous = world;
     const dimensions = [0, .999];
     const rectangle = generateTerrain(tileset, () => dimensions.shift() ?? .9);
     expect(rectangle).toMatchObject({ width: 20, height: 40 });
-    expect(isValidLayout(rectangle, [])).toBe(true);
+    expect(isReachableLayout(rectangle, [])).toBe(true);
   }
 });
