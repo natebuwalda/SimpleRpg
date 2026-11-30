@@ -14,12 +14,12 @@ const fixed = () => 0;
 const keys = getSaveKeys('/SimpleRpg/acceptance/');
 const source = keys.previous.find(entry => entry.version === 16)!.key;
 
-function storageFixture(checkpoint: Checkpoint, version: 16 | 18 = 16, allowEarlyBiome = false) {
+function storageFixture(checkpoint: Checkpoint, version: 16 | 19 = 16, allowEarlyBiome = false) {
   const raw = JSON.stringify({ version, slots: [{ id, revision: 1, status: 'active',
-    checkpoint: version === 16 ? { ...checkpoint, version: 15, biomeRotation: undefined } : checkpoint,
+    checkpoint: version === 16 ? { ...checkpoint, version: 15, biomeRotation: undefined, equipment: { unlockedTier: 2, weapon: 't2-weapon-1', armor: null } } : checkpoint,
   }, { id: '00000000-0000-4000-8000-000000000002', revision: 8, status: 'defeated',
     checkpoint: { ...makeCheckpoint(), character: { ...makeCheckpoint().character, classId: 'rogue' }, currentResources: 2,
-      ...(version === 16 ? { version: 15, biomeRotation: undefined } : {}),
+      ...(version === 16 ? { version: 15, biomeRotation: undefined, equipment: { unlockedTier: 1, weapon: null, armor: null } } : {}),
     },
   }] });
   const data = new Map([[version === 16 ? source : keys.current, raw]]);
@@ -40,14 +40,14 @@ const find = { type: 'findMoreMonsters', id, expectedRevision: 1 } as const;
 
 test('acceptance reads and retains its Iteration 19 roster until a successful new write', async () => {
   const checkpoint = makeCheckpoint();
-  const cleared = clear({ ...checkpoint, wave: 7, equipment: { unlockedTier: 2, weapon: 't2-weapon-1', armor: null },
+  const cleared = clear({ ...checkpoint, wave: 7, equipment: { weapon: 'weapon:prowess-resistance:2', armor: 'armor:prowess-resistance:1' },
     world: worldWithSpecies(checkpoint.world, ['pudding', 'thug', 'warg']),
     progression: { ...checkpoint.progression, level: 2, xp: 3 },
   });
   const { store, data, raw, block } = storageFixture(cleared);
-  expect(keys.current).toBe('simple-rpg.acceptance.save.v18');
+  expect(keys.current).toBe('simple-rpg.acceptance.save.v19');
   expect(source).toBe('simple-rpg.acceptance.save.v16');
-  expect(store.read()).toMatchObject({ status: 'ready', source: 16, roster: { version: 18, slots: [
+  expect(store.read()).toMatchObject({ status: 'ready', source: 16, roster: { version: 19, slots: [
     { checkpoint: cleared }, { status: 'defeated', revision: 8, checkpoint: { currentResources: 2 } },
   ] } });
   block(true);
@@ -62,7 +62,7 @@ test('acceptance reads and retains its Iteration 19 roster until a successful ne
   const converted = store.read().roster;
   expect(converted?.slots[0].checkpoint).toMatchObject({
     wave: 8, position: converted?.slots[0].checkpoint.world.spawn, progression: cleared.progression,
-    equipment: { ...cleared.equipment, unlockedTier: 3 }, initialWorld: checkpoint.initialWorld,
+    equipment: cleared.equipment, initialWorld: checkpoint.initialWorld,
     biomeRotation: { index: 0, blockStartWave: 8 },
   });
   data.set(source, 'late old-tab write');
@@ -82,10 +82,10 @@ test('a reset confirmation cannot transfer from an invalid v16 roster to v18', a
 
 test('only acceptance may advance early and an ordinary save cannot change the rotation', async () => {
   const wave2 = clear(findMoreMonsters(clear(makeCheckpoint()), fixed));
-  const prod = storageFixture(wave2, 18);
+  const prod = storageFixture(wave2, 19);
   expect((await prod.store.transact({ ...find, early: true })).kind).toBe('invalid');
   expect(prod.data.get(keys.current)).toBe(prod.raw);
-  const acceptance = storageFixture(wave2, 18, true);
+  const acceptance = storageFixture(wave2, 19, true);
   expect((await acceptance.store.transact({ ...find, early: true })).kind).toBe('saved');
   const wave3 = acceptance.store.read().roster!.slots[0].checkpoint;
   expect(wave3.world.tileset).not.toBe(wave2.world.tileset);
@@ -93,7 +93,7 @@ test('only acceptance may advance early and an ordinary save cannot change the r
   const rotation = wave3.biomeRotation!;
   const changed = { ...wave3, biomeRotation: { ...rotation, blockStartWave: 2 } };
   expect(parseCheckpoint(JSON.stringify(changed))).toEqual(changed);
-  expect((await acceptance.store.transact({ type: 'update', id, expectedRevision: 2, status: 'active', checkpoint: changed })).kind).toBe('invalid');
+  expect((await acceptance.store.transact({ type: 'update', awards: [], id, expectedRevision: 2, status: 'active', checkpoint: changed })).kind).toBe('invalid');
   const restarted = restartCheckpoint(wave3);
   expect(restarted.world).toEqual(wave3.initialWorld);
   expect(findMoreMonsters(clear(restarted), () => .9).world.tileset).toBe(rotation.order[0]);

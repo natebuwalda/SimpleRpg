@@ -2,13 +2,14 @@ import {deriveStats} from '../game/character';
 import {CLASS_DEFINITIONS,OFFENSIVE_ACTIONS,offenseFor} from '../game/combat-actions';
 import {MAX_CHARACTERS,type RosterObservation} from '../game/roster';
 import {classActionDetails,resourceText} from './class-action';
-import {getEquippedCombatStats} from '../game/equipment';
+import {equippedCharacter} from '../game/gear';
+import {getCappedCombatStats} from '../game/combat-actions';
 import {equipmentSummary,initiativeText} from './equipment';
 import {mountConfirmation} from './confirmation';
-import {effectiveCharacter,progressionSummary} from '../game/progression';
+import {progressionSummary} from '../game/progression';
 type Callbacks={onCreate():void;onResume(id:string):void;onRestart(id:string,revision:number):void;onDelete(id:string,revision:number):void;onReset(raw:string,source?:RosterObservation['source']):void};
 export function mountRoster(root:HTMLElement,callbacks:Callbacks){
- let observation:RosterObservation={status:'empty',raw:null,roster:{version:18,slots:[]}},canMutate=false,pending=false;
+ let observation:RosterObservation={status:'empty',raw:null,roster:{version:19,slots:[]}},canMutate=false,pending=false;
  let rendered=false;
  let selected:string|null=null,mode:'list'|'detail'|'delete'|'reset'='list',source:string|null=null,message='';
  let resetSource:RosterObservation['source'];
@@ -29,8 +30,8 @@ export function mountRoster(root:HTMLElement,callbacks:Callbacks){
    confirmation=mountConfirmation(root,{title:'Reset unreadable roster?',message:resetSource!==undefined?'Start an empty roster for this version. The older roster will stay in browser storage.':'This permanently removes the unreadable roster and all adventures in it. This cannot be undone.',cancel:'Keep data',confirm:'Reset roster',onCancel(){mode='list';render();},onConfirm(){if(source!==null)callbacks.onReset(source,resetSource);}});
   }else if(mode==='detail'&&slot){
    const {progression}=slot.checkpoint;
-   const c=effectiveCharacter(slot.checkpoint.character,progression),stats=deriveStats(c),offense=offenseFor(c.classId),pools=getEquippedCombatStats(c,slot.checkpoint.equipment);
-   root.innerHTML=`<div class="eyebrow">CHARACTER & ADVENTURE</div><h1 tabindex="-1" data-name></h1><p class="description" aria-label="Character class">${CLASS_DEFINITIONS[c.classId].label}</p><p class="description" aria-label="Character progression">${progressionSummary(progression)}</p><p class="description">${slot.status==='defeated'?'Defeated':`${slot.checkpoint.hp} / ${stats.maxHp} Health`} · ${slot.checkpoint.completedEncounterIds.length} / 3 monsters defeated</p><div class="roster-sheet">${[...Object.entries(c.attributes),...Object.entries(c.skills)].map(([key,value])=>`<p><span>${key[0].toUpperCase()+key.slice(1)}</span><strong>${value}</strong></p>`).join('')}</div><p class="description">Health ${stats.maxHp} · Initiative ${initiativeText(pools)} · Resource capacity ${stats.resourceCapacity}<br>${OFFENSIVE_ACTIONS[offense].label} ${pools.attack}d10 · Defense ${pools.defense}d10</p>${slot.checkpoint.currentResources === undefined ? '' : `<p aria-label="Resources">${resourceText(slot.checkpoint.currentResources, stats.resourceCapacity)}</p>`}${classActionDetails(c)}${equipmentSummary(slot.checkpoint.equipment)}<button class="primary roster-wide" data-roster="play" data-focus="detail-play">${slot.status==='defeated'?'Restart adventure':'Resume adventure'}</button><div class="actions"><button data-roster="back" data-focus="detail-back">Back</button><button class="danger" data-roster="delete" data-focus="detail-delete">Delete character</button></div><p class="roster-message" role="status"></p>`;
+   const c=equippedCharacter(slot.checkpoint),stats=deriveStats(c),offense=offenseFor(c.classId),pools=getCappedCombatStats(c,offense,stats.initiative);
+   root.innerHTML=`<div class="eyebrow">CHARACTER & ADVENTURE</div><h1 tabindex="-1" data-name></h1><p class="description" aria-label="Character class">${CLASS_DEFINITIONS[c.classId].label}</p><p class="description" aria-label="Character progression">${progressionSummary(progression)}</p><p class="description">${slot.status==='defeated'?'Defeated':`${slot.checkpoint.hp} / ${stats.maxHp} Health`} · ${slot.checkpoint.completedEncounterIds.length} / 3 monsters defeated</p><div class="roster-sheet">${[...Object.entries(c.attributes),...Object.entries(c.skills)].map(([key,value])=>`<p><span>${key[0].toUpperCase()+key.slice(1)}</span><strong>${value}</strong></p>`).join('')}</div><p class="description">Health ${stats.maxHp} · Initiative ${initiativeText(pools)} · Resource capacity ${stats.resourceCapacity}<br>${OFFENSIVE_ACTIONS[offense].label} ${pools.attack}d10 · Defense ${pools.defense}d10</p>${slot.checkpoint.currentResources === undefined ? '' : `<p aria-label="Resources">${resourceText(slot.checkpoint.currentResources, stats.resourceCapacity)}</p>`}${classActionDetails(c)}${equipmentSummary(slot.checkpoint.equipment,slot.checkpoint.gold)}<button class="primary roster-wide" data-roster="play" data-focus="detail-play">${slot.status==='defeated'?'Restart adventure':'Resume adventure'}</button><div class="actions"><button data-roster="back" data-focus="detail-back">Back</button><button class="danger" data-roster="delete" data-focus="detail-delete">Delete character</button></div><p class="roster-message" role="status"></p>`;
    root.querySelector('[data-name]')!.textContent=c.name;
    root.querySelector<HTMLButtonElement>('[data-roster="play"]')!.disabled=slot.status==='defeated'&&!canMutate;
    root.querySelector<HTMLButtonElement>('[data-roster="delete"]')!.disabled=!canMutate;
@@ -40,7 +41,7 @@ export function mountRoster(root:HTMLElement,callbacks:Callbacks){
    const container=root.querySelector('[data-slots]')!;
    for(const s of slots){
     const article=document.createElement('article');article.className='roster-slot';article.setAttribute('aria-label',s.checkpoint.character.name);
-    article.innerHTML=`<div class="roster-slot-title"><h2></h2><span>${s.status==='defeated'?'Defeated':`${s.checkpoint.hp} / ${deriveStats(effectiveCharacter(s.checkpoint.character,s.checkpoint.progression)).maxHp} HP`}</span></div><p>${s.checkpoint.completedEncounterIds.length} / 3 monsters defeated</p><div class="actions"><button class="primary" data-roster="slot-play">${s.status==='defeated'?'Restart':'Resume'}</button><button data-roster="view">View</button></div>`;
+    article.innerHTML=`<div class="roster-slot-title"><h2></h2><span>${s.status==='defeated'?'Defeated':`${s.checkpoint.hp} / ${deriveStats(equippedCharacter(s.checkpoint)).maxHp} HP`}</span></div><p>${s.checkpoint.completedEncounterIds.length} / 3 monsters defeated</p><div class="actions"><button class="primary" data-roster="slot-play">${s.status==='defeated'?'Restart':'Resume'}</button><button data-roster="view">View</button></div>`;
     article.querySelector('h2')!.textContent=s.checkpoint.character.name;
     for(const b of article.querySelectorAll<HTMLButtonElement>('button')){b.dataset.id=s.id;b.dataset.focus=`${b.dataset.roster}-${s.id}`;}
     article.querySelector<HTMLButtonElement>('[data-roster="slot-play"]')!.disabled=s.status==='defeated'&&!canMutate;

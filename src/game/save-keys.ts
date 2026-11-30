@@ -2,13 +2,13 @@ export function isAcceptanceBase(baseUrl: string): boolean {
   return baseUrl.startsWith('/SimpleRpg/acceptance/');
 }
 
-export const CURRENT_ROSTER_VERSION = 18;
-const previousVersions = [17, 16] as const;
+export const CURRENT_ROSTER_VERSION = 19;
+const previousVersions = [18, 17, 16] as const;
 export type PreviousRosterVersion = typeof previousVersions[number];
 
 export function previousSaveKeys(current: string) {
-  if (!current.endsWith('.v18')) return [];
-  return previousVersions.map(version => ({ version, key: current.replace(/\.v18$/, `.v${version}`) }));
+  if (!current.endsWith('.v19')) return [];
+  return previousVersions.map(version => ({ version, key: current.replace(/\.v19$/, `.v${version}`) }));
 }
 
 export function getSaveKeys(baseUrl: string) {

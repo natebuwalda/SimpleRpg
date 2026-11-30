@@ -11,21 +11,21 @@ test('a new Rogue enters combat with one Resource, then builds stacks and Exploi
   await expect(page.getByLabel('Character class')).toHaveText('Rogue');
   await page.evaluate(() => { Math.random = () => 0; });
   await page.getByRole('button', { name: 'Begin adventure', exact: true }).click();
-  await expect(page.getByLabel('Resources', { exact: true })).toHaveText('0 / 5 Resources');
+  await expect(page.getByLabel('Resources', { exact: true })).toHaveText('0 / 7 Resources');
   await walkToEncounter(page);
-  await expect(page.getByLabel('Resources', { exact: true })).toHaveText('1 / 5 Resources');
+  await expect(page.getByLabel('Resources', { exact: true })).toHaveText('1 / 7 Resources');
   const exploit = page.getByRole('button', { name: 'Exploit', exact: true });
   await expect(exploit).toBeDisabled();
   await expect(exploit).toHaveAccessibleDescription('Exploit requires at least one stack.');
   for (const total of [1, 2, 3]) {
-    await attack(page, Array(16).fill(1));
+    await attack(page, Array(18).fill(1));
     await expect(page.getByLabel('Exploit stacks')).toHaveText(`Exploit stacks · ${total}`);
   }
   await expect(page.getByLabel('Enemy health')).toHaveText('4 / 4 HP');
   await exploit.tap();
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
   await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Exploit: 4 direct damage.');
-  await expect(page.getByLabel('Resources', { exact: true })).toHaveText('4 / 5 Resources');
+  await expect(page.getByLabel('Resources', { exact: true })).toHaveText('4 / 7 Resources');
   await page.getByText('Roll details', { exact: true }).click();
   await expect(page.getByLabel('Slime attack dice')).toHaveCount(0);
 });

@@ -48,6 +48,14 @@ export function getCombatPools({ attributes, skills }: CharacterRatings, action:
   };
 }
 
+export function getCappedCombatStats(character: CharacterRatings, offense: OffensiveAction, rawInitiative: number) {
+  const { attack, defense } = getCombatPools(character, offense);
+  return {
+    attack: Math.min(attack, MAX_COMBAT_POOL), defense: Math.min(defense, MAX_COMBAT_POOL),
+    initiativeDice: Math.min(rawInitiative, MAX_COMBAT_POOL), rawInitiative,
+  };
+}
+
 export function getNukeDamage({ attributes, skills }: CharacterRatings): number {
   return attributes.cunning + skills.lore;
 }

@@ -2,29 +2,34 @@ import { parseBiomeRotation } from './biome-rotation';
 import type {Checkpoint} from './types';
 import {decodeRecord,parsePlacedProgress,parseInitialWorld} from './save-validation';
 import {deriveStats,isValidCharacter} from './character';
-import { parseEquipment } from './equipment';
+import { migrateEquipment } from './legacy-equipment';
+import { parseGearInventory, parseGearLoadout, withGear } from './gear';
 import {CURRENT_ROSTER_VERSION, getSaveKeys, previousSaveKeys, type PreviousRosterVersion} from './save-keys';
 import {MAX_CHARACTERS,type RosterSave,type RosterObservation} from './roster';
-import {effectiveCharacter,hasSupportedCombatPools,parseProgression} from './progression';
+import {effectiveCharacter,hasSupportedCombatPools,parseProgression,refundAttributePoints} from './progression';
 import { isWave, isValidWaveRoster } from './waves';
 export const ROSTER_KEY=getSaveKeys(import.meta.env.BASE_URL).current;
 export function parseCheckpoint(raw: string | null): Checkpoint | null {
-  return parseVersionedCheckpoint(raw, false);
+  return parseVersionedCheckpoint(raw, CURRENT_ROSTER_VERSION);
 }
 
-function parseVersionedCheckpoint(raw: string | null, previous: boolean): Checkpoint | null {
+function parseVersionedCheckpoint(raw: string | null, version: typeof CURRENT_ROSTER_VERSION | PreviousRosterVersion): Checkpoint | null {
   const v = decodeRecord(raw);
-  if (!v || v.version !== (previous ? 15 : 16) || !isValidCharacter(v.character)) return null;
+  const legacy = version !== CURRENT_ROSTER_VERSION;
+  if (!v || v.version !== (version === 16 ? 15 : legacy ? 16 : 17) || !isValidCharacter(v.character)) return null;
   const {name,classId,attributes:a,skills:s}=v.character;
   const character={name,classId,attributes:{prowess:a.prowess,cunning:a.cunning,resistance:a.resistance},skills:{combat:s.combat,subterfuge:s.subterfuge,lore:s.lore}};
-  const progression = parseProgression(v.progression);
+  const savedProgression = parseProgression(v.progression);
   const { wave, waveRules } = v;
-  if (!progression || !isWave(wave) || waveRules !== 'bestiary') return null;
-  const equipment = parseEquipment(v.equipment, wave);
-  if (!equipment) return null;
-  const hero = effectiveCharacter(character, progression);
-  if (!hasSupportedCombatPools(hero)) return null;
-  const { maxHp, resourceCapacity } = deriveStats(hero);
+  if (!savedProgression || !isWave(wave) || waveRules !== 'bestiary') return null;
+  if (!legacy && Object.values(savedProgression.investments.attributes).some(rating => rating !== 0)) return null;
+  const equipment = legacy ? migrateEquipment(v.equipment, wave, classId) : parseGearLoadout(v.equipment);
+  const inventory = legacy ? {} : parseGearInventory(v.inventory);
+  const gold = legacy ? '0' : v.gold;
+  if (!equipment || !inventory || typeof gold !== 'string' || !/^(?:0|[1-9][0-9]*)$/.test(gold)) return null;
+  const savedHero = effectiveCharacter(character, savedProgression);
+  if (!hasSupportedCombatPools(savedHero)) return null;
+  const { maxHp, resourceCapacity } = deriveStats(legacy ? savedHero : withGear(savedHero, equipment));
   const currentResources = v.currentResources;
   let resources: Pick<Checkpoint, 'currentResources'> = {};
   if (classId === 'cleric' || classId === 'rogue') {
@@ -34,11 +39,17 @@ function parseVersionedCheckpoint(raw: string | null, previous: boolean): Checkp
   const progress = parsePlacedProgress(v, maxHp);
   if (!progress || !isValidWaveRoster(progress.world.encounters.map(encounter => encounter.species), wave, waveRules)) return null;
   const initialWorld = parseInitialWorld(v.initialWorld);
-  const biomeRotation = parseBiomeRotation(previous ? null : v.biomeRotation, wave, progress.world.tileset);
-  return initialWorld && biomeRotation !== undefined ? {
-    ...progress, version: 16, equipment, character, progression, initialWorld, wave, waveRules, biomeRotation,
-    ...resources,
-  } : null;
+  const biomeRotation = parseBiomeRotation(version === 16 ? null : v.biomeRotation, wave, progress.world.tileset);
+  if (!initialWorld || biomeRotation === undefined) return null;
+  const progression = legacy ? refundAttributePoints(savedProgression) : savedProgression;
+  const limits = legacy
+    ? deriveStats(withGear(effectiveCharacter(character, progression), equipment))
+    : { maxHp, resourceCapacity };
+  return {
+    ...progress, version: 17, equipment, inventory, gold, character, progression, initialWorld, wave, waveRules, biomeRotation,
+    hp: Math.min(progress.hp, limits.maxHp),
+    ...(resources.currentResources === undefined ? {} : { currentResources: Math.min(resources.currentResources, limits.resourceCapacity) }),
+  };
 }
 
 export function parseRoster(raw:string|null):RosterSave|null{
@@ -52,7 +63,7 @@ function parseVersionedRoster(raw: string | null, version: typeof CURRENT_ROSTER
   for(const item of value.slots){
     if(!item||typeof item!=='object'||typeof item.id!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(item.id)||ids.has(item.id)
       ||!Number.isSafeInteger(item.revision)||item.revision<1||!['active','defeated'].includes(item.status))return null;
-    const checkpoint=parseVersionedCheckpoint(JSON.stringify(item.checkpoint), version === 16);if(!checkpoint)return null;
+    const checkpoint=parseVersionedCheckpoint(JSON.stringify(item.checkpoint), version);if(!checkpoint)return null;
     ids.add(item.id);slots.push({id:item.id,revision:item.revision,status:item.status,checkpoint});
   }
   return {version: CURRENT_ROSTER_VERSION,slots};

@@ -12,12 +12,12 @@ test('a Wizard keeps the draft through Back and a failed Begin, then casts Magic
   await expect(page.getByRole('combobox', { name: 'Class' })).toHaveValue('wizard');
   await page.getByRole('button', { name: 'Next: skills' }).click();
   await page.getByRole('button', { name: 'Review character' }).click();
-  await expect(page.getByLabel('Creation attack pool')).toHaveText('4d10');
+  await expect(page.getByLabel('Creation attack pool')).toHaveText('6d10');
   await page.evaluate(() => {
     const setItem = Storage.prototype.setItem;
     let failOnce = true;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v18') && failOnce) {
+      if (key.endsWith('.save.v19') && failOnce) {
         failOnce = false;
         throw Error('quota');
       }
@@ -35,7 +35,7 @@ test('a Wizard keeps the draft through Back and a failed Begin, then casts Magic
   await expect(page.getByLabel('Position')).toHaveText(`${spawn.x}, ${spawn.y}`);
   await walkToEncounter(page);
   await expect(page.getByRole('button', { name: 'Melee', exact: true })).toHaveCount(0);
-  await attack(page, [8,8,8,8, 1,1,1,1]);
+  await attack(page, [8,8,8,8,8,8, 1,1,1,1]);
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
 });
 

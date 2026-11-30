@@ -47,12 +47,12 @@ test('five wins across two waves unlock a spend and save the effective build', a
 
 test('failed wave generation and spending preserve the durable checkpoint', async ({ page }) => {
   await seed(page, { ...checkpoint, completedEncounterIds: checkpoint.world.encounters.map(s => s.id), progression: { ...checkpoint.progression, level: 2 } });
-  const read = () => page.evaluate(() => localStorage.getItem('simple-rpg.save.v18'));
+  const read = () => page.evaluate(() => localStorage.getItem('simple-rpg.save.v19'));
   const before = await read();
   await page.evaluate(() => {
     const original = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
-      if (key === 'simple-rpg.save.v18') throw Error('quota');
+      if (key === 'simple-rpg.save.v19') throw Error('quota');
       original.call(this, key, value);
     };
   });
@@ -61,7 +61,8 @@ test('failed wave generation and spending preserve the durable checkpoint', asyn
   await expect(page.getByRole('status', { name: 'Save status' })).toContainText('cannot be saved');
   await expect(find).toBeEnabled();
   await page.getByText('Character', { exact: true }).click();
-  await page.getByRole('button', { name: 'Raise Prowess' }).click();
+  await expect(page.getByRole('button', { name: 'Raise Prowess' })).toHaveCount(0);
+  await page.getByRole('button', { name: 'Raise Lore' }).click();
   await expect(page.getByLabel('Character progression')).toContainText('1 point available');
   expect(await read()).toBe(before);
   await page.reload();
@@ -69,8 +70,9 @@ test('failed wave generation and spending preserve the durable checkpoint', asyn
   await find.click();
   await expect(find).toHaveCount(0);
   await page.getByText('Character', { exact: true }).click();
-  await page.getByRole('button', { name: 'Raise Prowess' }).click();
-  await expect(page.getByLabel('Hero health')).toHaveText('5 / 6 HP');
+  await page.getByRole('button', { name: 'Raise Lore' }).click();
+  await expect(page.getByLabel('Character skills')).toContainText('Lore 2');
+  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
 });
 
 test('two open tabs cannot spend the same point twice', async ({page,context}) => {
@@ -86,20 +88,21 @@ test('two open tabs cannot spend the same point twice', async ({page,context}) =
   await page.getByRole('button', {name:'Raise Combat', exact:true}).click();
   await expect(page.getByLabel('Character skills')).toContainText('Combat 3');
   await second.bringToFront();
-  await second.getByRole('button', {name:'Raise Prowess', exact:true}).click();
+  await second.getByRole('button', {name:'Raise Lore', exact:true}).click();
   await expect(second.getByRole('status', {name:'Save status'})).toContainText('changed in another tab');
-  const progress=await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v18')!).slots[0].checkpoint.progression);
+  const progress=await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v19')!).slots[0].checkpoint.progression);
   expect(progress.investments).toMatchObject({attributes:{prowess:0},skills:{combat:1}});
 });
 
-test('Retry save commits two pending victories exactly once', async ({page}) => {
+test('Retry save commits two pending victories and their loot exactly once', async ({page}) => {
+  await page.addInitScript(() => { Math.random = () => 0; });
   const world = { ...checkpoint.world, encounters: checkpoint.world.encounters.map((s, index) => ({ ...s, position: { x: index + 4, y: 3 } })) };
   await seed(page,{...checkpoint,world:worldWithSpecies(world,['thug','warg','slime']),wave:3,completedEncounterIds:['slime-3'],progression:{...checkpoint.progression,xp:4}});
   await page.evaluate(() => {
     const original = Storage.prototype.setItem;
     window.restoreProgressionTestWrites = () => { Storage.prototype.setItem = original; };
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.v18')) throw Error('quota');
+      if (key.endsWith('.v19')) throw Error('quota');
       original.call(this, key, value);
     };
   });
@@ -120,6 +123,8 @@ test('Retry save commits two pending victories exactly once', async ({page}) => 
   await page.getByRole('button',{name:'Resume',exact:true}).click();
   await page.getByText('Character',{exact:true}).click();
   await expect(page.getByLabel('Character progression')).toContainText('Level 2 · 6 / 15 total XP · 1 point available');
+  await expect(page.getByLabel('Gold balance')).toHaveText('Gold 2');
+  await expect(page.getByLabel('Inventory')).toContainText('Tier 3 Weapon · +6 Prowess ×2');
 });
 
 

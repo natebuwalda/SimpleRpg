@@ -5,7 +5,7 @@ import { awardXp, createProgression } from '../src/game/progression';
 import { makeCheckpoint } from './fixtures';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v18';
+const key = 'game.save.v19';
 
 
 test('only modern checkpoints read curve identifiers and each curve bounds its XP remainder', () => {
@@ -20,12 +20,13 @@ test('only modern checkpoints read curve identifiers and each curve bounds its X
 test('autosave accepts accumulated victories once and guards transactional spends and waves', async () => {
   const checkpoint = makeCheckpoint();
   checkpoint.progression = awardXp(createProgression(), 4);
-  let raw = JSON.stringify({ version: 18, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  let raw = JSON.stringify({ version: 19, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
   const store = createRosterStore({ getItem: () => raw, setItem: (_key, next) => { raw = next; } }, { request: async (_name, fn) => fn() }, key, { newWaveRandom: () => 0 });
   const cleared = { ...checkpoint, completedEncounterIds: checkpoint.world.encounters.map(s => s.id) };
-  const update = { type: 'update', id, expectedRevision: 1, checkpoint: cleared, status: 'active' } as const;
+  const awards = cleared.completedEncounterIds.map(encounterId => ({ encounterId, loot: { gold: 1, gear: null } }));
+  const update = { type: 'update', awards, id, expectedRevision: 1, checkpoint: cleared, status: 'active' } as const;
   expect((await store.transact(update)).kind).toBe('invalid');
-  expect((await store.transact({ ...update, checkpoint: { ...cleared, progression: awardXp(checkpoint.progression, 3) } })).kind).toBe('saved');
+  expect((await store.transact({ ...update, checkpoint: { ...cleared, gold: '3', progression: awardXp(checkpoint.progression, 3) } })).kind).toBe('saved');
   expect((await store.transact(update)).kind).toBe('stale');
   const spend = { type: 'spendPoint', id, expectedRevision: 2, rating: { group: 'skills', key: 'combat' } } as const;
   expect((await store.transact(spend)).kind).toBe('saved');
@@ -54,7 +55,7 @@ test('a spend at the dice pool limit does not consume the point', async () => {
   const checkpoint = makeCheckpoint();
   checkpoint.progression.level = 1021;
   checkpoint.progression.investments.skills.combat = 1019;
-  const raw = JSON.stringify({ version: 18, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  const raw = JSON.stringify({ version: 19, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
   const store = createRosterStore({ getItem: () => raw, setItem: () => { throw Error('Unexpected write'); } }, { request: async (_name, fn) => fn() }, key);
   expect(store.read().roster?.slots).toHaveLength(1);
   expect((await store.transact({ type:'spendPoint', id, expectedRevision:1, rating:{group:'skills',key:'combat'} })).kind).toBe('invalid');

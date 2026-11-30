@@ -5,15 +5,18 @@ import { createRosterStore } from '../src/game/roster-store';
 import type { SaveLocks } from '../src/game/save-coordinator';
 import { loadRoster, parseCheckpoint } from '../src/game/save';
 import { getSaveKeys } from '../src/game/save-keys';
+import { deriveStats } from '../src/game/character';
 import { transition } from '../src/game/session';
 import { isReachableLayout, isValidLayout } from '../src/game/terrain';
 import { createCheckpoint, restartCheckpoint } from '../src/game/world';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const checkpoint = createCheckpoint(iteration20World);
+const migrated = { ...checkpoint, hp: deriveStats(checkpoint.character).maxHp };
 const raw = (version: 16 | 17 | 18) => JSON.stringify({ version, slots: [{ id, revision: 1, status: 'active',
-  checkpoint: version === 16 ? { ...checkpoint, version: 15, biomeRotation: undefined } : checkpoint }] });
-const key = 'simple-rpg.save.v18', recent = 'simple-rpg.save.v17', old = 'simple-rpg.save.v16';
+  checkpoint: { ...migrated, version: version === 16 ? 15 : 16, biomeRotation: version === 16 ? undefined : null,
+    equipment: { unlockedTier: 1, weapon: null, armor: null }, inventory: undefined, gold: undefined } }] });
+const key = 'simple-rpg.save.v19', recent = 'simple-rpg.save.v17', old = 'simple-rpg.save.v16';
 
 test.each([false, true])('a saved side path with room=%s resumes and restores its original map', withRoom => {
   const world = sidePathWorld(withRoom);
@@ -38,9 +41,9 @@ test.each([false, true])('a saved side path with room=%s resumes and restores it
 test('first present version is authoritative, including corrupt newer data', () => {
   const data = new Map([[old, raw(16)]]);
   const storage = { getItem: (key: string) => data.get(key) ?? null };
-  expect(loadRoster(storage, key)).toMatchObject({ status:'ready', source:16, roster:{ version:18, slots:[{ checkpoint }] } });
+  expect(loadRoster(storage, key)).toMatchObject({ status:'ready', source:16, roster:{ version:19, slots:[{ checkpoint: migrated }] } });
   data.set(recent, raw(17));
-  expect(loadRoster(storage, key)).toMatchObject({ status:'ready', source:17, roster:{ version:18, slots:[{ checkpoint }] } });
+  expect(loadRoster(storage, key)).toMatchObject({ status:'ready', source:17, roster:{ version:19, slots:[{ checkpoint: migrated }] } });
   data.set(recent, 'bad');
   expect(loadRoster(storage, key)).toMatchObject({ status:'invalid', source:17, raw:'bad' });
   data.set(key, 'bad current');
@@ -48,7 +51,7 @@ test('first present version is authoritative, including corrupt newer data', () 
   expect(loadRoster(storage, getSaveKeys('/SimpleRpg/acceptance/').current)).toMatchObject({ status:'empty' });
 });
 
-test('two first writes produce one v18 record and preserve both older sources', async () => {
+test('two first writes produce one v19 record and preserve both older sources', async () => {
   const data = new Map([[recent, raw(17)], [old, raw(16)]]);
   let quota = true;
   let queue = Promise.resolve();
@@ -67,7 +70,7 @@ test('two first writes produce one v18 record and preserve both older sources', 
   const otherTab = createRosterStore(storage, locks, key);
   const restart = { type:'restart', id, expectedRevision:1 } as const;
   expect((await store.transact(restart)).kind).toBe('write-failed');
-  expect(store.read().roster?.slots[0].checkpoint).toEqual(checkpoint);
+  expect(store.read().roster?.slots[0].checkpoint).toEqual(migrated);
   expect(data.has(key)).toBe(false);
   quota = false;
   expect((await Promise.all([store.transact(restart), otherTab.transact(restart)])).map(result => result.kind)).toEqual(['saved','stale']);
@@ -76,7 +79,7 @@ test('two first writes produce one v18 record and preserve both older sources', 
   expect(data.get(old)).toBe(raw(16));
   data.set(recent, 'late v17');
   data.set(old, 'late v16');
-  expect(store.read().roster).toMatchObject({ version:18, slots:[{ revision:2, checkpoint }] });
+  expect(store.read().roster).toMatchObject({ version:19, slots:[{ revision:2, checkpoint }] });
 });
 
 test('identical unreadable bytes from a different key require fresh confirmation', async () => {
@@ -88,7 +91,7 @@ test('identical unreadable bytes from a different key require fresh confirmation
   expect((await store.transact({ type:'reset', expectedRaw:'broken', source:16 })).kind).toBe('stale');
   expect(data.has(key)).toBe(false);
   expect((await store.transact({ type:'reset', expectedRaw:'broken', source:17 })).kind).toBe('saved');
-  expect(store.read().roster).toEqual({ version:18, slots:[] });
+  expect(store.read().roster).toEqual({ version:19, slots:[] });
   expect(data.get(recent)).toBe('broken');
   expect(data.get(old)).toBe('broken');
 });

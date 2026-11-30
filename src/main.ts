@@ -13,6 +13,10 @@ import {VIEWPORT_TILES,TILE_SIZE} from './game/viewport';
 import './style.css';
 import { availablePoints, effectiveCharacter } from './game/progression';
 
+import type { VictoryAward } from './game/loot';
+
+const lootRandom = Math.random;
+let pendingAwards: VictoryAward[] = [];
 const allowEarlyBiome=isAcceptanceBase(import.meta.env.BASE_URL);
 const ui=mountUi(document.querySelector<HTMLElement>('#app')!,allowEarlyBiome);
 const scene=new GameScene();let state=createSession(),selected:RosterSlot|null=null;
@@ -34,16 +38,16 @@ function failed(result:Exclude<RosterResult,{kind:'saved'}>){
  if(result.kind==='missing'||result.kind==='stale')stale=true;
 }
 function enter(slot:RosterSlot){
- selected=slot;dirty=false;stale=false;state=createSession();
+ pendingAwards=[];selected=slot;dirty=false;stale=false;state=createSession();
  state=transition(state,{type:slot.status==='defeated'?'resumeDefeat':'continue',checkpoint:structuredClone(slot.checkpoint)});
  scene.resetViewport();ui.completeCreation();saveStatus=canMutate?'Adventure ready.':unsaved;
 }
-function returnToRoster(){state=createSession();selected=null;dirty=false;stale=false;refresh();}
+function returnToRoster(){pendingAwards=[];state=createSession();selected=null;dirty=false;stale=false;refresh();}
 async function persist(){
  if(!selected||state.kind==='title'||state.kind==='battle')return;
  if(stale){dirty=true;return;}
- const result=await store.transact({type:'update',id:selected.id,expectedRevision:selected.revision,checkpoint:state.checkpoint,status:state.kind==='defeat'?'defeated':'active'});
- if(result.kind==='saved'){selected=result.slot;dirty=false;saveStatus='Adventure saved on this device.';}
+ const result=await store.transact({type:'update',id:selected.id,expectedRevision:selected.revision,checkpoint:state.checkpoint,awards:pendingAwards,status:state.kind==='defeat'?'defeated':'active'});
+ if(result.kind==='saved'){pendingAwards=[];selected=result.slot;dirty=false;saveStatus='Adventure saved on this device.';}
  else{dirty=true;failed(result);}
 }
 async function process(action:UiAction){
@@ -99,7 +103,8 @@ async function process(action:UiAction){
  if(action.type==='discardProgress'){returnToRoster();return;}
  if(action.type==='retrySave'){if(dirty)await persist();return;}
  const previous=state;
- state=transition(state,action as Action);
+ state=transition(state,action as Action,Math.random,lootRandom);
+ if (state !== previous && state.kind === 'victory' && state.award) pendingAwards.push(state.award);
  if(state!==previous&&state.kind!=='title'&&state.kind!=='battle'&&action.type!=='acknowledgeVictory')await persist();
 }
 function dispatch(action:UiAction){
