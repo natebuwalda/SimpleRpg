@@ -3,6 +3,9 @@ import { createRosterStore } from '../src/game/roster-store';
 import { parseCheckpoint, loadRoster } from '../src/game/save';
 import { getSaveKeys } from '../src/game/save-keys';
 import { createCheckpoint, findMoreMonsters, generateWorld, restartCheckpoint } from '../src/game/world';
+import { iteration20World } from '../e2e/iteration20-world';
+import { hasInteriorThroughTrail } from '../src/game/trail-layouts';
+import { transition } from '../src/game/session';
 import type { WorldDefinition } from '../src/game/types';
 
 const id = '00000000-0000-4000-8000-000000000001';
@@ -54,9 +57,10 @@ test('failed and competing Find requests keep the prior durable map until exactl
   } }, key, { newWaveRandom: () => .99 });
   const find = { type: 'findMoreMonsters', id, expectedRevision: 1 } as const;
   const update = { type: 'update', id, expectedRevision: 1, status: 'active' } as const;
+  const otherWorld = generateWorld(() => .99);
   for (const replacement of [
     { ...cleared, initialWorld: generateWorld(() => .99) },
-    { ...cleared, world: generateWorld(() => .99), position: { x: 7, y: 7 } },
+    { ...cleared, world: otherWorld, position: otherWorld.spawn },
   ]) {
     expect(parseCheckpoint(JSON.stringify(replacement))).toEqual(replacement);
     expect((await store.transact({ ...update, checkpoint: replacement })).kind).toBe('invalid');
@@ -88,4 +92,23 @@ test('defeating a monster on a five-step branch leaves the saved map valid', () 
   checkpoint.completedEncounterIds = ['slime-1'];
   checkpoint.position = { x: 10, y: 4 };
   expect(parseCheckpoint(JSON.stringify(checkpoint))).toEqual(checkpoint);
+});
+
+test('an Iteration 20 perimeter save resumes exactly and both Find modes use interior trails', () => {
+  const old = createCheckpoint(iteration20World);
+  expect(hasInteriorThroughTrail(old.world)).toBe(false);
+  const restored = parseCheckpoint(JSON.stringify(old));
+  expect(restored).toEqual(old);
+  expect(transition({ kind: 'title' }, { type: 'continue', checkpoint: restored! })).toMatchObject({ checkpoint: old });
+  const cleared = { ...restored!, completedEncounterIds: iteration20World.encounters.map(entry => entry.id) };
+  const wave2 = findMoreMonsters(cleared, () => 0);
+  expect(wave2.wave).toBe(2);
+  expect(hasInteriorThroughTrail(wave2.world)).toBe(true);
+  const cleared2 = { ...wave2, completedEncounterIds: wave2.world.encounters.map(entry => entry.id) };
+  for (const early of [false, true]) {
+    const next = findMoreMonsters(cleared2, () => 0, early);
+    expect(next.world.tileset === wave2.world.tileset).toBe(!early);
+    expect(hasInteriorThroughTrail(next.world)).toBe(true);
+    expect(restartCheckpoint(next).world).toEqual(iteration20World);
+  }
 });
