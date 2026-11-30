@@ -1,3 +1,4 @@
+import type { GearActionTiers, GearAffix } from './affixes';
 import type { CombatCommand, OffensiveAction } from './combat-actions';
 import type { Character } from './character';
 import type { OpposedRoll, PoolRoll } from './dice';
@@ -21,6 +22,8 @@ export type Checkpoint = { version: 17; biomeRotation: BiomeRotation | null; equ
 export type Combatant = 'hero' | 'enemy';
 export type InitiativeResult = { combatant: Combatant; rawInitiative: number; successes: number };
 export type TurnOrder = readonly [InitiativeResult, InitiativeResult];
+export type TimedAffix = Exclude<GearAffix, 'bind'>;
+export type BattleEffects = Partial<Record<TimedAffix, { tier: number; remaining: number }>>;
 type ResourceActionRoll = { roll: PoolRoll; amount: number; currentResources: number };
 export type TurnRolls = readonly (
   | { kind: 'attack'; attacker: Combatant; roll: OpposedRoll; resourceGain?: number; stacksAdded?: number; absorbed?: number }
@@ -28,6 +31,9 @@ export type TurnRolls = readonly (
   | { kind: 'momentum'; stacks: bigint; cost: number; currentResources: number }
   | { kind: 'nuke'; baseDamage: number; defense: PoolRoll; damage: number; currentResources: number }
   | { kind: 'execute' }
+  | { kind: 'affixCast'; affix: GearAffix; cost: number; duration: number }
+  | { kind: 'affixTick'; affix: TimedAffix; amount: number; remaining: number }
+  | { kind: 'bindExpired' }
   | { kind: 'prepare' | 'openingPrepare'; successes: number; currentResources: number }
   | { kind: 'stealth'; cunning: PoolRoll; detection: PoolRoll; detected: boolean }
   | { kind: 'study'; reservedResources: number; released: number; currentResources: number }
@@ -41,7 +47,7 @@ export type BattleClassAction = { currentResources: number; maxResources: number
   | { kind: 'cleric'; pool: number; maxHp: number }
 );
 export type BattleEnemy = { species: MonsterId; stats: MonsterStats };
-export type BattleState = { offense: OffensiveAction; heroHp: number; enemyHp: number; enemy: BattleEnemy; heroPools: { attack: number; defense: number }; turnOrder: TurnOrder; classAction: BattleClassAction; lastTurn: TurnRolls | null; result: 'active' | 'victory' | 'defeat' | 'escaped' };
+export type BattleState = { offense: OffensiveAction; heroHp: number; enemyHp: number; enemy: BattleEnemy; heroPools: { attack: number; defense: number }; turnOrder: TurnOrder; initiative: { hero: InitiativeResult; enemy: InitiativeResult }; activeBind: number; maxHeroHp: number; gearActions: GearActionTiers; effects: BattleEffects; classAction: BattleClassAction; lastTurn: TurnRolls | null; result: 'active' | 'victory' | 'defeat' | 'escaped' };
 export type GameState =
   | { kind: 'title' }
   | { kind: 'exploring'; checkpoint: Checkpoint; enemySpecies?: MonsterId; lastTurn?: TurnRolls | null }
@@ -50,8 +56,8 @@ export type GameState =
   | { kind: 'defeat'; checkpoint: Checkpoint; enemySpecies?: MonsterId; lastTurn?: TurnRolls | null };
 export type Action =
   | { type: 'newGame'; world: WorldDefinition; character: Character }
-  | { type: Exclude<CombatCommand, 'study'> }
-  | { type: 'study'; amount?: number }
+  | { type: Exclude<CombatCommand, 'study' | 'bind'> }
+  | { type: 'study' | 'bind'; amount?: number }
   | { type: 'acknowledgeVictory' | 'restart' | 'returnToRoster' }
   | { type: 'resumeDefeat'; checkpoint: Checkpoint }
   | { type: 'continue'; checkpoint: Checkpoint }

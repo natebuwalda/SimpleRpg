@@ -1,9 +1,10 @@
+import { isGearAffix, type GearAffix } from './affixes';
 import type { CharacterRatings } from './character';
 import { MAX_COMBAT_POOL } from './dice';
 
 export type OffensiveAction = 'melee' | 'magic';
 export type ClassAction = 'momentum' | 'nuke' | 'exploit' | 'heal' | 'smite' | 'execute' | 'prepare' | 'study';
-export type CombatCommand = OffensiveAction | ClassAction | 'run' | 'openingPrepare';
+export type CombatCommand = OffensiveAction | ClassAction | GearAffix | 'run' | 'openingPrepare';
 export type ClassId = 'warrior' | 'wizard' | 'rogue' | 'cleric';
 
 export const CLASS_DEFINITIONS = {
@@ -34,7 +35,7 @@ export function isClassId(value: unknown): value is ClassId {
 }
 
 export function isCombatCommand(value: string): value is CombatCommand {
-  return value === 'run' || value === 'openingPrepare' || Object.hasOwn(OFFENSIVE_ACTIONS, value) || Object.hasOwn(CLASS_ACTION_DEFINITIONS, value);
+  return value === 'run' || value === 'openingPrepare' || Object.hasOwn(OFFENSIVE_ACTIONS, value) || Object.hasOwn(CLASS_ACTION_DEFINITIONS, value) || isGearAffix(value);
 }
 
 export function offenseFor(classId: ClassId): OffensiveAction {

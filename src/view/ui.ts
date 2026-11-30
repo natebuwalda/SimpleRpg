@@ -1,4 +1,5 @@
 import type { UiAction, Character, Checkpoint, Direction, GameState, BattleState, TurnRolls } from '../game/types';
+import { AFFIX_LABELS } from '../game/affixes';
 import { deriveStats } from '../game/character';
 import { CLASS_ACTION_DEFINITIONS, CLASS_DEFINITIONS, OFFENSIVE_ACTIONS, getCappedCombatStats, offenseFor } from '../game/combat-actions';
 import type { PoolRoll } from '../game/dice';
@@ -84,6 +85,17 @@ function describeTurnEntry(entry: TurnRolls[number], enemyName: string): string 
       : `Study: Reserved ${entry.reservedResources} Resources for Shield. ${entry.currentResources} available.`;
     case 'heal':
     case 'smite': return resourceActionSummary(entry.kind, entry.amount, entry.currentResources);
+    case 'affixCast': {
+      if (entry.affix === 'bind') return `Bind: Spent ${entry.cost} to reduce ${enemyName}'s initiative successes next round.`;
+      const spent = entry.cost ? ` Spent ${entry.cost} ${entry.cost === 1 ? 'Resource' : 'Resources'}.` : '';
+      return `${AFFIX_LABELS[entry.affix]}: Active for ${entry.duration} ${entry.duration === 1 ? 'turn' : 'turns'}.${spent}`;
+    }
+    case 'affixTick': {
+      const effect = entry.affix === 'aid' ? `${entry.amount} HP restored`
+        : entry.affix === 'harm' ? `${entry.amount} direct damage to ${enemyName}` : `${entry.amount} Resource gained`;
+      return `${AFFIX_LABELS[entry.affix]}: ${effect}.${entry.remaining ? '' : ' Effect expired.'}`;
+    }
+    case 'bindExpired': return 'Bind expired.';
     case 'attack': {
       const { attacker, roll, absorbed = 0 } = entry;
       const effects = attackEffects(entry);
