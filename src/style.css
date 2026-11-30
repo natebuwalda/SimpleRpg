@@ -29,6 +29,12 @@ p { line-height: 1.5; }
 .opening-prepare button { min-height: 48px; }
 .opening-prepare p { margin: 0; color: #b2c1b4; font-size: 13px; overflow-wrap: anywhere; }
 .study-amount input { min-height: 48px; width: 8rem; max-width: 100%; font: inherit; font-size: 16px; background: #172b2b; color: #e8ebd9; border: 1px solid #52605a; border-radius: 8px; padding: 8px 10px; }
+.gear-actions { min-width: 0; margin: 14px 0 0; border: 1px solid #40564d; border-radius: 8px; color: #dce6d5; padding: 10px; }
+.gear-actions legend { padding: 0 5px; }
+.gear-actions p { color: #b2c1b4; font-size: 13px; margin: 6px 0 0; overflow-wrap: anywhere; }
+.gear-actions .action-reason { color: #f0d69a; }
+.gear-action-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 10px; }
+.gear-action-grid button { width: 100%; padding-inline: 8px; }
 .turn-order h2 { font: inherit; font-size: 14px; font-weight: 700; letter-spacing: normal; margin: 0; }
 .turn-order ol { color: #b2c1b4; font-size: 14px; line-height: 1.4; margin: 0; padding-left: 22px; }
 .turn-order + .combat-result { margin: 8px 0 8px; }

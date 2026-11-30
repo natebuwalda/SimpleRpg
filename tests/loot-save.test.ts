@@ -46,8 +46,12 @@ test('grouped awards preserve exact gold, reject unauthorized changes, and save 
   expect(saved).toEqual(next);
   expect(saved.gold).toBe('9007199254740995');
   expect(saved.inventory).toEqual({ [gear]: 2, [other]: 1 });
-  expect((await store.transact({ type: 'restart', id, expectedRevision: 2 })).kind).toBe('saved');
-  expect(store.read().roster!.slots[0].checkpoint).toMatchObject({ gold: next.gold, inventory: next.inventory, completedEncounterIds: [] });
+  expect((await store.transact({ type: 'equip', id, expectedRevision: 2, loadout: { armor: gear, weapon: null } })).kind).toBe('invalid');
+  expect((await store.transact({ type: 'equip', id, expectedRevision: 2, loadout: { armor: null, weapon: gear } })).kind).toBe('saved');
+  expect((await store.transact({ type: 'restart', id, expectedRevision: 3 })).kind).toBe('saved');
+  expect(store.read().roster!.slots[0].checkpoint).toMatchObject({
+    gold: next.gold, equipment: { weapon: gear }, inventory: { [gear]: 1, [other]: 1 }, completedEncounterIds: [],
+  });
 });
 
 test('v18 validates old maxima and budgets before refunding and converting the saved loadout', () => {

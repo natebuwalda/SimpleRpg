@@ -3,9 +3,10 @@ import { AFFIX_LABELS } from '../game/affixes';
 import { deriveStats } from '../game/character';
 import { CLASS_ACTION_DEFINITIONS, CLASS_DEFINITIONS, OFFENSIVE_ACTIONS, getCappedCombatStats, offenseFor } from '../game/combat-actions';
 import type { PoolRoll } from '../game/dice';
-import { combatCommandUnavailableReason, getBattlePools, previewOpeningPrepare } from '../game/battle';
+import { combatCommandUnavailableReason, getBattlePools, previewOpeningPrepare, projectHeroStart } from '../game/battle';
 import { BESTIARY, type MonsterId } from '../game/monsters';
 import { equippedCharacter, parseGearLoadout, swapGear, type GearLoadout } from '../game/gear';
+import { bindPreviewText, gearActionsPanel } from './gear-actions';
 import { equipmentPicker, equipmentPreview, equipmentSummary, gearLabel, initiativeText } from './equipment';
 import { canFindMoreMonsters, getRemainingMonsterCount } from '../game/world';
 import { mountCharacterCreation } from './character-creation';
@@ -166,7 +167,7 @@ function classBattleDetails(battle: BattleState): string {
       return `<div class="battle-class-values"><span aria-label="Momentum stacks">Momentum stacks · ${action.stacks}</span>
         <span aria-label="Momentum cost">Momentum cost · ${action.stacks}</span>
         <span aria-label="Battle Melee and Defense">Melee ${pools.attack}d10 · Defense ${pools.defense}d10</span>
-        <span aria-label="Execute threshold">Execute requires target HP below ${action.currentResources}</span></div>`;
+        <span aria-label="Execute threshold">Execute requires target HP below ${projectHeroStart(battle).currentResources}</span></div>`;
     }
     case 'exploit': return `<div class="battle-class-values"><span aria-label="Exploit stacks">Exploit stacks · ${action.stacks}</span>
       ${action.stealthed ? '<span aria-label="Stealth">Stealth active</span>' : ''}</div>`;
@@ -179,7 +180,7 @@ function classBattleDetails(battle: BattleState): string {
 export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   root.innerHTML = `
     <main class="game-shell">
-      <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 22</span></header>
+      <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 23</span></header>
       <p id="combat-announcement" class="sr-only" role="status" aria-label="Combat result" aria-atomic="true"></p>
       <section class="play-area">
         <div class="world-frame"><div id="canvas" role="img" aria-label="Forest overworld"></div></div>
@@ -212,6 +213,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   let announcedTurn: TurnRolls | null = null;
   let turnNumber = 0;
   let studyDraft = '1';
+  let bindDraft = '1';
   let equipmentDraft: GearLoadout | null = null;
   let pendingEquipmentFocus = false;
   const blockedKeys = new Set<string>();
@@ -255,14 +257,22 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     if (blockedKeys.has(event.key)) { event.preventDefault(); blockedKeys.delete(event.key); }
   }, true);
   root.addEventListener('input', event => {
-    if (!(event.target instanceof HTMLInputElement) || event.target.id !== 'study-amount' || currentState.kind !== 'battle') return;
-    studyDraft = event.target.value;
-    const reason = combatCommandUnavailableReason(currentState.battle, 'study', event.target.valueAsNumber);
-    const button = root.querySelector<HTMLButtonElement>('[data-action="study"]')!;
-    const details = root.querySelector<HTMLElement>('#study-reason')!;
+    if (!(event.target instanceof HTMLInputElement) || currentState.kind !== 'battle') return;
+    const { id, value, valueAsNumber } = event.target;
+    if (id !== 'study-amount' && id !== 'bind-amount') return;
+    const action = id === 'study-amount' ? 'study' : 'bind';
+    if (action === 'study') studyDraft = value;
+    else bindDraft = value;
+    const { battle } = currentState;
+    const reason = combatCommandUnavailableReason(battle, action, valueAsNumber);
+    const button = root.querySelector<HTMLButtonElement>(`[data-action="${action}"]`)!;
+    const details = root.querySelector<HTMLElement>(`#${action}-reason`)!;
     button.toggleAttribute('data-unavailable', !!reason);
     button.disabled = busy || !!reason;
-    if (reason) button.setAttribute('aria-describedby', details.id);
+    if (action === 'bind') {
+      event.target.setAttribute('aria-invalid', String(!!reason));
+      root.querySelector('#bind-preview')!.textContent = reason ?? bindPreviewText(battle, valueAsNumber, BESTIARY[battle.enemy.species].name);
+    } else if (reason) button.setAttribute('aria-describedby', details.id);
     else button.removeAttribute('aria-describedby');
     details.textContent = reason ?? '';
     details.hidden = !reason;
@@ -298,7 +308,10 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     else if (button.dataset.action === 'equip') {
       if (equipmentDraft && !busy && currentState.kind === 'exploring') handler({ type: 'equip', loadout: equipmentDraft });
     }
-    else if (button.dataset.action === 'study') handler({ type: 'study', amount: root.querySelector<HTMLInputElement>('#study-amount')?.valueAsNumber });
+    else if (button.dataset.action === 'study' || button.dataset.action === 'bind') {
+      const type = button.dataset.action;
+      handler({ type, amount: root.querySelector<HTMLInputElement>(`#${type}-amount`)?.valueAsNumber });
+    }
     else if (button.dataset.action) handler({ type: button.dataset.action } as UiAction);
   });
   const api: Ui = {
@@ -319,8 +332,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         if (busy && document.activeElement === button) pendingFocus = button.dataset.action!;
         button.disabled = busy || button.hasAttribute('data-unavailable');
       });
-      const studyInput = root.querySelector<HTMLInputElement>('#study-amount');
-      if (studyInput) studyInput.disabled = busy;
+      root.querySelectorAll<HTMLInputElement>('#study-amount, #bind-amount').forEach(input => { input.disabled = busy; });
       const equipment = root.querySelector<HTMLFieldSetElement>('[data-equipment-picker]');
       const equip = equipment?.querySelector<HTMLButtonElement>('[data-action="equip"]');
       if (busy && equip && document.activeElement === equip) pendingEquipmentFocus = true;
@@ -350,6 +362,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       const remaining = state.kind === 'title' ? 3 : getRemainingMonsterCount(state.checkpoint);
       const remainingText = `${remaining} ${remaining === 1 ? 'monster remains' : 'monsters remain'}.`;
       if (state.kind === 'battle' && (currentState.kind !== 'battle' || (state.battle.classAction.kind === 'nuke' && state.battle.classAction.reservedResources > 0))) studyDraft = '1';
+      if (state.kind === 'battle' && currentState.kind !== 'battle') bindDraft = '1';
       if (state.kind === 'title' || focusNewAdventure) equipmentDraft = null;
       currentState = state;
       currentStatus = saveStatus;
@@ -393,7 +406,10 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         const actionState = battle.classAction;
         const actions = CLASS_DEFINITIONS[state.checkpoint.character.classId].classActions;
         const releaseShield = actionState.kind === 'nuke' && actionState.reservedResources > 0;
-        const canSelectAmount = actionState.kind === 'nuke' && !releaseShield && actionState.currentResources > 0;
+        const projectedResources = projectHeroStart(battle).currentResources;
+        const canSelectAmount = actionState.kind === 'nuke' && !releaseShield && projectedResources > 0;
+        const maxBind = Math.min(projectedResources, battle.gearActions.bind ?? 0);
+        if (maxBind > 0 && Number(bindDraft) > maxBind) bindDraft = String(maxBind);
         const studyAmount = studyDraft === '' ? undefined : Number(studyDraft);
         const availability = actions.map(action => ({ action, reason: combatCommandUnavailableReason(battle, action, studyAmount) }));
         const actionButtons = availability.map(({ action, reason }) => {
@@ -412,10 +428,12 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         <div class="actions four-combat-actions"><button class="primary" data-combat-command data-action="${battle.offense}">${OFFENSIVE_ACTIONS[battle.offense].label}</button>
           ${actionButtons}<button data-combat-command data-action="run">Run</button></div>
         ${classBattleDetails(battle)}
-        ${canSelectAmount ? `<label class="study-amount">Resources to reserve <input id="study-amount" type="number" inputmode="numeric" min="1" max="${actionState.currentResources}" step="1"></label>` : ''}
-        ${actionReasons}`;
+        ${canSelectAmount ? `<label class="study-amount">Resources to reserve <input id="study-amount" type="number" inputmode="numeric" min="1" max="${projectedResources}" step="1"></label>` : ''}
+        ${actionReasons}${gearActionsPanel(battle, bindDraft, enemyName)}`;
         const studyInput = root.querySelector<HTMLInputElement>('#study-amount');
         if (studyInput) studyInput.value = studyDraft;
+        const bindInput = root.querySelector<HTMLInputElement>('#bind-amount');
+        if (bindInput) bindInput.value = bindDraft;
       }
       if (state.kind === 'victory' || state.kind === 'defeat') {
         const won = state.kind === 'victory';

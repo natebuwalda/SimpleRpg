@@ -1,6 +1,7 @@
+import { AFFIX_LABELS } from '../game/affixes';
 import { deriveStats, type Character } from '../game/character';
 import { getCappedCombatStats, OFFENSIVE_ACTIONS, offenseFor } from '../game/combat-actions';
-import { gearBonuses, readGear, swapGear, withGear, type GearId, type GearInventory, type GearLoadout, type GearSlot } from '../game/gear';
+import { gearBonuses, getGearActionTiers, readGear, swapGear, withGear, type GearId, type GearInventory, type GearLoadout, type GearSlot } from '../game/gear';
 
 type EquippedStats = ReturnType<typeof getCappedCombatStats>;
 const title = (word: string) => word[0].toUpperCase() + word.slice(1);
@@ -12,7 +13,8 @@ export function initiativeText({ initiativeDice, rawInitiative }: EquippedStats)
 export function gearLabel(id: GearId): string {
   const item = readGear(id)!;
   const bonuses = gearBonuses(item).map(({ key, amount }) => `+${amount} ${title(key)}`).join(', ');
-  return `Tier ${item.tier} ${title(item.slot)} · ${bonuses}`;
+  const actions = item.affixes.map(affix => AFFIX_LABELS[affix]);
+  return `Tier ${item.tier} ${title(item.slot)} · ${bonuses} · ${title(item.rarity)}${actions.length ? ` · ${actions.join(' · ')}` : ''}`;
 }
 
 export function equipmentSummary(equipment: GearLoadout, gold: string): string {
@@ -28,7 +30,8 @@ export function equipmentPreview(character: Character, loadout: GearLoadout): st
   const stats = getCappedCombatStats(hero, offense, derived.initiative);
   const initiative = stats.rawInitiative === stats.initiativeDice ? `${stats.initiativeDice}d10` : initiativeText(stats);
   const { prowess, cunning, resistance } = hero.attributes;
-  return `Prowess ${prowess} · Cunning ${cunning} · Resistance ${resistance} · ${OFFENSIVE_ACTIONS[offense].label} ${stats.attack}d10 · Defense ${stats.defense}d10 · Initiative ${initiative} · Max Health ${derived.maxHp} · Resource capacity ${derived.resourceCapacity}`;
+  const actions = Object.entries(getGearActionTiers(loadout)).map(([affix, tier]) => `${title(affix)} T${tier}`);
+  return `Prowess ${prowess} · Cunning ${cunning} · Resistance ${resistance} · ${OFFENSIVE_ACTIONS[offense].label} ${stats.attack}d10 · Defense ${stats.defense}d10 · Initiative ${initiative} · Max Health ${derived.maxHp} · Resource capacity ${derived.resourceCapacity}${actions.length ? ` · ${actions.join(', ')}` : ''}`;
 }
 
 export function equipmentPicker(character: Character, equipment: GearLoadout, inventory: GearInventory, draft: GearLoadout, canChange: boolean): string {

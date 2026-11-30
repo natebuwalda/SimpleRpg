@@ -5,6 +5,8 @@ A small browser RPG built with TypeScript, Phaser and Vite. Each roster characte
 **[Play SimpleRpg](https://natebuwalda.github.io/SimpleRpg/)** — main follows accepted releases. Iteration 5 shipped in [PR #6](https://github.com/natebuwalda/SimpleRpg/pull/6).
 **[Acceptance game](https://natebuwalda.github.io/SimpleRpg/acceptance/)** — separately pinned candidate, with isolated browser saves.
 
+Iteration 23 adds Common, Rare, and Epic gear. Rare gear grants one combat action, and Epic gear grants two distinct actions.
+
 Iteration 22 adds Attribute gear, loot drops, gold, and Skill-only advancement.
 
 Iteration 21 adds cross, offset-loop, and reconnecting spiral layouts. Every new map has a through-trail in the middle. Optional side paths can lead to small rooms, and either can contain a monster.
@@ -43,6 +45,8 @@ Clerics start or Restart with half of maximum Resources, rounded up. **Heal** ro
 
 ## Saves and limits
 
+Iteration 23 carries forward v19 rosters with existing gear marked Common. It preserves inventory quantities, equipped items, gold, and adventure progress. The first successful write upgrades the roster to v20.
+
 Iteration 22 carries forward v18, v17, and v16 rosters from the same site. Old level-up Attribute investments become available Skill points. Equipped gear converts to the class’s starter bonus pair at its saved tier. An empty slot gets a Tier 1 starter piece. The first successful write saves a v19 roster and leaves the source in browser storage. Production and acceptance use separate keys.
 
 Saves remain browser/device-local and do not sync. Clearing browser data loses them. Main and acceptance use distinct keys. Every write uses a browser Web Lock and re-reads current data; different characters' updates merge, while an outdated tab stops saving a changed/deleted character. A deleted character is never recreated by stale autosave.
@@ -67,7 +71,9 @@ Warriors and Wizards start with Tier 1 Prowess/Resistance gear, Rogues with Prow
 
 Open **Character** during exploration to preview and equip pieces from the character’s inventory. A swap returns the old piece to the bag. Swaps preserve current Health and Resources up to the new maxima. Find, Resume, and Restart retain gear, inventory, and gold.
 
-Each victory awards 1 to monster threat × wave gold and has a 50% chance to drop one piece of gear. The base tier is the wave divided by four and rounded up. A drop has a 25% chance to gain a tier. An upgraded drop has a 5% chance to gain one more tier. Gold currently accumulates in the character’s balance.
+Each victory awards 1 to monster threat × wave gold and has a 50% chance to drop one piece of gear. The base tier is the wave divided by four and rounded up. A drop has a 25% chance to gain a tier. An upgraded drop has a 5% chance to gain one more tier. Gold currently accumulates in the character’s balance. Rarity rolls independently of tier. The odds for Common, Rare, and Epic are 70/25/5 in Waves 1–3, 60/32/8 in Waves 4–7, and 50/38/12 starting at Wave 8.
+
+**Aid** heals and **Harm** deals damage at the start of the affected combatant’s next two turns. Both cost and tick strength equal the item’s tier. **Growth** grants one Resource per turn for the item’s tier in turns. **Bind** spends up to the item’s tier in Resources to lower the target’s initiative successes for one round. Duplicate granted actions use the higher equipped tier. Effects expire at encounter end.
 
 
 ## Iteration 5 manual acceptance

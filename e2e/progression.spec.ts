@@ -124,7 +124,7 @@ test('Retry save commits two pending victories and their loot exactly once', asy
   await page.getByText('Character',{exact:true}).click();
   await expect(page.getByLabel('Character progression')).toContainText('Level 2 · 6 / 15 total XP · 1 point available');
   await expect(page.getByLabel('Gold balance')).toHaveText('Gold 2');
-  await expect(page.getByLabel('Inventory')).toContainText('Tier 3 Weapon · +6 Prowess ×2');
+  await expect(page.getByLabel('Inventory')).toContainText('Tier 3 Weapon · +6 Prowess · Common ×2');
 });
 
 

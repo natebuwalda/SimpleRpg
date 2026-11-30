@@ -2,6 +2,7 @@ import { expect, test, vi } from 'vitest';
 import { canUseCombatCommand, createBattle, previewBind, projectHeroStart, resolveTurn } from '../src/game/battle';
 import type { GearActionTiers } from '../src/game/affixes';
 import type { ClassId } from '../src/game/combat-actions';
+import { scriptedFaces } from './rolls';
 import { transition } from '../src/game/session';
 import { makeCheckpoint } from './fixtures';
 
@@ -75,6 +76,18 @@ test('Bind alters next round only and Prepare keeps its underlying bonus', () =>
   const prepared = resolveTurn(bound, 'prepare', miss);
   expect(prepared.activeBind).toBe(0);
   expect(prepared.turnOrder.map(({ combatant, successes }) => [combatant, successes])).toEqual([['hero',3],['enemy',3]]);
+});
+
+test('Bind floors successes, can renew for one round, and expires on defeat', () => {
+  const battle = start('cleric', { bind: 2, aid: 1 }, 5, 1);
+  const initial = resolveTurn(battle, 'bind', miss, 2);
+  expect(initial.turnOrder[1].successes).toBe(0);
+  expect(initial.initiative.enemy.successes).toBe(0);
+  const renewed = resolveTurn(initial, 'bind', miss, 1);
+  expect(renewed.activeBind).toBe(1);
+  const result = resolveTurn(renewed, 'aid', scriptedFaces(8,1,1,1,1,1,1));
+  expect(result).toMatchObject({ result: 'defeat', effects: {}, activeBind: 0 });
+  expect(result.lastTurn?.[0]?.kind).toBe('affixCast');
 });
 
 test('lethal Harm awards normal XP, gold and gear once through the session', () => {

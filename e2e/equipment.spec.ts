@@ -36,7 +36,7 @@ test('victory reports loot, keeps it through a failed save, and applies owned ge
   await page.getByRole('button', { name: 'Back to clearing' }).tap();
   await sheet(page).click();
   await expect(page.getByLabel('Gold balance')).toHaveText('Gold 1');
-  await expect(page.getByLabel('Inventory')).toContainText('Tier 3 Weapon · +6 Prowess ×2');
+  await expect(page.getByLabel('Inventory')).toContainText('Tier 3 Weapon · +6 Prowess · Common ×2');
   await weapon(page).selectOption(weaponDrop);
   await expect(preview(page)).toContainText('Melee 12d10');
   expect((await readCheckpoint(page)).equipment).toEqual(hero.equipment);
@@ -48,7 +48,7 @@ test('victory reports loot, keeps it through a failed save, and applies owned ge
   expect(durable.inventory).toEqual({ [weaponDrop]: 1, [hero.equipment.weapon]: 1 });
   await page.reload();
   await page.getByRole('button', { name: 'View', exact: true }).tap();
-  await expect(page.getByLabel('Equipped weapon')).toHaveText('Tier 3 Weapon · +6 Prowess');
+  await expect(page.getByLabel('Equipped weapon')).toHaveText('Tier 3 Weapon · +6 Prowess · Common');
   await expect(page.getByLabel('Gold balance')).toHaveText('Gold 1');
 });
 

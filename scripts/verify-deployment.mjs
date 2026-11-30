@@ -273,8 +273,73 @@ try{
   assert.equal((await snapshot(prefix))[prior], old);
   return { roster:true, migratedGear:true, skillOnly:true, persistedVictoryLoot:true };
  }
+ async function exerciseAffixGear(){
+  const acceptance = new URL(page.url()).pathname.includes('/acceptance/');
+  const prefix = acceptance ? 'simple-rpg.acceptance.save.' : 'simple-rpg.save.';
+  const key = prefix + 'v20', prior = prefix + 'v19';
+  const readyWorld = () => expect(page.locator('#canvas')).toHaveAttribute('aria-description', /^World columns/);
+  await readyWorld();
+  const world = { ...checkpoint.world, encounters: checkpoint.world.encounters.map((entry, i) => ({
+   ...entry, position: { x: 4 + i, y: 3 },
+  })) };
+  const legacy = { ...checkpoint, version: 17, world, initialWorld: world, position: world.spawn,
+   character: { ...checkpoint.character, name: 'Smoke two', attributes: { prowess: 5, cunning: 1, resistance: 2 },
+    skills: { combat: 5, subterfuge: 0, lore: 0 } },
+   hp: 8, gold: '12', equipment: { weapon: 'weapon:prowess-resistance:1', armor: 'armor:prowess-resistance:1' },
+   inventory: { 'armor:cunning:1': 2 },
+  };
+  const source = JSON.stringify({ version: 19, slots: [{ id:'00000000-0000-4000-8000-000000000001', revision:1, status:'active', checkpoint:legacy }] });
+  await page.addInitScript(() => {
+   const random = Math.random;
+   Math.random = () => window.__smokeLootDraws?.shift() ?? random();
+  });
+  await page.evaluate(({ prior, source }) => localStorage.setItem(prior, source), { prior, source });
+  await page.reload();
+  await resume('Smoke two');
+  await readyWorld();
+  await expect(page.getByLabel('Hero health')).toHaveText('8 / 11 HP');
+  await page.getByText('Character', { exact: true }).click();
+  await expect(page.getByLabel('Equipped weapon')).toHaveText(/Common$/);
+  await expect(page.getByLabel('Inventory')).toContainText('Common ×2');
+  await expect(page.getByLabel('Gold balance')).toHaveText('Gold 12');
+  assert.equal((await snapshot(prefix))[key], undefined);
+  await steps(page, 'right');
+  await page.evaluate(() => { window.__smokeLootDraws = [0, 0, .5, 0, 0, .99, .3, .5]; });
+  await attack(page, [...Array(12).fill(8), ...Array(4).fill(1)]);
+  await expect(page.locator('#screen .description').filter({ hasText: /Found Tier 1 Weapon.*Epic.*Harm.*Growth/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to clearing' }).click();
+  const epic = 'weapon:prowess:1:epic:harm,growth';
+  const won = await readCheckpoint(page, key);
+  assert.equal(won.gold, '13');
+  assert.equal(won.inventory[epic], 1);
+  assert.equal(won.progression.xp, 1);
+  assert.equal(won.completedEncounterIds.length, 1);
+  assert.deepEqual(won.world, world);
+  const weapon = page.getByRole('combobox', { name: 'Weapon setup' });
+  if (!(await weapon.isVisible())) await page.getByText('Character', { exact: true }).click();
+  await weapon.selectOption(epic);
+  await page.getByRole('button', { name: 'Apply equipment' }).click();
+  await expect(page.getByLabel('Equipped weapon')).toHaveText(/Epic · Harm · Growth$/);
+  await steps(page, 'right', 2);
+  await setCombatFaces(page, Array(11).fill(1));
+  await page.getByRole('button', { name: 'Growth', exact: true }).click();
+  await expect(page.getByLabel('Resources at turn start')).toContainText('1 Resource');
+  await expect(page.getByRole('button', { name: 'Harm', exact: true })).toBeEnabled();
+  await page.getByRole('button', { name: 'Run', exact: true }).click();
+  await expect(page.getByLabel('Position')).toHaveText('4, 3');
+  await expect(page.getByRole('status', { name: 'Save status' })).toContainText('Adventure saved');
+  const durable = await readCheckpoint(page, key);
+  await page.reload();
+  await resume('Smoke two');
+  await readyWorld();
+  assert.deepEqual(await readCheckpoint(page, key), durable);
+  assert.equal(durable.equipment.weapon, epic);
+  assert.equal((await snapshot(prefix))[prior], source);
+  return { roster: true, migratedGear: true, persistedVictoryLoot: true, exercisedGearActions: true };
+ }
  async function exercise(){
   const currentEdition = await page.locator('.edition').textContent();
+  if (currentEdition === 'ITERATION 23') return exerciseAffixGear();
   if (currentEdition === 'ITERATION 22') return exerciseAttributeGear();
   if (currentEdition === 'ITERATION 21') return exerciseBiomes(true);
   if (currentEdition === 'ITERATION 20') return exerciseBiomes();
@@ -532,12 +597,12 @@ try{
   return {roster:true,independentPlaythroughs:2};
  }
  const mainEdition=await open(root,expectedMainScript);
- assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18','ITERATION 19','ITERATION 20','ITERATION 21','ITERATION 22'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
+ assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18','ITERATION 19','ITERATION 20','ITERATION 21','ITERATION 22','ITERATION 23'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
  const mainChecks=await exercise();
  const mainSaves=await snapshot('simple-rpg.save.');
  const acceptance=new URL('acceptance/',root);
  const acceptanceEdition=await open(acceptance);
- assert.equal(acceptanceEdition,'ITERATION 22','Acceptance must serve Iteration 22');
+ assert.equal(acceptanceEdition,'ITERATION 23','Acceptance must serve Iteration 23');
  const acceptanceChecks=await exercise();
  assert.deepEqual(await snapshot('simple-rpg.save.'),mainSaves,'Acceptance changed main saves');
  const acceptanceSaves=await snapshot('simple-rpg.acceptance.save.');
