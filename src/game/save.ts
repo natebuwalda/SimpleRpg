@@ -15,16 +15,18 @@ export function parseCheckpoint(raw: string | null): Checkpoint | null {
 
 function parseVersionedCheckpoint(raw: string | null, version: typeof CURRENT_ROSTER_VERSION | PreviousRosterVersion): Checkpoint | null {
   const v = decodeRecord(raw);
-  const legacy = version !== CURRENT_ROSTER_VERSION;
-  if (!v || v.version !== (version === 16 ? 15 : legacy ? 16 : 17) || !isValidCharacter(v.character)) return null;
+  const legacy = version <= 18;
+  const checkpointVersion = version === 16 ? 15 : legacy ? 16 : version === 19 ? 17 : 18;
+  const allowAffixes = version === CURRENT_ROSTER_VERSION;
+  if (!v || v.version !== checkpointVersion || !isValidCharacter(v.character)) return null;
   const {name,classId,attributes:a,skills:s}=v.character;
   const character={name,classId,attributes:{prowess:a.prowess,cunning:a.cunning,resistance:a.resistance},skills:{combat:s.combat,subterfuge:s.subterfuge,lore:s.lore}};
   const savedProgression = parseProgression(v.progression);
   const { wave, waveRules } = v;
   if (!savedProgression || !isWave(wave) || waveRules !== 'bestiary') return null;
   if (!legacy && Object.values(savedProgression.investments.attributes).some(rating => rating !== 0)) return null;
-  const equipment = legacy ? migrateEquipment(v.equipment, wave, classId) : parseGearLoadout(v.equipment);
-  const inventory = legacy ? {} : parseGearInventory(v.inventory);
+  const equipment = legacy ? migrateEquipment(v.equipment, wave, classId) : parseGearLoadout(v.equipment, allowAffixes);
+  const inventory = legacy ? {} : parseGearInventory(v.inventory, allowAffixes);
   const gold = legacy ? '0' : v.gold;
   if (!equipment || !inventory || typeof gold !== 'string' || !/^(?:0|[1-9][0-9]*)$/.test(gold)) return null;
   const savedHero = effectiveCharacter(character, savedProgression);
@@ -46,7 +48,7 @@ function parseVersionedCheckpoint(raw: string | null, version: typeof CURRENT_RO
     ? deriveStats(withGear(effectiveCharacter(character, progression), equipment))
     : { maxHp, resourceCapacity };
   return {
-    ...progress, version: 17, equipment, inventory, gold, character, progression, initialWorld, wave, waveRules, biomeRotation,
+    ...progress, version: 18, equipment, inventory, gold, character, progression, initialWorld, wave, waveRules, biomeRotation,
     hp: Math.min(progress.hp, limits.maxHp),
     ...(resources.currentResources === undefined ? {} : { currentResources: Math.min(resources.currentResources, limits.resourceCapacity) }),
   };

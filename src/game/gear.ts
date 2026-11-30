@@ -50,21 +50,22 @@ export function getGearActionTiers(loadout: GearLoadout): GearActionTiers {
   return tiers;
 }
 
-export function parseGearLoadout(value: unknown): GearLoadout | null {
+export function parseGearLoadout(value: unknown, allowAffixes = true): GearLoadout | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const input = value as Record<GearSlot, unknown>;
   const weapon = readGear(input.weapon);
   const armor = readGear(input.armor);
   if ((input.weapon !== null && weapon?.slot !== 'weapon') || (input.armor !== null && armor?.slot !== 'armor')) return null;
+  if (!allowAffixes && (weapon?.affixes.length || armor?.affixes.length)) return null;
   return { weapon: weapon?.id ?? null, armor: armor?.id ?? null };
 }
 
-export function parseGearInventory(value: unknown): GearInventory | null {
+export function parseGearInventory(value: unknown, allowAffixes = true): GearInventory | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const inventory: GearInventory = {};
   for (const [id, count] of Object.entries(value)) {
     const item = readGear(id);
-    if (!item || !Number.isSafeInteger(count) || count <= 0) return null;
+    if (!item || (!allowAffixes && item.rarity !== 'common') || !Number.isSafeInteger(count) || count <= 0) return null;
     inventory[item.id] = count;
   }
   return inventory;

@@ -3,21 +3,23 @@ import { applyVictoryLoot, type VictoryAward } from '../src/game/loot';
 import { awardXp, availablePoints } from '../src/game/progression';
 import { createRosterStore, type RosterCommand } from '../src/game/roster-store';
 import { loadRoster } from '../src/game/save';
+import type { Checkpoint } from '../src/game/types';
 import { makeCheckpoint } from './fixtures';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v19';
+const key = 'game.save.v20';
 const locks = { request: async <T>(_name: string, run: () => T | Promise<T>) => run() };
-const gear = 'weapon:resistance:3';
+const gear = 'weapon:resistance:3:epic:aid,harm';
+const other = 'weapon:resistance:3:epic:aid,bind';
 
 test('grouped awards preserve exact gold, reject unauthorized changes, and save once', async () => {
-  const checkpoint = { ...makeCheckpoint(), gold: '9007199254740993' };
-  const prior = JSON.stringify({ version: 19, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  const checkpoint: Checkpoint = { ...makeCheckpoint(), gold:  '9007199254740993', inventory: { [gear]: 1 } };
+  const prior = JSON.stringify({ version: 20, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
   let raw = prior;
   let blocked = true;
   const store = createRosterStore({ getItem: () => raw, setItem: (_key, value) => { if (blocked) throw Error('Quota'); raw = value; } }, locks, key);
   const awards: VictoryAward[] = (['slime-2', 'slime-1'] as const).map(encounterId => ({
-    encounterId, loot: { gold: 1, gear },
+    encounterId, loot: { gold: 1, gear: encounterId === 'slime-1' ? other : gear },
   }));
   const next = {
     ...awards.reduce((cp, award) => applyVictoryLoot(cp, award.loot), checkpoint),
@@ -30,6 +32,7 @@ test('grouped awards preserve exact gold, reject unauthorized changes, and save 
     { ...command, awards: [awards[1], awards[0]] },
     { ...command, awards: [{ ...awards[0], loot: { gold: 2, gear: gear as typeof gear } }, awards[1]] },
     { ...command, awards: [{ ...awards[0], loot: { gold: 1, gear: 'weapon:resistance:4' as const } }, awards[1]] },
+    { ...command, awards: [{ ...awards[0], loot: { gold: 1, gear: 'weapon:resistance:3:epic:aid,aid' as const } }, awards[1]] },
     { ...command, checkpoint: { ...next, gold: '9007199254740996' } },
     { ...command, checkpoint: { ...next, inventory: { [gear]: 3 } } },
   ]) expect((await store.transact(invalid)).kind).toBe('invalid');
@@ -42,6 +45,7 @@ test('grouped awards preserve exact gold, reject unauthorized changes, and save 
   const saved = store.read().roster!.slots[0].checkpoint;
   expect(saved).toEqual(next);
   expect(saved.gold).toBe('9007199254740995');
+  expect(saved.inventory).toEqual({ [gear]: 2, [other]: 1 });
   expect((await store.transact({ type: 'restart', id, expectedRevision: 2 })).kind).toBe('saved');
   expect(store.read().roster!.slots[0].checkpoint).toMatchObject({ gold: next.gold, inventory: next.inventory, completedEncounterIds: [] });
 });
@@ -80,4 +84,39 @@ test('v18 validates old maxima and budgets before refunding and converting the s
     data.set('game.save.v18', raw(invalid));
     expect(loadRoster(storage, key)).toMatchObject({ status: 'invalid', source: 18 });
   }
+});
+test('v19 migrates Canonical Common equipment, empty slots, exact gold and bag quantities', async () => {
+  const base = makeCheckpoint();
+  const legacy = {
+    ...base, version: 17,
+    character: { ...base.character, classId: 'rogue' },
+    equipment: { weapon: null, armor: 'armor:cunning:2' },
+    inventory: { 'weapon:prowess:1': 2, 'weapon:prowess:3': 1 },
+    gold: '9007199254740997', hp: 2, currentResources: 4,
+    completedEncounterIds: ['slime-3'], position: { x: 5, y: 5 },
+  };
+  const source = 'game.save.v19', target = 'game.save.v20';
+  const envelope = (checkpoint: unknown) => JSON.stringify({ version: 19, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  const before = envelope(legacy);
+  const data = new Map([[source, before]]);
+  let blocked = true;
+  const store = createRosterStore({ getItem: name => data.get(name) ?? null, setItem: (name, value) => {
+    if (blocked) throw Error('Quota');
+    data.set(name, value);
+  } }, locks, target);
+  const observation = store.read();
+  expect(observation).toMatchObject({ status: 'ready', source: 19 });
+  const checkpoint = observation.roster!.slots[0].checkpoint;
+  expect(checkpoint).toEqual({ ...legacy, version: 18 });
+  const update = { type: 'update', id, expectedRevision: 1, status: 'active', awards: [], checkpoint } as const;
+  expect((await store.transact(update)).kind).toBe('write-failed');
+  expect(data.get(source)).toBe(before);
+  expect(data.has(target)).toBe(false);
+  blocked = false;
+  expect((await store.transact(update)).kind).toBe('saved');
+  expect(data.get(source)).toBe(before);
+  expect(store.read().roster?.slots[0].checkpoint).toEqual(checkpoint);
+  data.delete(target);
+  data.set(source, envelope({ ...legacy, inventory: { [gear]: 1 } }));
+  expect(store.read()).toMatchObject({ status: 'invalid', source: 19 });
 });

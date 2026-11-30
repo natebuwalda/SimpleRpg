@@ -33,7 +33,7 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
    if(command.type==='reset'){
     if(observation.raw!==command.expectedRaw||observation.source!==command.source)return fail('stale');
     if(observation.status!=='invalid')return fail('invalid');
-    roster={version:19,slots:[]};
+    roster={version:20,slots:[]};
    }else{
     if(!roster)return fail('invalid');
     if(command.type==='create'){

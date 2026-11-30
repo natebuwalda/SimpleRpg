@@ -6,7 +6,7 @@ import { createCheckpoint } from '../src/game/world';
 import { makeWorld } from './fixtures';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v19';
+const key = 'game.save.v20';
 
 test('current saves validate gear slots, quantities, canonical gold and equipped maxima', () => {
   const checkpoint = createCheckpoint(makeWorld());
@@ -25,7 +25,7 @@ test('current saves validate gear slots, quantities, canonical gold and equipped
 test('gear changes conserve the bag and clamp health and Resources without refilling', async () => {
   const base = createCheckpoint(makeWorld()).character;
   const checkpoint = { ...createCheckpoint(makeWorld(), { ...base, classId: 'cleric' }), currentResources: 8, gold: '10' };
-  let raw = JSON.stringify({ version: 19, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  let raw = JSON.stringify({ version: 20, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
   let blocked = true;
   const store = createRosterStore({ getItem: () => raw, setItem: (_key, value) => { if (blocked) throw Error('Quota'); raw = value; } },
     { request: async (_name, run) => run() }, key);
