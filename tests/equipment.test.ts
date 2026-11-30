@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { createBattle } from '../src/game/battle';
 import { deriveStats, createStarterCharacter } from '../src/game/character';
-import { GEAR_SLOTS, GEAR_VARIANTS, MAX_GEAR_TIER, readGear, starterGear, swapGear, withGear } from '../src/game/gear';
+import { GEAR_SLOTS, GEAR_VARIANTS, MAX_GEAR_TIER, getGearActionTiers, readGear, starterGear, swapGear, withGear } from '../src/game/gear';
 
 import { createCheckpoint, restartCheckpoint } from '../src/game/world';
 import { equippedCharacter } from '../src/game/gear';
@@ -64,4 +64,19 @@ test('validates IDs and preserves quantities when replacing or removing gear', (
   expect(swapGear(current, bag, { ...current, weapon: 'weapon:cunning:3' })).toBeNull();
   expect(swapGear(current, bag, current)).toBeNull();
   expect(bag).toEqual({ 'weapon:cunning:2': 2, 'armor:resistance:4': 1 });
+});
+test('affixes distinguish item identities and share a single action at the higher equipped tier', () => {
+  expect(readGear('weapon:cunning:1')).toMatchObject({ rarity: 'common', affixes: [] });
+  const weapon = 'weapon:cunning:5:epic:aid,growth';
+  const armor = 'armor:resistance:2:epic:aid,bind';
+  expect(readGear(weapon)).toMatchObject({ tier: 5, rarity: 'epic', affixes: ['aid','growth'] });
+  expect(getGearActionTiers({ weapon, armor })).toEqual({ aid: 5, growth: 5, bind: 2 });
+  for (const id of ['weapon:cunning:5:rare:aid,growth', 'weapon:cunning:5:epic:aid,aid',
+    'weapon:cunning:5:epic:growth,aid', 'weapon:cunning:5:rare:zap', 'weapon:cunning:5:common:aid']) {
+    expect(readGear(id)).toBeNull();
+  }
+  const bag = { [weapon]: 2, 'weapon:cunning:5:epic:aid,bind': 1 };
+  expect(swapGear({ weapon: null, armor: null }, bag, { weapon, armor: null })?.inventory).toEqual({
+    [weapon]: 1, 'weapon:cunning:5:epic:aid,bind': 1,
+  });
 });

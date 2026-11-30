@@ -14,7 +14,7 @@ const fixed = () => 0;
 const keys = getSaveKeys('/SimpleRpg/acceptance/');
 const source = keys.previous.find(entry => entry.version === 16)!.key;
 
-function storageFixture(checkpoint: Checkpoint, version: 16 | 19 = 16, allowEarlyBiome = false) {
+function storageFixture(checkpoint: Checkpoint, version: 16 | 20 = 16, allowEarlyBiome = false) {
   const raw = JSON.stringify({ version, slots: [{ id, revision: 1, status: 'active',
     checkpoint: version === 16 ? { ...checkpoint, version: 15, biomeRotation: undefined, equipment: { unlockedTier: 2, weapon: 't2-weapon-1', armor: null } } : checkpoint,
   }, { id: '00000000-0000-4000-8000-000000000002', revision: 8, status: 'defeated',
@@ -45,9 +45,9 @@ test('acceptance reads and retains its Iteration 19 roster until a successful ne
     progression: { ...checkpoint.progression, level: 2, xp: 3 },
   });
   const { store, data, raw, block } = storageFixture(cleared);
-  expect(keys.current).toBe('simple-rpg.acceptance.save.v19');
+  expect(keys.current).toBe('simple-rpg.acceptance.save.v20');
   expect(source).toBe('simple-rpg.acceptance.save.v16');
-  expect(store.read()).toMatchObject({ status: 'ready', source: 16, roster: { version: 19, slots: [
+  expect(store.read()).toMatchObject({ status: 'ready', source: 16, roster: { version: 20, slots: [
     { checkpoint: cleared }, { status: 'defeated', revision: 8, checkpoint: { currentResources: 2 } },
   ] } });
   block(true);
@@ -82,10 +82,10 @@ test('a reset confirmation cannot transfer from an invalid v16 roster to v18', a
 
 test('only acceptance may advance early and an ordinary save cannot change the rotation', async () => {
   const wave2 = clear(findMoreMonsters(clear(makeCheckpoint()), fixed));
-  const prod = storageFixture(wave2, 19);
+  const prod = storageFixture(wave2, 20);
   expect((await prod.store.transact({ ...find, early: true })).kind).toBe('invalid');
   expect(prod.data.get(keys.current)).toBe(prod.raw);
-  const acceptance = storageFixture(wave2, 19, true);
+  const acceptance = storageFixture(wave2, 20, true);
   expect((await acceptance.store.transact({ ...find, early: true })).kind).toBe('saved');
   const wave3 = acceptance.store.read().roster!.slots[0].checkpoint;
   expect(wave3.world.tileset).not.toBe(wave2.world.tileset);

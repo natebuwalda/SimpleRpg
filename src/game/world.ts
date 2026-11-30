@@ -31,7 +31,7 @@ export function createCheckpoint(world: WorldDefinition, chosen: Character = cre
   const equipment = starterGear(character.classId);
   const stats = deriveStats(withGear(character, equipment));
   return {
-    version: 17, biomeRotation: null, equipment, inventory: {}, gold: '0', character, world, position: { ...world.spawn }, wave: FIRST_WAVE, waveRules: 'bestiary',
+    version: 18, biomeRotation: null, equipment, inventory: {}, gold: '0', character, world, position: { ...world.spawn }, wave: FIRST_WAVE, waveRules: 'bestiary',
     hp: stats.maxHp, completedEncounterIds: [],
     ...(character.classId === 'cleric' ? { currentResources: startingResources(stats.resourceCapacity) } : {}),
     ...(character.classId === 'rogue' ? { currentResources: 0 } : {}),

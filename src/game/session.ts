@@ -5,7 +5,7 @@ import { deriveStats, isValidCharacter } from './character';
 import type { RandomSource } from './dice';
 import { createBattle, resolveTurn } from './battle';
 import { creditXp } from './progression';
-import { equippedCharacter } from './gear';
+import { equippedCharacter, getGearActionTiers } from './gear';
 import { applyVictoryLoot, rollVictoryLoot } from './loot';
 import { BESTIARY } from './monsters';
 import { monsterStats } from './waves';
@@ -25,17 +25,17 @@ export function transition(state: GameState, action: Action, rng: RandomSource =
       const hero = equippedCharacter(state.checkpoint);
       const { wave, waveRules } = state.checkpoint;
       const enemy = { species: encounter.species, stats: monsterStats(encounter.species, wave, waveRules) };
-      return { kind: 'battle', checkpoint: state.checkpoint, returnPosition: state.checkpoint.position, battle: createBattle(state.checkpoint.hp, hero, enemy, rng, state.checkpoint.currentResources), encounterId: encounter.id };
+      return { kind: 'battle', checkpoint: state.checkpoint, returnPosition: state.checkpoint.position, battle: createBattle(state.checkpoint.hp, hero, enemy, rng, state.checkpoint.currentResources, getGearActionTiers(state.checkpoint.equipment)), encounterId: encounter.id };
     }
     return { kind: 'exploring', checkpoint: { ...state.checkpoint, position } };
   }
   if (state.kind === 'battle' && isCombatCommand(action.type)) {
-    const battle = resolveTurn(state.battle, action.type, rng, action.type === 'study' ? action.amount : undefined);
+    const battle = resolveTurn(state.battle, action.type, rng, action.type === 'study' || action.type === 'bind' ? action.amount : undefined);
     if (battle === state.battle) return state;
     const resources = battle.classAction.kind === 'cleric' || battle.classAction.kind === 'exploit'
       ? { currentResources: battle.classAction.currentResources } : {};
     if (battle.result === 'escaped') {
-      const lastTurn = battle.lastTurn?.some(entry => entry.kind === 'stealth') ? battle.lastTurn : null;
+      const lastTurn = battle.lastTurn?.some(entry => entry.kind === 'stealth' || entry.kind === 'affixTick') ? battle.lastTurn : null;
       return {
         kind: 'exploring', checkpoint: { ...state.checkpoint, ...resources, position: state.returnPosition, hp: battle.heroHp },
         ...(lastTurn ? { lastTurn, enemySpecies: battle.enemy.species } : {}),
