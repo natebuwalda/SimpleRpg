@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { attack, checkpoint, losingFaces, seed, startAdventure, steps, wrapCheckpoint } from './helpers';
+import { attack, checkpoint, losingFaces, seed, startAdventure, steps, wrapCheckpoint, readCheckpoint } from './helpers';
 
 import { mapSpriteOrigin, nativeScreenshot, spritePixelMismatches } from './sprite-pixels';
 
@@ -91,7 +91,7 @@ test('switching roster slots swaps the class and resets facing', async ({ page }
   const wizard = wrapCheckpoint({ ...checkpoint, character: { ...checkpoint.character, classId: 'wizard', name: 'Ash' } }).slots[0];
   roster.slots.push({ ...wizard, id: '00000000-0000-4000-8000-000000000002' });
   await page.goto('./');
-  await page.evaluate(value => localStorage.setItem('simple-rpg.save.v17', JSON.stringify(value)), roster);
+  await page.evaluate(value => localStorage.setItem('simple-rpg.save.v18', JSON.stringify(value)), roster);
   await page.reload();
   await page.getByRole('article', { name: 'Adventurer' }).getByRole('button', { name: 'Resume', exact: true }).tap();
   await steps(page, 'right');
@@ -108,7 +108,7 @@ test('movement received while textures load keeps its latest pose', async ({ pag
     await textureGate;
     await route.continue();
   });
-  await page.addInitScript(roster => localStorage.setItem('simple-rpg.save.v17', JSON.stringify(roster)), wrapCheckpoint());
+  await page.addInitScript(roster => localStorage.setItem('simple-rpg.save.v18', JSON.stringify(roster)), wrapCheckpoint());
   try {
     await page.goto('./', { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Resume', exact: true }).tap();
@@ -126,7 +126,8 @@ test('a missing class sprite still leaves a visible fallback hero', async ({ pag
   await page.evaluate(() => { Math.random = () => 0; });
   await startAdventure(page);
   const screenshot = await page.locator('#canvas canvas').screenshot(nativeScreenshot);
-  const pixel = await page.evaluate(async shot => {
+  const origin = await mapSpriteOrigin(page, (await readCheckpoint(page)).position);
+  const pixel = await page.evaluate(async ({shot,origin}) => {
     const image = new Image();
     image.src = `data:image/png;base64,${shot}`;
     await image.decode();
@@ -135,7 +136,7 @@ test('a missing class sprite still leaves a visible fallback hero', async ({ pag
     canvas.height = image.height;
     const context = canvas.getContext('2d')!;
     context.drawImage(image, 0, 0);
-    return [...context.getImageData(101, 100, 1, 1).data];
-  }, screenshot.toString('base64'));
+    return [...context.getImageData(origin.x + 5, origin.y + 4, 1, 1).data];
+  }, {shot:screenshot.toString('base64'),origin});
   expect(pixel).toEqual([0xe4, 0xc6, 0x9a, 255]);
 });

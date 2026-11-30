@@ -1,7 +1,9 @@
 import { expect, test } from 'vitest';
-import { generateForest } from '../src/game/forest';
+import { generateForest, generateTerrain } from '../src/game/forest';
+import { BIOME_IDS } from '../src/game/biomes';
+import { hasInteriorThroughTrail, planTrails, TRAIL_FAMILIES, trailTiles } from '../src/game/trail-layouts';
 import { generateWorld } from '../src/game/world';
-import { isValidLayout, isWalkable } from '../src/game/terrain';
+import { isReachableLayout, isValidLayout, isWalkable } from '../src/game/terrain';
 import type { Position, WorldGeometry } from '../src/game/types';
 
 function branch(points: Position[], extra: Position[] = []): WorldGeometry {
@@ -25,7 +27,7 @@ test('a four-step branch is valid while a five-step empty branch needs an encoun
 
 test('layout validation rejects diagonal access, disconnected ground, borders and malformed dimensions', () => {
   const world = branch([]);
-  expect(isValidLayout(world, [])).toBe(true);
+  expect(isReachableLayout(world, [])).toBe(true);
   expect(isValidLayout(branch([], [{x:6,y:6}]), [])).toBe(false);
   expect(isValidLayout(branch([], [{x:15,y:15},{x:15,y:16}]), [])).toBe(false);
   expect(isValidLayout(branch([], [{x:2,y:3}]), [])).toBe(false);
@@ -55,7 +57,8 @@ test('seeded forests have safe, varied layouts and rectangular bounds', () => {
     expect(new Set(positions.map(({ x, y }) => `${x},${y}`)).size).toBe(3);
     expect(positions).not.toContainEqual(world.spawn);
     masks.add(mask(world));
-    expect(isValidLayout(world, positions)).toBe(true);
+    expect(isReachableLayout(world, positions)).toBe(true);
+    expect(hasInteriorThroughTrail(world)).toBe(true);
     expect(world.tiles.join('')).toMatch(/[01]/);
     expect(world.tiles.join('')).toMatch(/[23]/);
     expect(world.tiles.join('')).toMatch(/[45]/);
@@ -76,7 +79,7 @@ test('seeded forests have safe, varied layouts and rectangular bounds', () => {
     const draws = [w,h];
     const world = generateForest(() => draws.shift() ?? 0);
     expect(world).toMatchObject({width,height});
-    expect(isValidLayout(world, [])).toBe(true);
+    expect(isReachableLayout(world, [])).toBe(true);
   }
 });
 
@@ -84,8 +87,43 @@ test('repeated draws still yield a valid different map for Find', () => {
   let previous = generateForest(() => 0);
   for (let wave = 2; wave <= 6; wave++) {
     const world = generateForest(() => 0, previous);
-    expect(isValidLayout(world, [])).toBe(true);
+    expect(isReachableLayout(world, [])).toBe(true);
     expect(mask(world)).not.toBe(mask(previous));
     previous = world;
+  }
+});
+
+test('every biome can generate each shape and vary its interior at the same map size', () => {
+  for (const tileset of BIOME_IDS) {
+    const masks = new Set<string>();
+    for (const [index, family] of TRAIL_FAMILIES.entries()) {
+      for (const variant of [0, .999]) {
+        const draws = [.3, .6, (index + .5) / TRAIL_FAMILIES.length];
+        const world = generateTerrain(tileset, () => draws.shift() ?? variant);
+        const planned = planTrails(family, world.width, world.height, () => variant);
+        expect(world.spawn).toEqual(planned.spawn);
+        expect(world.tileset).toBe(tileset);
+        expect(trailTiles(planned.trails[0]).every(({ x, y }) => /^[23]$/.test(world.tiles[y][x]))).toBe(true);
+        expect(hasInteriorThroughTrail(world)).toBe(true);
+        expect(isReachableLayout(world, [])).toBe(true);
+        masks.add(mask(world));
+      }
+    }
+    expect(masks.size).toBe(6);
+  }
+});
+
+test('fallbacks are distinct validated maps on every supported rectangle', () => {
+  for (let width = 20; width <= 40; width++) for (let height = 20; height <= 40; height++) {
+    const draw = () => {
+      const values = [(width - 20 + .1) / 21, (height - 20 + .1) / 21];
+      return () => values.shift() ?? 0;
+    };
+    const first = generateTerrain('forest', draw());
+    const second = generateTerrain('cave', draw(), first);
+    expect(second).toMatchObject({ width, height });
+    expect(mask(second)).not.toBe(mask(first));
+    expect(hasInteriorThroughTrail(first) && hasInteriorThroughTrail(second)).toBe(true);
+    expect(isReachableLayout(first, []) && isReachableLayout(second, [])).toBe(true);
   }
 });

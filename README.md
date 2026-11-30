@@ -5,7 +5,7 @@ A small browser RPG built with TypeScript, Phaser and Vite. Each roster characte
 **[Play SimpleRpg](https://natebuwalda.github.io/SimpleRpg/)** — main follows accepted releases. Iteration 5 shipped in [PR #6](https://github.com/natebuwalda/SimpleRpg/pull/6).
 **[Acceptance game](https://natebuwalda.github.io/SimpleRpg/acceptance/)** — separately pinned candidate, with isolated browser saves.
 
-Iteration 20 adds eight overworld biomes with connected clearings and fresh terrain for every wave.
+Iteration 21 adds cross, offset-loop, and reconnecting spiral layouts. Every new map has a through-trail in the middle. Optional side paths can lead to small rooms, and either can contain a monster.
 
 ## Development
 
@@ -23,7 +23,7 @@ At ten slots, creation is disabled; existing playthroughs still Resume/Restart. 
 
 ## Movement and combat
 
-Tap directions or use arrows/WASD, one tile per press. Worlds independently choose width/height 20–40, with three stationary monsters on distinct traversable tiles away from the hero's start. The panel shows 10x10 tiles and scrolls to retain three visible tiles ahead. Forest floor and trails are walkable. Trees and rocks block movement, including a three-tile border. Every walkable tile is reachable from the spawn. An empty dead end can extend up to four steps.
+Tap directions or use arrows/WASD, one tile per press. Worlds independently choose width/height 20–40, with three stationary monsters on distinct traversable tiles away from the hero's start. The panel shows 10x10 tiles and scrolls to retain three visible tiles ahead. Floor and trails are walkable. Trees, rocks, and other biome obstacles block movement, including a three-tile border. Every walkable tile is reachable from the spawn. The main trail limits empty dead ends to four steps. Optional side paths can extend farther and end empty.
 
 Health = Prowess + Resistance; Initiative = Prowess + Cunning; resource capacity = Cunning + Resistance. Initiative determines combat turn order. Each class uses Resources in combat. **Character** shows the named build and derived values.
 
@@ -41,7 +41,7 @@ Clerics start or Restart with half of maximum Resources, rounded up. **Heal** ro
 
 ## Saves and limits
 
-Iteration 20 carries forward Iteration 19 rosters on the same site. The first successful write saves a v17 roster and leaves the v16 source in browser storage. Production and acceptance use separate keys.
+Iteration 21 carries forward v17 and v16 rosters on the same site. The first successful write saves a v18 roster and leaves the older source in browser storage. Production and acceptance use separate keys.
 
 Saves remain browser/device-local and do not sync. Clearing browser data loses them. Main and acceptance use distinct keys. Every write uses a browser Web Lock and re-reads current data; different characters' updates merge, while an outdated tab stops saving a changed/deleted character. A deleted character is never recreated by stale autosave.
 
@@ -55,7 +55,7 @@ After clearing all three encounters, select **Find more monsters** to generate a
 
 Easy, Medium, and Hard cost 1, 2, and 3 threat and award the same amounts in XP. Waves 1–12 have budgets of 3, 3, 3, 4, 4, 5, 5, 6, 6, 7, 8, and 9. The budget is wave number − 3 from wave 13 onward. Once the budget reaches 9, all monsters are Hard. Each point above 9 adds one to every monster’s Health, Attack, Defense, and Initiative. The full-clear XP reward stays at 9 when stats scale.
 
-Reload restores the saved layout, position, remaining monsters, defeats, and biome rotation. Restart restores the original wave 1 layout, spawn, three Slimes, and full Health while preserving XP, levels, and gear. Use **Retry save** after an autosave failure before advancing the wave, spending a point, or restarting. On acceptance, **Find in next biome** advances one wave into a new biome after clearing Wave 2 or later.
+Reload restores the saved layout, position, remaining monsters, defeats, and biome rotation. Earlier perimeter maps stay playable, and Find generates the next map with interior trails. Restart restores the original wave 1 layout, spawn, three Slimes, and full Health while preserving XP, levels, and gear. Use **Retry save** after an autosave failure before advancing the wave, spending a point, or restarting. On acceptance, **Find in next biome** advances one wave into a new biome after clearing Wave 2 or later.
 
 For the balance playtest, track each character’s first defeat, including class, build, gear, total XP, wave, species, and whether the player acted. The target is around wave 15. A fresh character who clears the first 14 waves enters wave 15 with 81 XP at level 6.
 

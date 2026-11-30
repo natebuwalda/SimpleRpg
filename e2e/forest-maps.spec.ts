@@ -37,7 +37,8 @@ test('Find recenters the viewport, Resume preserves the new map, and an old rost
   const found = await readCheckpoint(page);
   expect(found.world.tiles).not.toEqual(checkpoint.world.tiles);
   expect(found.position).toEqual(found.world.spawn);
-  await expect(page.locator('#canvas')).toHaveAttribute('aria-description', 'World columns 0–9, rows 0–9.');
+  const left = Math.max(0, found.position.x - 6), top = Math.max(0, found.position.y - 6);
+  await expect(page.locator('#canvas')).toHaveAttribute('aria-description', `World columns ${left}–${left + 9}, rows ${top}–${top + 9}.`);
   await page.reload();
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
   expect(await readCheckpoint(page)).toEqual(found);

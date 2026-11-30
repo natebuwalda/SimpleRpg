@@ -8,7 +8,7 @@ const apply = (page: Page) => page.getByRole('button', { name: 'Apply equipment'
 const preview = (page: Page) => page.getByRole('status', { name: 'Equipment preview', exact: true });
 const pools = (page: Page) => page.getByLabel('Combat pools', { exact: true });
 const saveStatus = (page: Page) => page.getByRole('status', { name: 'Save status', exact: true });
-const readSave = (page: Page) => page.evaluate(() => localStorage.getItem('simple-rpg.save.v17'));
+const readSave = (page: Page) => page.evaluate(() => localStorage.getItem('simple-rpg.save.v18'));
 
 test('a preview is separate from saved gear, and equipped pools reach combat and reload', async ({ page }) => {
   await seed(page, { ...checkpoint, position: { x: 14, y: 15 } });
@@ -49,7 +49,8 @@ test('wave 8 unlocks all Tier 3 options and a Warrior retains the loadout on Res
   await seed(page, { ...checkpoint, wave: 7, world: worldWithSpecies(checkpoint.world, ['pudding', 'thug', 'warg']), completedEncounterIds: checkpoint.world.encounters.map(slime => slime.id) });
   await sheet(page).click();
   await expect(armor(page).getByRole('option', { name: /Tier 3 Armor 1.*Wave 8/ })).toBeDisabled();
-  await page.evaluate(() => { Math.random = () => 0; });
+  // Keep the named target reachable without crossing the other two encounters.
+  await page.evaluate(() => { Math.random = () => .026; });
   await page.getByRole('button', { name: 'Find more monsters' }).tap();
   await expect(page.getByLabel('Current wave')).toHaveText('Wave 8');
   for (const [control, label] of [[weapon(page), 'Weapon'], [armor(page), 'Armor']] as const) {
@@ -91,7 +92,7 @@ test('a failed save retains the draft for retry and a stale tab cannot overwrite
     const write = Storage.prototype.setItem;
     let failed = false;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v17') && !failed) { failed = true; throw Error('quota'); }
+      if (key.endsWith('.save.v18') && !failed) { failed = true; throw Error('quota'); }
       write.call(this, key, value);
     };
   });

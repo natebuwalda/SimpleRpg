@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { attack, checkpoint, createCharacter, seed, setCombatFaces, steps, walkToEncounter } from './helpers';
+import { attack, checkpoint, createCharacter, seed, setCombatFaces, steps, walkToEncounter, readCheckpoint } from './helpers';
 
 test('a Wizard keeps the draft through Back and a failed Begin, then casts Magic', async ({ page }) => {
   await page.goto('./');
@@ -17,7 +17,7 @@ test('a Wizard keeps the draft through Back and a failed Begin, then casts Magic
     const setItem = Storage.prototype.setItem;
     let failOnce = true;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v17') && failOnce) {
+      if (key.endsWith('.save.v18') && failOnce) {
         failOnce = false;
         throw Error('quota');
       }
@@ -30,7 +30,9 @@ test('a Wizard keeps the draft through Back and a failed Begin, then casts Magic
   await expect(page.getByRole('status', { name: 'Creation result' })).toBeVisible();
   await expect(page.getByLabel('Character class')).toHaveText('Wizard');
   await begin.click();
-  await expect(page.getByLabel('Position')).toHaveText('6, 6');
+  await expect(page.getByLabel('Position')).toBeVisible();
+  const spawn = (await readCheckpoint(page)).world.spawn;
+  await expect(page.getByLabel('Position')).toHaveText(`${spawn.x}, ${spawn.y}`);
   await walkToEncounter(page);
   await expect(page.getByRole('button', { name: 'Melee', exact: true })).toHaveCount(0);
   await attack(page, [8,8,8,8, 1,1,1,1]);

@@ -1,39 +1,22 @@
 import type { BiomeId } from './biomes';
 import type { RandomSource } from './dice';
-import { isValidLayout, MAP_BORDER } from './terrain';
+import { isReachableLayout, isValidLayout, MAP_BORDER } from './terrain';
+import { hasInteriorThroughTrail, planTrails, TRAIL_FAMILIES, trailTiles, type TrailFamily } from './trail-layouts';
+import { carveSidePaths } from './side-paths';
 import type { WorldGeometry } from './types';
 
 const MAX_CANDIDATES = 6;
 
-function carveTerrain(tileset: BiomeId, width: number, height: number, rng: RandomSource): WorldGeometry {
+function carveTerrain(tileset: BiomeId, width: number, height: number, family: TrailFamily, rng: RandomSource): WorldGeometry {
+  const { spawn, clearings, trails } = planTrails(family, width, height, rng);
   const randomInt = (range: number) => Math.floor(rng() * range);
   const variation = (base: number) => String(base + Number(rng() < .25));
   const tiles = Array.from({ length: height }, () => Array.from({ length: width }, () => variation(4)));
-  const west = 6 + randomInt(2);
-  const east = width - 7 - randomInt(2);
-  const north = 6 + randomInt(2);
-  const south = height - 7 - randomInt(2);
-  const clearings = [{ x: west, y: north }, { x: east, y: north }, { x: east, y: south }, { x: west, y: south }];
-  const open = (x: number, y: number, base: number) => { tiles[y][x] = variation(base); };
-  for (const { x, y } of clearings) {
-    const radiusX = 2 + randomInt(2);
-    const radiusY = 2 + randomInt(2);
-    for (let row = y - radiusY; row <= y + radiusY; row++)
-      for (let column = x - radiusX; column <= x + radiusX; column++) open(column, row, 0);
+  for (const { center, radiusX, radiusY } of clearings) {
+    for (let y = center.y - radiusY; y <= center.y + radiusY; y++)
+      for (let x = center.x - radiusX; x <= center.x + radiusX; x++) tiles[y][x] = variation(0);
   }
-
-  for (let x = west; x <= east; x++) {
-    open(x, north, 2);
-    open(x, south, 2);
-  }
-  for (let y = north; y <= south; y++) {
-    open(west, y, 2);
-    open(east, y, 2);
-  }
-
-  const side = Math.floor((west + east) / 2);
-  const sideLength = 1 + randomInt(3);
-  for (let step = 1; step <= sideLength; step++) open(side, north - step, 0);
+  for (const trail of trails) for (const { x, y } of trailTiles(trail)) tiles[y][x] = variation(2);
 
   const rocks: { x: number; y: number }[] = [];
   for (let y = MAP_BORDER; y < height - MAP_BORDER; y++)
@@ -42,7 +25,7 @@ function carveTerrain(tileset: BiomeId, width: number, height: number, rng: Rand
     const [{ x, y }] = rocks.splice(randomInt(rocks.length), 1);
     tiles[y][x] = variation(6);
   }
-  return { tileset, width, height, spawn: { x: west, y: north }, tiles: tiles.map(row => row.join('')) };
+  return { tileset, width, height, spawn, tiles: tiles.map(row => row.join('')) };
 }
 
 function repeatsLayout(world: WorldGeometry, previous?: WorldGeometry): boolean {
@@ -54,13 +37,20 @@ function repeatsLayout(world: WorldGeometry, previous?: WorldGeometry): boolean 
 export function generateTerrain(tileset: BiomeId, rng: RandomSource, previous?: WorldGeometry): WorldGeometry {
   const width = 20 + Math.floor(rng() * 21);
   const height = 20 + Math.floor(rng() * 21);
+  const validBase = (candidate: WorldGeometry) => hasInteriorThroughTrail(candidate) && isValidLayout(candidate, []);
   for (let attempt = 0; attempt < MAX_CANDIDATES; attempt++) {
-    const candidate = carveTerrain(tileset, width, height, rng);
-    if (!repeatsLayout(candidate, previous) && isValidLayout(candidate, [])) return candidate;
+    const family = TRAIL_FAMILIES[Math.floor(rng() * TRAIL_FAMILIES.length)];
+    const candidate = carveTerrain(tileset, width, height, family, rng);
+    if (!validBase(candidate)) continue;
+    const expanded = carveSidePaths(candidate, rng);
+    if (!repeatsLayout(expanded, previous) && isReachableLayout(expanded, [])) return expanded;
   }
-  // Opposite fixed draws place the ring differently, even if the caller repeats every random draw.
-  const firstFallback = carveTerrain(tileset, width, height, () => 0);
-  return repeatsLayout(firstFallback, previous) ? carveTerrain(tileset, width, height, () => .999) : firstFallback;
+  // Cross and spiral have different masks on every supported rectangle.
+  for (const family of ['cross', 'spiral'] as const) {
+    const candidate = carveTerrain(tileset, width, height, family, () => 0);
+    if (validBase(candidate) && !repeatsLayout(candidate, previous)) return candidate;
+  }
+  throw new Error('No valid trail layout found.');
 }
 
 export function generateForest(rng: RandomSource, previous?: WorldGeometry): WorldGeometry {

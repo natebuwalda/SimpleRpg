@@ -6,7 +6,7 @@ import { createEquipment, tierForWave } from './equipment';
 import { generateTerrain } from './forest';
 import { nextBiome, restartBiomeRotation } from './biome-rotation';
 import type { BiomeId } from './biomes';
-import { isWalkable, isValidLayout, STEP_OFFSETS } from './terrain';
+import { isWalkable, isReachableLayout, STEP_OFFSETS } from './terrain';
 export { isWalkable } from './terrain';
 import { createProgression, effectiveCharacter } from './progression';
 import { FIRST_WAVE, MAX_WAVE, selectWaveMonsters } from './waves';
@@ -18,7 +18,7 @@ export function generateWorld(random: () => number = Math.random): WorldDefiniti
 function worldForWave(wave: number, tileset: BiomeId, rng: () => number, previous?: WorldGeometry): WorldDefinition {
   const geometry = generateTerrain(tileset, rng, previous);
   const encounters = placeMonsters(geometry, selectWaveMonsters(wave, rng), [], [], rng);
-  if (!isValidLayout(geometry, encounters.map(encounter => encounter.position))) throw new Error('Invalid generated terrain');
+  if (!isReachableLayout(geometry, encounters.map(encounter => encounter.position))) throw new Error('Invalid generated terrain');
   return { ...geometry, version: 4, encounters };
 }
 export function move(world: WorldGeometry, position: Position, direction: Direction): Position {

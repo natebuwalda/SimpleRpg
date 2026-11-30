@@ -6,9 +6,9 @@ import {getEquippedCombatStats} from '../game/equipment';
 import {equipmentSummary,initiativeText} from './equipment';
 import {mountConfirmation} from './confirmation';
 import {effectiveCharacter,progressionSummary} from '../game/progression';
-type Callbacks={onCreate():void;onResume(id:string):void;onRestart(id:string,revision:number):void;onDelete(id:string,revision:number):void;onReset(raw:string,source?:'previous'):void};
+type Callbacks={onCreate():void;onResume(id:string):void;onRestart(id:string,revision:number):void;onDelete(id:string,revision:number):void;onReset(raw:string,source?:RosterObservation['source']):void};
 export function mountRoster(root:HTMLElement,callbacks:Callbacks){
- let observation:RosterObservation={status:'empty',raw:null,roster:{version:17,slots:[]}},canMutate=false,pending=false;
+ let observation:RosterObservation={status:'empty',raw:null,roster:{version:18,slots:[]}},canMutate=false,pending=false;
  let rendered=false;
  let selected:string|null=null,mode:'list'|'detail'|'delete'|'reset'='list',source:string|null=null,message='';
  let resetSource:RosterObservation['source'];
@@ -26,7 +26,7 @@ export function mountRoster(root:HTMLElement,callbacks:Callbacks){
   }else if(mode==='reset'){
    source=observation.raw;
    resetSource=observation.source;
-   confirmation=mountConfirmation(root,{title:'Reset unreadable roster?',message:resetSource==='previous'?'Start an empty roster for this version. The older roster will stay in browser storage.':'This permanently removes the unreadable roster and all adventures in it. This cannot be undone.',cancel:'Keep data',confirm:'Reset roster',onCancel(){mode='list';render();},onConfirm(){if(source!==null)callbacks.onReset(source,resetSource);}});
+   confirmation=mountConfirmation(root,{title:'Reset unreadable roster?',message:resetSource!==undefined?'Start an empty roster for this version. The older roster will stay in browser storage.':'This permanently removes the unreadable roster and all adventures in it. This cannot be undone.',cancel:'Keep data',confirm:'Reset roster',onCancel(){mode='list';render();},onConfirm(){if(source!==null)callbacks.onReset(source,resetSource);}});
   }else if(mode==='detail'&&slot){
    const {progression}=slot.checkpoint;
    const c=effectiveCharacter(slot.checkpoint.character,progression),stats=deriveStats(c),offense=offenseFor(c.classId),pools=getEquippedCombatStats(c,slot.checkpoint.equipment);

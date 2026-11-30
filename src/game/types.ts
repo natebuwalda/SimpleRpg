@@ -4,6 +4,7 @@ import type { OpposedRoll, PoolRoll } from './dice';
 import type { Progression, Rating } from './progression';
 import type { EquipmentState, Loadout } from './equipment';
 import type { MonsterId, MonsterStats } from './monsters';
+import type { PreviousRosterVersion } from './save-keys';
 import type { BiomeRotation } from './biome-rotation';
 import type { BiomeId } from './biomes';
 import type { WaveRules } from './waves';
@@ -57,5 +58,5 @@ export type Action =
 
 export type UiAction = Exclude<Action, { type: 'newGame' }> | { type: 'newGame'; character: Character }
  |{type:'resumeSlot';id:string}|{type:'restartSlot'|'deleteSlot';id:string;revision:number}
- |{type:'resetRoster';raw:string;source?:'previous'}|{type:'discardProgress'|'retrySave'}
+ |{type:'resetRoster';raw:string;source?:PreviousRosterVersion}|{type:'discardProgress'|'retrySave'}
  |{type:'findMoreMonsters'}|{type:'findInNextBiome'}|{type:'spendPoint';rating:Rating}|{type:'equip';loadout:Loadout};

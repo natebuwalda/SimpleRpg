@@ -25,7 +25,7 @@ type BrowserCheckpoint = typeof checkpoint & { currentResources?: number; equipm
 export function wrapCheckpoint(value: BrowserCheckpoint = checkpoint) {
   const tier: EquipmentTier = value.wave >= 8 ? 3 : value.wave >= 4 ? 2 : 1;
   const equipment = tier > value.equipment.unlockedTier ? { ...value.equipment, unlockedTier: tier } : value.equipment;
-  return { version:17, slots: [{ id: slotId, revision: 1, status: 'active', checkpoint: {
+  return { version:18, slots: [{ id: slotId, revision: 1, status: 'active', checkpoint: {
     ...value, equipment,
     initialWorld: value.wave === 1 ? value.world : value.initialWorld,
   } }] };
@@ -48,7 +48,7 @@ export async function startAdventure(page:Page,build=checkpoint.character) {
 }
 export async function seed(page:Page, value: BrowserCheckpoint = checkpoint) {
   await page.goto('./');
-  await page.evaluate(value => localStorage.setItem('simple-rpg.save.v17',JSON.stringify(value)), wrapCheckpoint(value));
+  await page.evaluate(value => localStorage.setItem('simple-rpg.save.v18',JSON.stringify(value)), wrapCheckpoint(value));
   await page.reload();
   await page.getByRole('button',{name:'Resume',exact:true}).tap();
   await expect(page.getByLabel('Position')).toBeVisible();
@@ -65,7 +65,7 @@ export async function steps(page:Page, direction:string, count=1, initiativeFace
     await random.dispose();
   }
 }
-export const readCheckpoint = (page: Page, key = 'simple-rpg.save.v17') =>
+export const readCheckpoint = (page: Page, key = 'simple-rpg.save.v18') =>
   page.evaluate(key => JSON.parse(localStorage.getItem(key)!).slots[0].checkpoint as BrowserCheckpoint, key);
 
 export async function walkToEncounter(page: Page, species?: MonsterId, key?: string) {

@@ -3,7 +3,7 @@ import type {Checkpoint} from './types';
 import {decodeRecord,parsePlacedProgress,parseInitialWorld} from './save-validation';
 import {deriveStats,isValidCharacter} from './character';
 import { parseEquipment } from './equipment';
-import {getSaveKeys} from './save-keys';
+import {CURRENT_ROSTER_VERSION, getSaveKeys, previousSaveKeys, type PreviousRosterVersion} from './save-keys';
 import {MAX_CHARACTERS,type RosterSave,type RosterObservation} from './roster';
 import {effectiveCharacter,hasSupportedCombatPools,parseProgression} from './progression';
 import { isWave, isValidWaveRoster } from './waves';
@@ -42,20 +42,20 @@ function parseVersionedCheckpoint(raw: string | null, previous: boolean): Checkp
 }
 
 export function parseRoster(raw:string|null):RosterSave|null{
-  return parseVersionedRoster(raw, false);
+  return parseVersionedRoster(raw, CURRENT_ROSTER_VERSION);
 }
 
-function parseVersionedRoster(raw: string | null, previous: boolean): RosterSave | null {
+function parseVersionedRoster(raw: string | null, version: typeof CURRENT_ROSTER_VERSION | PreviousRosterVersion): RosterSave | null {
   const value=decodeRecord(raw);
-  if(!value||value.version!==(previous ? 16 : 17)||!Array.isArray(value.slots)||value.slots.length>MAX_CHARACTERS)return null;
+  if(!value||value.version!==version||!Array.isArray(value.slots)||value.slots.length>MAX_CHARACTERS)return null;
   const ids=new Set<string>(),slots:RosterSave['slots']=[];
   for(const item of value.slots){
     if(!item||typeof item!=='object'||typeof item.id!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(item.id)||ids.has(item.id)
       ||!Number.isSafeInteger(item.revision)||item.revision<1||!['active','defeated'].includes(item.status))return null;
-    const checkpoint=parseVersionedCheckpoint(JSON.stringify(item.checkpoint), previous);if(!checkpoint)return null;
+    const checkpoint=parseVersionedCheckpoint(JSON.stringify(item.checkpoint), version === 16);if(!checkpoint)return null;
     ids.add(item.id);slots.push({id:item.id,revision:item.revision,status:item.status,checkpoint});
   }
-  return {version: 17,slots};
+  return {version: CURRENT_ROSTER_VERSION,slots};
 }
 export function loadRoster(storage:Pick<Storage,'getItem'>,key=ROSTER_KEY):RosterObservation{
   try {
@@ -64,14 +64,14 @@ export function loadRoster(storage:Pick<Storage,'getItem'>,key=ROSTER_KEY):Roste
       const roster = parseRoster(raw);
       return { status: roster ? 'ready' : 'invalid', raw, roster };
     }
-    if (key.endsWith('.v17')) {
-      const previous = storage.getItem(key.replace(/\.v17$/, '.v16'));
+    for (const { key: previousKey, version } of previousSaveKeys(key)) {
+      const previous = storage.getItem(previousKey);
       if (previous !== null) {
-        const roster = parseVersionedRoster(previous, true);
-        return { status: roster ? 'ready' : 'invalid', raw: previous, source: 'previous', roster };
+        const roster = parseVersionedRoster(previous, version);
+        return { status: roster ? 'ready' : 'invalid', raw: previous, source: version, roster };
       }
     }
-    return { status: 'empty', raw, roster: { version: 17, slots: [] } };
+    return { status: 'empty', raw, roster: { version: CURRENT_ROSTER_VERSION, slots: [] } };
   }catch{return {status:'unavailable',raw:null,roster:null};}
 }
 export function writeRoster(storage:Pick<Storage,'setItem'>,save:RosterSave,key=ROSTER_KEY):boolean{
