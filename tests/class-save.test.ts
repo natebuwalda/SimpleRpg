@@ -6,7 +6,7 @@ import { createRosterStore } from '../src/game/roster-store';
 import { restartCheckpoint } from '../src/game/world';
 import { makeCheckpoint, worldWithSpecies } from './fixtures';
 
-const key = 'game.save.v18';
+const key = 'game.save.v19';
 const id = '00000000-0000-4000-8000-000000000001';
 
 
@@ -18,7 +18,6 @@ test('current saves require a known class and Restart preserves it', () => {
   checkpoint.character.classId = 'wizard';
   checkpoint.wave = 4;
   checkpoint.world = worldWithSpecies(checkpoint.world, ['ooze', 'thug', 'warg']);
-  checkpoint.equipment.unlockedTier = 2;
   expect(parseCheckpoint(JSON.stringify(checkpoint))).toEqual(checkpoint);
   expect(restartCheckpoint(checkpoint)).toMatchObject({ wave: 1, character: { classId: 'wizard' } });
 });
@@ -30,7 +29,7 @@ test('only the active offensive pool limits Lore investments', async () => {
   checkpoint.progression.investments.skills.lore = MAX_COMBAT_POOL - 4;
   for (const [classId, expected] of [['warrior', 'saved'], ['wizard', 'invalid']] as const) {
     checkpoint.character.classId = classId;
-    const before = JSON.stringify({ version:18, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+    const before = JSON.stringify({ version:19, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
     let raw = before;
     const store = createRosterStore({ getItem: () => raw, setItem: (_key, value) => { raw = value; } },
       { request: async (_key, run) => run() }, key);
@@ -42,13 +41,13 @@ test('only the active offensive pool limits Lore investments', async () => {
 
 test('both current and stale autosaves cannot switch the class', async () => {
   const checkpoint = makeCheckpoint();
-  const before = JSON.stringify({ version:18, slots: [{ id, revision: 2, status: 'active', checkpoint }] });
+  const before = JSON.stringify({ version:19, slots: [{ id, revision: 2, status: 'active', checkpoint }] });
   let raw = before;
   const store = createRosterStore({ getItem: () => raw, setItem: (_key, value) => { raw = value; } },
     { request: async (_key, run) => run() }, key);
   const switched = { ...checkpoint, character: { ...checkpoint.character, classId: 'wizard' as const } };
   for (const [expectedRevision, kind] of [[1, 'stale'], [2, 'invalid']] as const) {
-    expect((await store.transact({ type: 'update', id, expectedRevision, checkpoint: switched, status: 'active' })).kind).toBe(kind);
+    expect((await store.transact({ type: 'update', awards: [], id, expectedRevision, checkpoint: switched, status: 'active' })).kind).toBe(kind);
   }
   expect(raw).toBe(before);
 });

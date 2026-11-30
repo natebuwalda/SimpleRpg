@@ -103,14 +103,15 @@ export function hasSupportedCombatPools(character: Character): boolean {
 
 export function spendPoint(progress: Progression, rating: Rating): Progression {
   if (availablePoints(progress) <= 0) return progress;
-  const { attributes, skills } = progress.investments;
-  if (rating.group === 'attributes' && attributeKeys.includes(rating.key)) {
-    return { ...progress, investments: { ...progress.investments, attributes: { ...attributes, [rating.key]: attributes[rating.key] + 1 } } };
-  }
+  const { skills } = progress.investments;
   if (rating.group === 'skills' && skillKeys.includes(rating.key)) {
     return { ...progress, investments: { ...progress.investments, skills: { ...skills, [rating.key]: skills[rating.key] + 1 } } };
   }
   return progress;
+}
+
+export function refundAttributePoints(progress: Progression): Progression {
+  return { ...progress, investments: { ...progress.investments, attributes: { prowess: 0, cunning: 0, resistance: 0 } } };
 }
 
 export function parseProgression(value: unknown, legacy = false): Progression | null {

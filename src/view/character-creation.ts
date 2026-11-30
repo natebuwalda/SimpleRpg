@@ -1,3 +1,5 @@
+import { starterGear, withGear } from '../game/gear';
+import { equipmentSummary } from './equipment';
 import { deriveStats, type Character } from '../game/character';
 import { allocatePoint, createCharacterDraft, finishCharacter, remainingPoints, type AllocationChange, type AllocationGroup } from '../game/creation';
 
@@ -14,15 +16,18 @@ export function mountCharacterCreation(root:HTMLElement,callbacks:Callbacks) {
   root.innerHTML=`<section class="creation" aria-label="Character creation"><div class="creation-body"></div><footer class="creation-actions"></footer></section><p class="sr-only" role="status" aria-label="Creation result" aria-atomic="true"></p>`;
   const body=root.querySelector<HTMLElement>('.creation-body')!, actions=root.querySelector<HTMLElement>('.creation-actions')!, live=root.querySelector<HTMLElement>('[role="status"]')!;
   const readyForNext=()=>step===0 ? draft.classId !== null && !!draft.name.trim() && draft.name.trim().length<=24 && remainingPoints(draft,'attributes')===0 : step===1 ? remainingPoints(draft,'skills')===0 : !!finishCharacter(draft);
-  function attackPreview(){
+  function attackPreview(build = draft){
     if (!draft.classId) return null;
     const offense = offenseFor(draft.classId);
-    return { ...getCombatPools(draft, offense), label: OFFENSIVE_ACTIONS[offense].label };
+    return { ...getCombatPools(build, offense), label: OFFENSIVE_ACTIONS[offense].label };
   }
   function stats(){
-    const stats=deriveStats(draft),pools=attackPreview();
+    const character = step === 2 ? finishCharacter(draft) : null;
+    const gear = character ? starterGear(character.classId) : null;
+    const build = character && gear ? withGear(character, gear) : draft;
+    const stats=deriveStats(build),pools=attackPreview(build);
     const actions = draft.classId ? CLASS_DEFINITIONS[draft.classId].classActions : [];
-    return `<section class="creation-derived" aria-label="Derived stats"><h2>Your build</h2><div class="creation-stats"><div>Health<strong aria-label="Maximum Health">${stats.maxHp}</strong></div><div>Initiative<strong aria-label="Creation initiative">${stats.initiative}</strong></div><div>Resource capacity<strong aria-label="Creation resource capacity">${stats.resourceCapacity}</strong></div></div>${pools ? `<div class="creation-pools"><span>${pools.label} <strong aria-label="Creation attack pool">${pools.attack}d10</strong></span><span>Defense <strong aria-label="Creation defense pool">${pools.defense}d10</strong></span>${draft.classId === 'cleric' ? `<span>Heal and Smite <strong aria-label="Creation Heal and Smite pool">${getClericPool(draft)}d10</strong></span>` : ''}${draft.classId === 'wizard' ? `<span>Nuke <strong aria-label="Creation Nuke damage">${getNukeDamage(draft)} base damage</strong></span>` : ''}</div>` : ''}${actions.map(key => { const { label, description } = CLASS_ACTION_DEFINITIONS[key]; return `<p class="creation-rule"><strong>${label}</strong> · ${description}</p>`; }).join('')}</section>`;
+    return `<section class="creation-derived" aria-label="Derived stats"><h2>Your build</h2><div class="creation-stats"><div>Health<strong aria-label="Maximum Health">${stats.maxHp}</strong></div><div>Initiative<strong aria-label="Creation initiative">${stats.initiative}</strong></div><div>Resource capacity<strong aria-label="Creation resource capacity">${stats.resourceCapacity}</strong></div></div>${pools ? `<div class="creation-pools"><span>${pools.label} <strong aria-label="Creation attack pool">${pools.attack}d10</strong></span><span>Defense <strong aria-label="Creation defense pool">${pools.defense}d10</strong></span>${draft.classId === 'cleric' ? `<span>Heal and Smite <strong aria-label="Creation Heal and Smite pool">${getClericPool(build)}d10</strong></span>` : ''}${draft.classId === 'wizard' ? `<span>Nuke <strong aria-label="Creation Nuke damage">${getNukeDamage(build)} base damage</strong></span>` : ''}</div>` : ''}${actions.map(key => { const { label, description } = CLASS_ACTION_DEFINITIONS[key]; return `<p class="creation-rule"><strong>${label}</strong> · ${description}</p>`; }).join('')}${gear ? equipmentSummary(gear, '0') : ''}</section>`;
   }
   function rows(group:AllocationGroup){return Object.entries(draft[group]).map(([key,value])=>`<div class="allocation-row"><div><strong>${label(key)}</strong><small>${descriptions[key]}</small></div><button type="button" data-group="${group}" data-key="${key}" data-delta="-1" aria-label="Decrease ${key}">−</button><output aria-label="${label(key)} rating" data-rating="${key}">${value}</output><button type="button" data-group="${group}" data-key="${key}" data-delta="1" aria-label="Increase ${key}">+</button></div>`).join('');}
   function summary(group:AllocationGroup){return `<section class="creation-summary"><h2>${label(group)}</h2>${Object.entries(draft[group]).map(([key,value])=>`<p><span>${label(key)}</span><strong>${value}</strong></p>`).join('')}</section>`;}

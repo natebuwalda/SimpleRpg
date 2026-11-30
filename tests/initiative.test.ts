@@ -34,14 +34,12 @@ test('raw Initiative breaks ties, then the player wins exact ties', () => {
   expect(createBattle(5, character, 4, miss).turnOrder[0]).toEqual({ combatant: 'hero', rawInitiative: 6, successes: 0 });
 });
 
-test('existing high-Cunning saves roll at most 1,024 player dice and keep the raw tiebreaker', () => {
+test('high-Cunning gear roll at most 1,024 player dice and keep the raw tiebreaker', () => {
   const checkpoint = atEncounter();
   checkpoint.wave = 1022;
   checkpoint.world = worldWithSpecies(checkpoint.world, ['mantis', 'cerberus', 'ghast']);
-  checkpoint.equipment.unlockedTier = 3;
-  checkpoint.progression.level = 2001;
-  checkpoint.progression.investments.attributes.cunning = 2000;
-  const raw = JSON.stringify({ version:18, slots: [{
+  checkpoint.equipment = { weapon: 'weapon:cunning:258', armor: 'armor:cunning:258' };
+  const raw = JSON.stringify({ version:19, slots: [{
     id: '00000000-0000-4000-8000-000000000001', revision: 1, status: 'active', checkpoint,
   }] });
   const saved = parseRoster(raw)?.slots[0].checkpoint;
@@ -50,7 +48,7 @@ test('existing high-Cunning saves roll at most 1,024 player dice and keep the ra
   const state = transition({ kind: 'exploring', checkpoint: saved! }, moveRight, rng);
   expect(rng).toHaveBeenCalledTimes(2044);
   expect(state).toMatchObject({ kind: 'battle', battle: { turnOrder: [
-    { combatant: 'hero', rawInitiative: 2006, successes: 0 },
+    { combatant: 'hero', rawInitiative: 1038, successes: 0 },
     { combatant: 'enemy', rawInitiative: 1020, successes: 0 },
   ] } });
 });

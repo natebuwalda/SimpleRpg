@@ -5,6 +5,8 @@ A small browser RPG built with TypeScript, Phaser and Vite. Each roster characte
 **[Play SimpleRpg](https://natebuwalda.github.io/SimpleRpg/)** — main follows accepted releases. Iteration 5 shipped in [PR #6](https://github.com/natebuwalda/SimpleRpg/pull/6).
 **[Acceptance game](https://natebuwalda.github.io/SimpleRpg/acceptance/)** — separately pinned candidate, with isolated browser saves.
 
+Iteration 22 adds Attribute gear, loot drops, gold, and Skill-only advancement.
+
 Iteration 21 adds cross, offset-loop, and reconnecting spiral layouts. Every new map has a through-trail in the middle. Optional side paths can lead to small rooms, and either can contain a monster.
 
 ## Development
@@ -41,7 +43,7 @@ Clerics start or Restart with half of maximum Resources, rounded up. **Heal** ro
 
 ## Saves and limits
 
-Iteration 21 carries forward v17 and v16 rosters on the same site. The first successful write saves a v18 roster and leaves the older source in browser storage. Production and acceptance use separate keys.
+Iteration 22 carries forward v18, v17, and v16 rosters from the same site. Old level-up Attribute investments become available Skill points. Equipped gear converts to the class’s starter bonus pair at its saved tier. An empty slot gets a Tier 1 starter piece. The first successful write saves a v19 roster and leaves the source in browser storage. Production and acceptance use separate keys.
 
 Saves remain browser/device-local and do not sync. Clearing browser data loses them. Main and acceptance use distinct keys. Every write uses a browser Web Lock and re-reads current data; different characters' updates merge, while an outdated tab stops saving a changed/deleted character. A deleted character is never recreated by stale autosave.
 
@@ -49,7 +51,7 @@ Creation, deletion, Restart and confirmed roster reset require a successful writ
 
 ## Advancement
 
-A victory in a new wave earns XP equal to the monster’s base threat. New characters reach levels 2, 3, 4, and 5 at 5, 15, 30, and 50 total XP. Advancing from level N costs 5 × N XP. Each level grants one advancement point. The character sheet and roster detail show total XP and the next threshold. Open **Character** during exploration to spend a point on any Attribute or Skill, or bank it for later. Ratings can rise above their creation cap. Raising maximum Health leaves current Health unchanged until the next heal.
+A victory in a new wave earns XP equal to the monster’s base threat. New characters reach levels 2, 3, 4, and 5 at 5, 15, 30, and 50 total XP. Advancing from level N costs 5 × N XP. Each level grants one advancement point. The character sheet and roster detail show total XP and the next threshold. Open **Character** during exploration to spend a point on Combat, Subterfuge, or Lore, or bank it for later. Skill ratings can rise above their creation cap.
 
 After clearing all three encounters, select **Find more monsters** to generate a fresh map and start at its spawn. Wave 1 is always Forest with three Slimes. Each adventure shuffles all eight biomes and uses a biome for Waves 2–4, 5–7, 8–10, and so on. The cycle repeats after all eight. An existing Forest adventure joins at the next block boundary. Wave 2 introduces other Easy monsters, wave 4 adds Medium, and wave 7 adds Hard. Later waves always feature three distinct species. Open **Monsters** to see their difficulty, coordinates, and which are defeated.
 
@@ -59,11 +61,14 @@ Reload restores the saved layout, position, remaining monsters, defeats, and bio
 
 For the balance playtest, track each character’s first defeat, including class, build, gear, total XP, wave, species, and whether the player acted. The target is around wave 15. A fresh character who clears the first 14 waves enters wave 15 with 81 XP at level 6.
 
-## Equipment
+## Equipment and loot
 
-Open **Character** during exploration to preview and equip a weapon setup and armor. Each slot can be empty. The catalog is free and shared across classes. Each character unlocks all four items in Tier 1 at the start, Tier 2 at wave 4, and Tier 3 at wave 8.
+Warriors and Wizards start with Tier 1 Prowess/Resistance gear, Rogues with Prowess/Cunning, and Clerics with Cunning/Resistance. Each class starts with a weapon and armor. Each slot supports three single-Attribute bonuses of +2 per tier and three pairs that grant +1 per tier to each Attribute.
 
-Equipment adds bonuses to the standard Melee or Magic pool, Defense, and Initiative. The picker shows the combined values before **Apply equipment** saves the new loadout. Resume and Restart retain that character’s unlocks and equipment.
+Open **Character** during exploration to preview and equip pieces from the character’s inventory. A swap returns the old piece to the bag. Swaps preserve current Health and Resources up to the new maxima. Find, Resume, and Restart retain gear, inventory, and gold.
+
+Each victory awards 1 to monster threat × wave gold and has a 50% chance to drop one piece of gear. The base tier is the wave divided by four and rounded up. A drop has a 25% chance to gain a tier. An upgraded drop has a 5% chance to gain one more tier. Gold currently accumulates in the character’s balance.
+
 
 ## Iteration 5 manual acceptance
 

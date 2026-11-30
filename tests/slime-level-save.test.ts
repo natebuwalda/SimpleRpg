@@ -7,11 +7,11 @@ import { makeCheckpoint, worldWithSpecies } from './fixtures';
 import type { Checkpoint } from '../src/game/types';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v18';
+const key = 'game.save.v19';
 const locks: SaveLocks = { request: async (_name, run) => run() };
 
 function fixture(checkpoint: Checkpoint) {
-  const data = new Map([[key, JSON.stringify({ version:18, slots: [{ id, revision: 1, status: 'active', checkpoint }] })]]);
+  const data = new Map([[key, JSON.stringify({ version:19, slots: [{ id, revision: 1, status: 'active', checkpoint }] })]]);
   let blocked = false;
   const storage = {
     getItem: (name: string) => data.get(name) ?? null,
@@ -38,13 +38,12 @@ test('Find persists level and placements together and stops at the dice limit', 
   expect((await store.transact(find)).kind).toBe('saved');
   expect((await store.transact(find)).kind).toBe('stale');
   expect(store.read().roster?.slots[0].checkpoint).toMatchObject({ wave:2, waveRules: 'bestiary', completedEncounterIds:[] });
-  expect((await fixture({...checkpoint,wave:MAX_WAVE, world: worldWithSpecies(checkpoint.world, ['pudding', 'mantis', 'ghast']),equipment:{...checkpoint.equipment,unlockedTier:3}}).store.transact(find)).kind).toBe('invalid');
+  expect((await fixture({...checkpoint,wave:MAX_WAVE, world: worldWithSpecies(checkpoint.world, ['pudding', 'mantis', 'ghast'])}).store.transact(find)).kind).toBe('invalid');
 });
 
 
 test('a grouped retry matches sequential wins at the player numeric ceiling', async () => {
   const checkpoint = { ...makeCheckpoint(), wave: 9 };
-  checkpoint.equipment.unlockedTier = 3;
   checkpoint.world = worldWithSpecies(checkpoint.world, ['pudding', 'ooze', 'slime']);
   checkpoint.progression.curve = 'flat-v1';
   checkpoint.progression.level = Number.MAX_SAFE_INTEGER - 11;
@@ -52,7 +51,7 @@ test('a grouped retry matches sequential wins at the player numeric ceiling', as
   const { store } = fixture(checkpoint);
   let progression = checkpoint.progression;
   for (const xp of [3, 2, 1]) progression = awardXp(progression, xp);
-  const next = { ...checkpoint, progression, completedEncounterIds: checkpoint.world.encounters.map(slime => slime.id) };
-  expect((await store.transact({ type:'update', id, expectedRevision:1, status:'active', checkpoint:next })).kind).toBe('saved');
+  const next = { ...checkpoint, progression, gold: '3', completedEncounterIds: checkpoint.world.encounters.map(slime => slime.id) };
+  expect((await store.transact({ type: 'update', awards: next.completedEncounterIds.map(encounterId => ({ encounterId, loot: { gold: 1, gear: null } })), id, expectedRevision:1, status:'active', checkpoint:next })).kind).toBe('saved');
   expect(store.read().roster?.slots[0].checkpoint.progression).toMatchObject({ level:Number.MAX_SAFE_INTEGER-10, xp:4 });
 });

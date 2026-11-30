@@ -1,11 +1,11 @@
 import type { UiAction, Character, Checkpoint, Direction, GameState, BattleState, TurnRolls } from '../game/types';
 import { deriveStats } from '../game/character';
-import { CLASS_ACTION_DEFINITIONS, CLASS_DEFINITIONS, OFFENSIVE_ACTIONS, offenseFor } from '../game/combat-actions';
+import { CLASS_ACTION_DEFINITIONS, CLASS_DEFINITIONS, OFFENSIVE_ACTIONS, getCappedCombatStats, offenseFor } from '../game/combat-actions';
 import type { PoolRoll } from '../game/dice';
 import { combatCommandUnavailableReason, getBattlePools, previewOpeningPrepare } from '../game/battle';
 import { BESTIARY, type MonsterId } from '../game/monsters';
-import { getEquippedCombatStats, parseEquipment, type Loadout } from '../game/equipment';
-import { equipmentPicker, equipmentPreview, equipmentSummary, initiativeText, loadoutChanged } from './equipment';
+import { equippedCharacter, parseGearLoadout, swapGear, type GearLoadout } from '../game/gear';
+import { equipmentPicker, equipmentPreview, equipmentSummary, gearLabel, initiativeText } from './equipment';
 import { canFindMoreMonsters, getRemainingMonsterCount } from '../game/world';
 import { mountCharacterCreation } from './character-creation';
 import { classActionDetails, resourceText } from './class-action';
@@ -28,14 +28,13 @@ export interface Ui {
 }
 
 const advancementRatings = [
-  {group:'attributes',key:'prowess'}, {group:'attributes',key:'cunning'}, {group:'attributes',key:'resistance'},
   {group:'skills',key:'combat'}, {group:'skills',key:'subterfuge'}, {group:'skills',key:'lore'},
 ] as const satisfies readonly Rating[];
 
-function characterDetails(checkpoint: Checkpoint, canSpend: boolean, open: boolean, equipmentDraft: Loadout | null): string {
+function characterDetails(checkpoint: Checkpoint, canSpend: boolean, open: boolean, equipmentDraft: GearLoadout | null): string {
   const { progression, equipment } = checkpoint;
-  const character = effectiveCharacter(checkpoint.character, progression);
-  const a = character.attributes, s = character.skills, stats = deriveStats(character), offense = offenseFor(character.classId), pools = getEquippedCombatStats(character, equipment);
+  const character = equippedCharacter(checkpoint);
+  const a = character.attributes, s = character.skills, stats = deriveStats(character), offense = offenseFor(character.classId), pools = getCappedCombatStats(character, offense, stats.initiative);
   const points = availablePoints(progression);
   const controls = canSpend && points > 0 ? `<div class="advancement-controls">${advancementRatings.map(rating => {
     const {key} = rating;
@@ -50,7 +49,7 @@ function characterDetails(checkpoint: Checkpoint, canSpend: boolean, open: boole
     <p aria-label="Derived stats">Health ${stats.maxHp} · Initiative ${initiativeText(pools)} · Resource capacity ${stats.resourceCapacity}</p>
     <p aria-label="Character class">${CLASS_DEFINITIONS[character.classId].label}</p>
     <p aria-label="Combat pools">${OFFENSIVE_ACTIONS[offense].label} ${pools.attack}d10 · Defense ${pools.defense}d10</p>${classActionDetails(character)}${controls}
-    ${equipmentSummary(equipment)}${equipmentDraft ? equipmentPicker(character, equipment, equipmentDraft, canSpend) : ''}</div></details>`;
+    ${equipmentSummary(equipment, checkpoint.gold)}${equipmentDraft ? equipmentPicker(effectiveCharacter(checkpoint.character, progression), equipment, checkpoint.inventory, equipmentDraft, canSpend) : ''}</div></details>`;
 }
 function diceText(label: string, roll: PoolRoll): string {
   return `<p aria-label="${label}"><strong>${label}</strong><br>Original: ${roll.original.join(', ')}. Bonus: ${roll.bonus.join(', ') || 'none'}. Successes: ${roll.successes}.</p>`;
@@ -168,7 +167,7 @@ function classBattleDetails(battle: BattleState): string {
 export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   root.innerHTML = `
     <main class="game-shell">
-      <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 21</span></header>
+      <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 22</span></header>
       <p id="combat-announcement" class="sr-only" role="status" aria-label="Combat result" aria-atomic="true"></p>
       <section class="play-area">
         <div class="world-frame"><div id="canvas" role="img" aria-label="Forest overworld"></div></div>
@@ -185,7 +184,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       <footer><span>A WORLD IN YOUR POCKET</span><span>TOUCH · KEYBOARD</span></footer>
     </main>`;
   let handler: (action: UiAction) => void = () => {};
-  let observation:RosterObservation={status:'empty',raw:null,roster:{version:18,slots:[]}},canMutate=false;
+  let observation:RosterObservation={status:'empty',raw:null,roster:{version:19,slots:[]}},canMutate=false;
   let roster:ReturnType<typeof mountRoster>|null=null;
   let discard:ReturnType<typeof mountConfirmation>|null=null;
   let creation: ReturnType<typeof mountCharacterCreation> | null = null;
@@ -201,7 +200,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   let announcedTurn: TurnRolls | null = null;
   let turnNumber = 0;
   let studyDraft = '1';
-  let equipmentDraft: Loadout | null = null;
+  let equipmentDraft: GearLoadout | null = null;
   let pendingEquipmentFocus = false;
   const blockedKeys = new Set<string>();
   function closeCreation(){
@@ -261,16 +260,19 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     const picker = event.target.closest<HTMLFieldSetElement>('[data-equipment-picker]');
     if (!picker || picker.disabled) return;
     const { checkpoint } = currentState;
-    const proposed = parseEquipment({
-      unlockedTier: checkpoint.equipment.unlockedTier,
+    const proposed = parseGearLoadout({
       weapon: picker.querySelector<HTMLSelectElement>('[data-equipment-slot="weapon"]')!.value || null,
       armor: picker.querySelector<HTMLSelectElement>('[data-equipment-slot="armor"]')!.value || null,
-    }, checkpoint.wave);
-    if (!proposed) return;
-    equipmentDraft = { weapon: proposed.weapon, armor: proposed.armor };
+    });
+    if (!proposed) {
+      picker.querySelector<HTMLButtonElement>('[data-action="equip"]')!.disabled = true;
+      return;
+    }
+    const swapped = swapGear(checkpoint.equipment, checkpoint.inventory, proposed);
+    equipmentDraft = swapped?.equipment ?? checkpoint.equipment;
     const character = effectiveCharacter(checkpoint.character, checkpoint.progression);
     picker.querySelector('[aria-label="Equipment preview"]')!.textContent = equipmentPreview(character, equipmentDraft);
-    picker.querySelector<HTMLButtonElement>('[data-action="equip"]')!.disabled = !loadoutChanged(checkpoint.equipment, equipmentDraft);
+    picker.querySelector<HTMLButtonElement>('[data-action="equip"]')!.disabled = !swapped;
   });
   root.addEventListener('click', (event) => {
     if(creation||roster||discard)return;
@@ -360,11 +362,12 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         roster.update(observation,canMutate);return;
       }
       roster?.destroy();roster=null;root.querySelector('.game-shell')!.classList.remove('roster-visible');
-      const { maxHp, resourceCapacity } = deriveStats(effectiveCharacter(state.checkpoint.character,state.checkpoint.progression));
+      const { maxHp, resourceCapacity } = deriveStats(equippedCharacter(state.checkpoint));
       const { currentResources } = state.checkpoint;
       const checkpointResources = currentResources === undefined ? ''
         : `<p class="battle-pools" aria-label="Resources">${resourceText(currentResources, resourceCapacity)}</p>`;
-      const reward=state.kind==='victory'?`+${state.xpAwarded} XP.${state.levelGained?` Level ${state.checkpoint.progression.level} reached.`:''}`:'';
+      const loot = state.kind === 'victory' ? state.award?.loot : undefined;
+      const reward=state.kind==='victory'?`+${state.xpAwarded} XP.${loot ? ` +${loot.gold} gold.${loot.gear ? ` Found ${gearLabel(loot.gear)}.` : ''}` : ''}${state.levelGained?` Level ${state.checkpoint.progression.level} reached.`:''}`:'';
       const species = state.kind === 'battle' ? state.battle.enemy.species : state.enemySpecies;
       const enemyName = species ? BESTIARY[species].name : 'Monster';
       const canFind = state.kind === 'exploring' && canFindMoreMonsters(state.checkpoint);

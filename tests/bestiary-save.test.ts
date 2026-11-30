@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest';
 import { createBattle, getBattlePools, resolveTurn } from '../src/game/battle';
 import type { MonsterId } from '../src/game/monsters';
+import type { VictoryAward } from '../src/game/loot';
 import { awardXp } from '../src/game/progression';
 import { createRosterStore } from '../src/game/roster-store';
 import { parseCheckpoint } from '../src/game/save';
@@ -10,7 +11,7 @@ import { monsterStats } from '../src/game/waves';
 import { makeCheckpoint } from './fixtures';
 import { scriptedFaces } from './rolls';
 
-const key = 'game.save.v18';
+const key = 'game.save.v19';
 const id = '00000000-0000-4000-8000-000000000001';
 const miss = () => 0;
 const misses = (count: number): number[] => Array(count).fill(1);
@@ -19,14 +20,13 @@ const step = { type: 'move', direction: 'right' } as const;
 
 function waveCheckpoint(wave: number, species: [MonsterId, MonsterId, MonsterId]): Checkpoint {
   const checkpoint = makeCheckpoint();
-  const unlockedTier = wave >= 8 ? 3 : wave >= 4 ? 2 : 1;
-  return { ...checkpoint, wave, equipment: { ...checkpoint.equipment, unlockedTier }, world: {
+  return { ...checkpoint, wave, world: {
     ...checkpoint.world, encounters: checkpoint.world.encounters.map((placement, index) => ({ ...placement, species: species[index] })),
   } };
 }
 
 function stored(checkpoint: Checkpoint) {
-  return JSON.stringify({ version: 18, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  return JSON.stringify({ version: 19, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
 }
 
 function open(values: Map<string, string>) {
@@ -72,8 +72,9 @@ test('a grouped retry sums newly defeated species and cannot exchange monsters',
   const values = new Map([[key, initial]]);
   const { store, block } = open(values);
   const cleared = { ...checkpoint, completedEncounterIds: ['slime-1','slime-2'] as Checkpoint['completedEncounterIds'] };
-  const update = { type: 'update', id, expectedRevision: 1, status: 'active' } as const;
-  const earned = { ...cleared, progression: awardXp(checkpoint.progression, 4) };
+  const awards = cleared.completedEncounterIds.map(encounterId => ({ encounterId, loot: { gold: 1, gear: null } }));
+  const update = { type: 'update', awards, id, expectedRevision: 1, status: 'active' } as const;
+  const earned = { ...cleared, gold: '2', progression: awardXp(checkpoint.progression, 4) };
   expect((await store.transact({ ...update, checkpoint: { ...cleared, progression: awardXp(checkpoint.progression, 2) } })).kind).toBe('invalid');
   const replaced = waveCheckpoint(7, ['raider', 'slime', 'thug']);
   expect((await store.transact({ ...update, checkpoint: { ...earned, world: replaced.world } })).kind).toBe('invalid');
@@ -86,8 +87,8 @@ test('a grouped retry sums newly defeated species and cannot exchange monsters',
   expect(store.read().roster?.slots[0].checkpoint.progression.xp).toBe(4);
 });
 
-test.each([[3, ['slime','thug','warg'], 2], [7, ['pudding','slime','thug'], 3]] as const)(
-  'successful Find after wave %i saves the roster and tier together', async (wave, species, unlockedTier) => {
+test.each([[3, ['slime','thug','warg']], [7, ['pudding','slime','thug']]] as const)(
+  'successful Find after wave %i saves the new roster and retains equipment', async (wave, species) => {
     const checkpoint = waveCheckpoint(wave, [...species]);
     checkpoint.completedEncounterIds = checkpoint.world.encounters.map(placement => placement.id);
     const initial = stored(checkpoint);
@@ -101,7 +102,7 @@ test.each([[3, ['slime','thug','warg'], 2], [7, ['pudding','slime','thug'], 3]] 
     const results = await Promise.all([store.transact(find),store.transact(find)]);
     expect(results.map(result => result.kind)).toEqual(['saved','stale']);
     const next = store.read().roster!.slots[0].checkpoint;
-    expect(next).toMatchObject({ wave: wave + 1, equipment: { unlockedTier }, completedEncounterIds: [] });
+    expect(next).toMatchObject({ wave: wave + 1, equipment: checkpoint.equipment, completedEncounterIds: [] });
     expect(new Set(next.world.encounters.map(placement => placement.species)).size).toBe(3);
   },
 );
@@ -116,6 +117,7 @@ test.each([
   checkpoint.progression.investments.skills.combat = 20;
   const { store } = open(new Map([[key, stored(checkpoint)]]));
   let rewards = 0;
+  const awards: VictoryAward[] = [];
   for (const { species, position } of checkpoint.world.encounters) {
     const stats = monsterStats(species, wave, 'bestiary');
     const battle = transition({ kind: 'exploring', checkpoint: {
@@ -124,10 +126,11 @@ test.each([
     const result = transition(battle, { type: 'melee' }, scriptedFaces(...hits(25), ...misses(stats.defense)));
     if (result.kind !== 'victory') throw Error(`Expected victory against ${species}`);
     rewards += result.xpAwarded;
+    awards.push(result.award!);
     checkpoint = result.checkpoint;
   }
   expect(rewards).toBe(xp);
-  expect((await store.transact({ type: 'update', id, expectedRevision: 1, status: 'active', checkpoint })).kind).toBe('saved');
+  expect((await store.transact({ type: 'update', awards, id, expectedRevision: 1, status: 'active', checkpoint })).kind).toBe('saved');
   expect(store.read().roster?.slots[0].checkpoint).toMatchObject({
     completedEncounterIds: ['slime-1', 'slime-2', 'slime-3'],
     progression: { level: 21, xp },

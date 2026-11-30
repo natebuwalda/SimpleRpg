@@ -84,7 +84,8 @@ try{
   const readyWorld = () => expect(page.locator('#canvas')).toHaveAttribute('aria-description', /^World columns/);
   await readyWorld();
   const originalWorld = interiorTrails ? iteration20World : checkpoint.world;
-  const starter = { ...checkpoint, world: originalWorld, initialWorld: originalWorld, position: originalWorld.spawn, character: { ...checkpoint.character, name: 'Smoke two',
+  const { inventory, gold, ...legacy } = checkpoint;
+  const starter = { ...legacy, version: 16, equipment: { unlockedTier: 1, weapon: null, armor: null }, world: originalWorld, initialWorld: originalWorld, position: originalWorld.spawn, character: { ...checkpoint.character, name: 'Smoke two',
     attributes: { prowess: 5, cunning: 1, resistance: 2 }, skills: { combat: 5, subterfuge: 0, lore: 0 },
   }, hp: 7, completedEncounterIds: checkpoint.world.encounters.map(entry => entry.id) };
   const old = JSON.stringify({version:interiorTrails ? 17 : 16, slots:[{id:'00000000-0000-4000-8000-000000000001', revision:1,
@@ -218,8 +219,63 @@ try{
   return { roster:true, verifiedBiomeAtlases:true, fullRotation:true, acceptanceShortcut:acceptance,
    ...(interiorTrails ? { verifiedInteriorTrails:true, verifiedSidePath:true, legacyMapPreserved:true } : { migratedForest:true }), restartedForest:true };
  }
+ async function exerciseAttributeGear(){
+  const acceptance = new URL(page.url()).pathname.includes('/acceptance/');
+  const prefix = acceptance ? 'simple-rpg.acceptance.save.' : 'simple-rpg.save.';
+  const key = prefix + 'v19', prior = prefix + 'v18';
+  const readyWorld = () => expect(page.locator('#canvas')).toHaveAttribute('aria-description', /^World columns/);
+  await readyWorld();
+  const world = iteration20World;
+  const { inventory, gold, ...base } = checkpoint;
+  const legacy = { ...base, version: 16, world, initialWorld: world, position: world.spawn,
+   character: { ...base.character, name: 'Smoke two', attributes: { prowess: 5, cunning: 1, resistance: 2 },
+    skills: { combat: 5, subterfuge: 0, lore: 0 } },
+   hp: 8, equipment: { unlockedTier: 1, weapon: 't1-weapon-1', armor: null },
+   progression: { ...base.progression, level: 2, investments: { ...base.progression.investments,
+     attributes: { prowess: 1, cunning: 0, resistance: 0 } } },
+   completedEncounterIds: world.encounters.slice(0, 2).map(entry => entry.id),
+  };
+  const old = JSON.stringify({ version: 18, slots: [{ id:'00000000-0000-4000-8000-000000000001', revision:1, status:'active', checkpoint:legacy }] });
+  await page.evaluate(({ prior, old }) => localStorage.setItem(prior, old), { prior, old });
+  await page.reload();
+  await resume('Smoke two');
+  await readyWorld();
+  await expect(page.getByLabel('Hero health')).toHaveText('8 / 11 HP');
+  await page.getByText('Character', { exact: true }).click();
+  await expect(page.getByLabel('Equipped weapon')).toHaveText('Tier 1 Weapon · +1 Prowess, +1 Resistance');
+  await expect(page.getByLabel('Equipped armor')).toHaveText('Tier 1 Armor · +1 Prowess, +1 Resistance');
+  await expect(page.getByRole('button', { name: 'Raise Combat' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Raise Prowess' })).toHaveCount(0);
+  await page.getByText('Character', { exact: true }).click();
+  assert.equal((await snapshot(prefix))[key], undefined);
+  await page.getByRole('button', { name: 'Move right', exact: true }).click();
+  await expect(page.locator('#screen')).toHaveAttribute('aria-busy','false');
+  if (await page.getByRole('button', { name: 'Melee', exact:true }).count() === 0) {
+   // A blocked step does not create a save. Try the other directions from the spawn.
+   for (const direction of ['down', 'left', 'up']) {
+    if ((await snapshot(prefix))[key] !== undefined) break;
+    await steps(page, direction);
+   }
+   await walkToEncounter(page, 'slime', key);
+  }
+  await attack(page, [...Array(12).fill(8), ...Array(4).fill(1)]);
+  await expect(page.locator('#screen .description').filter({ hasText: /\+1 XP\. \+1 gold\./ })).toBeVisible();
+  await page.getByRole('button', { name: 'Back to clearing' }).click();
+  const durable = await readCheckpoint(page, key);
+  assert.equal(durable.gold, '1');
+  assert.equal(durable.progression.xp, 1);
+  assert.equal(durable.completedEncounterIds.length, 3);
+  assert.deepEqual(durable.world, world);
+  await page.reload();
+  await resume('Smoke two');
+  await readyWorld();
+  assert.deepEqual(await readCheckpoint(page, key), durable);
+  assert.equal((await snapshot(prefix))[prior], old);
+  return { roster:true, migratedGear:true, skillOnly:true, persistedVictoryLoot:true };
+ }
  async function exercise(){
   const currentEdition = await page.locator('.edition').textContent();
+  if (currentEdition === 'ITERATION 22') return exerciseAttributeGear();
   if (currentEdition === 'ITERATION 21') return exerciseBiomes(true);
   if (currentEdition === 'ITERATION 20') return exerciseBiomes();
   if (await page.locator('.edition').textContent() === 'ITERATION 19') return exerciseForest();
@@ -476,18 +532,19 @@ try{
   return {roster:true,independentPlaythroughs:2};
  }
  const mainEdition=await open(root,expectedMainScript);
- assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18','ITERATION 19','ITERATION 20','ITERATION 21'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
+ assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18','ITERATION 19','ITERATION 20','ITERATION 21','ITERATION 22'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
  const mainChecks=await exercise();
  const mainSaves=await snapshot('simple-rpg.save.');
  const acceptance=new URL('acceptance/',root);
  const acceptanceEdition=await open(acceptance);
- assert.equal(acceptanceEdition,'ITERATION 21','Acceptance must serve Iteration 21');
+ assert.equal(acceptanceEdition,'ITERATION 22','Acceptance must serve Iteration 22');
  const acceptanceChecks=await exercise();
  assert.deepEqual(await snapshot('simple-rpg.save.'),mainSaves,'Acceptance changed main saves');
  const acceptanceSaves=await snapshot('simple-rpg.acceptance.save.');
  assert.ok(Object.keys(acceptanceSaves).length>0,'No acceptance save');
  await open(root);await resume(mainChecks.roster?'Smoke two':'Smoke one');
- await expect(page.getByLabel('Hero health')).toHaveText(mainChecks.roster?'7 / 7 HP':'5 / 5 HP');
+ if (mainChecks.migratedGear) await expect(page.locator('#canvas')).toHaveAttribute('aria-description', /^World columns/);
+ await expect(page.getByLabel('Hero health')).toHaveText(mainChecks.migratedGear?'11 / 11 HP':mainChecks.roster?'7 / 7 HP':'5 / 5 HP');
  assert.deepEqual(await snapshot('simple-rpg.acceptance.save.'),acceptanceSaves,'Main changed acceptance saves');
  assert.deepEqual(failures,[],'Runtime or asset errors');
  console.log(JSON.stringify({main:root.href,mainEdition,mainChecks,acceptance:acceptance.href,acceptanceEdition,acceptanceChecks,isolatedSaves:true,failures},null,2));

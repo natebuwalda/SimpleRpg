@@ -2,7 +2,8 @@ import type { CombatCommand, OffensiveAction } from './combat-actions';
 import type { Character } from './character';
 import type { OpposedRoll, PoolRoll } from './dice';
 import type { Progression, Rating } from './progression';
-import type { EquipmentState, Loadout } from './equipment';
+import type { GearInventory, GearLoadout } from './gear';
+import type { VictoryAward } from './loot';
 import type { MonsterId, MonsterStats } from './monsters';
 import type { PreviousRosterVersion } from './save-keys';
 import type { BiomeRotation } from './biome-rotation';
@@ -16,7 +17,7 @@ export type EncounterId = typeof ENCOUNTER_IDS[number];
 export type EncounterPlacement = { id: EncounterId; position: Position; species: MonsterId };
 export type WorldGeometry = { tileset: BiomeId; width: number; height: number; spawn: Position; tiles: string[] };
 export type WorldDefinition = WorldGeometry & { version: 4; encounters: EncounterPlacement[] };
-export type Checkpoint = { version: 16; biomeRotation: BiomeRotation | null; equipment: EquipmentState; character: Character; world: WorldDefinition; position: Position; hp: number; currentResources?: number; completedEncounterIds: EncounterId[]; progression: Progression; initialWorld: WorldDefinition; wave: number; waveRules: WaveRules };
+export type Checkpoint = { version: 17; biomeRotation: BiomeRotation | null; equipment: GearLoadout; inventory: GearInventory; gold: string; character: Character; world: WorldDefinition; position: Position; hp: number; currentResources?: number; completedEncounterIds: EncounterId[]; progression: Progression; initialWorld: WorldDefinition; wave: number; waveRules: WaveRules };
 export type Combatant = 'hero' | 'enemy';
 export type InitiativeResult = { combatant: Combatant; rawInitiative: number; successes: number };
 export type TurnOrder = readonly [InitiativeResult, InitiativeResult];
@@ -45,7 +46,7 @@ export type GameState =
   | { kind: 'title' }
   | { kind: 'exploring'; checkpoint: Checkpoint; enemySpecies?: MonsterId; lastTurn?: TurnRolls | null }
   | { kind: 'battle'; checkpoint: Checkpoint; returnPosition: Position; battle: BattleState; encounterId: EncounterId }
-  | { kind: 'victory'; checkpoint: Checkpoint; enemySpecies?: MonsterId; lastTurn?: TurnRolls | null; levelGained?: boolean; xpAwarded: number }
+  | { kind: 'victory'; checkpoint: Checkpoint; enemySpecies?: MonsterId; lastTurn?: TurnRolls | null; levelGained?: boolean; xpAwarded: number; award?: VictoryAward }
   | { kind: 'defeat'; checkpoint: Checkpoint; enemySpecies?: MonsterId; lastTurn?: TurnRolls | null };
 export type Action =
   | { type: 'newGame'; world: WorldDefinition; character: Character }
@@ -59,4 +60,4 @@ export type Action =
 export type UiAction = Exclude<Action, { type: 'newGame' }> | { type: 'newGame'; character: Character }
  |{type:'resumeSlot';id:string}|{type:'restartSlot'|'deleteSlot';id:string;revision:number}
  |{type:'resetRoster';raw:string;source?:PreviousRosterVersion}|{type:'discardProgress'|'retrySave'}
- |{type:'findMoreMonsters'}|{type:'findInNextBiome'}|{type:'spendPoint';rating:Rating}|{type:'equip';loadout:Loadout};
+ |{type:'findMoreMonsters'}|{type:'findInNextBiome'}|{type:'spendPoint';rating:Rating}|{type:'equip';loadout:GearLoadout};

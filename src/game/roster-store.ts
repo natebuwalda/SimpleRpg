@@ -3,20 +3,22 @@ import {createSaveCoordinator,type SaveLocks} from './save-coordinator';
 import {loadRoster,parseCheckpoint,writeRoster} from './save';
 import {MAX_CHARACTERS,type RosterObservation,type RosterSave,type RosterSlot} from './roster';
 import type {Character,Checkpoint,WorldDefinition} from './types';
-import {isValidCharacter} from './character';
+import {deriveStats,isValidCharacter} from './character';
 import {createCheckpoint,findMoreMonsters,generateWorld,restartCheckpoint} from './world';
 import {awardXp,effectiveCharacter,hasSupportedCombatPools,spendPoint,type Rating} from './progression';
 import {monsterStats} from './waves';
-import {parseEquipment,type Loadout} from './equipment';
+import { equippedCharacter, swapGear, type GearLoadout } from './gear';
+import { applyVictoryLoot, isValidVictoryLoot, type VictoryAward } from './loot';
+import { BESTIARY } from './monsters';
 
 export type RosterCommand=
  |{type:'create';character:Character}
- |{type:'update';id:string;expectedRevision:number;checkpoint:Checkpoint;status:'active'|'defeated'}
+ |{type:'update';id:string;expectedRevision:number;checkpoint:Checkpoint;status:'active'|'defeated';awards: readonly VictoryAward[]}
  |{type:'restart';id:string;expectedRevision:number}
  |{type:'delete';id:string;expectedRevision:number}
  |{type:'findMoreMonsters';id:string;expectedRevision:number;early?:boolean}
  |{type:'spendPoint';id:string;expectedRevision:number;rating:Rating}
- |{type:'equip';id:string;expectedRevision:number;loadout:Loadout}
+ |{type:'equip';id:string;expectedRevision:number;loadout:GearLoadout}
  |{type:'reset';expectedRaw:string;source?:PreviousRosterVersion};
 export type RosterResult={kind:'saved';roster:RosterSave;slot:RosterSlot|null}
  |{kind:'full'|'stale'|'missing'|'invalid'|'unavailable'|'write-failed';observation:RosterObservation};
@@ -31,7 +33,7 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
    if(command.type==='reset'){
     if(observation.raw!==command.expectedRaw||observation.source!==command.source)return fail('stale');
     if(observation.status!=='invalid')return fail('invalid');
-    roster={version:18,slots:[]};
+    roster={version:19,slots:[]};
    }else{
     if(!roster)return fail('invalid');
     if(command.type==='create'){
@@ -58,17 +60,20 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
         checkpoint=findMoreMonsters(previous.checkpoint,dependencies.newWaveRandom,command.early);
         if(checkpoint===previous.checkpoint)return fail('invalid');
        }else if(command.type==='equip'){
-        const {equipment: current,wave}=previous.checkpoint;
-        const equipment=parseEquipment({...command.loadout,unlockedTier:current.unlockedTier},wave);
-        if(!equipment||(equipment.weapon===current.weapon&&equipment.armor===current.armor))return fail('invalid');
-        checkpoint={...previous.checkpoint,equipment};
+        const {equipment, inventory, hp, currentResources} = previous.checkpoint;
+        const swapped = swapGear(equipment, inventory, command.loadout);
+        if (!swapped) return fail('invalid');
+        checkpoint = { ...previous.checkpoint, ...swapped };
+        const { maxHp, resourceCapacity } = deriveStats(equippedCharacter(checkpoint));
+        checkpoint.hp = Math.min(hp, maxHp);
+        if (currentResources !== undefined) checkpoint.currentResources = Math.min(currentResources, resourceCapacity);
        }else if(command.type==='spendPoint'){
         const progression=spendPoint(previous.checkpoint.progression,command.rating);
         if(progression===previous.checkpoint.progression||!hasSupportedCombatPools(effectiveCharacter(previous.checkpoint.character,progression)))return fail('invalid');
         checkpoint={...previous.checkpoint,progression};
        }else{
        const parsed=parseCheckpoint(JSON.stringify(command.checkpoint));
-       if(!parsed||!validUpdate(previous.checkpoint,parsed))return fail('invalid');
+       if(!parsed||!validUpdate(previous.checkpoint,parsed,command.awards))return fail('invalid');
        checkpoint=parsed;
        status=command.status;
        }
@@ -84,13 +89,28 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
  }};
 }
 
-function validUpdate(previous:Checkpoint,next:Checkpoint):boolean{
- const same=(a:unknown,b:unknown)=>JSON.stringify(a)===JSON.stringify(b);
- if(previous.wave!==next.wave||previous.waveRules!==next.waveRules||!same(previous.character,next.character)||!same(previous.world,next.world)||!same(previous.initialWorld,next.initialWorld)||!same(previous.biomeRotation,next.biomeRotation)||!same(previous.equipment,next.equipment))return false;
- if(!previous.completedEncounterIds.every(id=>next.completedEncounterIds.includes(id)))return false;
- const earnedXp=previous.world.encounters.reduce((total,encounter)=>{
-  if(previous.completedEncounterIds.includes(encounter.id)||!next.completedEncounterIds.includes(encounter.id))return total;
-  return total+monsterStats(encounter.species,previous.wave,previous.waveRules).xp;
- },0);
- return same(awardXp(previous.progression,earnedXp),next.progression);
+function validUpdate(previous: Checkpoint, next: Checkpoint, awards: readonly VictoryAward[]): boolean {
+ const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+ if (previous.wave !== next.wave || previous.waveRules !== next.waveRules
+   || !same(previous.character, next.character) || !same(previous.world, next.world)
+   || !same(previous.initialWorld, next.initialWorld) || !same(previous.biomeRotation, next.biomeRotation)
+   || !same(previous.equipment, next.equipment)) return false;
+ const count = previous.completedEncounterIds.length;
+ if (!same(previous.completedEncounterIds, next.completedEncounterIds.slice(0, count))) return false;
+ const defeated = next.completedEncounterIds.slice(count);
+ if (!Array.isArray(awards) || awards.length !== defeated.length) return false;
+
+ let expected = previous;
+ let xp = 0;
+ for (const [i, id] of defeated.entries()) {
+   const encounter = previous.world.encounters.find(entry => entry.id === id);
+   const award = awards[i];
+   if (!encounter || award?.encounterId !== id
+     || !isValidVictoryLoot(award.loot, previous.wave, BESTIARY[encounter.species].threat)) return false;
+   xp += monsterStats(encounter.species, previous.wave, previous.waveRules).xp;
+   expected = applyVictoryLoot(expected, award.loot);
+ }
+ return same(awardXp(previous.progression, xp), next.progression)
+   && expected.gold === next.gold
+   && same(Object.entries(expected.inventory).sort(), Object.entries(next.inventory).sort());
 }

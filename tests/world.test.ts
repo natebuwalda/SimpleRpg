@@ -11,7 +11,7 @@ it.each([[20,40],[40,20],[20,20],[40,40]])('has reachable landmarks in %sx%s', (
   const {spawn} = world, obstacle = {x:6,y:5}, encounter = world.encounters[0].position;
   expect(spawn).toEqual({x:3,y:3}); expect(obstacle).toEqual({x:6,y:5});
   expect(encounter).toEqual({x:width-5,y:height-5});
-  expect(createCheckpoint(world)).toEqual(makeCheckpoint(world));
+  expect(createCheckpoint(world)).toMatchObject({ world, position: spawn, hp: 9 });
   for (const p of [{x:2,y:3},{x:width-3,y:3},{x:3,y:2},{x:3,y:height-3},obstacle,{x:3.5,y:3},{x:NaN,y:3}]) expect(isWalkable(world,p)).toBe(false);
   expect(move(world,spawn,'left')).toBe(spawn);
   expect(move(world,spawn,'right')).toEqual({x:4,y:3});

@@ -4,11 +4,14 @@ import { createCheckpoint, getLivingEncounterAt, move, restartCheckpoint } from 
 import { deriveStats, isValidCharacter } from './character';
 import type { RandomSource } from './dice';
 import { createBattle, resolveTurn } from './battle';
-import { creditXp, effectiveCharacter } from './progression';
+import { creditXp } from './progression';
+import { equippedCharacter } from './gear';
+import { applyVictoryLoot, rollVictoryLoot } from './loot';
+import { BESTIARY } from './monsters';
 import { monsterStats } from './waves';
 
 export function createSession(): GameState { return { kind: 'title' }; }
-export function transition(state: GameState, action: Action, rng: RandomSource = Math.random): GameState {
+export function transition(state: GameState, action: Action, rng: RandomSource = Math.random, lootRng: RandomSource = Math.random): GameState {
   if(action.type==='returnToRoster'&&['exploring','victory','defeat'].includes(state.kind))return {kind:'title'};
   if(action.type==='resumeDefeat'&&state.kind==='title')return {kind:'defeat',checkpoint:action.checkpoint};
   if (action.type === 'newGame' && state.kind === 'title' && isValidCharacter(action.character)) return { kind: 'exploring', checkpoint: createCheckpoint(action.world, action.character) };
@@ -19,10 +22,10 @@ export function transition(state: GameState, action: Action, rng: RandomSource =
     if (position === state.checkpoint.position) return state;
     const encounter = getLivingEncounterAt(state.checkpoint, position);
     if (encounter) {
-      const hero = effectiveCharacter(state.checkpoint.character, state.checkpoint.progression);
+      const hero = equippedCharacter(state.checkpoint);
       const { wave, waveRules } = state.checkpoint;
       const enemy = { species: encounter.species, stats: monsterStats(encounter.species, wave, waveRules) };
-      return { kind: 'battle', checkpoint: state.checkpoint, returnPosition: state.checkpoint.position, battle: createBattle(state.checkpoint.hp, hero, enemy, rng, state.checkpoint.currentResources, state.checkpoint.equipment), encounterId: encounter.id };
+      return { kind: 'battle', checkpoint: state.checkpoint, returnPosition: state.checkpoint.position, battle: createBattle(state.checkpoint.hp, hero, enemy, rng, state.checkpoint.currentResources), encounterId: encounter.id };
     }
     return { kind: 'exploring', checkpoint: { ...state.checkpoint, position } };
   }
@@ -42,12 +45,18 @@ export function transition(state: GameState, action: Action, rng: RandomSource =
       const { checkpoint } = state;
       const completed = checkpoint.completedEncounterIds.includes(state.encounterId);
       const { progression, creditedXp } = creditXp(checkpoint.progression, completed ? 0 : battle.enemy.stats.xp);
+      const award = completed ? undefined : {
+        encounterId: state.encounterId,
+        loot: rollVictoryLoot(checkpoint.wave, BESTIARY[battle.enemy.species].threat, lootRng),
+      };
+      const rewarded = award ? applyVictoryLoot(checkpoint, award.loot) : checkpoint;
       return {
-        kind: 'victory', enemySpecies: battle.enemy.species, lastTurn: battle.lastTurn, xpAwarded: creditedXp, levelGained: progression.level > checkpoint.progression.level,
+        kind: 'victory', enemySpecies: battle.enemy.species, lastTurn: battle.lastTurn, xpAwarded: creditedXp,
+        levelGained: progression.level > checkpoint.progression.level, award,
         checkpoint: {
-          ...checkpoint, ...resources, progression, position: state.returnPosition,
-          hp: deriveStats(effectiveCharacter(checkpoint.character, progression)).maxHp,
-          completedEncounterIds: completed ? checkpoint.completedEncounterIds : [...checkpoint.completedEncounterIds, state.encounterId],
+          ...rewarded, ...resources, progression, position: state.returnPosition,
+          hp: deriveStats(equippedCharacter({ ...rewarded, progression })).maxHp,
+          completedEncounterIds: award ? [...checkpoint.completedEncounterIds, award.encounterId] : checkpoint.completedEncounterIds,
         },
       };
     }

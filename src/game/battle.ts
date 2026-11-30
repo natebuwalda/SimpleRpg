@@ -1,8 +1,7 @@
 import type { BattleClassAction, BattleEnemy, BattleState, Character, Combatant, InitiativeResult, TurnOrder, TurnRolls } from './types';
 import { deriveStats } from './character';
-import { CLASS_DEFINITIONS, getClericPool, getNukeDamage, startingResources, type CombatCommand } from './combat-actions';
+import { CLASS_DEFINITIONS, getCappedCombatStats, getClericPool, getNukeDamage, startingResources, type CombatCommand } from './combat-actions';
 import { MAX_COMBAT_POOL, rollOpposed, rollPool, type RandomSource } from './dice';
-import { createEquipment, getEquippedCombatStats, type Loadout } from './equipment';
 
 function createClassAction(character: Character, stats: ReturnType<typeof deriveStats>, currentResources?: number): BattleClassAction {
   const maxResources = stats.resourceCapacity;
@@ -37,14 +36,14 @@ function prepareRogue(action: Extract<BattleClassAction, { kind: 'exploit' }>, o
   };
 }
 
-export function createBattle(heroHp: number, character: Character, battleEnemy: BattleEnemy, rng: RandomSource = Math.random, currentResources?: number, loadout: Loadout = createEquipment()): BattleState {
+export function createBattle(heroHp: number, character: Character, battleEnemy: BattleEnemy, rng: RandomSource = Math.random, currentResources?: number): BattleState {
   const { offense } = CLASS_DEFINITIONS[character.classId];
   const enemy = battleEnemy.stats;
   const rollInitiative = (combatant: Combatant, rawInitiative: number, dice: number): InitiativeResult => ({
     combatant, rawInitiative, successes: rollPool(dice, rng).successes,
   });
   const stats = deriveStats(character);
-  const { attack, defense, initiativeDice, rawInitiative } = getEquippedCombatStats(character, loadout);
+  const { attack, defense, initiativeDice, rawInitiative } = getCappedCombatStats(character, offense, stats.initiative);
   const hero = rollInitiative('hero', rawInitiative, initiativeDice);
   const enemyOrder = rollInitiative('enemy', enemy.initiative, Math.min(enemy.initiative, MAX_COMBAT_POOL));
   return {

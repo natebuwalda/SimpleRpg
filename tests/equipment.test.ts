@@ -1,58 +1,67 @@
-import { expect, test, vi } from 'vitest';
-import { getBattlePools } from '../src/game/battle';
-import { createSlimeBattle as createBattle } from './fixtures';
-import { createStarterCharacter } from '../src/game/character';
-import { MAX_COMBAT_POOL } from '../src/game/dice';
-import { createEquipment, EQUIPMENT_CATALOG, getEquippedCombatStats, tierForWave } from '../src/game/equipment';
+import { expect, test } from 'vitest';
+import { createBattle } from '../src/game/battle';
+import { deriveStats, createStarterCharacter } from '../src/game/character';
+import { GEAR_SLOTS, GEAR_VARIANTS, MAX_GEAR_TIER, readGear, starterGear, swapGear, withGear } from '../src/game/gear';
 
-const starter = createStarterCharacter();
+import { createCheckpoint, restartCheckpoint } from '../src/game/world';
+import { equippedCharacter } from '../src/game/gear';
+import { makeWorld } from './fixtures';
 
-test('catalog has the twelve approved items and full tiers unlock at waves 4 and 8', () => {
-  expect(Object.entries(EQUIPMENT_CATALOG).map(([id, item]) => [id, item.label, item.tier, item.slot, item.bonuses])).toEqual([
-    ['t1-weapon-1', 'Tier 1 Weapon 1', 1, 'weapon', { attack: 1 }],
-    ['t1-weapon-2', 'Tier 1 Weapon 2', 1, 'weapon', { defense: 1 }],
-    ['t1-armor-1', 'Tier 1 Armor 1', 1, 'armor', { initiative: 1 }],
-    ['t1-armor-2', 'Tier 1 Armor 2', 1, 'armor', { defense: 1 }],
-    ['t2-weapon-1', 'Tier 2 Weapon 1', 2, 'weapon', { initiative: 2 }],
-    ['t2-weapon-2', 'Tier 2 Weapon 2', 2, 'weapon', { attack: 1, initiative: 1 }],
-    ['t2-armor-1', 'Tier 2 Armor 1', 2, 'armor', { defense: 2 }],
-    ['t2-armor-2', 'Tier 2 Armor 2', 2, 'armor', { defense: 1, initiative: 1 }],
-    ['t3-weapon-1', 'Tier 3 Weapon 1', 3, 'weapon', { attack: 2 }],
-    ['t3-weapon-2', 'Tier 3 Weapon 2', 3, 'weapon', { defense: 2 }],
-    ['t3-armor-1', 'Tier 3 Armor 1', 3, 'armor', { initiative: 2, defense: 1 }],
-    ['t3-armor-2', 'Tier 3 Armor 2', 3, 'armor', { defense: 3 }],
-  ]);
-  expect([1, 3, 4, 7, 8, 1022].map(tierForWave)).toEqual([1, 1, 2, 2, 3, 3]);
-  expect(createEquipment()).toEqual({ unlockedTier: 1, weapon: null, armor: null });
+const base = createStarterCharacter();
+test('both starter slots match each class', () => {
+  for (const [classId, variant] of [['warrior', 'prowess-resistance'], ['wizard', 'prowess-resistance'],
+    ['rogue', 'prowess-cunning'], ['cleric', 'cunning-resistance']] as const) {
+    expect(starterGear(classId)).toEqual({ weapon: `weapon:${variant}:1`, armor: `armor:${variant}:1` });
+  }
 });
 
-test('gear boosts the standard rolls and leaves class-action formulas intact', () => {
-  const loadout = { weapon: 't1-weapon-1', armor: 't1-armor-1' } as const;
-  expect(getEquippedCombatStats(starter, { weapon: 't3-weapon-2', armor: 't3-armor-2' }).defense).toBe(9);
-  const warrior = createBattle(5, starter, 1, () => 0, 0, loadout);
-  expect(warrior).toMatchObject({ heroPools: { attack: 6, defense: 4 } });
-  const wizard = createBattle(5, { ...starter, classId: 'wizard' }, 1, () => 0, 0, loadout);
-  expect(wizard).toMatchObject({ heroPools: { attack: 5, defense: 4 }, classAction: { damage: 4, maxResources: 5 } });
-  const cleric = createBattle(5, { ...starter, classId: 'cleric' }, 1, () => 0, 3, loadout);
-  expect(cleric.classAction).toMatchObject({ pool: 3, maxHp: 5, currentResources: 3 });
+test('equipped stats reach class actions and the correct starting balances', () => {
+  const enemy = { species: 'slime' as const, stats: { maxHp: 4, attack: 3, defense: 4, initiative: 3, xp: 1 } };
+  for (const [classId, hp, initiative, action] of [
+    ['warrior', 9, 8, { kind: 'momentum', currentResources: 0, maxResources: 7 }],
+    ['wizard', 9, 8, { kind: 'nuke', damage: 4, currentResources: 7, maxResources: 7 }],
+    ['rogue', 7, 10, { kind: 'exploit', stealthPool: 5, currentResources: 1, maxResources: 7 }],
+    ['cleric', 7, 8, { kind: 'cleric', pool: 5, maxHp: 7, currentResources: 5, maxResources: 9 }],
+  ] as const) {
+    const checkpoint = createCheckpoint(makeWorld(), { ...base, classId });
+    const equipped = equippedCharacter(checkpoint);
+    expect(checkpoint.hp).toBe(hp);
+    expect(deriveStats(equipped).initiative).toBe(initiative);
+    const battle = createBattle(checkpoint.hp, equipped, enemy, () => 0, checkpoint.currentResources);
+    expect(battle.classAction).toMatchObject(action);
+    expect(restartCheckpoint({ ...checkpoint, hp: 1 })).toMatchObject({ hp, equipment: checkpoint.equipment });
+  }
+  const wizard = withGear({ ...base, classId: 'wizard' }, { weapon: 'weapon:cunning:3', armor: null });
+  expect(createBattle(5, wizard, enemy, () => 0).classAction).toMatchObject({ damage: 10, maxResources: 11 });
 });
 
-test('equipment changes initiative dice and the raw initiative tiebreaker', () => {
-  expect(createBattle(5, starter, 5, () => 0).turnOrder[0].combatant).toBe('enemy');
-  const rng = vi.fn(() => 0);
-  const battle = createBattle(5, starter, 5, rng, 0, { weapon: null, armor: 't3-armor-1' });
-  expect(battle.turnOrder[0]).toEqual({ combatant: 'hero', rawInitiative: 8, successes: 0 });
-  expect(rng).toHaveBeenCalledTimes(15);
+test('every variant applies the same additive rules in both slots', () => {
+  for (const slot of GEAR_SLOTS) for (const variant of GEAR_VARIANTS) for (const tier of [1, 3]) {
+    const id = readGear(`${slot}:${variant}:${tier}`)!.id;
+    const attributes = withGear(base, { weapon: null, armor: null, [slot]: id }).attributes;
+    const keys = variant.split('-');
+    for (const key of ['prowess', 'cunning', 'resistance'] as const) {
+      expect(attributes[key]).toBe(base.attributes[key] + (keys.includes(key) ? 2 * tier / keys.length : 0));
+    }
+  }
+  expect(withGear(base, starterGear('warrior')).attributes).toEqual({ prowess: 5, cunning: 3, resistance: 4 });
+  expect(base.attributes).toEqual({ prowess: 3, cunning: 3, resistance: 2 });
 });
 
-test('gear and Momentum respect the dice cap, while initiative ties use the raw score', () => {
-  const veteran = { ...starter, skills: { ...starter.skills, combat: 1020 }, attributes: { ...starter.attributes, cunning: 1022 } };
-  const stats = getEquippedCombatStats(veteran, { weapon: 't3-weapon-1', armor: 't3-armor-1' });
-  expect(stats).toEqual({ attack: 1024, defense: 1023, initiativeDice: 1024, rawInitiative: 1027 });
-  const rng = vi.fn(() => 0);
-  const battle = createBattle(5, veteran, 1022, rng, 0, { weapon: 't3-weapon-1', armor: 't3-armor-1' });
-  expect(rng).toHaveBeenCalledTimes(MAX_COMBAT_POOL * 2);
-  expect(battle.turnOrder[0]).toMatchObject({ combatant: 'hero', rawInitiative: 1027 });
-  if (battle.classAction.kind !== 'momentum') throw Error('Expected Momentum');
-  expect(getBattlePools({ ...battle, classAction: { ...battle.classAction, stacks: 2n } })).toEqual({ attack: 1024, defense: 1024 });
+test('validates IDs and preserves quantities when replacing or removing gear', () => {
+  expect(readGear('armor:resistance:4')?.tier).toBe(4);
+  for (const id of ['armor:resistance:01', 'armor:resistance:0', 'armor:bad:1', `armor:resistance:${MAX_GEAR_TIER + 1}`]) {
+    expect(readGear(id)).toBeNull();
+  }
+  const current = starterGear('warrior');
+  const bag = { 'weapon:cunning:2': 2, 'armor:resistance:4': 1 };
+  expect(swapGear(current, bag, { weapon: 'weapon:cunning:2', armor: 'armor:resistance:4' })).toEqual({
+    equipment: { weapon: 'weapon:cunning:2', armor: 'armor:resistance:4' },
+    inventory: { 'weapon:cunning:2': 1, 'weapon:prowess-resistance:1': 1, 'armor:prowess-resistance:1': 1 },
+  });
+  expect(swapGear(current, bag, { ...current, armor: null })?.inventory['armor:prowess-resistance:1']).toBe(1);
+  expect(swapGear(current, bag, { ...current, armor: 'weapon:cunning:2' })).toBeNull();
+  expect(swapGear(current, bag, { ...current, weapon: 'weapon:cunning:3' })).toBeNull();
+  expect(swapGear(current, bag, current)).toBeNull();
+  expect(bag).toEqual({ 'weapon:cunning:2': 2, 'armor:resistance:4': 1 });
 });

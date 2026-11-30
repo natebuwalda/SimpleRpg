@@ -1,3 +1,4 @@
+import { withGear } from '../src/game/gear';
 import { expect, test, vi } from 'vitest';
 import { canUseCombatCommand, resolveTurn } from '../src/game/battle';
 import { MAX_COMBAT_POOL } from '../src/game/dice';
@@ -92,10 +93,10 @@ test('an earlier lethal attack cancels normal Prepare, and Exploit breaks existi
   });
 });
 
-test('detection uses effective Cunning rather than equipped Initiative and respects the dice limit', () => {
+test('detection uses effective Cunning including gear and respects the dice limit', () => {
   const veteran = { ...rogue, attributes: { ...rogue.attributes, cunning: 2049 } };
-  const loadout = { weapon: 't2-weapon-1', armor: 't3-armor-1' } as const;
-  const battle = createBattle(5, veteran, 1022, miss, 3, loadout);
+  const loadout = { weapon: 'weapon:cunning:2', armor: 'armor:prowess:3' } as const;
+  const battle = createBattle(5, withGear(veteran, loadout), 1022, miss, 3);
   const rng = vi.fn(miss);
   const round = resolveTurn(battle, 'prepare', rng);
   expect(round.lastTurn?.[1]).toMatchObject({ kind: 'stealth', cunning: { successes: 0 }, detection: { successes: 0 } });
@@ -103,8 +104,8 @@ test('detection uses effective Cunning rather than equipped Initiative and respe
   if (stealth?.kind !== 'stealth') throw Error('Expected detection');
   expect(stealth.cunning.original).toHaveLength(MAX_COMBAT_POOL);
   expect(stealth.detection.original).toHaveLength(MAX_COMBAT_POOL);
-  const ordinary = resolveTurn(createBattle(5, rogue, 1, miss, 3, loadout), 'prepare', scriptedFaces(...undetected));
-  expect(ordinary.lastTurn?.[1]).toMatchObject({ kind: 'stealth', cunning: { original: [8, 1, 1] } });
+  const ordinary = resolveTurn(createBattle(5, withGear(rogue, loadout), 1, miss, 3), 'prepare', scriptedFaces(8, 1, 1, 1, 1, 1, 1, 1, 1, 1));
+  expect(ordinary.lastTurn?.[1]).toMatchObject({ kind: 'stealth', cunning: { original: [8, 1, 1, 1, 1, 1, 1] } });
 });
 
 test('Opening Prepare spends carryover Resources while Stealth and the window stay in the encounter', () => {

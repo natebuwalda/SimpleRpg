@@ -1,6 +1,7 @@
 import { expect, it } from 'vitest';
 import { createSession, transition as reduce } from '../src/game/session';
 import type { GameState } from '../src/game/types';
+import { createCheckpoint } from '../src/game/world';
 import { makeCheckpoint, makeWorld } from './fixtures';
 
 import { scriptedFaces, bestiaryLosingFaces } from './rolls';
@@ -9,7 +10,7 @@ const world = makeWorld();
 
 it('new game starts exploration', () => {
   expect(transition(createSession(), { type: 'newGame', world, character: makeCheckpoint().character })).toEqual({
-    kind: 'exploring', checkpoint: makeCheckpoint(world),
+    kind: 'exploring', checkpoint: createCheckpoint(world),
   });
 });
 
@@ -33,12 +34,12 @@ it('victory heals and clears the encounter once', () => {
 });
 it('escape keeps the encounter available', () => {
   const escaped = transition(encounter(), { type: 'run' });
-  expect(escaped).toMatchObject({ kind: 'exploring', checkpoint: { position: { x: 14, y: 15 }, completedEncounterIds: [] } });
+  expect(escaped).toMatchObject({ kind: 'exploring', checkpoint: { position: { x: 14, y: 15 }, completedEncounterIds: [], gold: '0', inventory: {} } });
   expect(transition(escaped, { type: 'move', direction: 'right' }).kind).toBe('battle');
 });
 it('defeat preserves checkpoint and restart creates a fresh game', () => {
   const defeat = transition(encounter(2), { type: 'melee' }, scriptedFaces(...bestiaryLosingFaces));
-  expect(defeat).toMatchObject({ kind: 'defeat', checkpoint: { hp: 2 } });
+  expect(defeat).toMatchObject({ kind: 'defeat', checkpoint: { hp: 2, gold: '0', inventory: {} } });
   expect(transition(defeat, { type: 'restart' })).toEqual({ kind: 'exploring', checkpoint: makeCheckpoint(world) });
 });
 it('exploration updates position without mutating the old checkpoint', () => {

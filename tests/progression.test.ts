@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { availablePoints, awardXp, createProgression, creditXp, effectiveCharacter, progressionSummary, spendPoint, xpForLevel } from '../src/game/progression';
+import { availablePoints, awardXp, createProgression, creditXp, effectiveCharacter, progressionSummary, refundAttributePoints, spendPoint, xpForLevel } from '../src/game/progression';
 import { createCheckpoint, findMoreMonsters, generateWorld, restartCheckpoint } from '../src/game/world';
 import { transition } from '../src/game/session';
 import { makeCheckpoint } from './fixtures';
@@ -44,15 +44,19 @@ test('exact linear awards can cross a milestone when the temporary XP sum is uns
   expect(result.progression).toEqual(awardXp(awardXp(almost, 6), 6));
 });
 
-test('can raise a starting five, spend on either group, and reject overspending', () => {
+test('can raise a starting Skill of five, rejects Attributes, and refunds old investments', () => {
   const base = { ...makeCheckpoint().character, skills: { combat: 5, lore: 0, subterfuge: 0 } };
   const earned = awardXp(createProgression(), 15);
   const combat = { group: 'skills', key: 'combat' } as const;
   const skilled = spendPoint(earned, combat);
-  const stronger = spendPoint(skilled, { group: 'attributes', key: 'prowess' });
-  expect(effectiveCharacter(base, stronger)).toMatchObject({ skills: { combat: 6 }, attributes: { prowess: 4 } });
-  expect(availablePoints(stronger)).toBe(0);
-  expect(spendPoint(stronger, combat)).toBe(stronger);
+  expect(spendPoint(skilled, { group: 'attributes', key: 'prowess' })).toBe(skilled);
+  const legacy = { ...skilled, investments: { ...skilled.investments, attributes: { prowess: 1, cunning: 0, resistance: 0 } } };
+  const refunded = refundAttributePoints(legacy);
+  expect(refunded).toEqual(skilled);
+  expect(availablePoints(refunded)).toBe(availablePoints(legacy) + 1);
+  expect(effectiveCharacter(base, refunded)).toMatchObject({ skills: { combat: 6 }, attributes: { prowess: 3 } });
+  const spent = spendPoint(refunded, combat);
+  expect(spendPoint(spent, combat)).toBe(spent);
   expect(base.skills.combat).toBe(5);
 });
 
@@ -78,5 +82,5 @@ test('finds a wave only after clearing and restarts with original placements and
   expect(wave.completedEncounterIds).toEqual([]);
   expect(wave.world.tiles).not.toEqual(cleared.world.tiles);
   expect(wave.position).toEqual(wave.world.spawn);
-  expect(restartCheckpoint(wave)).toMatchObject({ world: checkpoint.world, progression: cleared.progression, hp: 5, position: checkpoint.world.spawn });
+  expect(restartCheckpoint(wave)).toMatchObject({ world: checkpoint.world, progression: cleared.progression, hp: 9, position: checkpoint.world.spawn });
 });
