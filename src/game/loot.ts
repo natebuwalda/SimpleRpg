@@ -1,6 +1,19 @@
+import { GEAR_AFFIXES, type GearRarity } from './affixes';
 import type { RandomSource } from './dice';
 import { baseGearTier, GEAR_SLOTS, GEAR_VARIANTS, readGear, type GearId } from './gear';
 import type { Checkpoint, EncounterId } from './types';
+
+const RARITY_BANDS = [
+  { wave: 8, common: .50, epic: .88 },
+  { wave: 4, common: .60, epic: .92 },
+  { wave: 1, common: .70, epic: .95 },
+] as const;
+
+export function gearRarityForWave(wave: number, draw: number): GearRarity {
+  const band = RARITY_BANDS.find(band => wave >= band.wave) ?? RARITY_BANDS[2];
+  if (draw < band.common) return 'common';
+  return draw < band.epic ? 'rare' : 'epic';
+}
 
 export function rollVictoryLoot(wave: number, threat: number, rng: RandomSource): { gold: number; gear: GearId | null } {
   const gold = 1 + Math.floor(rng() * (threat * wave));
@@ -12,7 +25,15 @@ export function rollVictoryLoot(wave: number, threat: number, rng: RandomSource)
   }
   const slot = GEAR_SLOTS[Math.floor(rng() * GEAR_SLOTS.length)];
   const variant = GEAR_VARIANTS[Math.floor(rng() * GEAR_VARIANTS.length)];
-  return { gold, gear: `${slot}:${variant}:${tier}` };
+  const base = `${slot}:${variant}:${tier}` as const;
+  const rarity = gearRarityForWave(wave, rng());
+  if (rarity === 'common') return { gold, gear: base };
+  const first = GEAR_AFFIXES[Math.floor(rng() * GEAR_AFFIXES.length)];
+  if (rarity === 'rare') return { gold, gear: `${base}:rare:${first}` };
+  const others = GEAR_AFFIXES.filter(affix => affix !== first);
+  const second = others[Math.floor(rng() * others.length)];
+  const [a, b] = GEAR_AFFIXES.filter(affix => affix === first || affix === second);
+  return { gold, gear: `${base}:epic:${a},${b}` };
 }
 
 export type VictoryAward = { encounterId: EncounterId; loot: ReturnType<typeof rollVictoryLoot> };

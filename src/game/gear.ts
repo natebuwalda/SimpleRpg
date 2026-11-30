@@ -1,3 +1,4 @@
+import { AFFIX_COUNT, GEAR_AFFIXES, isGearAffix, type GearActionTiers, type GearAffix, type GearRarity } from './affixes';
 import type { Character, CharacterRatings } from './character';
 import type { ClassId } from './combat-actions';
 import { effectiveCharacter } from './progression';
@@ -8,7 +9,8 @@ export const GEAR_SLOTS = ['weapon', 'armor'] as const;
 export const GEAR_VARIANTS = ['prowess', 'cunning', 'resistance', 'prowess-cunning', 'prowess-resistance', 'cunning-resistance'] as const;
 export type GearSlot = typeof GEAR_SLOTS[number];
 export type GearVariant = typeof GEAR_VARIANTS[number];
-export type GearId = `${GearSlot}:${GearVariant}:${number}`;
+type BaseGearId = `${GearSlot}:${GearVariant}:${number}`;
+export type GearId = BaseGearId | `${BaseGearId}:rare:${GearAffix}` | `${BaseGearId}:epic:${GearAffix},${GearAffix}`;
 export type GearLoadout = Record<GearSlot, GearId | null>;
 export type GearInventory = Partial<Record<GearId, number>>;
 export const baseGearTier = (wave: number) => Math.ceil(wave / 4);
@@ -24,14 +26,28 @@ export function starterGear(classId: ClassId): GearLoadout {
   return { weapon: `weapon:${variant}:1`, armor: `armor:${variant}:1` };
 }
 
-export function readGear(id: unknown): { id: GearId; slot: GearSlot; variant: GearVariant; tier: number } | null {
+export function readGear(id: unknown): { id: GearId; slot: GearSlot; variant: GearVariant; tier: number; rarity: GearRarity; affixes: GearAffix[] } | null {
   if (typeof id !== 'string') return null;
-  const [slot, variant, rawTier, extra] = id.split(':');
+  const [slot, variant, rawTier, suffix, rawAffixes, extra] = id.split(':');
   if (extra !== undefined || !GEAR_SLOTS.includes(slot as GearSlot) || !GEAR_VARIANTS.includes(variant as GearVariant)
     || !rawTier || !/^[1-9][0-9]*$/.test(rawTier)) return null;
   const tier = Number(rawTier);
   if (tier > MAX_GEAR_TIER) return null;
-  return { id: id as GearId, slot: slot as GearSlot, variant: variant as GearVariant, tier };
+  if (suffix !== undefined && suffix !== 'rare' && suffix !== 'epic') return null;
+  const rarity = suffix ?? 'common';
+  const affixes = rawAffixes?.split(',') ?? [];
+  if (affixes.length !== AFFIX_COUNT[rarity] || !affixes.every(isGearAffix)
+    || affixes.some((affix, index) => index > 0 && GEAR_AFFIXES.indexOf(affixes[index - 1]) >= GEAR_AFFIXES.indexOf(affix))) return null;
+  return { id: id as GearId, slot: slot as GearSlot, variant: variant as GearVariant, tier, rarity, affixes };
+}
+
+export function getGearActionTiers(loadout: GearLoadout): GearActionTiers {
+  const tiers: GearActionTiers = {};
+  for (const slot of GEAR_SLOTS) {
+    const item = readGear(loadout[slot]);
+    if (item) for (const affix of item.affixes) tiers[affix] = Math.max(tiers[affix] ?? 0, item.tier);
+  }
+  return tiers;
 }
 
 export function parseGearLoadout(value: unknown): GearLoadout | null {
