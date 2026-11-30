@@ -80,7 +80,7 @@ try{
  async function exerciseBiomes(interiorTrails = false){
   const acceptance = new URL(page.url()).pathname.includes('/acceptance/');
   const prefix = acceptance ? 'simple-rpg.acceptance.save.' : 'simple-rpg.save.';
-  const key = prefix + 'v17', previous = prefix + 'v16';
+  const key = prefix + (interiorTrails ? 'v18' : 'v17'), previous = prefix + (interiorTrails ? 'v17' : 'v16');
   const readyWorld = () => expect(page.locator('#canvas')).toHaveAttribute('aria-description', /^World columns/);
   await readyWorld();
   const originalWorld = interiorTrails ? iteration20World : checkpoint.world;
@@ -89,14 +89,16 @@ try{
   }, hp: 7, completedEncounterIds: checkpoint.world.encounters.map(entry => entry.id) };
   const old = JSON.stringify({version:interiorTrails ? 17 : 16, slots:[{id:'00000000-0000-4000-8000-000000000001', revision:1,
     status:'active', checkpoint:interiorTrails ? starter : {...starter, version:15, biomeRotation:undefined}}]});
-  const sourceKey = interiorTrails ? key : previous;
+  const sourceKey = previous;
   await page.evaluate(({sourceKey, old}) => localStorage.setItem(sourceKey, old), {sourceKey, old});
   await page.reload();
   await expect(page.getByLabel('Roster capacity')).toHaveText('1 / 10 slots');
   await resume('Smoke two');
   await readyWorld();
   if (interiorTrails) {
-   assert.deepEqual(await readCheckpoint(page, key), starter);
+   assert.equal((await snapshot(prefix))[key], undefined);
+   assert.deepEqual(await readCheckpoint(page, previous), starter);
+   await expect(page.getByLabel('Position')).toHaveText(`${starter.position.x}, ${starter.position.y}`);
    assert.equal(interiorTrail(starter.world), null);
   } else assert.equal((await snapshot(prefix))[key], undefined);
   assert.deepEqual(await page.evaluate(async ids => Promise.all(ids.map(async id => {
@@ -133,6 +135,10 @@ try{
   let latest = await next(2);
   if (interiorTrails) {
    const { x, y } = latest.position;
+   // The zero-draw cross adds a three-step spur north of its western return trail.
+   const branch = latest.world.tiles.slice(3, 6).map(row => row[x]).join('');
+   assert.match(branch, /^[23]{3}$/);
+   assert.match(latest.world.tiles[3].slice(x - 1, x + 2), /^[4-7][23][4-7]$/);
    const farSide = latest.world.width - 3 - Math.floor((latest.world.width - 6) / 3);
    assert.match(latest.world.tiles[y].slice(x, farSide + 1), /^[23]+$/);
    await steps(page, 'right', farSide - x);
@@ -208,9 +214,9 @@ try{
   assert.deepEqual((await next(2)).biomeRotation, { order, index:0, blockStartWave:2 });
   await markCleared();
   assert.equal((await next(3)).world.tileset, order[0]);
-  if (!interiorTrails) assert.equal((await snapshot(prefix))[previous], old);
+  assert.equal((await snapshot(prefix))[previous], old);
   return { roster:true, verifiedBiomeAtlases:true, fullRotation:true, acceptanceShortcut:acceptance,
-   ...(interiorTrails ? { verifiedInteriorTrails:true, legacyMapPreserved:true } : { migratedForest:true }), restartedForest:true };
+   ...(interiorTrails ? { verifiedInteriorTrails:true, verifiedSidePath:true, legacyMapPreserved:true } : { migratedForest:true }), restartedForest:true };
  }
  async function exercise(){
   const currentEdition = await page.locator('.edition').textContent();

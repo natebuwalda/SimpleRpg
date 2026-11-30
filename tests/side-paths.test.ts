@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { iteration20World } from '../e2e/iteration20-world';
 import { carveSidePaths } from '../src/game/side-paths';
 import { isReachableLayout, isValidLayout, isWalkable, STEP_OFFSETS } from '../src/game/terrain';
+import { hasInteriorThroughTrail, planTrails, TRAIL_FAMILIES, trailTiles } from '../src/game/trail-layouts';
 import type { Position, WorldGeometry } from '../src/game/types';
 import { placeMonsters } from '../src/game/world';
 
@@ -74,4 +75,31 @@ test('carving terminates when the border leaves no space for new paths', () => {
     tiles: Array.from({ length:20 }, (_, y) => y < 3 || y >= 17 ? '4'.repeat(20) : '444' + '2'.repeat(14) + '444') };
   expect(carveSidePaths(world, () => .999)).toEqual(world);
   expect(isValidLayout(world, [])).toBe(true);
+});
+
+test('carving retains a corridor when the room roll would extend into the border', () => {
+  const world: WorldGeometry = { tileset:'forest', width:20, height:20, spawn:{x:6,y:7},
+    tiles: Array.from({ length:20 }, (_, y) => y === 7 ? '444' + '2'.repeat(14) + '444' : '4'.repeat(20)) };
+  const carved = carveSidePaths(world, () => 0);
+  expect(branches(world, carved)).toEqual([[{ x:3,y:4 }, { x:3,y:5 }, { x:3,y:6 }]]);
+  expect(carved.tiles.slice(4, 7).map(row => row[3])).toEqual(['3','3','3']);
+  expect(carved.tiles[3]).toBe('4'.repeat(20));
+});
+
+test.each(TRAIL_FAMILIES)('%s bases gain single-entrance side paths on rectangular maps', family => {
+  for (const [width, height] of [[20,40],[40,20],[40,40]]) {
+    const { spawn, trails, clearings } = planTrails(family, width, height, () => .43);
+    const tiles = Array.from({ length:height }, () => Array<string>(width).fill('4'));
+    for (const { center, radiusX, radiusY } of clearings)
+      for (let y = center.y - radiusY; y <= center.y + radiusY; y++)
+        for (let x = center.x - radiusX; x <= center.x + radiusX; x++) tiles[y][x] = '0';
+    for (const trail of trails) for (const { x, y } of trailTiles(trail)) tiles[y][x] = '2';
+    const world: WorldGeometry = { tileset:'forest', width, height, spawn, tiles:tiles.map(row => row.join('')) };
+    const carved = carveSidePaths(world, () => .37);
+    const added = branches(world, carved);
+    expect(added.length).toBeGreaterThan(0);
+    expect(added.length).toBeLessThanOrEqual(3);
+    expect(isValidLayout(world, []) && isReachableLayout(carved, []) && hasInteriorThroughTrail(carved)).toBe(true);
+    for (const branch of added) expect(branch.flatMap(adjacent).filter(tile => isWalkable(world, tile))).toHaveLength(1);
+  }
 });

@@ -9,7 +9,8 @@ const resume = (page: Page) => page.getByRole('button', { name: 'Resume', exact:
 test('Find saves named monsters and pays their individual threat as XP', async ({ page }) => {
   await seed(page, cleared);
   await expect(waveLabel(page)).toHaveText('Wave 1');
-  await page.evaluate(() => { Math.random = () => 0; });
+  // Keep the named target reachable without crossing the other two encounters.
+  await page.evaluate(() => { Math.random = () => .026; });
   await find(page).click();
   await expect(waveLabel(page)).toHaveText('Wave 2');
   const monsters = page.locator('[data-wave-monsters]');

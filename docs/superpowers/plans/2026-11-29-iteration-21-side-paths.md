@@ -55,7 +55,7 @@
 
 **Files** — Add `e2e/side-paths.spec.ts`. Update `scripts/verify-deployment.mjs` and `README.md`. Retain the Iteration 21 edition label.
 
-- [ ] Add a browser case that walks a long empty branch to its tip, reloads there, resumes the exact saved position and returns to its main trail. Use a valid generated or controlled map and leave a live monster available elsewhere.
-- [ ] Update the release verifier so the new Iteration 21 build loads a v17 perimeter checkpoint, writes v18 on its first successful Find, leaves the source unchanged, and exercises both regular and early Find across the existing biome rotation. Use a controlled draw that yields at least one observable side branch in a new world.
-- [ ] Run `npm run typecheck`, `npm test`, `npm run test:e2e`, `npm run build`, and `git diff --check`. Verify Iteration 20 production with the updated Iteration 21 acceptance build, then the updated Iteration 21 build on both paths.
-- [ ] Commit the release checks and request one independent whole-branch review before the next acceptance deployment.
+- [x] Add a browser case that walks a long empty branch to its tip, reloads there, resumes the exact saved position and returns to its main trail. Use a valid generated or controlled map and leave a live monster available elsewhere.
+- [x] Update the release verifier so the new Iteration 21 build loads a v17 perimeter checkpoint, writes v18 on its first successful Find, leaves the source unchanged, and exercises both regular and early Find across the existing biome rotation. Use a controlled draw that yields at least one observable side branch in a new world.
+- [x] Run `npm run typecheck`, `npm test`, `npm run test:e2e`, `npm run build`, and `git diff --check`. Verify Iteration 20 production with the updated Iteration 21 acceptance build, then the updated Iteration 21 build on both paths.
+- [x] Commit the release checks and request one independent whole-branch review before the next acceptance deployment.

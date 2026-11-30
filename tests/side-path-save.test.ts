@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { iteration20World } from '../e2e/iteration20-world';
 import { sidePathWorld } from '../e2e/side-path-world';
 import { createRosterStore } from '../src/game/roster-store';
+import type { SaveLocks } from '../src/game/save-coordinator';
 import { loadRoster, parseCheckpoint } from '../src/game/save';
 import { getSaveKeys } from '../src/game/save-keys';
 import { transition } from '../src/game/session';
@@ -51,20 +52,26 @@ test('two first writes produce one v18 record and preserve both older sources', 
   const data = new Map([[recent, raw(17)], [old, raw(16)]]);
   let quota = true;
   let queue = Promise.resolve();
-  const store = createRosterStore({ getItem: name => data.get(name) ?? null, setItem(name, value) {
+  const lockNames: string[] = [];
+  const storage = { getItem: (name: string) => data.get(name) ?? null, setItem(name: string, value: string) {
     if (quota) throw Error('quota');
     data.set(name, value);
-  } }, { request<T>(_name: string, run: () => T | Promise<T>) {
+  } };
+  const locks: SaveLocks = { request<T>(name: string, run: () => T | Promise<T>) {
+    lockNames.push(name);
     const next = queue.then(run);
     queue = next.then(() => undefined);
     return next;
-  } }, key);
+  } };
+  const store = createRosterStore(storage, locks, key);
+  const otherTab = createRosterStore(storage, locks, key);
   const restart = { type:'restart', id, expectedRevision:1 } as const;
   expect((await store.transact(restart)).kind).toBe('write-failed');
   expect(store.read().roster?.slots[0].checkpoint).toEqual(checkpoint);
   expect(data.has(key)).toBe(false);
   quota = false;
-  expect((await Promise.all([store.transact(restart), store.transact(restart)])).map(result => result.kind)).toEqual(['saved','stale']);
+  expect((await Promise.all([store.transact(restart), otherTab.transact(restart)])).map(result => result.kind)).toEqual(['saved','stale']);
+  expect(lockNames).toEqual(['simple-rpg.save', 'simple-rpg.save', 'simple-rpg.save']);
   expect(data.get(recent)).toBe(raw(17));
   expect(data.get(old)).toBe(raw(16));
   data.set(recent, 'late v17');

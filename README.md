@@ -5,7 +5,7 @@ A small browser RPG built with TypeScript, Phaser and Vite. Each roster characte
 **[Play SimpleRpg](https://natebuwalda.github.io/SimpleRpg/)** — main follows accepted releases. Iteration 5 shipped in [PR #6](https://github.com/natebuwalda/SimpleRpg/pull/6).
 **[Acceptance game](https://natebuwalda.github.io/SimpleRpg/acceptance/)** — separately pinned candidate, with isolated browser saves.
 
-Iteration 21 adds cross, offset-loop, and reconnecting spiral layouts. Every new map has a through-trail in the middle.
+Iteration 21 adds cross, offset-loop, and reconnecting spiral layouts. Every new map has a through-trail in the middle. Optional side paths can lead to small rooms, and either can contain a monster.
 
 ## Development
 
@@ -23,7 +23,7 @@ At ten slots, creation is disabled; existing playthroughs still Resume/Restart. 
 
 ## Movement and combat
 
-Tap directions or use arrows/WASD, one tile per press. Worlds independently choose width/height 20–40, with three stationary monsters on distinct traversable tiles away from the hero's start. The panel shows 10x10 tiles and scrolls to retain three visible tiles ahead. Floor and trails are walkable. Trees, rocks, and other biome obstacles block movement, including a three-tile border. Every walkable tile is reachable from the spawn. An empty dead end can extend up to four steps.
+Tap directions or use arrows/WASD, one tile per press. Worlds independently choose width/height 20–40, with three stationary monsters on distinct traversable tiles away from the hero's start. The panel shows 10x10 tiles and scrolls to retain three visible tiles ahead. Floor and trails are walkable. Trees, rocks, and other biome obstacles block movement, including a three-tile border. Every walkable tile is reachable from the spawn. The main trail limits empty dead ends to four steps. Optional side paths can extend farther and end empty.
 
 Health = Prowess + Resistance; Initiative = Prowess + Cunning; resource capacity = Cunning + Resistance. Initiative determines combat turn order. Each class uses Resources in combat. **Character** shows the named build and derived values.
 
@@ -41,7 +41,7 @@ Clerics start or Restart with half of maximum Resources, rounded up. **Heal** ro
 
 ## Saves and limits
 
-Iteration 20 carries forward Iteration 19 rosters on the same site. The first successful write saves a v17 roster and leaves the v16 source in browser storage. Production and acceptance use separate keys.
+Iteration 21 carries forward v17 and v16 rosters on the same site. The first successful write saves a v18 roster and leaves the older source in browser storage. Production and acceptance use separate keys.
 
 Saves remain browser/device-local and do not sync. Clearing browser data loses them. Main and acceptance use distinct keys. Every write uses a browser Web Lock and re-reads current data; different characters' updates merge, while an outdated tab stops saving a changed/deleted character. A deleted character is never recreated by stale autosave.
 

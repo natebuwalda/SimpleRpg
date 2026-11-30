@@ -49,7 +49,8 @@ test('wave 8 unlocks all Tier 3 options and a Warrior retains the loadout on Res
   await seed(page, { ...checkpoint, wave: 7, world: worldWithSpecies(checkpoint.world, ['pudding', 'thug', 'warg']), completedEncounterIds: checkpoint.world.encounters.map(slime => slime.id) });
   await sheet(page).click();
   await expect(armor(page).getByRole('option', { name: /Tier 3 Armor 1.*Wave 8/ })).toBeDisabled();
-  await page.evaluate(() => { Math.random = () => 0; });
+  // Keep the named target reachable without crossing the other two encounters.
+  await page.evaluate(() => { Math.random = () => .026; });
   await page.getByRole('button', { name: 'Find more monsters' }).tap();
   await expect(page.getByLabel('Current wave')).toHaveText('Wave 8');
   for (const [control, label] of [[weapon(page), 'Weapon'], [armor(page), 'Armor']] as const) {

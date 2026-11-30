@@ -21,12 +21,12 @@ test('Find connects a saved perimeter adventure to a route through the middle', 
   await expect(page.getByLabel('Position')).toHaveText(`${rightOfCenter}, ${y}`);
   const left = rightOfCenter - 6;
   await expect(page.locator('#canvas')).toHaveAttribute('aria-description', new RegExp(`World columns ${left}–${left + 9}, rows`));
-  await walkToEncounter(page, 'thug');
+  const { encounter } = await walkToEncounter(page);
   await attack(page, [8,8,8,8,8,1,1,1,1]);
   await expect(page.getByRole('heading', { name: 'Victory!', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Back to clearing' }).click();
   const reached = await readCheckpoint(page);
-  expect(reached.completedEncounterIds).toEqual(['slime-1']);
+  expect(reached.completedEncounterIds).toEqual([encounter.id]);
   expect(reached.world).toEqual(world);
   await page.reload();
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
