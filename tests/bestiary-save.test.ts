@@ -11,7 +11,7 @@ import { monsterStats } from '../src/game/waves';
 import { makeCheckpoint } from './fixtures';
 import { scriptedFaces } from './rolls';
 
-const key = 'game.save.v20';
+const key = 'game.save.v21';
 const id = '00000000-0000-4000-8000-000000000001';
 const miss = () => 0;
 const misses = (count: number): number[] => Array(count).fill(1);
@@ -26,7 +26,7 @@ function waveCheckpoint(wave: number, species: [MonsterId, MonsterId, MonsterId]
 }
 
 function stored(checkpoint: Checkpoint) {
-  return JSON.stringify({ version: 20, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  return JSON.stringify({ version: 21, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
 }
 
 function open(values: Map<string, string>) {

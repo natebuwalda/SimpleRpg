@@ -39,7 +39,7 @@ test('high-Cunning gear roll at most 1,024 player dice and keep the raw tiebreak
   checkpoint.wave = 1022;
   checkpoint.world = worldWithSpecies(checkpoint.world, ['mantis', 'cerberus', 'ghast']);
   checkpoint.equipment = { weapon: 'weapon:cunning:258', armor: 'armor:cunning:258' };
-  const raw = JSON.stringify({ version:20, slots: [{
+  const raw = JSON.stringify({ version:21, slots: [{
     id: '00000000-0000-4000-8000-000000000001', revision: 1, status: 'active', checkpoint,
   }] });
   const saved = parseRoster(raw)?.slots[0].checkpoint;
@@ -93,5 +93,5 @@ test('slime-first Run carries damage out or saves a normal defeat if lethal', ()
   expect(run(5)).toEqual({ kind: 'exploring', checkpoint: atEncounter(4) });
   const defeated = run(1);
   expect(defeated).toMatchObject({ kind: 'defeat', checkpoint: atEncounter(1), lastTurn: [{ attacker: 'enemy' }] });
-  expect(transition(defeated, { type: 'restart' })).toEqual({ kind: 'exploring', checkpoint: makeCheckpoint() });
+  expect(transition(defeated, { type: 'restart' }, miss)).toEqual({ kind: 'exploring', checkpoint: makeCheckpoint() });
 });

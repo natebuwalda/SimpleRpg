@@ -25,7 +25,7 @@ export function worldWithSpecies(world: WorldDefinition, species: readonly [Mons
 }
 
 export function makeCheckpoint(world = makeWorld()): Checkpoint {
-  const checkpoint = createCheckpoint(world);
+  const checkpoint = createCheckpoint(world, undefined, () => 0);
   return { ...checkpoint, equipment: { weapon: null, armor: null }, hp: deriveStats(checkpoint.character).maxHp };
 }
 

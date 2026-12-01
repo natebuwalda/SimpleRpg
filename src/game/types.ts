@@ -1,3 +1,4 @@
+import type { Shop } from './shops';
 import type { GearActionTiers, GearAffix } from './affixes';
 import type { CombatCommand, OffensiveAction } from './combat-actions';
 import type { Character } from './character';
@@ -18,7 +19,7 @@ export type EncounterId = typeof ENCOUNTER_IDS[number];
 export type EncounterPlacement = { id: EncounterId; position: Position; species: MonsterId };
 export type WorldGeometry = { tileset: BiomeId; width: number; height: number; spawn: Position; tiles: string[] };
 export type WorldDefinition = WorldGeometry & { version: 4; encounters: EncounterPlacement[] };
-export type Checkpoint = { version: 18; biomeRotation: BiomeRotation | null; equipment: GearLoadout; inventory: GearInventory; gold: string; character: Character; world: WorldDefinition; position: Position; hp: number; currentResources?: number; completedEncounterIds: EncounterId[]; progression: Progression; initialWorld: WorldDefinition; wave: number; waveRules: WaveRules };
+export type Checkpoint = { version: 19; shops: Shop[]; earlyBlackMarketWave: number | null; biomeRotation: BiomeRotation | null; equipment: GearLoadout; inventory: GearInventory; gold: string; character: Character; world: WorldDefinition; position: Position; hp: number; currentResources?: number; completedEncounterIds: EncounterId[]; progression: Progression; initialWorld: WorldDefinition; wave: number; waveRules: WaveRules };
 export type Combatant = 'hero' | 'enemy';
 export type InitiativeResult = { combatant: Combatant; rawInitiative: number; successes: number };
 export type TurnOrder = readonly [InitiativeResult, InitiativeResult];

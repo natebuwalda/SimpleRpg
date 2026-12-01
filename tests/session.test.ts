@@ -9,8 +9,8 @@ const transition: typeof reduce = (state, action, rng = () => .7) => reduce(stat
 const world = makeWorld();
 
 it('new game starts exploration', () => {
-  expect(transition(createSession(), { type: 'newGame', world, character: makeCheckpoint().character })).toEqual({
-    kind: 'exploring', checkpoint: createCheckpoint(world),
+  expect(transition(createSession(), { type: 'newGame', world, character: makeCheckpoint().character }, () => 0)).toEqual({
+    kind: 'exploring', checkpoint: createCheckpoint(world, undefined, () => 0),
   });
 });
 
@@ -40,7 +40,7 @@ it('escape keeps the encounter available', () => {
 it('defeat preserves checkpoint and restart creates a fresh game', () => {
   const defeat = transition(encounter(2), { type: 'melee' }, scriptedFaces(...bestiaryLosingFaces));
   expect(defeat).toMatchObject({ kind: 'defeat', checkpoint: { hp: 2, gold: '0', inventory: {} } });
-  expect(transition(defeat, { type: 'restart' })).toEqual({ kind: 'exploring', checkpoint: makeCheckpoint(world) });
+  expect(transition(defeat, { type: 'restart' }, () => 0)).toEqual({ kind: 'exploring', checkpoint: makeCheckpoint(world) });
 });
 it('exploration updates position without mutating the old checkpoint', () => {
   const initial = transition(createSession(), { type: 'newGame', world, character: makeCheckpoint().character });
@@ -51,7 +51,7 @@ it('exploration updates position without mutating the old checkpoint', () => {
 it('restart preserves a rectangular world definition', () => {
  const checkpoint = {...makeCheckpoint(makeWorld(40,30)),position:{x:35,y:24},hp:2};
  const defeat:GameState = {kind:'defeat',checkpoint};
- expect(transition(defeat,{type:'restart'})).toEqual({kind:'exploring',checkpoint:{...checkpoint,position:{x:3,y:3},hp:5}});
+ expect(transition(defeat,{type:'restart'}, () => 0)).toEqual({kind:'exploring',checkpoint:{...checkpoint,position:{x:3,y:3},hp:5}});
 });
 it('roster return and persisted defeat preserve checkpoints without a battle exit',()=>{
  const title=createSession(),cp=makeCheckpoint();

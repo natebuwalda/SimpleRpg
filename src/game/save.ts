@@ -1,3 +1,4 @@
+import { parseShops } from './shop-save';
 import { parseBiomeRotation } from './biome-rotation';
 import type {Checkpoint} from './types';
 import {decodeRecord,parsePlacedProgress,parseInitialWorld} from './save-validation';
@@ -16,8 +17,8 @@ export function parseCheckpoint(raw: string | null): Checkpoint | null {
 function parseVersionedCheckpoint(raw: string | null, version: typeof CURRENT_ROSTER_VERSION | PreviousRosterVersion): Checkpoint | null {
   const v = decodeRecord(raw);
   const legacy = version <= 18;
-  const checkpointVersion = version === 16 ? 15 : legacy ? 16 : version === 19 ? 17 : 18;
-  const allowAffixes = version === CURRENT_ROSTER_VERSION;
+  const checkpointVersion = version === 16 ? 15 : legacy ? 16 : version - 2;
+  const allowAffixes = version >= 20;
   if (!v || v.version !== checkpointVersion || !isValidCharacter(v.character)) return null;
   const {name,classId,attributes:a,skills:s}=v.character;
   const character={name,classId,attributes:{prowess:a.prowess,cunning:a.cunning,resistance:a.resistance},skills:{combat:s.combat,subterfuge:s.subterfuge,lore:s.lore}};
@@ -43,12 +44,17 @@ function parseVersionedCheckpoint(raw: string | null, version: typeof CURRENT_RO
   const initialWorld = parseInitialWorld(v.initialWorld);
   const biomeRotation = parseBiomeRotation(version === 16 ? null : v.biomeRotation, wave, progress.world.tileset);
   if (!initialWorld || biomeRotation === undefined) return null;
+  const current = version === CURRENT_ROSTER_VERSION;
+  const scheduled = current ? v.earlyBlackMarketWave : null;
+  if (scheduled !== null && scheduled !== 2 && scheduled !== 3 && scheduled !== 4 && scheduled !== 5) return null;
+  const shops = current ? parseShops(v.shops, progress.world, wave, biomeRotation?.blockStartWave === wave, scheduled) : [];
+  if (!shops) return null;
   const progression = legacy ? refundAttributePoints(savedProgression) : savedProgression;
   const limits = legacy
     ? deriveStats(withGear(effectiveCharacter(character, progression), equipment))
     : { maxHp, resourceCapacity };
   return {
-    ...progress, version: 18, equipment, inventory, gold, character, progression, initialWorld, wave, waveRules, biomeRotation,
+    ...progress, version: 19, shops, earlyBlackMarketWave: scheduled, equipment, inventory, gold, character, progression, initialWorld, wave, waveRules, biomeRotation,
     hp: Math.min(progress.hp, limits.maxHp),
     ...(resources.currentResources === undefined ? {} : { currentResources: Math.min(resources.currentResources, limits.resourceCapacity) }),
   };

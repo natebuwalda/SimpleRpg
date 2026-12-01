@@ -3,7 +3,8 @@ import { ENCOUNTER_IDS, type Checkpoint, type Direction, type Position, type Wor
 import { createStarterCharacter, deriveStats, type Character } from './character';
 import { startingResources } from './combat-actions';
 import { equippedCharacter, starterGear, withGear } from './gear';
-import { generateTerrain } from './forest';
+import { generateTerrainWithShops } from './forest';
+import { chooseEarlyBlackMarketWave, shopsForWave, stockShop, type Shop, type ShopKind } from './shops';
 import { nextBiome, restartBiomeRotation } from './biome-rotation';
 import type { BiomeId } from './biomes';
 import { isWalkable, isReachableLayout, STEP_OFFSETS } from './terrain';
@@ -12,26 +13,28 @@ import { createProgression } from './progression';
 import { FIRST_WAVE, MAX_WAVE, selectWaveMonsters } from './waves';
 import type { MonsterId } from './monsters';
 export function generateWorld(random: () => number = Math.random): WorldDefinition {
-  return worldForWave(FIRST_WAVE, 'forest', random);
+  return worldForWave(FIRST_WAVE, 'forest', random).world;
 }
 
-function worldForWave(wave: number, tileset: BiomeId, rng: () => number, previous?: WorldGeometry): WorldDefinition {
-  const geometry = generateTerrain(tileset, rng, previous);
-  const encounters = placeMonsters(geometry, selectWaveMonsters(wave, rng), [], [], rng);
-  if (!isReachableLayout(geometry, encounters.map(encounter => encounter.position))) throw new Error('Invalid generated terrain');
-  return { ...geometry, version: 4, encounters };
+function worldForWave(wave: number, tileset: BiomeId, rng: () => number, previous?: WorldGeometry, kinds: ShopKind[] = []): { world: WorldDefinition; shops: Shop[] } {
+  const { world: geometry, shops: placements } = generateTerrainWithShops(tileset, rng, kinds, previous);
+  const shops = kinds.map(kind => stockShop(kind, placements[kind]!, wave, rng));
+  const reserved = shops.map(shop => shop.position);
+  const encounters = placeMonsters(geometry, selectWaveMonsters(wave, rng), [], reserved, rng);
+  if (!isReachableLayout(geometry, [...reserved, ...encounters.map(encounter => encounter.position)])) throw new Error('Invalid generated terrain');
+  return { world: { ...geometry, version: 4, encounters }, shops };
 }
 export function move(world: WorldGeometry, position: Position, direction: Direction): Position {
   const offset = STEP_OFFSETS[direction];
   const next = { x: position.x + offset.x, y: position.y + offset.y };
   return isWalkable(world, next) ? next : position;
 }
-export function createCheckpoint(world: WorldDefinition, chosen: Character = createStarterCharacter()): Checkpoint {
+export function createCheckpoint(world: WorldDefinition, chosen: Character = createStarterCharacter(), rng = Math.random): Checkpoint {
   const character = {name:chosen.name,classId:chosen.classId,attributes:{...chosen.attributes},skills:{...chosen.skills}};
   const equipment = starterGear(character.classId);
   const stats = deriveStats(withGear(character, equipment));
   return {
-    version: 18, biomeRotation: null, equipment, inventory: {}, gold: '0', character, world, position: { ...world.spawn }, wave: FIRST_WAVE, waveRules: 'bestiary',
+    version: 19, shops: [], earlyBlackMarketWave: chooseEarlyBlackMarketWave(FIRST_WAVE, rng), biomeRotation: null, equipment, inventory: {}, gold: '0', character, world, position: { ...world.spawn }, wave: FIRST_WAVE, waveRules: 'bestiary',
     hp: stats.maxHp, completedEncounterIds: [],
     ...(character.classId === 'cleric' ? { currentResources: startingResources(stats.resourceCapacity) } : {}),
     ...(character.classId === 'rogue' ? { currentResources: 0 } : {}),
@@ -39,10 +42,10 @@ export function createCheckpoint(world: WorldDefinition, chosen: Character = cre
   };
 }
 
-export function restartCheckpoint(checkpoint: Checkpoint): Checkpoint {
+export function restartCheckpoint(checkpoint: Checkpoint, rng = Math.random): Checkpoint {
   const stats = deriveStats(equippedCharacter(checkpoint));
   return {
-    ...checkpoint, world: structuredClone(checkpoint.initialWorld), biomeRotation: restartBiomeRotation(checkpoint.biomeRotation),
+    ...checkpoint, shops: [], earlyBlackMarketWave: chooseEarlyBlackMarketWave(FIRST_WAVE, rng), world: structuredClone(checkpoint.initialWorld), biomeRotation: restartBiomeRotation(checkpoint.biomeRotation),
     position: { ...checkpoint.initialWorld.spawn }, completedEncounterIds: [], wave: FIRST_WAVE, waveRules: 'bestiary',
     hp: stats.maxHp,
     ...(checkpoint.character.classId === 'cleric' ? { currentResources: startingResources(stats.resourceCapacity) } : {}),
@@ -58,8 +61,10 @@ export function findMoreMonsters(checkpoint: Checkpoint, random = Math.random, e
   if (!canFindMoreMonsters(checkpoint)) return checkpoint;
   const wave = checkpoint.wave + 1;
   const { tileset, rotation: biomeRotation } = nextBiome(checkpoint.wave, checkpoint.biomeRotation, random, early);
-  const world = worldForWave(wave, tileset, random, checkpoint.world);
-  return { ...checkpoint, world, biomeRotation, position: { ...world.spawn }, completedEncounterIds: [], wave, waveRules: 'bestiary' };
+  const earlyBlackMarketWave = checkpoint.earlyBlackMarketWave ?? chooseEarlyBlackMarketWave(checkpoint.wave, random);
+  const kinds = shopsForWave(wave, biomeRotation?.blockStartWave === wave, earlyBlackMarketWave, random);
+  const { world, shops } = worldForWave(wave, tileset, random, checkpoint.world, kinds);
+  return { ...checkpoint, world, shops, earlyBlackMarketWave, biomeRotation, position: { ...world.spawn }, completedEncounterIds: [], wave, waveRules: 'bestiary' };
 }
 
 export function placeMonsters(world: WorldGeometry, species: readonly [MonsterId, MonsterId, MonsterId], preserved: EncounterPlacement[] = [], excluded: Position[] = [], random: () => number = Math.random): EncounterPlacement[] {
