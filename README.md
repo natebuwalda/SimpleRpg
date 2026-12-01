@@ -5,6 +5,8 @@ A small browser RPG built with TypeScript, Phaser and Vite. Each roster characte
 **[Play SimpleRpg](https://natebuwalda.github.io/SimpleRpg/)** — main follows accepted releases. Iteration 5 shipped in [PR #6](https://github.com/natebuwalda/SimpleRpg/pull/6).
 **[Acceptance game](https://natebuwalda.github.io/SimpleRpg/acceptance/)** — separately pinned candidate, with isolated browser saves.
 
+Iteration 24 adds overworld shops for buying gear and selling spare pieces.
+
 Iteration 23 adds Common, Rare, and Epic gear. Rare gear grants one combat action, and Epic gear grants two distinct actions.
 
 Iteration 22 adds Attribute gear, loot drops, gold, and Skill-only advancement.
@@ -45,6 +47,8 @@ Clerics start or Restart with half of maximum Resources, rounded up. **Heal** ro
 
 ## Saves and limits
 
+Iteration 24 carries forward v16–v20 rosters and preserves the current map. Shops first appear when the next map generates. The first successful write upgrades the roster to v21.
+
 Iteration 23 carries forward v19 rosters with existing gear marked Common. It preserves inventory quantities, equipped items, gold, and adventure progress. The first successful write upgrades the roster to v20.
 
 Iteration 22 carries forward v18, v17, and v16 rosters from the same site. Old level-up Attribute investments become available Skill points. Equipped gear converts to the class’s starter bonus pair at its saved tier. An empty slot gets a Tier 1 starter piece. The first successful write saves a v19 roster and leaves the source in browser storage. Production and acceptance use separate keys.
@@ -76,6 +80,12 @@ Each victory awards 1 to monster threat × wave gold and has a 50% chance to dro
 **Aid** heals and **Harm** deals damage at the start of the affected combatant’s next two turns. Both cost and tick strength equal the item’s tier. **Growth** grants one Resource per turn for the item’s tier in turns. **Bind** spends up to the item’s tier in Resources to lower the target’s initiative successes for one round. Duplicate granted actions use the higher equipped tier. Effects expire at encounter end.
 
 
+## Shops
+
+Look for the **General Store** in the starting room on the first map of a biome block. The **Traveling Salesperson** can appear near a junction. The **Black Market** appears once during Waves 2–5 and can appear on later waves at the end of a side path. Step beside a marker to visit.
+
+Use **Buy** or **Sell** to preview a piece, its bonuses, and any affix actions. Each purchase uses an offer's only copy and adds it to the bag. Selling removes one unequipped copy and adds gold. Shop stock and completed trades persist through reload. Restart retains gear and gold and draws a new early Black Market wave.
+
 ## Iteration 5 manual acceptance
 
 1. Create two different builds and worlds; move/fight, return, Resume each, refresh, and confirm separate positions, Health and defeated monsters.
@@ -91,4 +101,4 @@ Each victory awards 1 to monster threat × wave gold and has a 50% chance to dro
 
 GitHub Pages serves `/SimpleRpg/` and pinned `/SimpleRpg/acceptance/`. Checks run on pushes/PRs. Publish game repeats checks, builds both paths and deploys after success. `ACCEPTANCE_REF` stores the acceptance commit; manual input can override it. See [acceptance hosting](docs/superpowers/acceptance-hosting.md).
 
-With Playwright Chromium installed, run `node scripts/verify-deployment.mjs https://natebuwalda.github.io/SimpleRpg/ [expected-main-entry]`. The verifier checks biome atlas loading, the full rotation, migration, reload, Restart, the acceptance shortcut, and isolation between the two site paths. Earlier builds use their own release checks.
+With Playwright Chromium installed, run `node scripts/verify-deployment.mjs https://natebuwalda.github.io/SimpleRpg/ [expected-main-entry]`. The verifier runs release-specific browser checks on both paths. Iteration 24 checks save migration, a purchase and sale, stock after reload, and save isolation.

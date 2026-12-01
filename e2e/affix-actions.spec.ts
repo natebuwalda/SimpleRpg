@@ -22,7 +22,7 @@ test('a phone player can retry an Epic reward and equip and use its actions', as
     window.__affixLootDraws = [0, 0, .5, 0, 0, .99, .3, .5];
     const write = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v20')) {
+      if (key.endsWith('.save.v21')) {
         Storage.prototype.setItem = write;
         throw Error('Quota');
       }

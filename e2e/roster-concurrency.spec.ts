@@ -1,8 +1,8 @@
 import {test,expect,type Page} from '@playwright/test';
 import {checkpoint,wrapCheckpoint,createCharacter,steps} from './helpers';
-const key='simple-rpg.save.v20';
+const key='simple-rpg.save.v21';
 const id=(i:number)=>`00000000-0000-4000-8000-${String(i).padStart(12,'0')}`;
-const makeRoster=(n:number)=>({version:20,slots:Array.from({length:n},(_,i)=>({id:id(i),revision:1,status:'active',checkpoint:{...checkpoint,character:{...checkpoint.character,name:`Hero ${i}`}}}))});
+const makeRoster=(n:number)=>({version:21,slots:Array.from({length:n},(_,i)=>({id:id(i),revision:1,status:'active',checkpoint:{...checkpoint,character:{...checkpoint.character,name:`Hero ${i}`}}}))});
 async function init(page:Page,n:number){await page.goto('./');await page.evaluate(({key,data})=>localStorage.setItem(key,JSON.stringify(data)),{key,data:makeRoster(n)});await page.reload();}
 async function focus(page:Page){await page.bringToFront();await page.evaluate(()=>window.dispatchEvent(new Event('focus')));}
 async function read(page:Page){return page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),key);}
@@ -47,6 +47,6 @@ test('delete confirmation renews for target progress but ignores unrelated chang
 });
 test('Restart revision invalidates an old tab even when the safe checkpoint is identical',async({page,context})=>{
  await init(page,1);await page.getByRole('button',{name:'Resume',exact:true}).click();const second=await context.newPage();await second.goto('./');
- await second.evaluate(key=>{const r=JSON.parse(localStorage.getItem(key)!);r.slots[0].status='defeated';r.slots[0].revision++;localStorage.setItem(key,JSON.stringify(r));},key);await second.reload();await second.getByRole('button',{name:'Restart',exact:true}).click();
+ await second.evaluate(key=>{const r=JSON.parse(localStorage.getItem(key)!);r.slots[0].status='defeated';r.slots[0].revision++;localStorage.setItem(key,JSON.stringify(r));},key);await second.reload();await second.evaluate(()=>{Math.random=()=>0;});await second.getByRole('button',{name:'Restart',exact:true}).click();
  await focus(page);await steps(page,'right');await expect(page.getByRole('status',{name:'Save status'})).toContainText('changed in another tab');expect((await read(page)).slots[0].checkpoint).toEqual(makeRoster(1).slots[0].checkpoint);
 });

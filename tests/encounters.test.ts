@@ -45,5 +45,5 @@ it('Restart after partial progress and defeat restores the exact three placement
  const cp={...makeCheckpoint(world),completedEncounterIds:['slime-1' as const],hp:2};
  const defeat=transition(enter(cp,'slime-2'),{type:'melee'},scriptedFaces(...bestiaryLosingFaces));
  expect(defeat).toMatchObject({kind:'defeat',checkpoint:{hp:2,completedEncounterIds:['slime-1']}});
- expect(transition(defeat,{type:'restart'})).toEqual({kind:'exploring',checkpoint:makeCheckpoint(world)});
+ expect(transition(defeat,{type:'restart'}, () => 0)).toEqual({kind:'exploring',checkpoint:makeCheckpoint(world)});
 });

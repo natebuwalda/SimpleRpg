@@ -13,6 +13,7 @@ import {VIEWPORT_TILES,TILE_SIZE} from './game/viewport';
 import './style.css';
 import { availablePoints, effectiveCharacter } from './game/progression';
 
+import { canReachShop } from './game/shop-placement';
 import type { VictoryAward } from './game/loot';
 
 const lootRandom = Math.random;
@@ -44,13 +45,34 @@ function enter(slot:RosterSlot){
 }
 function returnToRoster(){pendingAwards=[];state=createSession();selected=null;dirty=false;stale=false;refresh();}
 async function persist(){
- if(!selected||state.kind==='title'||state.kind==='battle')return;
+ if(!selected||state.kind==='title'||state.kind==='battle'||state.kind==='shopping')return;
  if(stale){dirty=true;return;}
  const result=await store.transact({type:'update',id:selected.id,expectedRevision:selected.revision,checkpoint:state.checkpoint,awards:pendingAwards,status:state.kind==='defeat'?'defeated':'active'});
  if(result.kind==='saved'){pendingAwards=[];selected=result.slot;dirty=false;saveStatus='Adventure saved on this device.';}
  else{dirty=true;failed(result);}
 }
 async function process(action:UiAction){
+ if(action.type==='openShop'){
+  if(state.kind!=='exploring')return;
+  const shop=state.checkpoint.shops.find(shop=>shop.kind===action.shop);
+  if(shop&&canReachShop(state.checkpoint.position,shop))state={kind:'shopping',checkpoint:state.checkpoint,shop:shop.kind};
+  return;
+ }
+ if(action.type==='closeShop'){
+  if(state.kind==='shopping')state={kind:'exploring',checkpoint:state.checkpoint};
+  return;
+ }
+ if(action.type==='buyGear'||action.type==='sellGear'){
+  if(state.kind!=='shopping'||action.shop!==state.shop||!selected||dirty||stale||!canMutate)return;
+  const result=await store.transact({...action,id:selected.id,expectedRevision:selected.revision});
+  if(result.kind==='saved'&&result.slot){
+   selected=result.slot;
+   state={...state,checkpoint:result.slot.checkpoint};
+   saveStatus=action.type==='buyGear'?'Item purchased.':'Item sold.';
+  }else if(result.kind!=='saved')failed(result);
+  return;
+ }
+ if(state.kind==='shopping')return;
  if(action.type==='newGame'){
   if(state.kind!=='title')return;
   const result=await store.transact({type:'create',character:action.character});

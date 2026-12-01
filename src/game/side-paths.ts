@@ -12,6 +12,10 @@ const same = (a: Position, b: Position) => a.x === b.x && a.y === b.y;
 const neighbors = (tile: Position) => directions.map(step => add(tile, step));
 
 export function carveSidePaths(world: WorldGeometry, rng: RandomSource): WorldGeometry {
+  return carveSidePathsWithTerminals(world, rng).world;
+}
+
+export function carveSidePathsWithTerminals(world: WorldGeometry, rng: RandomSource, mode: 'normal' | 'required' = 'normal') {
   const { width, height } = world;
   const tiles = world.tiles.map(row => [...row]);
   const index = ({ x, y }: Position) => y * width + x;
@@ -30,9 +34,30 @@ export function carveSidePaths(world: WorldGeometry, rng: RandomSource): WorldGe
     .filter(({ step }) => available(add(root, step), root, open)));
   const pick = (length: number) => Math.floor(rng() * length);
   const target = 1 + pick(3);
-  let carved = 0;
+  const terminals: Position[] = [];
+  if (mode === 'required') {
+    function extend(corridor: Position[], occupied: Set<number>): Position[] | null {
+      if (corridor.length === MIN_STEPS) return corridor;
+      const tip = corridor.at(-1)!;
+      for (const tile of neighbors(tip)) {
+        if (!available(tile, tip, occupied)) continue;
+        const result = extend([...corridor, tile], new Set([...occupied, index(tile)]));
+        if (result) return result;
+      }
+      return null;
+    }
+    for (const { root, step } of candidates) {
+      const first = add(root, step);
+      const corridor = extend([first], new Set([...open, index(first)]));
+      if (!corridor) continue;
+      for (const tile of corridor) tiles[tile.y][tile.x] = '2';
+      terminals.push(corridor.at(-1)!);
+      return { world: { ...world, tiles: tiles.map(row => row.join('')) }, terminals };
+    }
+    return { world, terminals };
+  }
 
-  for (let attempt = 0; attempt < target * ATTEMPTS_PER_BRANCH && carved < target && candidates.length; attempt++) {
+  for (let attempt = 0; attempt < target * ATTEMPTS_PER_BRANCH && terminals.length < target && candidates.length; attempt++) {
     const [{ root, step }] = candidates.splice(pick(candidates.length), 1);
     const first = add(root, step);
     if (!available(first, root, open)) continue;
@@ -51,6 +76,7 @@ export function carveSidePaths(world: WorldGeometry, rng: RandomSource): WorldGe
     }
     if (corridor.length < MIN_STEPS) continue;
 
+    let terminal = tip;
     if (rng() < .5) {
       const center = add(add(tip, direction), direction);
       const room = Array.from({ length: 9 }, (_, index) => ({
@@ -59,6 +85,7 @@ export function carveSidePaths(world: WorldGeometry, rng: RandomSource): WorldGe
       if (room.every(tile => inside(tile) && !planned.has(index(tile)))) {
         const contacts = room.flatMap(neighbors).filter(tile => planned.has(index(tile)));
         if (contacts.length === 1 && same(contacts[0], tip)) {
+          terminal = center;
           for (const tile of room) {
             tiles[tile.y][tile.x] = rng() < .25 ? '1' : '0';
             open.add(index(tile));
@@ -70,7 +97,7 @@ export function carveSidePaths(world: WorldGeometry, rng: RandomSource): WorldGe
       tiles[tile.y][tile.x] = rng() < .25 ? '3' : '2';
       open.add(index(tile));
     }
-    carved++;
+    terminals.push(terminal);
   }
-  return carved ? { ...world, tiles: tiles.map(row => row.join('')) } : world;
+  return { world: terminals.length ? { ...world, tiles: tiles.map(row => row.join('')) } : world, terminals };
 }

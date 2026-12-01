@@ -337,8 +337,66 @@ try{
   assert.equal((await snapshot(prefix))[prior], source);
   return { roster: true, migratedGear: true, persistedVictoryLoot: true, exercisedGearActions: true };
  }
+ async function exerciseShops(){
+  const acceptance = new URL(page.url()).pathname.includes('/acceptance/');
+  const prefix = acceptance ? 'simple-rpg.acceptance.save.' : 'simple-rpg.save.';
+  const key = prefix + 'v21', prior = prefix + 'v20';
+  const readyWorld = () => expect(page.locator('#canvas')).toHaveAttribute('aria-description', /^World columns/);
+  await readyWorld();
+  const spare = 'armor:cunning:1:rare:aid';
+  const legacy = { ...checkpoint, version: 18,
+   character: { ...checkpoint.character, name: 'Smoke two', attributes: { prowess: 5, cunning: 1, resistance: 2 } },
+   hp: 11, gold: '12', equipment: { weapon: 'weapon:prowess-resistance:1', armor: 'armor:prowess-resistance:1' },
+   inventory: { [spare]: 2 }, completedEncounterIds: checkpoint.world.encounters.map(encounter => encounter.id),
+  };
+  delete legacy.shops;
+  delete legacy.earlyBlackMarketWave;
+  const source = JSON.stringify({ version: 20, slots: [{ id:'00000000-0000-4000-8000-000000000001', revision:1, status:'active', checkpoint:legacy }] });
+  await page.evaluate(({ prior, source }) => localStorage.setItem(prior, source), { prior, source });
+  await page.reload();
+  await resume('Smoke two');
+  await readyWorld();
+  await expect(page.getByLabel('Hero health')).toHaveText('11 / 11 HP');
+  await expect(page.getByRole('button', { name: 'Visit General Store' })).toHaveCount(0);
+  assert.equal((await snapshot(prefix))[key], undefined);
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.getByRole('button', { name: 'Find more monsters' }).click();
+  await expect(page.getByLabel('Current wave')).toHaveText('Wave 2');
+  const before = await readCheckpoint(page, key);
+  assert.deepEqual(before.initialWorld, legacy.initialWorld);
+  assert.equal(before.earlyBlackMarketWave, 2);
+  assert.deepEqual(before.shops.map(shop => shop.kind), ['general','traveling','black-market']);
+  const general = page.getByRole('button', { name: 'Visit General Store' });
+  await general.click();
+  await expect(page.getByLabel('Shop gold')).toHaveText('12 gold');
+  await page.getByRole('button', { name: 'Buy for 6 gold' }).click();
+  await expect(page.getByLabel('Shop gold')).toHaveText('6 gold');
+  await expect(page.getByRole('button', { name: 'Sold out' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Sell', exact: true }).click();
+  await page.getByRole('combobox', { name: 'Item to sell' }).selectOption(spare);
+  await expect(page.getByLabel('Item preview')).toContainText('Restore 1 Health');
+  await page.getByRole('button', { name: 'Sell for 4 gold' }).click();
+  await expect(page.getByLabel('Shop gold')).toHaveText('10 gold');
+  await page.getByRole('button', { name: 'Back to map' }).click();
+  await readyWorld();
+  const durable = await readCheckpoint(page, key);
+  assert.deepEqual(durable.position, before.position);
+  assert.equal(durable.inventory[spare], 1);
+  assert.equal(durable.inventory[before.shops[0].offers[0].item], 1);
+  assert.deepEqual(durable.shops[0].offers[0], { ...before.shops[0].offers[0], sold: true });
+  await page.reload();
+  await resume('Smoke two');
+  await readyWorld();
+  assert.deepEqual(await readCheckpoint(page, key), durable);
+  assert.equal((await snapshot(prefix))[prior], source);
+  await general.click();
+  await expect(page.getByRole('button', { name: 'Sold out' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Back to map' }).click();
+  return { roster: true, migratedGear: true, exercisedShops: true, persistedTrade: true };
+ }
  async function exercise(){
   const currentEdition = await page.locator('.edition').textContent();
+  if (currentEdition === 'ITERATION 24') return exerciseShops();
   if (currentEdition === 'ITERATION 23') return exerciseAffixGear();
   if (currentEdition === 'ITERATION 22') return exerciseAttributeGear();
   if (currentEdition === 'ITERATION 21') return exerciseBiomes(true);
@@ -597,12 +655,12 @@ try{
   return {roster:true,independentPlaythroughs:2};
  }
  const mainEdition=await open(root,expectedMainScript);
- assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18','ITERATION 19','ITERATION 20','ITERATION 21','ITERATION 22','ITERATION 23'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
+ assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18','ITERATION 19','ITERATION 20','ITERATION 21','ITERATION 22','ITERATION 23','ITERATION 24'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
  const mainChecks=await exercise();
  const mainSaves=await snapshot('simple-rpg.save.');
  const acceptance=new URL('acceptance/',root);
  const acceptanceEdition=await open(acceptance);
- assert.equal(acceptanceEdition,'ITERATION 23','Acceptance must serve Iteration 23');
+ assert.equal(acceptanceEdition,'ITERATION 24','Acceptance must serve Iteration 24');
  const acceptanceChecks=await exercise();
  assert.deepEqual(await snapshot('simple-rpg.save.'),mainSaves,'Acceptance changed main saves');
  const acceptanceSaves=await snapshot('simple-rpg.acceptance.save.');

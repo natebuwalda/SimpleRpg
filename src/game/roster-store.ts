@@ -1,3 +1,4 @@
+import { applyShopTrade, type ShopTrade } from './shop-transactions';
 import type { PreviousRosterVersion } from './save-keys';
 import {createSaveCoordinator,type SaveLocks} from './save-coordinator';
 import {loadRoster,parseCheckpoint,writeRoster} from './save';
@@ -19,10 +20,11 @@ export type RosterCommand=
  |{type:'findMoreMonsters';id:string;expectedRevision:number;early?:boolean}
  |{type:'spendPoint';id:string;expectedRevision:number;rating:Rating}
  |{type:'equip';id:string;expectedRevision:number;loadout:GearLoadout}
+ |(ShopTrade & {id:string;expectedRevision:number})
  |{type:'reset';expectedRaw:string;source?:PreviousRosterVersion};
 export type RosterResult={kind:'saved';roster:RosterSave;slot:RosterSlot|null}
  |{kind:'full'|'stale'|'missing'|'invalid'|'unavailable'|'write-failed';observation:RosterObservation};
-export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null,locks:SaveLocks|undefined,key:string,dependencies:{newId?:()=>string;newWorld?:()=>WorldDefinition;newWaveRandom?:()=>number;allowEarlyBiome?:boolean}={}){
+export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null,locks:SaveLocks|undefined,key:string,dependencies:{newId?:()=>string;newWorld?:()=>WorldDefinition;newWaveRandom?:()=>number;newAdventureRandom?:()=>number;allowEarlyBiome?:boolean}={}){
  const coordinator=createSaveCoordinator(locks,key.replace(/\.v\d+$/,''));
  const read=():RosterObservation=>storage?loadRoster(storage,key):{status:'unavailable',raw:null,roster:null};
  return {read,transact(command:RosterCommand):Promise<RosterResult>{
@@ -33,13 +35,13 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
    if(command.type==='reset'){
     if(observation.raw!==command.expectedRaw||observation.source!==command.source)return fail('stale');
     if(observation.status!=='invalid')return fail('invalid');
-    roster={version:20,slots:[]};
+    roster={version:21,slots:[]};
    }else{
     if(!roster)return fail('invalid');
     if(command.type==='create'){
      if(roster.slots.length>=MAX_CHARACTERS)return fail('full');
      if(!isValidCharacter(command.character))return fail('invalid');
-     slot={id:(dependencies.newId??(()=>crypto.randomUUID()))(),revision:1,status:'active',checkpoint:createCheckpoint((dependencies.newWorld??generateWorld)(),command.character)};
+     slot={id:(dependencies.newId??(()=>crypto.randomUUID()))(),revision:1,status:'active',checkpoint:createCheckpoint((dependencies.newWorld??generateWorld)(),command.character,dependencies.newAdventureRandom)};
      roster={...roster,slots:[...roster.slots,slot]};
     }else{
      const index=roster.slots.findIndex(s=>s.id===command.id),previous=roster.slots[index];
@@ -51,7 +53,7 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
       let checkpoint:Checkpoint;
       let status=previous.status;
       if(command.type==='restart'){
-       checkpoint=restartCheckpoint(previous.checkpoint);
+       checkpoint=restartCheckpoint(previous.checkpoint,dependencies.newAdventureRandom);
        status='active';
       }else{
        if(previous.status==='defeated')return fail('invalid');
@@ -59,6 +61,10 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
         if(command.early&&(!dependencies.allowEarlyBiome||previous.checkpoint.wave<2))return fail('invalid');
         checkpoint=findMoreMonsters(previous.checkpoint,dependencies.newWaveRandom,command.early);
         if(checkpoint===previous.checkpoint)return fail('invalid');
+       }else if(command.type==='buyGear'||command.type==='sellGear'){
+        const traded=applyShopTrade(previous.checkpoint,command);
+        if(!traded)return fail('invalid');
+        checkpoint=traded;
        }else if(command.type==='equip'){
         const {equipment, inventory, hp, currentResources} = previous.checkpoint;
         const swapped = swapGear(equipment, inventory, command.loadout);
@@ -94,7 +100,8 @@ function validUpdate(previous: Checkpoint, next: Checkpoint, awards: readonly Vi
  if (previous.wave !== next.wave || previous.waveRules !== next.waveRules
    || !same(previous.character, next.character) || !same(previous.world, next.world)
    || !same(previous.initialWorld, next.initialWorld) || !same(previous.biomeRotation, next.biomeRotation)
-   || !same(previous.equipment, next.equipment)) return false;
+   || !same(previous.equipment, next.equipment) || !same(previous.shops, next.shops)
+   || previous.earlyBlackMarketWave !== next.earlyBlackMarketWave) return false;
  const count = previous.completedEncounterIds.length;
  if (!same(previous.completedEncounterIds, next.completedEncounterIds.slice(0, count))) return false;
  const defeated = next.completedEncounterIds.slice(count);

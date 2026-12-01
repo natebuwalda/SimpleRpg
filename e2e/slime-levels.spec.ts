@@ -49,7 +49,7 @@ test('Find saves named monsters and pays their individual threat as XP', async (
 });
 
 test('Restart after a boosted defeat preserves advancement and restores level one', async ({ page }) => {
-  await seed(page, { ...checkpoint, wave:2, world: worldWithSpecies(checkpoint.world, ['thug','warg','slime']), hp:2, position:{x:14,y:15}, progression:{...checkpoint.progression,level:3,xp:2} });
+  await seed(page, { ...checkpoint, wave:2, earlyBlackMarketWave:null, world: worldWithSpecies(checkpoint.world, ['thug','warg','slime']), hp:2, position:{x:14,y:15}, progression:{...checkpoint.progression,level:3,xp:2} });
   await page.getByText('Monsters', { exact: true }).click();
   await expect(page.locator('[data-wave-monsters] li').first()).toContainText('Thug · Easy');
   await steps(page,'right');
@@ -76,7 +76,7 @@ test('only one tab advances a cleared wave', async ({ page, context }) => {
   await other.bringToFront();
   await find(other).click();
   await expect(other.getByRole('status', { name:'Save status' })).toContainText('changed in another tab');
-  const wave = await other.evaluate(() => JSON.parse(localStorage.getItem('simple-rpg.save.v20')!).slots[0]);
+  const wave = await other.evaluate(() => JSON.parse(localStorage.getItem('simple-rpg.save.v21')!).slots[0]);
   expect(wave.revision).toBe(2);
   expect(wave.checkpoint.wave).toBe(2);
 });
