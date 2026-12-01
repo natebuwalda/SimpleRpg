@@ -1,4 +1,7 @@
 import type { UiAction, Character, Checkpoint, Direction, GameState, BattleState, TurnRolls } from '../game/types';
+import { SHOP_LABELS, type ShopKind } from '../game/shops';
+import { canReachShop } from '../game/shop-placement';
+import { mountShop } from './shop';
 import { AFFIX_LABELS } from '../game/affixes';
 import { deriveStats } from '../game/character';
 import { CLASS_ACTION_DEFINITIONS, CLASS_DEFINITIONS, OFFENSIVE_ACTIONS, getCappedCombatStats, offenseFor } from '../game/combat-actions';
@@ -180,7 +183,7 @@ function classBattleDetails(battle: BattleState): string {
 export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   root.innerHTML = `
     <main class="game-shell">
-      <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 23</span></header>
+      <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 24</span></header>
       <p id="combat-announcement" class="sr-only" role="status" aria-label="Combat result" aria-atomic="true"></p>
       <section class="play-area">
         <div class="world-frame"><div id="canvas" role="img" aria-label="Forest overworld"></div></div>
@@ -200,6 +203,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   let observation:RosterObservation={status:'empty',raw:null,roster:{version:21,slots:[]}},canMutate=false;
   let roster:ReturnType<typeof mountRoster>|null=null;
   let discard:ReturnType<typeof mountConfirmation>|null=null;
+  let shopView: ReturnType<typeof mountShop> | null = null;
   let creation: ReturnType<typeof mountCharacterCreation> | null = null;
   let focusNewAdventure=false;
   let currentState: GameState = { kind: 'title' };
@@ -242,6 +246,11 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     active = !document.hidden;
     if (!active) { pointerAllowed = false; pendingFocus = null; pendingEquipmentFocus = false; }
   });
+  function claimClick(event: MouseEvent): boolean {
+    if (!active || (event.detail > 0 && !pointerAllowed)) return false;
+    pointerAllowed = false;
+    return true;
+  }
   const isBattleCommand = (target: EventTarget | null) => target instanceof Element && !!target.closest('[data-combat-command]');
   root.addEventListener('pointerdown', event => { pointerAllowed = active && (!busy || !isBattleCommand(event.target)); }, true);
   root.addEventListener('pointercancel', () => { pointerAllowed = false; }, true);
@@ -299,12 +308,13 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   root.addEventListener('click', (event) => {
     if(creation||roster||discard)return;
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
-    if (!button || button.disabled) return;
-    if (!active || (event.detail > 0 && !pointerAllowed)) return;
-    pointerAllowed = false;
+    if (!button || button.disabled || !claimClick(event)) return;
     const rating = advancementRatings.find(rating => rating.key === button.dataset.rating);
     if (rating) handler({ type: 'spendPoint', rating });
     else if (button.dataset.direction) handler({ type: 'move', direction: button.dataset.direction as Direction });
+    else if (button.dataset.action === 'openShop' && button.dataset.shop && Object.hasOwn(SHOP_LABELS, button.dataset.shop)) {
+      handler({ type: 'openShop', shop: button.dataset.shop as ShopKind });
+    }
     else if (button.dataset.action === 'equip') {
       if (equipmentDraft && !busy && currentState.kind === 'exploring') handler({ type: 'equip', loadout: equipmentDraft });
     }
@@ -328,6 +338,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     },
     setBusy(nextBusy) {
       busy = nextBusy;
+      shopView?.setBusy(busy);
       root.querySelectorAll<HTMLButtonElement>('[data-combat-command],[data-find-command]').forEach(button => {
         if (busy && document.activeElement === button) pendingFocus = button.dataset.action!;
         button.disabled = busy || button.hasAttribute('data-unavailable');
@@ -359,6 +370,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       }
     },
     render(state, saveStatus, unsavedProgress=false, canSave=true) {
+      const returningFromShop = currentState.kind === 'shopping' && state.kind === 'exploring' ? currentState.shop : null;
       const remaining = state.kind === 'title' ? 3 : getRemainingMonsterCount(state.checkpoint);
       const remainingText = `${remaining} ${remaining === 1 ? 'monster remains' : 'monsters remain'}.`;
       if (state.kind === 'battle' && (currentState.kind !== 'battle' || (state.battle.classAction.kind === 'nuke' && state.battle.classAction.reservedResources > 0))) studyDraft = '1';
@@ -380,6 +392,15 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       const saveMessage = root.querySelector('[role="status"][aria-label="Save status"]')!;
       if (saveMessage.textContent !== saveStatus) saveMessage.textContent = saveStatus;
       if(discard)return;
+      root.querySelector('.game-shell')!.classList.toggle('shop-visible', state.kind === 'shopping');
+      if(state.kind==='shopping'){
+        const merchant = state.checkpoint.shops.find(shop => shop.kind === state.shop)!;
+        shopView ??= mountShop(root.querySelector<HTMLElement>('#screen')!, handler, claimClick);
+        shopView.update(state.checkpoint, merchant, canChange);
+        return;
+      }
+      shopView?.destroy();
+      shopView = null;
       if(state.kind==='title'){
         root.querySelector('.game-shell')!.classList.add('roster-visible');
         if(creation)return;
@@ -446,7 +467,12 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         if (state.kind !== 'battle' && turn) screen.insertAdjacentHTML('beforeend', `<p class="description combat-result">${turnSummary(turn, enemyName)}</p>`);
         if(canFind)screen.insertAdjacentHTML('beforeend',`<button class="roster-wide" data-find-command data-action="findMoreMonsters" ${canChange?'':'disabled data-unavailable'}>Find more monsters</button>`);
         if(canFind&&allowEarlyBiome&&state.checkpoint.wave>=2)screen.insertAdjacentHTML('beforeend',`<button class="roster-wide" data-find-command data-action="findInNextBiome" ${canChange?'':'disabled data-unavailable'}>Find in next biome</button>`);
-        if (state.kind === 'exploring') screen.insertAdjacentHTML('beforeend', waveMonsters(state.checkpoint, keepMonstersOpen));
+        if (state.kind === 'exploring') {
+          const nearby = state.checkpoint.shops.filter(shop => canReachShop(state.checkpoint.position, shop));
+          if (nearby.length) screen.insertAdjacentHTML('beforeend', `<div class="nearby-shops" aria-label="Nearby shops">${nearby.map(shop =>
+            `<button type="button" data-action="openShop" data-shop="${shop.kind}">Visit ${SHOP_LABELS[shop.kind]}</button>`).join('')}</div>`);
+          screen.insertAdjacentHTML('beforeend', waveMonsters(state.checkpoint, keepMonstersOpen));
+        }
         screen.insertAdjacentHTML('beforeend', rollDetails(turn, enemyName) + characterDetails(state.checkpoint,state.kind==='exploring'&&canChange,keepSheetOpen,
           state.kind==='exploring' ? equipmentDraft ?? state.checkpoint.equipment : null));
         if(state.kind!=='battle')screen.insertAdjacentHTML('beforeend','<button class="roster-wide return-roster" data-action="returnToRoster">Return to characters</button>');
@@ -466,7 +492,9 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
           if (announcement.textContent) announcement.textContent = '';
         }
       }
-      if(focusNewAdventure&&state.kind==='exploring'){
+      if (returningFromShop) {
+        root.querySelector<HTMLElement>(`[data-action="openShop"][data-shop="${returningFromShop}"]`)?.focus();
+      } else if(focusNewAdventure&&state.kind==='exploring'){
         window.scrollTo(0, 0);
         root.querySelector<HTMLButtonElement>('[data-direction="up"]')?.focus({preventScroll:true});focusNewAdventure=false;
       } else if (focusedEquipment) {

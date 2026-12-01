@@ -90,10 +90,12 @@ test('autosave cannot replace shop state and the parser rejects malformed placem
       status: 'active', awards: [] })).kind).toBe('invalid');
   }
   for (const shops of [[{ ...shop, position: checkpoint.world.spawn }], [shop, shop],
+    [{ ...shop, kind: ['traveling'], discountIndex: null, offers: shop.offers.slice(1) }],
     [{ ...shop, discountIndex: 0 }], [{ ...shop, offers: shop.offers.slice(1) }],
     [{ ...shop, offers: [{ item: 'weapon:prowess:2', sold: false }, ...shop.offers.slice(1)] }]]) {
     expect(parseCheckpoint(JSON.stringify({ ...checkpoint, shops }))).toBeNull();
   }
+  expect(parseCheckpoint(JSON.stringify({ ...checkpoint, earlyBlackMarketWave: 2 }))).toBeNull();
 });
 
 test('older maps remain exact, with the first successful Find scheduling the remaining early market', async () => {

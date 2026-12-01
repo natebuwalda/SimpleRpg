@@ -14,7 +14,7 @@ for (const tileset of biomes.slice(0, -1)) {
     const world = { ...checkpoint.world, tileset, tiles,
       encounters: checkpoint.world.encounters.map((entry, i) => ({ ...entry, species: (['thug','warg','slime'] as const)[i] })),
     };
-    await seed(page, { ...checkpoint, world, wave: 2, position: { x: 5, y: 6 },
+    await seed(page, { ...checkpoint, world, wave: 2, earlyBlackMarketWave: null, position: { x: 5, y: 6 },
       biomeRotation: { order, index: 0, blockStartWave: 2 },
     });
     await expect(page.getByRole('img', { name: `${tileset[0].toUpperCase() + tileset.slice(1)} overworld` })).toBeVisible();
@@ -35,7 +35,7 @@ for (const tileset of biomes.slice(0, -1)) {
 
 test('production does not offer or dispatch an early biome switch', async ({ page }) => {
   const world = { ...worldWithSpecies(checkpoint.world, ['thug', 'warg', 'slime']), tileset: 'swamp' as const };
-  const cleared = { ...checkpoint, wave: 2, world, completedEncounterIds: world.encounters.map(entry => entry.id),
+  const cleared = { ...checkpoint, wave: 2, earlyBlackMarketWave: null, world, completedEncounterIds: world.encounters.map(entry => entry.id),
     biomeRotation: { order: biomes, index: 0, blockStartWave: 2 },
   };
   await seed(page, cleared);

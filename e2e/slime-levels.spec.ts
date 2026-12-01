@@ -49,7 +49,7 @@ test('Find saves named monsters and pays their individual threat as XP', async (
 });
 
 test('Restart after a boosted defeat preserves advancement and restores level one', async ({ page }) => {
-  await seed(page, { ...checkpoint, wave:2, world: worldWithSpecies(checkpoint.world, ['thug','warg','slime']), hp:2, position:{x:14,y:15}, progression:{...checkpoint.progression,level:3,xp:2} });
+  await seed(page, { ...checkpoint, wave:2, earlyBlackMarketWave:null, world: worldWithSpecies(checkpoint.world, ['thug','warg','slime']), hp:2, position:{x:14,y:15}, progression:{...checkpoint.progression,level:3,xp:2} });
   await page.getByText('Monsters', { exact: true }).click();
   await expect(page.locator('[data-wave-monsters] li').first()).toContainText('Thug · Easy');
   await steps(page,'right');

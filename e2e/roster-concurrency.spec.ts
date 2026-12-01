@@ -47,6 +47,6 @@ test('delete confirmation renews for target progress but ignores unrelated chang
 });
 test('Restart revision invalidates an old tab even when the safe checkpoint is identical',async({page,context})=>{
  await init(page,1);await page.getByRole('button',{name:'Resume',exact:true}).click();const second=await context.newPage();await second.goto('./');
- await second.evaluate(key=>{const r=JSON.parse(localStorage.getItem(key)!);r.slots[0].status='defeated';r.slots[0].revision++;localStorage.setItem(key,JSON.stringify(r));},key);await second.reload();await second.getByRole('button',{name:'Restart',exact:true}).click();
+ await second.evaluate(key=>{const r=JSON.parse(localStorage.getItem(key)!);r.slots[0].status='defeated';r.slots[0].revision++;localStorage.setItem(key,JSON.stringify(r));},key);await second.reload();await second.evaluate(()=>{Math.random=()=>0;});await second.getByRole('button',{name:'Restart',exact:true}).click();
  await focus(page);await steps(page,'right');await expect(page.getByRole('status',{name:'Save status'})).toContainText('changed in another tab');expect((await read(page)).slots[0].checkpoint).toEqual(makeRoster(1).slots[0].checkpoint);
 });

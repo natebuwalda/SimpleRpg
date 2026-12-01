@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { CLASS_DEFINITIONS } from '../game/combat-actions';
 import { BIOME_IDS } from '../game/biomes';
+import { SHOP_LABELS, type ShopKind } from '../game/shops';
 import { BESTIARY } from '../game/monsters';
 import { ENCOUNTER_IDS, type GameState, type Position } from '../game/types';
 import { generateWorld } from '../game/world';
@@ -16,10 +17,24 @@ const BATTLE_ENEMY_CENTER_X = 104;
 const BATTLE_ENEMY_GROUND_Y = 105;
 const BATTLE_ENEMY_BASELINE = 37;
 
+function drawFallbackShop(g: Phaser.GameObjects.Graphics, kind: ShopKind, x: number, y: number) {
+  g.fillStyle(0x292035).fillRect(x + 2, y + 4, 12, 10);
+  if (kind === 'traveling') {
+    g.fillStyle(0xb78748).fillRect(x + 3, y + 6, 10, 5);
+    g.fillStyle(0xe5c684).fillRect(x + 4, y + 12, 3, 3).fillRect(x + 10, y + 12, 3, 3);
+  } else if (kind === 'general') {
+    g.fillStyle(0xe7cda2).fillRect(x + 2, y + 5, 12, 4);
+    g.fillStyle(0xa65143).fillRect(x + 3, y + 5, 2, 4).fillRect(x + 7, y + 5, 2, 4).fillRect(x + 11, y + 5, 2, 4);
+  } else {
+    g.fillStyle(0x9d70a8).fillTriangle(x + 2, y + 10, x + 8, y + 2, x + 14, y + 10);
+  }
+}
+
 export class GameScene extends Phaser.Scene {
   private terrainTiles: Phaser.GameObjects.Image[] = [];
   private drawing?: Phaser.GameObjects.Graphics;
   private heroSprite?: Phaser.GameObjects.Image;
+  private merchantSprites: Phaser.GameObjects.Image[] = [];
   private monsterSprites: Phaser.GameObjects.Image[] = [];
   private current: GameState = { kind: 'title' };
   private viewport: Position = {x:0,y:0};
@@ -43,6 +58,7 @@ export class GameScene extends Phaser.Scene {
       this.load.spritesheet(`walk-${classId}`, `${path}classes/${classId}.png`, { frameWidth: TILE_SIZE, frameHeight: TILE_SIZE });
       this.load.image(`battle-${classId}`, `${path}classes/${classId}-battle.png`);
     }
+    for (const kind of Object.keys(SHOP_LABELS)) this.load.image(`shop-${kind}`, `${path}shops/${kind}.png`);
     for (const species of Object.keys(BESTIARY)) {
       this.load.image(`monster-map-${species}`, `${path}monsters/${species}-map.png`);
       this.load.image(`monster-battle-${species}`, `${path}monsters/${species}-battle.png`);
@@ -53,6 +69,7 @@ export class GameScene extends Phaser.Scene {
     this.terrainTiles = Array.from({ length: VIEWPORT_TILES ** 2 }, (_, index) =>
       this.add.image(index % VIEWPORT_TILES * TILE_SIZE, Math.floor(index / VIEWPORT_TILES) * TILE_SIZE, '__MISSING').setOrigin(0).setVisible(false));
     this.drawing = this.add.graphics();
+    this.merchantSprites = Object.keys(SHOP_LABELS).map(() => this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false));
     this.heroSprite = this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false);
     this.monsterSprites = ENCOUNTER_IDS.map(() => this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false));
     this.renderState(this.current);
@@ -79,12 +96,13 @@ export class GameScene extends Phaser.Scene {
 
   renderState(state: GameState): void {
     this.current = state;
+    if (state.kind === 'shopping') return;
     if (state.kind === 'exploring') this.updateWalkFrame(state.checkpoint.position);
     const g = this.drawing;
     if (!g) return;
     g.clear();
     this.heroSprite?.setVisible(false);
-    for (const sprite of this.monsterSprites) sprite.setVisible(false);
+    for (const sprite of [...this.monsterSprites, ...this.merchantSprites]) sprite.setVisible(false);
     const classId = state.kind === 'title' ? 'warrior' : state.checkpoint.character.classId;
     const canvas = document.querySelector('#canvas');
     if (state.kind === 'battle' || state.kind === 'defeat' || state.kind === 'victory') {
@@ -126,6 +144,14 @@ export class GameScene extends Phaser.Scene {
       if (!this.showSprite(sprite, terrainTexture, px, py, frame)) {
         sprite.setVisible(false);
         g.fillStyle(FALLBACK_TERRAIN[frame]).fillRect(px, py, TILE_SIZE, TILE_SIZE);
+      }
+    }
+    if (state.kind === 'exploring') for (const [index, shop] of state.checkpoint.shops.entries()) {
+      const tile = worldToScreen(shop.position, view);
+      if (!inView(tile)) continue;
+      const x = tile.x * TILE_SIZE, y = tile.y * TILE_SIZE;
+      if (!this.showSprite(this.merchantSprites[index], `shop-${shop.kind}`, x, y)) {
+        drawFallbackShop(g, shop.kind, x, y);
       }
     }
     const p = worldToScreen(hero, view);

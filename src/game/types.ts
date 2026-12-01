@@ -1,4 +1,5 @@
-import type { Shop } from './shops';
+import type { ShopTrade } from './shop-transactions';
+import type { Shop, ShopKind } from './shops';
 import type { GearActionTiers, GearAffix } from './affixes';
 import type { CombatCommand, OffensiveAction } from './combat-actions';
 import type { Character } from './character';
@@ -52,6 +53,7 @@ export type BattleState = { offense: OffensiveAction; heroHp: number; enemyHp: n
 export type GameState =
   | { kind: 'title' }
   | { kind: 'exploring'; checkpoint: Checkpoint; enemySpecies?: MonsterId; lastTurn?: TurnRolls | null }
+  | { kind: 'shopping'; checkpoint: Checkpoint; shop: ShopKind }
   | { kind: 'battle'; checkpoint: Checkpoint; returnPosition: Position; battle: BattleState; encounterId: EncounterId }
   | { kind: 'victory'; checkpoint: Checkpoint; enemySpecies?: MonsterId; lastTurn?: TurnRolls | null; levelGained?: boolean; xpAwarded: number; award?: VictoryAward }
   | { kind: 'defeat'; checkpoint: Checkpoint; enemySpecies?: MonsterId; lastTurn?: TurnRolls | null };
@@ -67,4 +69,5 @@ export type Action =
 export type UiAction = Exclude<Action, { type: 'newGame' }> | { type: 'newGame'; character: Character }
  |{type:'resumeSlot';id:string}|{type:'restartSlot'|'deleteSlot';id:string;revision:number}
  |{type:'resetRoster';raw:string;source?:PreviousRosterVersion}|{type:'discardProgress'|'retrySave'}
+ |{type:'openShop';shop:ShopKind}|{type:'closeShop'}|ShopTrade
  |{type:'findMoreMonsters'}|{type:'findInNextBiome'}|{type:'spendPoint';rating:Rating}|{type:'equip';loadout:GearLoadout};

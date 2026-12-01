@@ -14,7 +14,7 @@ export function parseShops(
   for (const candidate of value) {
     if (!candidate || typeof candidate !== 'object') return null;
     const { kind, position, offers, discountIndex } = candidate as Partial<Shop>;
-    if (!kind || !Object.hasOwn(SHOP_LABELS, kind) || kinds.has(kind)
+    if (typeof kind !== 'string' || !Object.hasOwn(SHOP_LABELS, kind) || kinds.has(kind)
       || (kind === 'general' && !startsBiomeBlock) || (kind === 'black-market' && wave <= 5 && earlyBlackMarketWave !== wave)) return null;
     if (!position || typeof position !== 'object' || !isWalkable(world, position)
       || reserved.some(tile => tile.x === position.x && tile.y === position.y)) return null;
@@ -34,5 +34,5 @@ export function parseShops(
     kinds.add(kind);
     shops.push({ kind, position: tile, offers: stock, discountIndex: discountIndex! });
   }
-  return shops;
+  return wave === earlyBlackMarketWave && !kinds.has('black-market') ? null : shops;
 }
