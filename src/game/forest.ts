@@ -1,13 +1,15 @@
 import type { BiomeId } from './biomes';
 import type { RandomSource } from './dice';
-import { isReachableLayout, isValidLayout, MAP_BORDER } from './terrain';
+import { isReachableLayout, isValidLayout, MAP_BORDER, STEP_OFFSETS } from './terrain';
 import { hasInteriorThroughTrail, planTrails, TRAIL_FAMILIES, trailTiles, type TrailFamily } from './trail-layouts';
-import { carveSidePaths } from './side-paths';
-import type { WorldGeometry } from './types';
+import { carveSidePathsWithTerminals } from './side-paths';
+import { placeShops } from './shop-placement';
+import type { ShopKind } from './shops';
+import type { Position, WorldGeometry } from './types';
 
 const MAX_CANDIDATES = 6;
 
-function carveTerrain(tileset: BiomeId, width: number, height: number, family: TrailFamily, rng: RandomSource): WorldGeometry {
+function carveTerrain(tileset: BiomeId, width: number, height: number, family: TrailFamily, rng: RandomSource) {
   const { spawn, clearings, trails } = planTrails(family, width, height, rng);
   const randomInt = (range: number) => Math.floor(rng() * range);
   const variation = (base: number) => String(base + Number(rng() < .25));
@@ -25,7 +27,15 @@ function carveTerrain(tileset: BiomeId, width: number, height: number, family: T
     const [{ x, y }] = rocks.splice(randomInt(rocks.length), 1);
     tiles[y][x] = variation(6);
   }
-  return { tileset, width, height, spawn, tiles: tiles.map(row => row.join('')) };
+  const world: WorldGeometry = { tileset, width, height, spawn, tiles: tiles.map(row => row.join('')) };
+  const start = clearings[0];
+  const startingRoom: Position[] = [];
+  for (let y = spawn.y - start.radiusY; y <= spawn.y + start.radiusY; y++)
+    for (let x = spawn.x - start.radiusX; x <= spawn.x + start.radiusX; x++) startingRoom.push({ x, y });
+  startingRoom.sort((a, b) => Math.abs(a.x - spawn.x) + Math.abs(a.y - spawn.y) - Math.abs(b.x - spawn.x) - Math.abs(b.y - spawn.y));
+  const junctions = trails.flatMap(trailTiles).filter(({ x, y }) => Object.values(STEP_OFFSETS)
+    .filter(step => /^[23]$/.test(world.tiles[y + step.y]?.[x + step.x] ?? '')).length >= 3);
+  return { world, startingRoom, junctions };
 }
 
 function repeatsLayout(world: WorldGeometry, previous?: WorldGeometry): boolean {
@@ -35,20 +45,33 @@ function repeatsLayout(world: WorldGeometry, previous?: WorldGeometry): boolean 
 }
 
 export function generateTerrain(tileset: BiomeId, rng: RandomSource, previous?: WorldGeometry): WorldGeometry {
+  return generateTerrainWithShops(tileset, rng, [], previous).world;
+}
+
+export function generateTerrainWithShops(tileset: BiomeId, rng: RandomSource, kinds: readonly ShopKind[], previous?: WorldGeometry) {
   const width = 20 + Math.floor(rng() * 21);
   const height = 20 + Math.floor(rng() * 21);
-  const validBase = (candidate: WorldGeometry) => hasInteriorThroughTrail(candidate) && isValidLayout(candidate, []);
+  function accept(candidate: ReturnType<typeof carveTerrain>, useSidePaths: boolean) {
+    const { world, startingRoom, junctions } = candidate;
+    if (!hasInteriorThroughTrail(world) || !isValidLayout(world, [])) return null;
+    let expanded = useSidePaths ? carveSidePathsWithTerminals(world, rng) : { world, terminals: [] };
+    if (kinds.includes('black-market') && expanded.terminals.length === 0) {
+      expanded = carveSidePathsWithTerminals(world, rng, 'required');
+    }
+    const shops = placeShops(world.spawn, startingRoom, junctions, expanded.terminals, kinds);
+    if (!shops || repeatsLayout(expanded.world, previous) || !isReachableLayout(expanded.world, Object.values(shops))) return null;
+    return { world: expanded.world, shops };
+  }
+
   for (let attempt = 0; attempt < MAX_CANDIDATES; attempt++) {
     const family = TRAIL_FAMILIES[Math.floor(rng() * TRAIL_FAMILIES.length)];
-    const candidate = carveTerrain(tileset, width, height, family, rng);
-    if (!validBase(candidate)) continue;
-    const expanded = carveSidePaths(candidate, rng);
-    if (!repeatsLayout(expanded, previous) && isReachableLayout(expanded, [])) return expanded;
+    const result = accept(carveTerrain(tileset, width, height, family, rng), true);
+    if (result) return result;
   }
   // Cross and spiral have different masks on every supported rectangle.
-  for (const family of ['cross', 'spiral'] as const) {
-    const candidate = carveTerrain(tileset, width, height, family, () => 0);
-    if (validBase(candidate) && !repeatsLayout(candidate, previous)) return candidate;
+  for (const family of ['cross', 'spiral', 'offset-loop'] as const) {
+    const result = accept(carveTerrain(tileset, width, height, family, () => 0), false);
+    if (result) return result;
   }
   throw new Error('No valid trail layout found.');
 }
