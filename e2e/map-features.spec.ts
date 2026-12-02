@@ -44,7 +44,7 @@ test('a tutorial chest claim saves once and a failed write can be retried', asyn
   await expect(page.getByRole('status', { name: 'Save status' })).toContainText('Retry save or return to characters');
   expect(await readCheckpoint(page)).toMatchObject({ mapFeatures: { chestOpened: false }, consumables: checkpoint.consumables });
   await retry.click();
-  await expect(page.getByRole('status', { name: 'Save status' })).toContainText('Found');
+  await expect(page.getByRole('status', { name: 'Map result' })).toContainText('Found');
   expect(await readCheckpoint(page)).toMatchObject({ initialChestOpened: true, mapFeatures: { chestOpened: true } });
   await page.reload();
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
@@ -56,7 +56,7 @@ test('a hidden floor trap leaves no warning, deals damage on entry and cannot fi
   await seed(page, cp);
   await expect(page.locator('#canvas')).not.toHaveAttribute('aria-description', /Trap/);
   await steps(page, 'right');
-  await expect(page.getByRole('status', { name: 'Save status' })).toContainText('Trap (Tier 1)');
+  await expect(page.getByRole('status', { name: 'Map result' })).toContainText('Trap (Tier 1)');
   const triggered = await readCheckpoint(page);
   expect(triggered.hp).toBeLessThan(cp.hp);
   expect(triggered).toMatchObject({ mapFeatures: { trapSpent: true } });
@@ -73,7 +73,10 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
     await expect(open).toHaveAccessibleDescription('Trap (Tier 1) detected.');
     await expect(page.locator('#canvas')).toHaveAttribute('aria-description', /Trapped chest/);
     await open.tap();
-    await expect(page.getByRole('status', { name: 'Save status' })).toContainText(/Trap \(Tier 1\).*Found/);
+    const result = page.getByRole('status', { name: 'Map result' });
+    await expect(result).toContainText(/Trap \(Tier 1\).*Found/);
+    await expect(result).toBeInViewport({ ratio: 1 });
+    expect(await page.locator('.nearby-chest').getByRole('status', { name: 'Map result' }).count()).toBe(1);
     await expect(open).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
   });
@@ -86,5 +89,6 @@ test('an undetected lethal chest trap reaches a saved defeat without a reward', 
   await expect(open).toHaveAccessibleDescription('');
   await open.click();
   await expect(page.getByRole('button', { name: 'Restart', exact: true })).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Map result' })).toContainText('Trap (Tier 1)');
   expect(await readCheckpoint(page)).toMatchObject({ mapFeatures: { chestOpened: false, trapSpent: true }, consumables: cp.consumables, inventory: cp.inventory });
 });

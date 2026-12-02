@@ -478,7 +478,7 @@ try{
   await resume('Smoke two');
   const openChest = page.getByRole('button', { name: 'Open chest' });
   await openChest.click();
-  await expect(page.getByRole('status', { name: 'Save status' })).toContainText(/Trap \(Tier 1\).*Found/);
+  await expect(page.getByRole('status', { name: 'Map result' })).toContainText(/Trap \(Tier 1\).*Found/);
   const after = await readCheckpoint(page, key);
   assert.equal(after.mapFeatures.chestOpened, true);
   assert.equal(after.mapFeatures.trapSpent, true);

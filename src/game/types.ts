@@ -55,11 +55,11 @@ export type BattleEnemy = { species: MonsterId; stats: MonsterStats };
 export type BattleState = { baseCharacter: Character; items: ConsumableState; consumed: ConsumableId[]; heroPending: boolean; offense: OffensiveAction; heroHp: number; enemyHp: number; enemy: BattleEnemy; heroPools: { attack: number; defense: number }; turnOrder: TurnOrder; initiative: { hero: InitiativeResult; enemy: InitiativeResult }; activeBind: number; maxHeroHp: number; gearActions: GearActionTiers; effects: BattleEffects; classAction: BattleClassAction; lastTurn: TurnRolls | null; result: 'active' | 'victory' | 'defeat' | 'escaped' };
 export type GameState =
   | { kind: 'title' }
-  | { kind: 'exploring'; checkpoint: Checkpoint; settlement?: EncounterSettlement; enemySpecies?: MonsterId; lastTurn?: TurnRolls | null }
+  | { kind: 'exploring'; checkpoint: Checkpoint; mapNotice?: string; settlement?: EncounterSettlement; enemySpecies?: MonsterId; lastTurn?: TurnRolls | null }
   | { kind: 'shopping'; checkpoint: Checkpoint; shop: ShopKind }
   | { kind: 'battle'; checkpoint: Checkpoint; returnPosition: Position; battle: BattleState; encounterId: EncounterId }
   | { kind: 'victory'; checkpoint: Checkpoint; settlement?: EncounterSettlement; enemySpecies?: MonsterId; lastTurn?: TurnRolls | null; levelGained?: boolean; xpAwarded: number; award?: VictoryAward }
-  | { kind: 'defeat'; checkpoint: Checkpoint; settlement?: EncounterSettlement; enemySpecies?: MonsterId; lastTurn?: TurnRolls | null };
+  | { kind: 'defeat'; checkpoint: Checkpoint; mapNotice?: string; settlement?: EncounterSettlement; enemySpecies?: MonsterId; lastTurn?: TurnRolls | null };
 export type Action =
   | { type: 'newGame'; world: WorldDefinition; character: Character }
   | { type: Exclude<CombatCommand, 'study' | 'bind'> }

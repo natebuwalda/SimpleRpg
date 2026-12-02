@@ -71,11 +71,11 @@ async function useMapFeature(command: NonNullable<typeof pendingFeature>){
   selected=result.slot;
   const { trapRoll, reward }=result.featureOutcome;
   const { checkpoint }=result.slot;
-  state={kind:result.slot.status==='defeated'?'defeat':'exploring',checkpoint};
   const parts:string[]=[];
   if(trapRoll)parts.push(`Trap (Tier ${checkpoint.world.features!.trap!.tier}) dealt ${trapRoll.damage} damage.`);
   if(reward)parts.push(`Found ${reward.kind==='gear'?gearLabel(reward.item):consumableLabel(reward.item)}.`);
-  saveStatus=parts.join(' ');
+  state={kind:result.slot.status==='defeated'?'defeat':'exploring',checkpoint,mapNotice:parts.join(' ')};
+  saveStatus='Adventure saved on this device.';
  }else if(result.kind!=='saved'){
   failed(result);
   pendingFeature=canMutate&&(result.kind==='write-failed'||result.kind==='unavailable')?command:null;

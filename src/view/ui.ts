@@ -407,6 +407,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       }
     },
     render(state, saveStatus, unsavedProgress=false, canSave=true, featurePending=false) {
+      const newMapNotice = state !== currentState && 'mapNotice' in state && !!state.mapNotice;
       const returningFromShop = currentState.kind === 'shopping' && state.kind === 'exploring' ? currentState.shop : null;
       const remaining = state.kind === 'title' ? 3 : getRemainingMonsterCount(state.checkpoint);
       const remainingText = `${remaining} ${remaining === 1 ? 'monster remains' : 'monsters remain'}.`;
@@ -456,6 +457,8 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       const species = state.kind === 'battle' ? state.battle.enemy.species : state.enemySpecies;
       const enemyName = species ? BESTIARY[species].name : 'Monster';
       const canFind = state.kind === 'exploring' && canFindMoreMonsters(state.checkpoint);
+      const mapNotice = 'mapNotice' in state ? state.mapNotice : undefined;
+      const mapResult = mapNotice ? '<p class="map-result" role="status" aria-label="Map result" tabindex="-1"></p>' : '';
       if (state.kind === 'exploring') root.querySelector('#screen')!.innerHTML = `
         <h1>Find your way.</h1>
         <div class="stats"><span>HERO <strong aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</strong></span><span>POSITION <strong aria-label="Position">${state.checkpoint.position.x}, ${state.checkpoint.position.y}</strong></span><span>WORLD <strong aria-label="World size">${state.checkpoint.world.width} × ${state.checkpoint.world.height} tiles</strong></span></div>
@@ -503,6 +506,20 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       {
         const turn = state.kind === 'battle' ? state.battle.lastTurn : state.lastTurn;
         const screen = root.querySelector('#screen')!;
+        if (state.kind === 'exploring') {
+          if (canOpenChest(state.checkpoint)) {
+            const trap = state.checkpoint.world.features?.trap;
+            const warning = trap?.kind === 'chest' && state.checkpoint.mapFeatures?.trapDetected && !state.checkpoint.mapFeatures.trapSpent;
+            screen.insertAdjacentHTML('beforeend', `<div class="nearby-chest">
+              ${mapResult}<button class="roster-wide" type="button" data-action="openChest" ${canChange ? '' : 'disabled data-unavailable'} ${warning ? 'aria-describedby="chest-warning"' : ''}>Open chest</button>
+              ${warning ? `<p id="chest-warning" class="action-reason">Trap (Tier ${trap.tier}) detected.</p>` : ''}
+            </div>`);
+          } else if (mapResult) screen.insertAdjacentHTML('beforeend', `<div class="nearby-chest">${mapResult}</div>`);
+        } else if (state.kind === 'defeat' && mapResult) {
+          screen.querySelector('.actions')?.insertAdjacentHTML('beforebegin', mapResult);
+        }
+        const result = screen.querySelector<HTMLElement>('.map-result');
+        if (result && mapNotice) result.textContent = mapNotice;
         if (state.kind === 'victory') screen.insertAdjacentHTML('beforeend', `<p aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</p>${checkpointResources}`);
         if (state.kind === 'battle' || state.kind === 'exploring') {
           const items = state.kind === 'battle' ? state.battle.items : state.checkpoint;
@@ -515,14 +532,6 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         if(canFind)screen.insertAdjacentHTML('beforeend',`<button class="roster-wide" data-find-command data-action="findMoreMonsters" ${canChange?'':'disabled data-unavailable'}>Find more monsters</button>`);
         if(canFind&&allowEarlyBiome&&state.checkpoint.wave>=2)screen.insertAdjacentHTML('beforeend',`<button class="roster-wide" data-find-command data-action="findInNextBiome" ${canChange?'':'disabled data-unavailable'}>Find in next biome</button>`);
         if (state.kind === 'exploring') {
-          if (canOpenChest(state.checkpoint)) {
-            const trap = state.checkpoint.world.features?.trap;
-            const warning = trap?.kind === 'chest' && state.checkpoint.mapFeatures?.trapDetected && !state.checkpoint.mapFeatures.trapSpent;
-            screen.insertAdjacentHTML('beforeend', `<div class="nearby-chest">
-              <button class="roster-wide" type="button" data-action="openChest" ${canChange ? '' : 'disabled data-unavailable'} ${warning ? 'aria-describedby="chest-warning"' : ''}>Open chest</button>
-              ${warning ? `<p id="chest-warning" class="action-reason">Trap (Tier ${trap.tier}) detected.</p>` : ''}
-            </div>`);
-          }
           const nearby = state.checkpoint.shops.filter(shop => canReachShop(state.checkpoint.position, shop));
           if (nearby.length) screen.insertAdjacentHTML('beforeend', `<div class="nearby-shops" aria-label="Nearby shops">${nearby.map(shop =>
             `<button type="button" data-action="openShop" data-shop="${shop.kind}" ${featurePending ? 'disabled' : ''}>Visit ${SHOP_LABELS[shop.kind]}</button>`).join('')}</div>`);
@@ -570,6 +579,11 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         else if(focused.rating)root.querySelector<HTMLElement>('[data-character-sheet] summary')?.focus();
         else if(focused.action==='findMoreMonsters'||focused.action==='findInNextBiome')root.querySelector<HTMLButtonElement>('[data-direction="up"]')?.focus();
         else root.querySelector<HTMLButtonElement>('#screen button')?.focus({ preventScroll: true });
+      }
+      if (newMapNotice) {
+        const result = root.querySelector<HTMLElement>('.map-result');
+        result?.focus({ preventScroll: true });
+        result?.scrollIntoView({ block: 'nearest' });
       }
     },
   };
