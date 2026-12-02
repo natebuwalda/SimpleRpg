@@ -64,7 +64,7 @@ test('Momentum clears after escape and defeat and a new encounter starts empty',
     .toMatchObject({ battle: { classAction: { stacks: 0n } } });
 });
 
-test('a lethal Nuke with no defense successes rolls only the target’s defense dice', () => {
+test('a lethal Nuke with no defense successes rolls only the target\'s defense dice', () => {
   const rng = vi.fn(scriptedFaces(1,1,1));
   const result = resolveTurn(createBattle(5, wizard, 1, miss), 'nuke', rng);
   expect(result).toMatchObject({ result: 'victory', enemyHp: 0, lastTurn: [
@@ -100,7 +100,7 @@ test('a surviving slime attacks once and an earlier defeat cancels Nuke', () => 
     .toMatchObject({ result: 'victory', lastTurn: [{ kind: 'attack', attacker: 'enemy' }, { kind: 'nuke', damage: 4 }] });
 });
 
-test('advanced Cunning and Lore raise Nuke damage and victory credits XP and healing', () => {
+test('advanced Cunning and Lore raise Nuke damage and victory credits XP and carries damage', () => {
   const checkpoint = { ...makeCheckpoint(), character: wizard, hp: 2, wave: 4, waveRules: 'legacy-slime' as const, position: { x: 14, y: 15 } };
   checkpoint.progression.level = 4;
   checkpoint.progression.investments.attributes.cunning = 1;
@@ -108,7 +108,7 @@ test('advanced Cunning and Lore raise Nuke damage and victory credits XP and hea
   const battle = transition({ kind: 'exploring', checkpoint }, moveRight, miss);
   expect(transition(battle, { type: 'nuke' }, scriptedFaces(1,1,1,1,1,1))).toMatchObject({
     kind: 'victory', xpAwarded: 4, lastTurn: [{ kind: 'nuke', damage: 7 }],
-    checkpoint: { hp: 5, completedEncounterIds: ['slime-1'], progression: { xp: 4 } },
+    checkpoint: { hp: 2, completedEncounterIds: ['slime-1'], progression: { xp: 4 } },
   });
 });
 

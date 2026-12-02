@@ -98,7 +98,7 @@ test('victory persists across refresh and cleared tile remains walkable', async 
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: 'Resume', exact: true }).tap();
-  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('3 / 5 HP');
   await page.getByRole('button', { name: 'Move down' }).tap();
   await expect(page.getByLabel('Position')).toHaveText('15, 15');
   await page.reload();

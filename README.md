@@ -33,15 +33,15 @@ Tap directions or use arrows/WASD, one tile per press. Worlds independently choo
 
 Health = Prowess + Resistance; Initiative = Prowess + Cunning; resource capacity = Cunning + Resistance. Initiative determines combat turn order. Each class uses Resources in combat. **Character** shows the named build and derived values.
 
-Warriors, Rogues, and Clerics roll Melee with Prowess + Combat. Wizards roll Magic with Prowess + Lore. All attacks roll against the monster's Defense pool. Each 8–10 is a success. An original 10 keeps its success and grants one bonus die, which never chains. Ones do nothing. Ties favor the defender; positive margin is damage. Monsters attack against Resistance + Combat. Zero damage is valid. **Roll details** shows original and bonus dice in the order attacks resolved. Victory fully heals the hero and removes only that monster.
+Warriors, Rogues, and Clerics roll Melee with Prowess + Combat. Wizards roll Magic with Prowess + Lore. All attacks roll against the monster's Defense pool. Each 8–10 is a success. An original 10 keeps its success and grants one bonus die, which never chains. Ones do nothing. Ties favor the defender; positive margin is damage. Monsters attack against Resistance + Combat. Zero damage is valid. **Roll details** shows original and bonus dice in the order attacks resolved. Victory removes the defeated monster and preserves the hero's remaining Health.
 
-Before the first action, both sides roll initiative. The player rolls Prowess + Cunning. Monsters use their species’ Initiative, including any wave scaling. The roll is capped at 1,024 dice. Most successes go first, followed by highest raw Initiative on a tie, then the player on an exact tie. **Turn Order** stays visible for the encounter. Player actions resolve at the player's place in the order. A lethal hit skips the defeated combatant's turn. If the monster goes first and the player survives a hit while choosing Run, the player escapes with the damage they took.
+Before the first action, both sides roll initiative. The player rolls Prowess + Cunning. Monsters use their species' Initiative, including any wave scaling. The roll is capped at 1,024 dice. Most successes go first, followed by highest raw Initiative on a tie, then the player on an exact tie. **Turn Order** stays visible for the encounter. Player actions resolve at the player's place in the order. A lethal hit skips the defeated combatant's turn. If the monster goes first and the player survives a hit while choosing Run, the player escapes with the damage they took.
 
 A Warrior starts each encounter at zero Resources and gains one on each Melee and each hit that deals damage. **Momentum** costs one Resource per existing stack before adding a new stack. Each stack adds one die to later Melee and Defense rolls, up to 1,024 dice per pool. **Execute** immediately defeats a target whose remaining Health is below the Warrior's Resources. Both Resources and Momentum clear when the encounter ends.
 
 A Wizard starts each encounter at full Resources. **Nuke** spends one Resource to deal Cunning + Lore damage. The target rolls defense and blocks one damage per success, down to zero. **Study** reserves a chosen amount for Shield, which absorbs up to that amount on each hit. Use **Release Shield** on a later turn to return the reserved points.
 
-A Rogue starts or Restarts at zero Resources, carries their balance between encounters, and enters combat with at least one Resource. Each Melee adds an Exploit stack, even on a miss. **Exploit** requires a stack and first place in Turn Order. Convert all stacks to Resources up to the cap, then deal direct damage equal to the resulting balance. **Prepare** spends one Resource to gain Stealth and add an initiative success for the next round. After the opening initiative roll, **Opening Prepare** is available once for the same cost and applies its bonus before round one. While Stealth is active, the Rogue rolls Cunning against an acting enemy’s Initiative. The enemy skips its action if the Rogue wins outright. Stealth lasts until Melee, Exploit, or the encounter ends.
+A Rogue starts or Restarts at zero Resources, carries their balance between encounters, and enters combat with at least one Resource. Each Melee adds an Exploit stack, even on a miss. **Exploit** requires a stack and first place in Turn Order. Convert all stacks to Resources up to the cap, then deal direct damage equal to the resulting balance. **Prepare** spends one Resource to gain Stealth and add an initiative success for the next round. After the opening initiative roll, **Opening Prepare** is available once for the same cost and applies its bonus before round one. While Stealth is active, the Rogue rolls Cunning against an acting enemy's Initiative. The enemy skips its action if the Rogue wins outright. Stealth lasts until Melee, Exploit, or the encounter ends.
 
 Clerics start or Restart with half of maximum Resources, rounded up. **Heal** rolls Resistance + Lore to restore one HP per success, up to current Resources and missing HP, then spends one Resource. **Smite** uses the same pool for direct damage, up to the unused capacity, then restores one Resource. The one-point change still happens on zero successes. Heal is available above zero Resources and Smite below maximum. Victory and escape carry the resulting Resources into the next encounter.
 
@@ -51,7 +51,7 @@ Iteration 24 carries forward v16–v20 rosters and preserves the current map. Sh
 
 Iteration 23 carries forward v19 rosters with existing gear marked Common. It preserves inventory quantities, equipped items, gold, and adventure progress. The first successful write upgrades the roster to v20.
 
-Iteration 22 carries forward v18, v17, and v16 rosters from the same site. Old level-up Attribute investments become available Skill points. Equipped gear converts to the class’s starter bonus pair at its saved tier. An empty slot gets a Tier 1 starter piece. The first successful write saves a v19 roster and leaves the source in browser storage. Production and acceptance use separate keys.
+Iteration 22 carries forward v18, v17, and v16 rosters from the same site. Old level-up Attribute investments become available Skill points. Equipped gear converts to the class's starter bonus pair at its saved tier. An empty slot gets a Tier 1 starter piece. The first successful write saves a v19 roster and leaves the source in browser storage. Production and acceptance use separate keys.
 
 Saves remain browser/device-local and do not sync. Clearing browser data loses them. Main and acceptance use distinct keys. Every write uses a browser Web Lock and re-reads current data; different characters' updates merge, while an outdated tab stops saving a changed/deleted character. A deleted character is never recreated by stale autosave.
 
@@ -59,25 +59,25 @@ Creation, deletion, Restart and confirmed roster reset require a successful writ
 
 ## Advancement
 
-A victory in a new wave earns XP equal to the monster’s base threat. New characters reach levels 2, 3, 4, and 5 at 5, 15, 30, and 50 total XP. Advancing from level N costs 5 × N XP. Each level grants one advancement point. The character sheet and roster detail show total XP and the next threshold. Open **Character** during exploration to spend a point on Combat, Subterfuge, or Lore, or bank it for later. Skill ratings can rise above their creation cap.
+A victory in a new wave earns XP equal to the monster's base threat. New characters reach levels 2, 3, 4, and 5 at 5, 15, 30, and 50 total XP. Advancing from level N costs 5 × N XP. Each level grants one advancement point. The character sheet and roster detail show total XP and the next threshold. Open **Character** during exploration to spend a point on Combat, Subterfuge, or Lore, or bank it for later. Skill ratings can rise above their creation cap.
 
 After clearing all three encounters, select **Find more monsters** to generate a fresh map and start at its spawn. Wave 1 is always Forest with three Slimes. Each adventure shuffles all eight biomes and uses a biome for Waves 2–4, 5–7, 8–10, and so on. The cycle repeats after all eight. An existing Forest adventure joins at the next block boundary. Wave 2 introduces other Easy monsters, wave 4 adds Medium, and wave 7 adds Hard. Later waves always feature three distinct species. Open **Monsters** to see their difficulty, coordinates, and which are defeated.
 
-Easy, Medium, and Hard cost 1, 2, and 3 threat and award the same amounts in XP. Waves 1–12 have budgets of 3, 3, 3, 4, 4, 5, 5, 6, 6, 7, 8, and 9. The budget is wave number − 3 from wave 13 onward. Once the budget reaches 9, all monsters are Hard. Each point above 9 adds one to every monster’s Health, Attack, Defense, and Initiative. The full-clear XP reward stays at 9 when stats scale.
+Easy, Medium, and Hard cost 1, 2, and 3 threat and award the same amounts in XP. Waves 1–12 have budgets of 3, 3, 3, 4, 4, 5, 5, 6, 6, 7, 8, and 9. The budget is wave number − 3 from wave 13 onward. Once the budget reaches 9, all monsters are Hard. Each point above 9 adds one to every monster's Health, Attack, Defense, and Initiative. The full-clear XP reward stays at 9 when stats scale.
 
 Reload restores the saved layout, position, remaining monsters, defeats, and biome rotation. Earlier perimeter maps stay playable, and Find generates the next map with interior trails. Restart restores the original wave 1 layout, spawn, three Slimes, and full Health while preserving XP, levels, and gear. Use **Retry save** after an autosave failure before advancing the wave, spending a point, or restarting. On acceptance, **Find in next biome** advances one wave into a new biome after clearing Wave 2 or later.
 
-For the balance playtest, track each character’s first defeat, including class, build, gear, total XP, wave, species, and whether the player acted. The target is around wave 15. A fresh character who clears the first 14 waves enters wave 15 with 81 XP at level 6.
+For the balance playtest, track each character's first defeat, including class, build, gear, total XP, wave, species, and whether the player acted. The target is around wave 15. A fresh character who clears the first 14 waves enters wave 15 with 81 XP at level 6.
 
 ## Equipment and loot
 
 Warriors and Wizards start with Tier 1 Prowess/Resistance gear, Rogues with Prowess/Cunning, and Clerics with Cunning/Resistance. Each class starts with a weapon and armor. Each slot supports three single-Attribute bonuses of +2 per tier and three pairs that grant +1 per tier to each Attribute.
 
-Open **Character** during exploration to preview and equip pieces from the character’s inventory. A swap returns the old piece to the bag. Swaps preserve current Health and Resources up to the new maxima. Find, Resume, and Restart retain gear, inventory, and gold.
+Open **Character** during exploration to preview and equip pieces from the character's inventory. A swap returns the old piece to the bag. Swaps preserve current Health and Resources up to the new maxima. Find, Resume, and Restart retain gear, inventory, and gold.
 
-Each victory awards 1 to monster threat × wave gold and has a 50% chance to drop one piece of gear. The base tier is the wave divided by four and rounded up. A drop has a 25% chance to gain a tier. An upgraded drop has a 5% chance to gain one more tier. Gold currently accumulates in the character’s balance. Rarity rolls independently of tier. The odds for Common, Rare, and Epic are 70/25/5 in Waves 1–3, 60/32/8 in Waves 4–7, and 50/38/12 starting at Wave 8.
+Each victory awards 1 to monster threat × wave gold and has a 50% chance to drop one piece of gear. The base tier is the wave divided by four and rounded up. A drop has a 25% chance to gain a tier. An upgraded drop has a 5% chance to gain one more tier. Gold currently accumulates in the character's balance. Rarity rolls independently of tier. The odds for Common, Rare, and Epic are 70/25/5 in Waves 1–3, 60/32/8 in Waves 4–7, and 50/38/12 starting at Wave 8.
 
-**Aid** heals and **Harm** deals damage at the start of the affected combatant’s next two turns. Both cost and tick strength equal the item’s tier. **Growth** grants one Resource per turn for the item’s tier in turns. **Bind** spends up to the item’s tier in Resources to lower the target’s initiative successes for one round. Duplicate granted actions use the higher equipped tier. Effects expire at encounter end.
+**Aid** heals and **Harm** deals damage at the start of the affected combatant's next two turns. Both cost and tick strength equal the item's tier. **Growth** grants one Resource per turn for the item's tier in turns. **Bind** spends up to the item's tier in Resources to lower the target's initiative successes for one round. Duplicate granted actions use the higher equipped tier. Effects expire at encounter end.
 
 
 ## Shops
@@ -85,6 +85,10 @@ Each victory awards 1 to monster threat × wave gold and has a 50% chance to dro
 Look for the **General Store** in the starting room on the first map of a biome block. The **Traveling Salesperson** can appear near a junction. The **Black Market** appears once during Waves 2–5 and can appear on later waves at the end of a side path. Step beside a marker to visit.
 
 Use **Buy** or **Sell** to preview a piece, its bonuses, and any affix actions. Each purchase uses an offer's only copy and adds it to the bag. Selling removes one unequipped copy and adds gold. Shop stock and completed trades persist through reload. Restart retains gear and gold and draws a new early Black Market wave.
+
+## Consumables
+
+New adventures start with two Health Potions. Shops sell Health Potions, Resource Potions, and Attribute Elixirs. Use **Items** on the map or during your turn in combat. Health carries through victory and Run, and Restart restores it to full. Overextended blocks Resource Potions while its victory counter is active. One elixir can be active at a time.
 
 ## Iteration 5 manual acceptance
 
@@ -101,4 +105,4 @@ Use **Buy** or **Sell** to preview a piece, its bonuses, and any affix actions. 
 
 GitHub Pages serves `/SimpleRpg/` and pinned `/SimpleRpg/acceptance/`. Checks run on pushes/PRs. Publish game repeats checks, builds both paths and deploys after success. `ACCEPTANCE_REF` stores the acceptance commit; manual input can override it. See [acceptance hosting](docs/superpowers/acceptance-hosting.md).
 
-With Playwright Chromium installed, run `node scripts/verify-deployment.mjs https://natebuwalda.github.io/SimpleRpg/ [expected-main-entry]`. The verifier runs release-specific browser checks on both paths. Iteration 24 checks save migration, a purchase and sale, stock after reload, and save isolation.
+With Playwright Chromium installed, run `node scripts/verify-deployment.mjs https://natebuwalda.github.io/SimpleRpg/ [expected-main-entry]`. The verifier runs release-specific browser checks on both paths. Iteration 25 checks save migration, Health retained after victory, consumable purchases and use, and save isolation.

@@ -24,11 +24,11 @@ test('Combat zero uses equipped pools 3/4, Run retains damage and Continue prese
   if(escaped.kind!=='exploring')throw Error('Expected exploration');
   expect(transition(createSession(),{type:'continue',checkpoint:escaped.checkpoint})).toEqual(escaped);
 });
-test('victory heals to the actual maximum and Restart retains the same character and world',()=>{
+test('victory carries damage and Restart retains the same character and world',()=>{
   const victory=transition(enter(1),{type:'melee'},scriptedFaces(8,8,1, 1,1,1,1, 1,1,1, 1,1,1,1));
   expect(victory).toMatchObject({kind:'battle',battle:{enemyHp:2,heroHp:1}});
   const won=transition(victory,{type:'melee'},scriptedFaces(8,8,1, 1,1,1,1));
-  expect(won).toMatchObject({kind:'victory',checkpoint:{hp:7,character,completedEncounterIds:['slime-2','slime-1']}});
+  expect(won).toMatchObject({kind:'victory',checkpoint:{hp:1,character,completedEncounterIds:['slime-2','slime-1']}});
   const defeat=transition(enter(1),{type:'melee'},scriptedFaces(1,1,1, 1,1,1,1, 8,8,8, 1,1,1,1));
   expect(defeat.kind).toBe('defeat');
   expect(transition(defeat,{type:'restart'})).toMatchObject({kind:'exploring',checkpoint:{hp:7,character,world,position:{x:3,y:3},completedEncounterIds:[]}});

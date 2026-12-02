@@ -1,10 +1,11 @@
+import { readConsumable, type ConsumableOffer } from './consumables';
 import { baseGearTier, GEAR_SLOTS, readGear } from './gear';
 import { SHOP_LABELS, type Shop, type ShopKind, type ShopOffer } from './shops';
 import { isWalkable } from './terrain';
 import type { Position, WorldDefinition } from './types';
 
 export function parseShops(
-  value: unknown, world: WorldDefinition, wave: number, startsBiomeBlock: boolean, earlyBlackMarketWave: number | null,
+  value: unknown, world: WorldDefinition, wave: number, startsBiomeBlock: boolean, earlyBlackMarketWave: number | null, withConsumables = false,
 ): Shop[] | null {
   if (!Array.isArray(value) || value.length > 3 || (wave === 1 && value.length)) return null;
   const shops: Shop[] = [];
@@ -29,10 +30,34 @@ export function parseShops(
       if (kind === 'black-market' && gear.rarity !== 'rare' && !(index === 2 && gear.rarity === 'epic')) return null;
       stock.push({ item: gear.id, sold: offer.sold });
     }
+    const rawItems = withConsumables ? candidate.consumableOffers : [];
+    const consumableOffers = parseStockedConsumables(rawItems, kind, tier);
+    if (!consumableOffers) return null;
     const tile: Position = { x: position.x, y: position.y };
     reserved.push(tile);
     kinds.add(kind);
-    shops.push({ kind, position: tile, offers: stock, consumableOffers: [], discountIndex: discountIndex! });
+    shops.push({ kind, position: tile, offers: stock, consumableOffers, discountIndex: discountIndex! });
   }
   return wave === earlyBlackMarketWave && !kinds.has('black-market') ? null : shops;
+}
+
+
+function parseStockedConsumables(value: unknown, kind: ShopKind, tier: number): ConsumableOffer[] | null {
+  if (!Array.isArray(value)) return null;
+  if (value.length === 0) return []; // Carried forward from a gear-only map.
+  if (value.length !== (kind === 'general' ? 4 : 2)) return null;
+  const offers: ConsumableOffer[] = [];
+  for (const [index, offer] of value.entries()) {
+    const item = readConsumable(offer?.item);
+    if (!item || item.tier !== tier || typeof offer.sold !== 'boolean') return null;
+    if (kind === 'general') {
+      const expected = index < 2 ? 'health-potion' : index === 2 ? 'resource-potion' : 'elixir';
+      if (item.rarity !== 'common' || item.kind !== expected) return null;
+    } else {
+      if ((item.kind === 'elixir') !== (index === 1)) return null;
+      if (kind === 'black-market' && item.rarity !== 'rare' && !(index === 1 && item.rarity === 'epic')) return null;
+    }
+    offers.push({ item: item.id, sold: offer.sold });
+  }
+  return offers;
 }

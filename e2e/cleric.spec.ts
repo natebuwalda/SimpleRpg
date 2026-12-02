@@ -46,12 +46,12 @@ test('Heal stops at zero and a failed Smite victory save retries Health, XP and 
   await expect(command(page, 'Heal')).toBeDisabled();
   await expect(command(page, 'Heal')).toHaveAccessibleDescription('Heal requires at least one Resource.');
   await expect(command(page, 'Melee')).toBeFocused();
-  const before = await page.evaluate(() => localStorage.getItem('simple-rpg.save.v21'));
+  const before = await page.evaluate(() => localStorage.getItem('simple-rpg.save.v22'));
   await page.evaluate(() => {
     const setItem = Storage.prototype.setItem;
     let failOnce = true;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v21') && failOnce) { failOnce = false; throw Error('quota'); }
+      if (key.endsWith('.save.v22') && failOnce) { failOnce = false; throw Error('quota'); }
       setItem.call(this, key, value);
     };
   });
@@ -59,12 +59,12 @@ test('Heal stops at zero and a failed Smite victory save retries Health, XP and 
   await command(page, 'Smite').tap();
   await expect(command(page, 'Retry save')).toBeVisible();
   await expect(balance(page)).toHaveText('1 / 5 Resources');
-  expect(await page.evaluate(() => localStorage.getItem('simple-rpg.save.v21'))).toBe(before);
+  expect(await page.evaluate(() => localStorage.getItem('simple-rpg.save.v22'))).toBe(before);
   await command(page, 'Retry save').tap();
   await expect(command(page, 'Retry save')).toHaveCount(0);
   await page.reload();
   await command(page, 'Resume').tap();
-  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('3 / 5 HP');
   await expect(balance(page)).toHaveText('1 / 5 Resources');
   await page.getByText('Character', { exact: true }).click();
   await expect(page.getByLabel('Character progression')).toContainText('1 / 5 total XP');

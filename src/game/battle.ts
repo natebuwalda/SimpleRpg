@@ -1,3 +1,5 @@
+import { readConsumable, type ConsumableId } from './consumables';
+import { consumeItem, emptyConsumableState, itemReason, withElixir, type ConsumableState } from './consumable-effects';
 import { AFFIX_LABELS, isGearAffix, type GearActionTiers } from './affixes';
 import type { BattleClassAction, BattleEffects, TimedAffix, BattleEnemy, BattleState, Character, Combatant, InitiativeResult, TurnOrder, TurnRolls } from './types';
 import { deriveStats } from './character';
@@ -34,9 +36,10 @@ function rankRound({ hero, enemy }: BattleState['initiative'], bind = 0): TurnOr
   return rankInitiative(hero, bind ? { ...enemy, successes: Math.max(0, enemy.successes - bind) } : enemy);
 }
 
-export function projectHeroStart({ heroHp, maxHeroHp, classAction, effects }: Pick<BattleState, 'heroHp' | 'maxHeroHp' | 'classAction' | 'effects'>) {
+export function projectHeroStart({ heroHp, maxHeroHp, classAction, effects, heroPending }: Pick<BattleState, 'heroHp' | 'maxHeroHp' | 'classAction' | 'effects'> & Partial<Pick<BattleState, 'heroPending'>>) {
   const { currentResources, maxResources } = classAction;
   const reserved = classAction.kind === 'nuke' ? classAction.reservedResources : 0;
+  if (heroPending) return { hp: heroHp, currentResources };
   return {
     hp: effects.aid ? Math.min(maxHeroHp, heroHp + effects.aid.tier) : heroHp,
     currentResources: effects.growth ? Math.min(maxResources - reserved, currentResources + 1) : currentResources,
@@ -47,7 +50,8 @@ export function previewBind(state: BattleState, amount: number): TurnOrder | nul
   return canUseCombatCommand(state, 'bind', amount) ? rankRound(state.initiative, amount) : null;
 }
 
-export function createBattle(heroHp: number, character: Character, battleEnemy: BattleEnemy, rng: RandomSource = Math.random, currentResources?: number, gearActions: GearActionTiers = {}): BattleState {
+export function createBattle(heroHp: number, baseCharacter: Character, battleEnemy: BattleEnemy, rng: RandomSource = Math.random, currentResources?: number, gearActions: GearActionTiers = {}, items: ConsumableState = emptyConsumableState()): BattleState {
+  const character = withElixir(baseCharacter, items.activeElixir);
   const { offense } = CLASS_DEFINITIONS[character.classId];
   const enemy = battleEnemy.stats;
   const rollInitiative = (combatant: Combatant, rawInitiative: number, dice: number): InitiativeResult => ({
@@ -58,8 +62,11 @@ export function createBattle(heroHp: number, character: Character, battleEnemy: 
   const hero = rollInitiative('hero', rawInitiative, initiativeDice);
   const enemyOrder = rollInitiative('enemy', enemy.initiative, Math.min(enemy.initiative, MAX_COMBAT_POOL));
   return {
+    baseCharacter, items: { ...items, warriorCharge: 0 }, consumed: [], heroPending: false,
     offense, heroHp, enemy: battleEnemy, enemyHp: enemy.maxHp, heroPools: { attack, defense },
-    classAction: createClassAction(character, stats, currentResources),
+    classAction: character.classId === 'warrior'
+      ? { kind: 'momentum', stacks: 0n, currentResources: items.warriorCharge, maxResources: stats.resourceCapacity }
+      : createClassAction(character, stats, currentResources),
     turnOrder: rankInitiative(hero, enemyOrder), initiative: { hero, enemy: enemyOrder }, activeBind: 0,
     maxHeroHp: stats.maxHp, gearActions, effects: {}, lastTurn: null, result: 'active',
   };
@@ -131,8 +138,38 @@ export function getBattlePools({ heroPools, classAction }: Pick<BattleState, 'he
   };
 }
 
-export function resolveTurn(state: BattleState, command: CombatCommand, rng: RandomSource = Math.random, amount?: number): BattleState {
-  if (!canUseCombatCommand(state, command, amount)) return state;
+function availableCapacity(action: BattleClassAction): number {
+  return action.maxResources - (action.kind === 'nuke' ? action.reservedResources : 0);
+}
+
+export function itemUnavailableReason(state: BattleState, id: ConsumableId): string | null {
+  if (state.result !== 'active') return 'The encounter has ended.';
+  return itemReason(state.items, readConsumable(id), { ...projectHeroStart(state),
+    maxHp: state.maxHeroHp, availableCapacity: availableCapacity(state.classAction) });
+}
+
+function updateElixirStats(base: Character, items: ConsumableState, action: BattleClassAction) {
+  const hero = withElixir(base, items.activeElixir);
+  const stats = deriveStats(hero);
+  const maxResources = stats.resourceCapacity;
+  const limited = { ...action, maxResources, currentResources: Math.min(action.currentResources, maxResources) };
+  let classAction: BattleClassAction = limited;
+  if (limited.kind === 'nuke') {
+    const reservedResources = Math.min(limited.reservedResources, maxResources);
+    classAction = { ...limited, reservedResources, damage: getNukeDamage(hero),
+      currentResources: Math.min(limited.currentResources, maxResources - reservedResources) };
+  } else if (limited.kind === 'cleric') {
+    classAction = { ...limited, maxHp: stats.maxHp, pool: getClericPool(hero) };
+  } else if (limited.kind === 'exploit') {
+    classAction = { ...limited, stealthPool: Math.min(hero.attributes.cunning, MAX_COMBAT_POOL) };
+  }
+  return { stats, classAction, pools: getCappedCombatStats(hero, CLASS_DEFINITIONS[hero.classId].offense, stats.initiative) };
+}
+
+export function resolveTurn(state: BattleState, action: CombatCommand | { type: 'useItem'; item: ConsumableId }, rng: RandomSource = Math.random, amount?: number): BattleState {
+  const command = typeof action === 'string' ? action : action.type;
+  const item = typeof action === 'string' ? null : readConsumable(action.item);
+  if (command === 'useItem' ? !item || itemUnavailableReason(state, item.id) : !canUseCombatCommand(state, command, amount)) return state;
   if (command === 'openingPrepare' && state.classAction.kind === 'exploit') {
     const classAction = prepareRogue(state.classAction);
     const { hero, enemy } = state.initiative;
@@ -144,9 +181,8 @@ export function resolveTurn(state: BattleState, command: CombatCommand, rng: Ran
     };
   }
   const enemy = state.enemy.stats;
-  const rolls: TurnRolls[number][] = [];
-  const { heroPools } = state;
-  let { heroHp, enemyHp, classAction, initiative } = state;
+  const rolls: TurnRolls[number][] = state.heroPending ? [...(state.lastTurn ?? [])] : [];
+  let { heroPools, maxHeroHp, items, consumed, heroHp, enemyHp, classAction, initiative } = state;
   const effects: BattleEffects = { ...state.effects };
   let nextBind = 0;
   const tick = (affix: TimedAffix, amount: number) => {
@@ -158,18 +194,44 @@ export function resolveTurn(state: BattleState, command: CombatCommand, rng: Ran
   };
   if (classAction.kind === 'exploit' && classAction.openingPrepareAvailable) classAction = { ...classAction, openingPrepareAvailable: false };
   let result: BattleState['result'] = 'active';
-  for (const { combatant } of state.turnOrder) {
+  const order = state.heroPending ? [initiative.hero] : state.turnOrder;
+  for (const { combatant } of order) {
     if (combatant === 'hero') {
-      const projected = projectHeroStart({ heroHp, maxHeroHp: state.maxHeroHp, classAction, effects });
-      if (effects.aid) tick('aid', projected.hp - heroHp);
-      if (effects.growth) tick('growth', projected.currentResources - classAction.currentResources);
-      heroHp = projected.hp;
-      classAction = { ...classAction, currentResources: projected.currentResources };
+      if (!state.heroPending) {
+        const projected = projectHeroStart({ heroHp, maxHeroHp, classAction, effects });
+        if (effects.aid) tick('aid', projected.hp - heroHp);
+        if (effects.growth) tick('growth', projected.currentResources - classAction.currentResources);
+        heroHp = projected.hp;
+        classAction = { ...classAction, currentResources: projected.currentResources };
+      }
       if (command === 'run') {
         result = 'escaped';
         break;
       }
-      if (isGearAffix(command)) {
+      if (command === 'useItem' && item) {
+        const values = { hp: heroHp, maxHp: maxHeroHp, currentResources: classAction.currentResources, availableCapacity: availableCapacity(classAction) };
+        if (itemReason(items, item, values)) {
+          return { ...state, heroHp, enemyHp, classAction, effects, heroPending: true, lastTurn: rolls };
+        }
+        items = consumeItem(items, item)!;
+        consumed = [...consumed, item.id];
+        let applied: number = item.amount;
+        if (item.kind === 'health-potion') {
+          applied = Math.min(applied, maxHeroHp - heroHp);
+          heroHp += applied;
+        } else if (item.kind === 'resource-potion') {
+          applied = Math.min(applied, values.availableCapacity - values.currentResources);
+          classAction = { ...classAction, currentResources: values.currentResources + applied };
+        } else {
+          const updated = updateElixirStats(state.baseCharacter, items, classAction);
+          maxHeroHp = updated.stats.maxHp;
+          heroHp = Math.min(heroHp, maxHeroHp);
+          heroPools = { attack: updated.pools.attack, defense: updated.pools.defense };
+          classAction = updated.classAction;
+          initiative = { ...initiative, hero: { ...initiative.hero, rawInitiative: updated.stats.initiative } };
+        }
+        rolls.push({ kind: 'itemUsed', item: item.id, amount: applied });
+      } else if (isGearAffix(command)) {
         const tier = state.gearActions[command]!;
         const cost = command === 'growth' ? 0 : command === 'bind' ? amount! : tier;
         const duration = command === 'bind' ? 1 : command === 'growth' ? tier : 2;
@@ -272,7 +334,7 @@ export function resolveTurn(state: BattleState, command: CombatCommand, rng: Ran
   const orderChanged = initiative !== state.initiative || state.activeBind !== 0 || nextBind !== 0;
   const turnOrder = orderChanged ? rankRound(initiative, active ? nextBind : 0) : state.turnOrder;
   return {
-    ...state, heroHp, enemyHp, classAction, initiative, turnOrder, activeBind: active ? nextBind : 0,
+    ...state, heroHp, enemyHp, heroPools, maxHeroHp, items, consumed, heroPending: false, classAction, initiative, turnOrder, activeBind: active ? nextBind : 0,
     effects: active ? effects : {}, lastTurn: rolls.length ? rolls : null, result,
   };
 }

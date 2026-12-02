@@ -5,7 +5,7 @@ import { awardXp, createProgression } from '../src/game/progression';
 import { makeCheckpoint } from './fixtures';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v21';
+const key = 'game.save.v22';
 
 
 test('only modern checkpoints read curve identifiers and each curve bounds its XP remainder', () => {
@@ -20,7 +20,7 @@ test('only modern checkpoints read curve identifiers and each curve bounds its X
 test('autosave accepts accumulated victories once and guards transactional spends and waves', async () => {
   const checkpoint = makeCheckpoint();
   checkpoint.progression = awardXp(createProgression(), 4);
-  let raw = JSON.stringify({ version: 21, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  let raw = JSON.stringify({ version: 22, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
   const store = createRosterStore({ getItem: () => raw, setItem: (_key, next) => { raw = next; } }, { request: async (_name, fn) => fn() }, key, { newWaveRandom: () => 0 });
   const cleared = { ...checkpoint, completedEncounterIds: checkpoint.world.encounters.map(s => s.id) };
   const awards = cleared.completedEncounterIds.map(encounterId => ({ encounterId, loot: { gold: 1, gear: null } }));
@@ -55,7 +55,7 @@ test('a spend at the dice pool limit does not consume the point', async () => {
   const checkpoint = makeCheckpoint();
   checkpoint.progression.level = 1021;
   checkpoint.progression.investments.skills.combat = 1019;
-  const raw = JSON.stringify({ version: 21, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  const raw = JSON.stringify({ version: 22, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
   const store = createRosterStore({ getItem: () => raw, setItem: () => { throw Error('Unexpected write'); } }, { request: async (_name, fn) => fn() }, key);
   expect(store.read().roster?.slots).toHaveLength(1);
   expect((await store.transact({ type:'spendPoint', id, expectedRevision:1, rating:{group:'skills',key:'combat'} })).kind).toBe('invalid');

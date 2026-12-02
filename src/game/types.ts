@@ -1,3 +1,5 @@
+import type { ConsumableId } from './consumables';
+import type { ConsumableState, EncounterSettlement } from './consumable-effects';
 import type { ShopTrade } from './shop-transactions';
 import type { Shop, ShopKind } from './shops';
 import type { GearActionTiers, GearAffix } from './affixes';
@@ -20,7 +22,7 @@ export type EncounterId = typeof ENCOUNTER_IDS[number];
 export type EncounterPlacement = { id: EncounterId; position: Position; species: MonsterId };
 export type WorldGeometry = { tileset: BiomeId; width: number; height: number; spawn: Position; tiles: string[] };
 export type WorldDefinition = WorldGeometry & { version: 4; encounters: EncounterPlacement[] };
-export type Checkpoint = { version: 19; shops: Shop[]; earlyBlackMarketWave: number | null; biomeRotation: BiomeRotation | null; equipment: GearLoadout; inventory: GearInventory; gold: string; character: Character; world: WorldDefinition; position: Position; hp: number; currentResources?: number; completedEncounterIds: EncounterId[]; progression: Progression; initialWorld: WorldDefinition; wave: number; waveRules: WaveRules };
+export type Checkpoint = ConsumableState & { version: 20; shops: Shop[]; earlyBlackMarketWave: number | null; biomeRotation: BiomeRotation | null; equipment: GearLoadout; inventory: GearInventory; gold: string; character: Character; world: WorldDefinition; position: Position; hp: number; currentResources?: number; completedEncounterIds: EncounterId[]; progression: Progression; initialWorld: WorldDefinition; wave: number; waveRules: WaveRules };
 export type Combatant = 'hero' | 'enemy';
 export type InitiativeResult = { combatant: Combatant; rawInitiative: number; successes: number };
 export type TurnOrder = readonly [InitiativeResult, InitiativeResult];
@@ -36,6 +38,7 @@ export type TurnRolls = readonly (
   | { kind: 'affixCast'; affix: GearAffix; cost: number; duration: number }
   | { kind: 'affixTick'; affix: TimedAffix; amount: number; remaining: number }
   | { kind: 'bindExpired' }
+  | { kind: 'itemUsed'; item: ConsumableId; amount: number }
   | { kind: 'prepare' | 'openingPrepare'; successes: number; currentResources: number }
   | { kind: 'stealth'; cunning: PoolRoll; detection: PoolRoll; detected: boolean }
   | { kind: 'study'; reservedResources: number; released: number; currentResources: number }
@@ -49,18 +52,19 @@ export type BattleClassAction = { currentResources: number; maxResources: number
   | { kind: 'cleric'; pool: number; maxHp: number }
 );
 export type BattleEnemy = { species: MonsterId; stats: MonsterStats };
-export type BattleState = { offense: OffensiveAction; heroHp: number; enemyHp: number; enemy: BattleEnemy; heroPools: { attack: number; defense: number }; turnOrder: TurnOrder; initiative: { hero: InitiativeResult; enemy: InitiativeResult }; activeBind: number; maxHeroHp: number; gearActions: GearActionTiers; effects: BattleEffects; classAction: BattleClassAction; lastTurn: TurnRolls | null; result: 'active' | 'victory' | 'defeat' | 'escaped' };
+export type BattleState = { baseCharacter: Character; items: ConsumableState; consumed: ConsumableId[]; heroPending: boolean; offense: OffensiveAction; heroHp: number; enemyHp: number; enemy: BattleEnemy; heroPools: { attack: number; defense: number }; turnOrder: TurnOrder; initiative: { hero: InitiativeResult; enemy: InitiativeResult }; activeBind: number; maxHeroHp: number; gearActions: GearActionTiers; effects: BattleEffects; classAction: BattleClassAction; lastTurn: TurnRolls | null; result: 'active' | 'victory' | 'defeat' | 'escaped' };
 export type GameState =
   | { kind: 'title' }
-  | { kind: 'exploring'; checkpoint: Checkpoint; enemySpecies?: MonsterId; lastTurn?: TurnRolls | null }
+  | { kind: 'exploring'; checkpoint: Checkpoint; settlement?: EncounterSettlement; enemySpecies?: MonsterId; lastTurn?: TurnRolls | null }
   | { kind: 'shopping'; checkpoint: Checkpoint; shop: ShopKind }
   | { kind: 'battle'; checkpoint: Checkpoint; returnPosition: Position; battle: BattleState; encounterId: EncounterId }
-  | { kind: 'victory'; checkpoint: Checkpoint; enemySpecies?: MonsterId; lastTurn?: TurnRolls | null; levelGained?: boolean; xpAwarded: number; award?: VictoryAward }
-  | { kind: 'defeat'; checkpoint: Checkpoint; enemySpecies?: MonsterId; lastTurn?: TurnRolls | null };
+  | { kind: 'victory'; checkpoint: Checkpoint; settlement?: EncounterSettlement; enemySpecies?: MonsterId; lastTurn?: TurnRolls | null; levelGained?: boolean; xpAwarded: number; award?: VictoryAward }
+  | { kind: 'defeat'; checkpoint: Checkpoint; settlement?: EncounterSettlement; enemySpecies?: MonsterId; lastTurn?: TurnRolls | null };
 export type Action =
   | { type: 'newGame'; world: WorldDefinition; character: Character }
   | { type: Exclude<CombatCommand, 'study' | 'bind'> }
   | { type: 'study' | 'bind'; amount?: number }
+  | { type: 'useItem'; item: ConsumableId }
   | { type: 'acknowledgeVictory' | 'restart' | 'returnToRoster' }
   | { type: 'resumeDefeat'; checkpoint: Checkpoint }
   | { type: 'continue'; checkpoint: Checkpoint }

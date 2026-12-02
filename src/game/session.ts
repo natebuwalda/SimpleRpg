@@ -1,7 +1,8 @@
 import { isCombatCommand } from './combat-actions';
 import type { Action, GameState } from './types';
 import { createCheckpoint, getLivingEncounterAt, move, restartCheckpoint } from './world';
-import { deriveStats, isValidCharacter } from './character';
+import { clampConsumableCaps, consumableState, finishConsumableEncounter, type EncounterSettlement } from './consumable-effects';
+import { isValidCharacter } from './character';
 import type { RandomSource } from './dice';
 import { createBattle, resolveTurn } from './battle';
 import { creditXp } from './progression';
@@ -25,19 +26,26 @@ export function transition(state: GameState, action: Action, rng: RandomSource =
       const hero = equippedCharacter(state.checkpoint);
       const { wave, waveRules } = state.checkpoint;
       const enemy = { species: encounter.species, stats: monsterStats(encounter.species, wave, waveRules) };
-      return { kind: 'battle', checkpoint: state.checkpoint, returnPosition: state.checkpoint.position, battle: createBattle(state.checkpoint.hp, hero, enemy, rng, state.checkpoint.currentResources, getGearActionTiers(state.checkpoint.equipment)), encounterId: encounter.id };
+      return { kind: 'battle', checkpoint: state.checkpoint, returnPosition: state.checkpoint.position, battle: createBattle(state.checkpoint.hp, hero, enemy, rng, state.checkpoint.currentResources, getGearActionTiers(state.checkpoint.equipment), consumableState(state.checkpoint)), encounterId: encounter.id };
     }
     return { kind: 'exploring', checkpoint: { ...state.checkpoint, position } };
   }
-  if (state.kind === 'battle' && isCombatCommand(action.type)) {
-    const battle = resolveTurn(state.battle, action.type, rng, action.type === 'study' || action.type === 'bind' ? action.amount : undefined);
+  if (state.kind === 'battle' && (action.type === 'useItem' || isCombatCommand(action.type))) {
+    const command = action.type === 'useItem' ? action : action.type;
+    const battle = resolveTurn(state.battle, command, rng, action.type === 'study' || action.type === 'bind' ? action.amount : undefined);
     if (battle === state.battle) return state;
+    if (battle.result === 'active') return { ...state, battle };
+    const settlement: EncounterSettlement = { encounterId: state.encounterId, result: battle.result, used: battle.consumed };
+    const items = finishConsumableEncounter(battle.items, settlement);
+    const changedItems = battle.consumed.length > 0 || state.checkpoint.warriorCharge > 0
+      || (battle.result === 'defeat' && state.checkpoint.overextended > 0);
     const resources = battle.classAction.kind === 'cleric' || battle.classAction.kind === 'exploit'
       ? { currentResources: battle.classAction.currentResources } : {};
     if (battle.result === 'escaped') {
       const lastTurn = battle.lastTurn?.some(entry => entry.kind === 'stealth' || entry.kind === 'affixTick') ? battle.lastTurn : null;
       return {
-        kind: 'exploring', checkpoint: { ...state.checkpoint, ...resources, position: state.returnPosition, hp: battle.heroHp },
+        kind: 'exploring', checkpoint: clampConsumableCaps({ ...state.checkpoint, ...items, ...resources, position: state.returnPosition, hp: battle.heroHp }),
+        ...(changedItems ? { settlement } : {}),
         ...(lastTurn ? { lastTurn, enemySpecies: battle.enemy.species } : {}),
       };
     }
@@ -52,16 +60,15 @@ export function transition(state: GameState, action: Action, rng: RandomSource =
       const rewarded = award ? applyVictoryLoot(checkpoint, award.loot) : checkpoint;
       return {
         kind: 'victory', enemySpecies: battle.enemy.species, lastTurn: battle.lastTurn, xpAwarded: creditedXp,
-        levelGained: progression.level > checkpoint.progression.level, award,
-        checkpoint: {
-          ...rewarded, ...resources, progression, position: state.returnPosition,
-          hp: deriveStats(equippedCharacter({ ...rewarded, progression })).maxHp,
+        levelGained: progression.level > checkpoint.progression.level, award, settlement,
+        checkpoint: clampConsumableCaps({
+          ...rewarded, ...items, ...resources, progression, position: state.returnPosition, hp: battle.heroHp,
           completedEncounterIds: award ? [...checkpoint.completedEncounterIds, award.encounterId] : checkpoint.completedEncounterIds,
-        },
+        }),
       };
     }
-    if (battle.result === 'defeat') return { kind: 'defeat', checkpoint: state.checkpoint, enemySpecies: battle.enemy.species, lastTurn: battle.lastTurn };
-    return { ...state, battle };
+    return { kind: 'defeat', checkpoint: clampConsumableCaps({ ...state.checkpoint, ...items, ...resources }),
+      settlement, enemySpecies: battle.enemy.species, lastTurn: battle.lastTurn };
   }
   if (state.kind === 'victory' && action.type === 'acknowledgeVictory') return { kind: 'exploring', checkpoint: state.checkpoint };
   return state;
