@@ -21,8 +21,8 @@ export const ENCOUNTER_IDS = ['slime-1', 'slime-2', 'slime-3'] as const;
 export type EncounterId = typeof ENCOUNTER_IDS[number];
 export type EncounterPlacement = { id: EncounterId; position: Position; species: MonsterId };
 export type WorldGeometry = { tileset: BiomeId; width: number; height: number; spawn: Position; tiles: string[] };
-export type WorldDefinition = WorldGeometry & { version: 4; encounters: EncounterPlacement[] };
-export type Checkpoint = ConsumableState & { version: 20; shops: Shop[]; earlyBlackMarketWave: number | null; biomeRotation: BiomeRotation | null; equipment: GearLoadout; inventory: GearInventory; gold: string; character: Character; world: WorldDefinition; position: Position; hp: number; currentResources?: number; completedEncounterIds: EncounterId[]; progression: Progression; initialWorld: WorldDefinition; wave: number; waveRules: WaveRules };
+export type WorldDefinition = WorldGeometry & { version: 4; encounters: EncounterPlacement[]; features?: MapFeatureLayout };
+export type Checkpoint = ConsumableState & { version: 21; shops: Shop[]; earlyBlackMarketWave: number | null; biomeRotation: BiomeRotation | null; equipment: GearLoadout; inventory: GearInventory; gold: string; character: Character; world: WorldDefinition; position: Position; hp: number; currentResources?: number; completedEncounterIds: EncounterId[]; progression: Progression; initialWorld: WorldDefinition; wave: number; waveRules: WaveRules; mapFeatures?: MapFeatureProgress; initialChestOpened?: boolean };
 export type Combatant = 'hero' | 'enemy';
 export type InitiativeResult = { combatant: Combatant; rawInitiative: number; successes: number };
 export type TurnOrder = readonly [InitiativeResult, InitiativeResult];
@@ -71,7 +71,9 @@ export type Action =
   | { type: 'move'; direction: Direction };
 
 export type UiAction = Exclude<Action, { type: 'newGame' }> | { type: 'newGame'; character: Character }
+ |{type:'openChest'}
  |{type:'resumeSlot';id:string}|{type:'restartSlot'|'deleteSlot';id:string;revision:number}
  |{type:'resetRoster';raw:string;source?:PreviousRosterVersion}|{type:'discardProgress'|'retrySave'}
  |{type:'openShop';shop:ShopKind}|{type:'closeShop'}|ShopTrade
  |{type:'findMoreMonsters'}|{type:'findInNextBiome'}|{type:'spendPoint';rating:Rating}|{type:'equip';loadout:GearLoadout};
+import type { MapFeatureLayout, MapFeatureProgress } from './map-features';

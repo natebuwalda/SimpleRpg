@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { createRosterStore } from '../src/game/roster-store';
 import { makeCheckpoint, makeWorld } from './fixtures';
 
-const current = 'game.save.v22';
+const current = 'game.save.v23';
 const firstId = '00000000-0000-4000-8000-000000000001';
 const locks = { request: async <T>(_name: string, run: () => Promise<T> | T) => run() };
 
@@ -27,6 +27,6 @@ test('Rogue saves preserve class through reload and Restart and reject class edi
   })).toMatchObject({ kind: 'invalid' });
   expect(await reloaded.transact({ type: 'update', awards: [], id: firstId, expectedRevision: 1, status: 'defeated', checkpoint })).toMatchObject({ kind: 'saved' });
   expect(await reloaded.transact({ type: 'restart', id: firstId, expectedRevision: 2 })).toMatchObject({
-    kind: 'saved', slot: { status: 'active', checkpoint: { version:20, character, currentResources: 0 } },
+    kind: 'saved', slot: { status: 'active', checkpoint: { version:21, character, currentResources: 0 } },
   });
 });

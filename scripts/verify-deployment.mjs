@@ -445,8 +445,56 @@ try{
   await page.waitForLoadState('networkidle');
   return { roster: true, migratedGear: true, retainedDamage: true, verifiedConsumablePurchaseAndUse: true };
  }
+ async function exerciseMapFeatures(){
+  const prefix = new URL(page.url()).pathname.includes('/acceptance/') ? 'simple-rpg.acceptance.save.' : 'simple-rpg.save.';
+  const key = prefix + 'v23', prior = prefix + 'v22';
+  const legacy = { ...checkpoint, version: 20, earlyBlackMarketWave: 2,
+   character: { ...checkpoint.character, name: 'Smoke two', attributes: { prowess: 5, cunning: 1, resistance: 2 },
+    skills: { combat: 5, subterfuge: 0, lore: 0 } },
+   hp: 11, gold: '12', equipment: { weapon: 'weapon:prowess-resistance:1', armor: 'armor:prowess-resistance:1' },
+   completedEncounterIds: checkpoint.world.encounters.map(({ id }) => id),
+  };
+  const source = JSON.stringify({ version: 22, slots: [{ id:'00000000-0000-4000-8000-000000000001', revision:1, status:'active', checkpoint:legacy }] });
+  await page.evaluate(({ prior, source }) => localStorage.setItem(prior, source), { prior, source });
+  await page.reload();
+  await resume('Smoke two');
+  await expect(page.getByLabel('Hero health')).toHaveText('11 / 11 HP');
+  assert.equal((await snapshot(prefix))[key], undefined);
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.getByRole('button', { name: 'Find more monsters' }).click();
+  await expect(page.getByLabel('Current wave')).toHaveText('Wave 2');
+  const before = await readCheckpoint(page, key);
+  assert.equal(before.world.features.trap.kind, 'chest');
+  assert.equal(before.mapFeatures.chestOpened, false);
+  await page.waitForLoadState('networkidle');
+  // Position the smoke fixture at the generated chest. Route traversal is covered by Playwright.
+  await page.evaluate(key => {
+   const roster = JSON.parse(localStorage.getItem(key));
+   const checkpoint = roster.slots[0].checkpoint;
+   checkpoint.position = checkpoint.world.features.chest.position;
+   localStorage.setItem(key, JSON.stringify(roster));
+  }, key);
+  await page.reload();
+  await resume('Smoke two');
+  const openChest = page.getByRole('button', { name: 'Open chest' });
+  await openChest.click();
+  await expect(page.getByRole('status', { name: 'Save status' })).toContainText(/Trap \(Tier 1\).*Found/);
+  const after = await readCheckpoint(page, key);
+  assert.equal(after.mapFeatures.chestOpened, true);
+  assert.equal(after.mapFeatures.trapSpent, true);
+  assert.deepEqual(after.progression, before.progression);
+  assert.equal(after.gold, before.gold);
+  await page.reload();
+  await resume('Smoke two');
+  await expect(openChest).toHaveCount(0);
+  assert.deepEqual(await readCheckpoint(page, key), after);
+  assert.equal((await snapshot(prefix))[prior], source);
+  await page.waitForLoadState('networkidle');
+  return { roster: true, migratedGear: true, verifiedChestAndTrap: true, expectedHealth: `${after.hp} / 11 HP` };
+ }
  async function exercise(){
   const currentEdition = await page.locator('.edition').textContent();
+  if (currentEdition === 'ITERATION 26') return exerciseMapFeatures();
   if (currentEdition === 'ITERATION 25') return exerciseConsumables();
   if (currentEdition === 'ITERATION 24') return exerciseShops();
   if (currentEdition === 'ITERATION 23') return exerciseAffixGear();
@@ -707,19 +755,19 @@ try{
   return {roster:true,independentPlaythroughs:2};
  }
  const mainEdition=await open(root,expectedMainScript);
- assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18','ITERATION 19','ITERATION 20','ITERATION 21','ITERATION 22','ITERATION 23','ITERATION 24','ITERATION 25'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
+ assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18','ITERATION 19','ITERATION 20','ITERATION 21','ITERATION 22','ITERATION 23','ITERATION 24','ITERATION 25','ITERATION 26'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
  const mainChecks=await exercise();
  const mainSaves=await snapshot('simple-rpg.save.');
  const acceptance=new URL('acceptance/',root);
  const acceptanceEdition=await open(acceptance);
- assert.equal(acceptanceEdition,'ITERATION 25','Acceptance must serve Iteration 25');
+ assert.equal(acceptanceEdition,'ITERATION 26','Acceptance must serve Iteration 26');
  const acceptanceChecks=await exercise();
  assert.deepEqual(await snapshot('simple-rpg.save.'),mainSaves,'Acceptance changed main saves');
  const acceptanceSaves=await snapshot('simple-rpg.acceptance.save.');
  assert.ok(Object.keys(acceptanceSaves).length>0,'No acceptance save');
  await open(root);await resume(mainChecks.roster?'Smoke two':'Smoke one');
  if (mainChecks.migratedGear) await expect(page.locator('#canvas')).toHaveAttribute('aria-description', /^World columns/);
- await expect(page.getByLabel('Hero health')).toHaveText(mainChecks.migratedGear?'11 / 11 HP':mainChecks.roster?'7 / 7 HP':'5 / 5 HP');
+ await expect(page.getByLabel('Hero health')).toHaveText(mainChecks.expectedHealth ?? (mainChecks.migratedGear?'11 / 11 HP':mainChecks.roster?'7 / 7 HP':'5 / 5 HP'));
  assert.deepEqual(await snapshot('simple-rpg.acceptance.save.'),acceptanceSaves,'Main changed acceptance saves');
  assert.deepEqual(failures,[],'Runtime or asset errors');
  console.log(JSON.stringify({main:root.href,mainEdition,mainChecks,acceptance:acceptance.href,acceptanceEdition,acceptanceChecks,isolatedSaves:true,failures},null,2));

@@ -2,7 +2,7 @@ import { validateSettlements } from './consumable-save';
 import { applyExplorationItem, clampConsumableCaps, type EncounterSettlement } from './consumable-effects';
 import type { ConsumableId } from './consumables';
 import { applyShopTrade, type ShopTrade } from './shop-transactions';
-import type { PreviousRosterVersion } from './save-keys';
+import { CURRENT_ROSTER_VERSION, type PreviousRosterVersion } from './save-keys';
 import {createSaveCoordinator,type SaveLocks} from './save-coordinator';
 import {loadRoster,parseCheckpoint,writeRoster} from './save';
 import {MAX_CHARACTERS,type RosterObservation,type RosterSave,type RosterSlot} from './roster';
@@ -14,6 +14,8 @@ import {monsterStats} from './waves';
 import { swapGear, type GearLoadout } from './gear';
 import { applyVictoryLoot, isValidVictoryLoot, type VictoryAward } from './loot';
 import { BESTIARY } from './monsters';
+import { discoverMapTrap, isUnspentFloorTrapAt, resolveMapFeature, type MapFeatureAction, type MapFeatureOutcome } from './map-features';
+import { discoverAfterCombat } from './map-feature-save';
 
 export type RosterCommand=
  |{type:'create';character:Character}
@@ -25,8 +27,9 @@ export type RosterCommand=
  |{type:'spendPoint';id:string;expectedRevision:number;rating:Rating}
  |{type:'equip';id:string;expectedRevision:number;loadout:GearLoadout}
  |(ShopTrade & {id:string;expectedRevision:number})
+ |(MapFeatureAction & {id:string;expectedRevision:number})
  |{type:'reset';expectedRaw:string;source?:PreviousRosterVersion};
-export type RosterResult={kind:'saved';roster:RosterSave;slot:RosterSlot|null}
+export type RosterResult={kind:'saved';roster:RosterSave;slot:RosterSlot|null;featureOutcome?: MapFeatureOutcome}
  |{kind:'full'|'stale'|'missing'|'invalid'|'unavailable'|'write-failed';observation:RosterObservation};
 export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null,locks:SaveLocks|undefined,key:string,dependencies:{newId?:()=>string;newWorld?:()=>WorldDefinition;newWaveRandom?:()=>number;newAdventureRandom?:()=>number;allowEarlyBiome?:boolean}={}){
  const coordinator=createSaveCoordinator(locks,key.replace(/\.v\d+$/,''));
@@ -36,10 +39,11 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
    const observation=read();const fail=(kind:Exclude<RosterResult['kind'],'saved'>):RosterResult=>({kind,observation});
    if(!canWrite||!storage||observation.status==='unavailable')return fail('unavailable');
    let roster=observation.roster,slot:RosterSlot|null=null;
+   let featureOutcome: MapFeatureOutcome | undefined;
    if(command.type==='reset'){
     if(observation.raw!==command.expectedRaw||observation.source!==command.source)return fail('stale');
     if(observation.status!=='invalid')return fail('invalid');
-    roster={version:22,slots:[]};
+    roster={version:CURRENT_ROSTER_VERSION,slots:[]};
    }else{
     if(!roster)return fail('invalid');
     if(command.type==='create'){
@@ -68,7 +72,13 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
        }else if(command.type==='useItem'){
         const used=applyExplorationItem(previous.checkpoint,command.item);
         if(!used)return fail('invalid');
-        checkpoint=used;
+        checkpoint=discoverMapTrap(used);
+       }else if(command.type==='stepOnTrap'||command.type==='openChest'){
+        const outcome=resolveMapFeature(previous.checkpoint,command);
+        if(!outcome)return fail('invalid');
+        featureOutcome=outcome;
+        checkpoint=outcome.checkpoint;
+        status=outcome.status;
        }else if(command.type==='buyGear'||command.type==='sellGear'||command.type==='buyConsumable'||command.type==='sellConsumable'){
         const traded=applyShopTrade(previous.checkpoint,command);
         if(!traded)return fail('invalid');
@@ -77,15 +87,15 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
         const {equipment, inventory} = previous.checkpoint;
         const swapped = swapGear(equipment, inventory, command.loadout);
         if (!swapped) return fail('invalid');
-        checkpoint = clampConsumableCaps({ ...previous.checkpoint, ...swapped });
+        checkpoint = discoverMapTrap(clampConsumableCaps({ ...previous.checkpoint, ...swapped }));
        }else if(command.type==='spendPoint'){
         const progression=spendPoint(previous.checkpoint.progression,command.rating);
         if(progression===previous.checkpoint.progression||!hasSupportedCombatPools(effectiveCharacter(previous.checkpoint.character,progression)))return fail('invalid');
-        checkpoint={...previous.checkpoint,progression};
+        checkpoint=discoverMapTrap({...previous.checkpoint,progression});
        }else{
        const parsed=parseCheckpoint(JSON.stringify(command.checkpoint));
        if(!parsed||!validUpdate(previous.checkpoint,parsed,command.awards,command.status,command.settlements))return fail('invalid');
-       checkpoint=parsed;
+       checkpoint=command.settlements?.length ? discoverAfterCombat(previous.checkpoint,parsed,command.settlements) : parsed;
        status=command.status;
        }
       }
@@ -95,7 +105,7 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
     }
    }
    if(!writeRoster(storage,roster!,key))return fail('write-failed');
-   return {kind:'saved',roster:structuredClone(roster!),slot:slot?structuredClone(slot):null};
+   return {kind:'saved',roster:structuredClone(roster!),slot:slot?structuredClone(slot):null,...(featureOutcome?{featureOutcome}: {})};
   });
  }};
 }
@@ -106,6 +116,8 @@ function validUpdate(previous: Checkpoint, next: Checkpoint, awards: readonly Vi
    || !same(previous.character, next.character) || !same(previous.world, next.world)
    || !same(previous.initialWorld, next.initialWorld) || !same(previous.biomeRotation, next.biomeRotation)
    || !same(previous.equipment, next.equipment) || !same(previous.shops, next.shops)
+   || !same(previous.mapFeatures, next.mapFeatures) || previous.initialChestOpened !== next.initialChestOpened
+   || isUnspentFloorTrapAt(previous,next.position)
    || previous.earlyBlackMarketWave !== next.earlyBlackMarketWave) return false;
  const count = previous.completedEncounterIds.length;
  if (!same(previous.completedEncounterIds, next.completedEncounterIds.slice(0, count))) return false;

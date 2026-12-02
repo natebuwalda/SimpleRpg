@@ -12,6 +12,7 @@ import {CURRENT_ROSTER_VERSION, getSaveKeys, previousSaveKeys, type PreviousRost
 import {MAX_CHARACTERS,type RosterSave,type RosterObservation} from './roster';
 import {effectiveCharacter,hasSupportedCombatPools,parseProgression,refundAttributePoints} from './progression';
 import { isWave, isValidWaveRoster } from './waves';
+import { readFeatureLayout, readFeatureProgress } from './map-feature-save';
 export const ROSTER_KEY=getSaveKeys(import.meta.env.BASE_URL).current;
 export function parseCheckpoint(raw: string | null): Checkpoint | null {
   return parseVersionedCheckpoint(raw, CURRENT_ROSTER_VERSION);
@@ -34,7 +35,8 @@ function parseVersionedCheckpoint(raw: string | null, version: typeof CURRENT_RO
   const gold = legacy ? '0' : v.gold;
   if (!equipment || !inventory || typeof gold !== 'string' || !/^(?:0|[1-9][0-9]*)$/.test(gold)) return null;
   const current = version === CURRENT_ROSTER_VERSION;
-  const items = current ? parseConsumables(v) : { ...emptyConsumableState(), consumables: wave === 1 ? starterConsumables() : {} };
+  const hasConsumables = version >= 22;
+  const items = hasConsumables ? parseConsumables(v) : { ...emptyConsumableState(), consumables: wave === 1 ? starterConsumables() : {} };
   if (!items) return null;
   const savedHero = effectiveCharacter(character, savedProgression);
   if (!hasSupportedCombatPools(savedHero)) return null;
@@ -54,14 +56,26 @@ function parseVersionedCheckpoint(raw: string | null, version: typeof CURRENT_RO
   const hasShops = version >= 21;
   const scheduled = hasShops ? v.earlyBlackMarketWave : null;
   if (scheduled !== null && scheduled !== 2 && scheduled !== 3 && scheduled !== 4 && scheduled !== 5) return null;
-  const shops = hasShops ? parseShops(v.shops, progress.world, wave, biomeRotation?.blockStartWave === wave, scheduled, current) : [];
+  const shops = hasShops ? parseShops(v.shops, progress.world, wave, biomeRotation?.blockStartWave === wave, scheduled, hasConsumables) : [];
   if (!shops) return null;
+  const layout = current ? readFeatureLayout(v.world, progress.world, wave, shops) : undefined;
+  const initialLayout = current ? readFeatureLayout(v.initialWorld, initialWorld, 1, []) : undefined;
+  if (layout === null || initialLayout === null) return null;
+  const mapFeatures = layout ? readFeatureProgress(v.mapFeatures, layout) : undefined;
+  if (mapFeatures === null || (!layout && current && v.mapFeatures !== undefined)) return null;
+  const initialChestOpened = initialLayout ? v.initialChestOpened : undefined;
+  if (initialLayout ? typeof initialChestOpened !== 'boolean' : current && v.initialChestOpened !== undefined) return null;
+  if (wave === 1 && (JSON.stringify(layout) !== JSON.stringify(initialLayout) || mapFeatures?.chestOpened !== initialChestOpened)) return null;
+  if (layout) progress.world.features = layout;
+  if (initialLayout) initialWorld.features = initialLayout;
   const progression = legacy ? refundAttributePoints(savedProgression) : savedProgression;
   const limits = legacy
     ? deriveStats(withGear(effectiveCharacter(character, progression), equipment))
     : { maxHp, resourceCapacity };
   return {
-    ...progress, ...items, version: 20, shops, earlyBlackMarketWave: scheduled, equipment, inventory, gold, character, progression, initialWorld, wave, waveRules, biomeRotation,
+    ...progress, ...items, version: 21, shops, earlyBlackMarketWave: scheduled, equipment, inventory, gold, character, progression, initialWorld, wave, waveRules, biomeRotation,
+    ...(mapFeatures ? { mapFeatures } : {}),
+    ...(typeof initialChestOpened === 'boolean' ? { initialChestOpened } : {}),
     hp: Math.min(progress.hp, limits.maxHp),
     ...(resources.currentResources === undefined ? {} : { currentResources: Math.min(resources.currentResources, limits.resourceCapacity) }),
   };

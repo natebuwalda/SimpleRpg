@@ -16,10 +16,15 @@ import { availablePoints, effectiveCharacter } from './game/progression';
 
 import { canReachShop } from './game/shop-placement';
 import type { VictoryAward } from './game/loot';
+import { isUnspentFloorTrapAt, type MapFeatureAction } from './game/map-features';
+import { move } from './game/world';
+import { consumableLabel } from './view/items';
+import { gearLabel } from './view/equipment';
 
 const lootRandom = Math.random;
 let pendingSettlements: EncounterSettlement[] = [];
 let pendingAwards: VictoryAward[] = [];
+let pendingFeature: (MapFeatureAction & { id: string; expectedRevision: number }) | null = null;
 const allowEarlyBiome=isAcceptanceBase(import.meta.env.BASE_URL);
 const ui=mountUi(document.querySelector<HTMLElement>('#app')!,allowEarlyBiome);
 const scene=new GameScene();let state=createSession(),selected:RosterSlot|null=null;
@@ -32,7 +37,7 @@ const unsaved='Progress cannot be saved in this browser. You can still play.';
 let saveStatus='';
 const messages:Record<Exclude<RosterResult['kind'],'saved'>,string>={full:'All 10 slots are in use. Return to characters and delete one to make room.',stale:'This adventure changed in another tab. Return to characters to load the latest save.',missing:'This character was deleted in another tab. Return to characters.',invalid:'Saved data could not be read or this change is invalid.',unavailable:unsaved,'write-failed':unsaved};
 function observation(){const o=store.read();ui.setRoster(o,canMutate&&o.status!=='unavailable');return o;}
-function render(){ui.render(state,saveStatus,dirty,canMutate&&!stale);scene.renderState(state);ui.setBusy(busy||pending>0);}
+function render(){ui.render(state,saveStatus,dirty||!!pendingFeature,canMutate&&!stale,!!pendingFeature);scene.renderState(state);ui.setBusy(busy||pending>0);}
 function refresh(){if(state.kind!=='title')return;const o=observation();saveStatus=o.status==='invalid'?'Your roster could not be read.':o.status==='unavailable'||!canMutate?unsaved:'';render();}
 function failed(result:Exclude<RosterResult,{kind:'saved'}>){
  // A failed read can recover in this session; failed lock acquisition cannot.
@@ -45,16 +50,44 @@ function enter(slot:RosterSlot){
  state=transition(state,{type:slot.status==='defeated'?'resumeDefeat':'continue',checkpoint:structuredClone(slot.checkpoint)});
  scene.resetViewport();ui.completeCreation();saveStatus=canMutate?'Adventure ready.':unsaved;
 }
-function clearPendingOutcomes(){pendingAwards=[];pendingSettlements=[];}
+function clearPendingOutcomes(){pendingAwards=[];pendingSettlements=[];pendingFeature=null;}
 function returnToRoster(){clearPendingOutcomes();state=createSession();selected=null;dirty=false;stale=false;refresh();}
 async function persist(){
  if(!selected||state.kind==='title'||state.kind==='battle'||state.kind==='shopping')return;
  if(stale){dirty=true;return;}
  const result=await store.transact({type:'update',id:selected.id,expectedRevision:selected.revision,checkpoint:state.checkpoint,awards:pendingAwards,settlements:pendingSettlements.length ? pendingSettlements : undefined,status:state.kind==='defeat'?'defeated':'active'});
- if(result.kind==='saved'){clearPendingOutcomes();selected=result.slot;dirty=false;saveStatus='Adventure saved on this device.';}
- else{dirty=true;failed(result);}
+ if(result.kind==='saved'&&result.slot){
+  const discovered = !state.checkpoint.mapFeatures?.trapDetected && result.slot.checkpoint.mapFeatures?.trapDetected;
+  state={...state,checkpoint:result.slot.checkpoint};
+  clearPendingOutcomes();selected=result.slot;dirty=false;saveStatus=discovered?'Trap detected.':'Adventure saved on this device.';
+ }
+ else if(result.kind!=='saved'){dirty=true;failed(result);}
+}
+async function useMapFeature(command: NonNullable<typeof pendingFeature>){
+ if(state.kind!=='exploring')return;
+ const result=await store.transact(command);
+ if(result.kind==='saved'&&result.slot&&result.featureOutcome){
+  pendingFeature=null;
+  selected=result.slot;
+  const { trapRoll, reward }=result.featureOutcome;
+  const { checkpoint }=result.slot;
+  state={kind:result.slot.status==='defeated'?'defeat':'exploring',checkpoint};
+  const parts:string[]=[];
+  if(trapRoll)parts.push(`Trap (Tier ${checkpoint.world.features!.trap!.tier}) dealt ${trapRoll.damage} damage.`);
+  if(reward)parts.push(`Found ${reward.kind==='gear'?gearLabel(reward.item):consumableLabel(reward.item)}.`);
+  saveStatus=parts.join(' ');
+ }else if(result.kind!=='saved'){
+  failed(result);
+  pendingFeature=canMutate&&(result.kind==='write-failed'||result.kind==='unavailable')?command:null;
+  if(pendingFeature)saveStatus='This action cannot be saved yet. Retry save or return to characters.';
+ }
 }
 async function process(action:UiAction){
+ if(pendingFeature){
+  if(action.type==='retrySave')await useMapFeature(pendingFeature);
+  else if(action.type==='returnToRoster'||action.type==='discardProgress')returnToRoster();
+  return;
+ }
  if(action.type==='openShop'){
   if(state.kind!=='exploring')return;
   const shop=state.checkpoint.shops.find(shop=>shop.kind===action.shop);
@@ -76,6 +109,22 @@ async function process(action:UiAction){
   return;
  }
  if(state.kind==='shopping')return;
+ if(state.kind==='exploring'){
+  const floor=action.type==='move'&&isUnspentFloorTrapAt(state.checkpoint,move(state.checkpoint.world,state.checkpoint.position,action.direction));
+  if(floor||action.type==='openChest'){
+   if(!selected||stale||!canMutate){
+    saveStatus='This action requires a writable save. Return to characters to reload the adventure.';
+    return;
+   }
+   if(dirty){
+    saveStatus='Progress cannot be saved yet. Retry save before continuing.';
+    return;
+   }
+   const feature:MapFeatureAction=action.type==='move'?{type:'stepOnTrap',direction:action.direction}:{type:'openChest'};
+   await useMapFeature({...feature,id:selected.id,expectedRevision:selected.revision});
+   return;
+  }
+ }
  if(action.type==='newGame'){
   if(state.kind!=='title')return;
   const result=await store.transact({type:'create',character:action.character});
@@ -95,6 +144,7 @@ async function process(action:UiAction){
    ? {type:'findMoreMonsters',id,expectedRevision,early:action.type==='findInNextBiome'}
    : {...action,id,expectedRevision});
   if(result.kind==='saved'&&result.slot){
+   const discovered = !state.checkpoint.mapFeatures?.trapDetected && result.slot.checkpoint.mapFeatures?.trapDetected;
    selected=result.slot;
    state={kind:'exploring',checkpoint:result.slot.checkpoint};
    if(action.type==='findMoreMonsters'||action.type==='findInNextBiome')scene.resetViewport();
@@ -106,6 +156,7 @@ async function process(action:UiAction){
     const label=key[0].toUpperCase()+key.slice(1);
     saveStatus=`${label} raised to ${rating}. ${availablePoints(state.checkpoint.progression)} points available.`;
    }
+   if(discovered)saveStatus+=' Trap detected.';
   }else if(result.kind!=='saved')failed(result);
   return;
  }

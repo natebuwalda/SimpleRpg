@@ -17,7 +17,7 @@ test('a Wizard keeps the draft through Back and a failed Begin, then casts Magic
     const setItem = Storage.prototype.setItem;
     let failOnce = true;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v22') && failOnce) {
+      if (key.endsWith('.save.v23') && failOnce) {
         failOnce = false;
         throw Error('quota');
       }

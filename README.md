@@ -90,6 +90,10 @@ Use **Buy** or **Sell** to preview a piece, its bonuses, and any affix actions. 
 
 New adventures start with two Health Potions. Shops sell Health Potions, Resource Potions, and Attribute Elixirs. Use **Items** on the map or during your turn in combat. Health carries through victory and Run, and Restart restores it to full. Overextended blocks Resource Potions while its victory counter is active. One elixir can be active at a time.
 
+## Chests and traps
+
+Look for chests at the ends of side paths. Stand beside a chest and choose **Open chest** to collect a consumable or a piece of gear. Starting in Wave 2, a trap can be on the main trail or attached to the chest. Cunning and Subterfuge can reveal the danger. Stepping onto a floor trap or opening a trapped chest triggers one attack against Defense. Survive the trap to collect the chest's contents.
+
 ## Iteration 5 manual acceptance
 
 1. Create two different builds and worlds; move/fight, return, Resume each, refresh, and confirm separate positions, Health and defeated monsters.
@@ -105,4 +109,4 @@ New adventures start with two Health Potions. Shops sell Health Potions, Resourc
 
 GitHub Pages serves `/SimpleRpg/` and pinned `/SimpleRpg/acceptance/`. Checks run on pushes/PRs. Publish game repeats checks, builds both paths and deploys after success. `ACCEPTANCE_REF` stores the acceptance commit; manual input can override it. See [acceptance hosting](docs/superpowers/acceptance-hosting.md).
 
-With Playwright Chromium installed, run `node scripts/verify-deployment.mjs https://natebuwalda.github.io/SimpleRpg/ [expected-main-entry]`. The verifier runs release-specific browser checks on both paths. Iteration 25 checks save migration, Health retained after victory, consumable purchases and use, and save isolation.
+With Playwright Chromium installed, run `node scripts/verify-deployment.mjs https://natebuwalda.github.io/SimpleRpg/ [expected-main-entry]`. The verifier runs release-specific browser checks on both paths. Iteration 26 checks prior-save migration, chest claims, trap damage, and save isolation.

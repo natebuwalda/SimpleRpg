@@ -15,7 +15,7 @@ export function carveSidePaths(world: WorldGeometry, rng: RandomSource): WorldGe
   return carveSidePathsWithTerminals(world, rng).world;
 }
 
-export function carveSidePathsWithTerminals(world: WorldGeometry, rng: RandomSource, mode: 'normal' | 'required' = 'normal') {
+export function carveSidePathsWithTerminals(world: WorldGeometry, rng: RandomSource, mode: 'normal' | 'required' = 'normal', minimum = 1) {
   const { width, height } = world;
   const tiles = world.tiles.map(row => [...row]);
   const index = ({ x, y }: Position) => y * width + x;
@@ -48,13 +48,17 @@ export function carveSidePathsWithTerminals(world: WorldGeometry, rng: RandomSou
     }
     for (const { root, step } of candidates) {
       const first = add(root, step);
+      if (!available(first, root, open)) continue;
       const corridor = extend([first], new Set([...open, index(first)]));
       if (!corridor) continue;
-      for (const tile of corridor) tiles[tile.y][tile.x] = '2';
+      for (const tile of corridor) {
+        tiles[tile.y][tile.x] = '2';
+        open.add(index(tile));
+      }
       terminals.push(corridor.at(-1)!);
-      return { world: { ...world, tiles: tiles.map(row => row.join('')) }, terminals };
+      if (terminals.length >= minimum) break;
     }
-    return { world, terminals };
+    return { world: terminals.length ? { ...world, tiles: tiles.map(row => row.join('')) } : world, terminals };
   }
 
   for (let attempt = 0; attempt < target * ATTEMPTS_PER_BRANCH && terminals.length < target && candidates.length; attempt++) {

@@ -35,7 +35,7 @@ function carveTerrain(tileset: BiomeId, width: number, height: number, family: T
   startingRoom.sort((a, b) => Math.abs(a.x - spawn.x) + Math.abs(a.y - spawn.y) - Math.abs(b.x - spawn.x) - Math.abs(b.y - spawn.y));
   const junctions = trails.flatMap(trailTiles).filter(({ x, y }) => Object.values(STEP_OFFSETS)
     .filter(step => /^[23]$/.test(world.tiles[y + step.y]?.[x + step.x] ?? '')).length >= 3);
-  return { world, startingRoom, junctions };
+  return { world, startingRoom, junctions, mainTrail: trails.flatMap(trailTiles) };
 }
 
 function repeatsLayout(world: WorldGeometry, previous?: WorldGeometry): boolean {
@@ -49,18 +49,44 @@ export function generateTerrain(tileset: BiomeId, rng: RandomSource, previous?: 
 }
 
 export function generateTerrainWithShops(tileset: BiomeId, rng: RandomSource, kinds: readonly ShopKind[], previous?: WorldGeometry) {
+  return generateMapTerrain(tileset, rng, kinds, previous);
+}
+
+export function generateTerrainWithFeatures(
+  tileset: BiomeId, rng: RandomSource, kinds: readonly ShopKind[], request: { floorTrap: boolean }, previous?: WorldGeometry,
+) {
+  const result = generateMapTerrain(tileset, rng, kinds, previous, request);
+  if (!result.chest) throw new Error('No terminal for the required chest.');
+  return { ...result, chest: result.chest };
+}
+
+function generateMapTerrain(
+  tileset: BiomeId, rng: RandomSource, kinds: readonly ShopKind[], previous?: WorldGeometry, request?: { floorTrap: boolean },
+) {
   const width = 20 + Math.floor(rng() * 21);
   const height = 20 + Math.floor(rng() * 21);
+  const minimum = Number(kinds.includes('black-market')) + Number(!!request);
   function accept(candidate: ReturnType<typeof carveTerrain>, useSidePaths: boolean) {
-    const { world, startingRoom, junctions } = candidate;
+    const { world, startingRoom, junctions, mainTrail } = candidate;
     if (!hasInteriorThroughTrail(world) || !isValidLayout(world, [])) return null;
     let expanded = useSidePaths ? carveSidePathsWithTerminals(world, rng) : { world, terminals: [] };
-    if (kinds.includes('black-market') && expanded.terminals.length === 0) {
-      expanded = carveSidePathsWithTerminals(world, rng, 'required');
+    if (expanded.terminals.length < minimum) {
+      expanded = carveSidePathsWithTerminals(world, rng, 'required', minimum);
     }
+    if (expanded.terminals.length < minimum) return null;
     const shops = placeShops(world.spawn, startingRoom, junctions, expanded.terminals, kinds);
-    if (!shops || repeatsLayout(expanded.world, previous) || !isReachableLayout(expanded.world, Object.values(shops))) return null;
-    return { world: expanded.world, shops };
+    if (!shops || repeatsLayout(expanded.world, previous)) return null;
+    const occupied = [world.spawn, ...Object.values(shops)];
+    const free = (tile: Position) => !occupied.some(other => tile.x === other.x && tile.y === other.y);
+    const chest = request ? expanded.terminals.find(free) : undefined;
+    if (request && !chest) return null;
+    if (chest) occupied.push(chest);
+    const availableTrail = request?.floorTrap ? mainTrail.filter(free) : [];
+    const floorTrap = request?.floorTrap ? availableTrail[Math.floor(rng() * availableTrail.length)] : null;
+    if (request?.floorTrap && !floorTrap) return null;
+    if (floorTrap) occupied.push(floorTrap);
+    if (!isReachableLayout(expanded.world, occupied)) return null;
+    return { world: expanded.world, shops, chest, floorTrap };
   }
 
   for (let attempt = 0; attempt < MAX_CANDIDATES; attempt++) {
