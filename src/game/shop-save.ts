@@ -32,7 +32,7 @@ export function parseShops(
     const tile: Position = { x: position.x, y: position.y };
     reserved.push(tile);
     kinds.add(kind);
-    shops.push({ kind, position: tile, offers: stock, discountIndex: discountIndex! });
+    shops.push({ kind, position: tile, offers: stock, consumableOffers: [], discountIndex: discountIndex! });
   }
   return wave === earlyBlackMarketWave && !kinds.has('black-market') ? null : shops;
 }

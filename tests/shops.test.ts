@@ -42,7 +42,7 @@ test('discounts never reach resale and round down at Tier 1', () => {
   const suffixes = ['', ':rare:aid', ':epic:aid,harm'] as const;
   for (const tier of [1, MAX_GEAR_TIER]) for (const [i, suffix] of suffixes.entries()) {
     const item = `weapon:prowess:${tier}${suffix}` as GearId;
-    const shop: Shop = { kind: 'traveling', position, discountIndex: 0, offers: [{ item, sold: false }, { item, sold: false }] };
+    const shop: Shop = { kind: 'traveling', position, discountIndex: 0, consumableOffers: [], offers: [{ item, sold: false }, { item, sold: false }] };
     expect(sellPrice(item)).toBe(2 * (i + 1) * tier);
     expect(buyPrice(shop, 1)).toBe(6 * (i + 1) * tier);
     expect(buyPrice(shop, 0)).toBe(Math.floor(buyPrice(shop, 1) * .75));

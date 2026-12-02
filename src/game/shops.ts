@@ -1,3 +1,5 @@
+import { ELIXIR_KINDS, POTION_KINDS, type ConsumableOffer } from './consumables';
+import type { GearRarity } from './affixes';
 import type { RandomSource } from './dice';
 import { baseGearTier, GEAR_SLOTS, GEAR_VARIANTS, readGear, type GearId } from './gear';
 import { gearRarityForWave, rollGearItem } from './loot';
@@ -10,7 +12,7 @@ export const SHOP_LABELS = {
 } as const;
 export type ShopKind = keyof typeof SHOP_LABELS;
 export type ShopOffer = { item: GearId; sold: boolean };
-export type Shop = { kind: ShopKind; position: Position; offers: ShopOffer[]; discountIndex: number | null };
+export type Shop = { kind: ShopKind; position: Position; offers: ShopOffer[]; consumableOffers: ConsumableOffer[]; discountIndex: number | null };
 
 const PRICES = { common: { sell: 2, buy: 6 }, rare: { sell: 4, buy: 12 }, epic: { sell: 6, buy: 18 } } as const;
 
@@ -54,5 +56,14 @@ export function stockShop(kind: ShopKind, position: Position, wave: number, rng:
       const rarity = kind === 'traveling' ? gearRarityForWave(wave, rng()) : index === 2 && rng() < .25 ? 'epic' : 'rare';
       return { item: rollGearItem(slot, variant, tier, rarity, rng), sold: false };
     });
-  return { kind, position, offers, discountIndex: kind === 'traveling' ? Math.floor(rng() * offers.length) : null };
+  const discountIndex = kind === 'traveling' ? Math.floor(rng() * offers.length) : null;
+  const potion = (rarity: GearRarity): ConsumableOffer => ({ item: `${pick(POTION_KINDS)}:${rarity}:${tier}`, sold: false });
+  const elixir = (rarity: GearRarity): ConsumableOffer => ({ item: `${pick(ELIXIR_KINDS)}:${rarity}:${tier}`, sold: false });
+  const consumableOffers: ConsumableOffer[] = kind === 'general'
+    ? [{ item: `health-potion:common:${tier}`, sold: false }, { item: `health-potion:common:${tier}`, sold: false },
+      { item: `resource-potion:common:${tier}`, sold: false }, elixir('common')]
+    : kind === 'traveling'
+      ? [potion(gearRarityForWave(wave, rng())), elixir(gearRarityForWave(wave, rng()))]
+      : [potion('rare'), elixir(rng() < .25 ? 'epic' : 'rare')];
+  return { kind, position, offers, consumableOffers, discountIndex };
 }
