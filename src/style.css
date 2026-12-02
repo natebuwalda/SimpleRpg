@@ -59,6 +59,8 @@ button.primary:hover:not(:disabled) { background: #e3eac6; }
 .shop-gold { font-weight:700; color:#f0d69a; overflow-wrap:anywhere; }
 .shop-modes button[aria-pressed="true"] { background:#354d45; border-color:#9cafa1; }
 .shop-selection { display:grid; gap:8px; margin-top:16px; min-width:0; }
+[data-items-panel] .shop-selection { margin-top: 0; }
+[data-items-panel] [data-item-preview] { line-height: 1.45; }
 .shop-selection select { width:100%; min-width:0; min-height:48px; font:inherit; font-size:16px; color:inherit; background:#172b2b; border:1px solid #52605a; border-radius:8px; padding:8px 10px; }
 .shop-preview { margin:12px 0; padding:12px; border:1px solid #40564d; border-radius:8px; overflow-wrap:anywhere; }
 .shop-preview p { margin:0 0 8px; }

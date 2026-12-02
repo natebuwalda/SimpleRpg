@@ -7,10 +7,10 @@ import { makeCheckpoint, makeWorld } from './fixtures';
 import { scriptedFaces } from './rolls';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v21';
+const key = 'game.save.v22';
 const cleric = { ...makeCheckpoint().character, classId: 'cleric' as const };
 const locks = { request: async <T>(_name: string, run: () => Promise<T> | T) => run() };
-const roster = (checkpoint = makeCheckpoint()) => ({ version:21, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+const roster = (checkpoint = makeCheckpoint()) => ({ version:22, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
 
 test('New Game initializes odd and even resource capacity and Restart uses the effective midpoint', () => {
   const odd = createCheckpoint(makeWorld(), cleric);
@@ -60,7 +60,7 @@ test('victory and escape keep battle Resources and a failed save can retry atomi
   const battle = transition({ kind: 'exploring', checkpoint }, { type: 'move', direction: 'right' }, () => 0);
   const victory = transition(battle, { type: 'smite' }, scriptedFaces(10,8,8,1,1,8));
   if (victory.kind !== 'victory') throw Error('Expected Smite victory');
-  expect(victory.checkpoint).toMatchObject({ currentResources: 2, hp: 7, progression: { xp: 1 } });
+  expect(victory.checkpoint).toMatchObject({ currentResources: 2, hp: 2, progression: { xp: 1 } });
   const healed = transition(battle, { type: 'heal' }, scriptedFaces(8,1,1,1,1, 1,1,1, 1,1,1,1,1,1));
   expect(transition(healed, { type: 'run' }, () => 0)).toMatchObject({ kind: 'exploring', checkpoint: { currentResources: 0, hp: 3 } });
   let raw = JSON.stringify(roster(checkpoint));

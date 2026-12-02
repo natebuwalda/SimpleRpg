@@ -22,10 +22,10 @@ it('entering an encounter blocks movement until battle ends', () => {
   expect(battle.kind).toBe('battle');
   expect(transition(battle, { type: 'move', direction: 'right' })).toEqual(battle);
 });
-it('victory heals and clears the encounter once', () => {
+it('victory retains damage and clears the encounter once', () => {
   const first = transition(encounter(2), { type: 'melee' }, scriptedFaces(8,8,1,1,1, 1,1,1,1, 1,1,1, 1,1,1,1));
   const victory = transition(first, { type: 'melee' }, scriptedFaces(8,8,1,1,1, 1,1,1,1));
-  expect(victory).toMatchObject({ kind: 'victory', checkpoint: { hp: 5, position: { x: 14, y: 15 }, completedEncounterIds: ['slime-1'] } });
+  expect(victory).toMatchObject({ kind: 'victory', checkpoint: { hp: 2, position: { x: 14, y: 15 }, completedEncounterIds: ['slime-1'] } });
   expect(victory).toMatchObject({ lastTurn: [{ attacker: 'hero', roll: { damage: 2 } }] });
   if (victory.kind !== 'victory') throw Error('Expected victory');
   expect(victory.checkpoint).not.toHaveProperty('lastTurn');

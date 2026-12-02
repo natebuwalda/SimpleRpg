@@ -1,5 +1,7 @@
 import { ENCOUNTER_IDS, type Checkpoint, type Direction, type Position, type WorldDefinition, type WorldGeometry, type EncounterPlacement } from './types';
 
+import { emptyConsumableState } from './consumable-effects';
+import { starterConsumables } from './consumables';
 import { createStarterCharacter, deriveStats, type Character } from './character';
 import { startingResources } from './combat-actions';
 import { equippedCharacter, starterGear, withGear } from './gear';
@@ -34,7 +36,8 @@ export function createCheckpoint(world: WorldDefinition, chosen: Character = cre
   const equipment = starterGear(character.classId);
   const stats = deriveStats(withGear(character, equipment));
   return {
-    version: 19, shops: [], earlyBlackMarketWave: chooseEarlyBlackMarketWave(FIRST_WAVE, rng), biomeRotation: null, equipment, inventory: {}, gold: '0', character, world, position: { ...world.spawn }, wave: FIRST_WAVE, waveRules: 'bestiary',
+    ...emptyConsumableState(), consumables: starterConsumables(),
+    version: 20, shops: [], earlyBlackMarketWave: chooseEarlyBlackMarketWave(FIRST_WAVE, rng), biomeRotation: null, equipment, inventory: {}, gold: '0', character, world, position: { ...world.spawn }, wave: FIRST_WAVE, waveRules: 'bestiary',
     hp: stats.maxHp, completedEncounterIds: [],
     ...(character.classId === 'cleric' ? { currentResources: startingResources(stats.resourceCapacity) } : {}),
     ...(character.classId === 'rogue' ? { currentResources: 0 } : {}),
@@ -45,7 +48,7 @@ export function createCheckpoint(world: WorldDefinition, chosen: Character = cre
 export function restartCheckpoint(checkpoint: Checkpoint, rng = Math.random): Checkpoint {
   const stats = deriveStats(equippedCharacter(checkpoint));
   return {
-    ...checkpoint, shops: [], earlyBlackMarketWave: chooseEarlyBlackMarketWave(FIRST_WAVE, rng), world: structuredClone(checkpoint.initialWorld), biomeRotation: restartBiomeRotation(checkpoint.biomeRotation),
+    ...checkpoint, ...emptyConsumableState(), consumables: checkpoint.consumables, shops: [], earlyBlackMarketWave: chooseEarlyBlackMarketWave(FIRST_WAVE, rng), world: structuredClone(checkpoint.initialWorld), biomeRotation: restartBiomeRotation(checkpoint.biomeRotation),
     position: { ...checkpoint.initialWorld.spawn }, completedEncounterIds: [], wave: FIRST_WAVE, waveRules: 'bestiary',
     hp: stats.maxHp,
     ...(checkpoint.character.classId === 'cleric' ? { currentResources: startingResources(stats.resourceCapacity) } : {}),

@@ -1,3 +1,4 @@
+import type { EncounterSettlement } from './game/consumable-effects';
 import { isCombatCommand } from './game/combat-actions';
 import Phaser from 'phaser';
 import {GameScene} from './view/GameScene';
@@ -17,6 +18,7 @@ import { canReachShop } from './game/shop-placement';
 import type { VictoryAward } from './game/loot';
 
 const lootRandom = Math.random;
+let pendingSettlements: EncounterSettlement[] = [];
 let pendingAwards: VictoryAward[] = [];
 const allowEarlyBiome=isAcceptanceBase(import.meta.env.BASE_URL);
 const ui=mountUi(document.querySelector<HTMLElement>('#app')!,allowEarlyBiome);
@@ -39,16 +41,17 @@ function failed(result:Exclude<RosterResult,{kind:'saved'}>){
  if(result.kind==='missing'||result.kind==='stale')stale=true;
 }
 function enter(slot:RosterSlot){
- pendingAwards=[];selected=slot;dirty=false;stale=false;state=createSession();
+ clearPendingOutcomes();selected=slot;dirty=false;stale=false;state=createSession();
  state=transition(state,{type:slot.status==='defeated'?'resumeDefeat':'continue',checkpoint:structuredClone(slot.checkpoint)});
  scene.resetViewport();ui.completeCreation();saveStatus=canMutate?'Adventure ready.':unsaved;
 }
-function returnToRoster(){pendingAwards=[];state=createSession();selected=null;dirty=false;stale=false;refresh();}
+function clearPendingOutcomes(){pendingAwards=[];pendingSettlements=[];}
+function returnToRoster(){clearPendingOutcomes();state=createSession();selected=null;dirty=false;stale=false;refresh();}
 async function persist(){
  if(!selected||state.kind==='title'||state.kind==='battle'||state.kind==='shopping')return;
  if(stale){dirty=true;return;}
- const result=await store.transact({type:'update',id:selected.id,expectedRevision:selected.revision,checkpoint:state.checkpoint,awards:pendingAwards,status:state.kind==='defeat'?'defeated':'active'});
- if(result.kind==='saved'){pendingAwards=[];selected=result.slot;dirty=false;saveStatus='Adventure saved on this device.';}
+ const result=await store.transact({type:'update',id:selected.id,expectedRevision:selected.revision,checkpoint:state.checkpoint,awards:pendingAwards,settlements:pendingSettlements.length ? pendingSettlements : undefined,status:state.kind==='defeat'?'defeated':'active'});
+ if(result.kind==='saved'){clearPendingOutcomes();selected=result.slot;dirty=false;saveStatus='Adventure saved on this device.';}
  else{dirty=true;failed(result);}
 }
 async function process(action:UiAction){
@@ -62,13 +65,13 @@ async function process(action:UiAction){
   if(state.kind==='shopping')state={kind:'exploring',checkpoint:state.checkpoint};
   return;
  }
- if(action.type==='buyGear'||action.type==='sellGear'){
+ if(action.type==='buyGear'||action.type==='sellGear'||action.type==='buyConsumable'||action.type==='sellConsumable'){
   if(state.kind!=='shopping'||action.shop!==state.shop||!selected||dirty||stale||!canMutate)return;
   const result=await store.transact({...action,id:selected.id,expectedRevision:selected.revision});
   if(result.kind==='saved'&&result.slot){
    selected=result.slot;
    state={...state,checkpoint:result.slot.checkpoint};
-   saveStatus=action.type==='buyGear'?'Item purchased.':'Item sold.';
+   saveStatus=action.type.startsWith('buy')?'Item purchased.':'Item sold.';
   }else if(result.kind!=='saved')failed(result);
   return;
  }
@@ -84,7 +87,7 @@ async function process(action:UiAction){
    enter(slot);
   }else{saveStatus='This character is no longer available.';ui.showRosterMessage(saveStatus);}return;
  }
- if(action.type==='findMoreMonsters'||action.type==='findInNextBiome'||action.type==='spendPoint'||action.type==='equip'){
+ if(action.type==='findMoreMonsters'||action.type==='findInNextBiome'||action.type==='spendPoint'||action.type==='equip'||(action.type==='useItem'&&state.kind==='exploring')){
   if(action.type==='findInNextBiome'&&!allowEarlyBiome)return;
   if(!selected||state.kind!=='exploring'||dirty||stale||!canMutate)return;
   const id=selected.id,expectedRevision=selected.revision;
@@ -95,7 +98,7 @@ async function process(action:UiAction){
    selected=result.slot;
    state={kind:'exploring',checkpoint:result.slot.checkpoint};
    if(action.type==='findMoreMonsters'||action.type==='findInNextBiome')scene.resetViewport();
-   saveStatus=action.type==='equip'?'Equipment saved.':'Three more monsters appeared.';
+   saveStatus=action.type==='equip'?'Equipment saved.':action.type==='useItem'?'Potion or elixir used.':'Three more monsters appeared.';
    if(action.type==='spendPoint'){
     const {group,key}=action.rating;
     const hero=effectiveCharacter(state.checkpoint.character,state.checkpoint.progression);
@@ -126,12 +129,14 @@ async function process(action:UiAction){
  if(action.type==='retrySave'){if(dirty)await persist();return;}
  const previous=state;
  state=transition(state,action as Action,Math.random,lootRandom);
+ if (state !== previous && 'settlement' in state && state.settlement) pendingSettlements.push(state.settlement);
  if (state !== previous && state.kind === 'victory' && state.award) pendingAwards.push(state.award);
  if(state!==previous&&state.kind!=='title'&&state.kind!=='battle'&&action.type!=='acknowledgeVictory')await persist();
 }
 function dispatch(action:UiAction){
- if(!active||pending>0||(ui.isConfirming()&&action.type!=='discardProgress')||(busy&&isCombatCommand(action.type)))return;
- const resolving=state.kind==='battle'&&isCombatCommand(action.type);
+ const combatInput=isCombatCommand(action.type)||(state.kind==='battle'&&action.type==='useItem');
+ if(!active||pending>0||(ui.isConfirming()&&action.type!=='discardProgress')||(busy&&combatInput))return;
+ const resolving=state.kind==='battle'&&combatInput;
  let done=false,delayDone=!resolving;
  const unlock=()=>{if(resolving&&done&&delayDone)busy=false;ui.setBusy(busy||pending>0);};
  if(resolving){busy=true;window.setTimeout(()=>{delayDone=true;unlock();},300);}

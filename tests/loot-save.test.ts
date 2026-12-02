@@ -7,14 +7,14 @@ import type { Checkpoint } from '../src/game/types';
 import { makeCheckpoint } from './fixtures';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v21';
+const key = 'game.save.v22';
 const locks = { request: async <T>(_name: string, run: () => T | Promise<T>) => run() };
 const gear = 'weapon:resistance:3:epic:aid,harm';
 const other = 'weapon:resistance:3:epic:aid,bind';
 
 test('grouped awards preserve exact gold, reject unauthorized changes, and save once', async () => {
   const checkpoint: Checkpoint = { ...makeCheckpoint(), gold:  '9007199254740993', inventory: { [gear]: 1 } };
-  const prior = JSON.stringify({ version: 21, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  const prior = JSON.stringify({ version: 22, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
   let raw = prior;
   let blocked = true;
   const store = createRosterStore({ getItem: () => raw, setItem: (_key, value) => { if (blocked) throw Error('Quota'); raw = value; } }, locks, key);
@@ -99,7 +99,7 @@ test('v19 migrates Canonical Common equipment, empty slots, exact gold and bag q
     gold: '9007199254740997', hp: 2, currentResources: 4,
     completedEncounterIds: ['slime-3'], position: { x: 5, y: 5 },
   };
-  const source = 'game.save.v19', target = 'game.save.v21';
+  const source = 'game.save.v19', target = 'game.save.v22';
   const envelope = (checkpoint: unknown) => JSON.stringify({ version: 19, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
   const before = envelope(legacy);
   const data = new Map([[source, before]]);
@@ -111,7 +111,7 @@ test('v19 migrates Canonical Common equipment, empty slots, exact gold and bag q
   const observation = store.read();
   expect(observation).toMatchObject({ status: 'ready', source: 19 });
   const checkpoint = observation.roster!.slots[0].checkpoint;
-  expect(checkpoint).toEqual({ ...legacy, version: 19, shops: [], earlyBlackMarketWave: null });
+  expect(checkpoint).toEqual({ ...legacy, version: 20, shops: [], earlyBlackMarketWave: null });
   const update = { type: 'update', id, expectedRevision: 1, status: 'active', awards: [], checkpoint } as const;
   expect((await store.transact(update)).kind).toBe('write-failed');
   expect(data.get(source)).toBe(before);

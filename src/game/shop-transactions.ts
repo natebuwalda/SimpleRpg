@@ -1,3 +1,4 @@
+import { consumableBuyPrice, consumableSellPrice, readConsumable, type ConsumableId } from './consumables';
 import { readGear, type GearId } from './gear';
 import { canReachShop } from './shop-placement';
 import { buyPrice, sellPrice, type ShopKind } from './shops';
@@ -5,33 +6,57 @@ import type { Checkpoint } from './types';
 
 export type ShopTrade =
   | { type: 'buyGear'; shop: ShopKind; offerIndex: number }
-  | { type: 'sellGear'; shop: ShopKind; item: GearId };
+  | { type: 'buyConsumable'; shop: ShopKind; offerIndex: number }
+  | { type: 'sellGear'; shop: ShopKind; item: GearId }
+  | { type: 'sellConsumable'; shop: ShopKind; item: ConsumableId };
+
+type Inventory<T extends string> = Partial<Record<T, number>>;
+type Offer<T extends string> = { item: T; sold: boolean };
+
+function purchase<T extends string>(offers: Offer<T>[], index: number, bag: Inventory<T>, gold: bigint, priceFor: (item: T) => number) {
+  if (!Number.isSafeInteger(index) || index < 0 || index >= offers.length) return null;
+  const { item, sold } = offers[index];
+  const price = BigInt(priceFor(item));
+  const count = (bag[item] ?? 0) + 1;
+  if (sold || gold < price || !Number.isSafeInteger(count)) return null;
+  return {
+    offers: offers.map((offer, at) => at === index ? { ...offer, sold: true } : offer),
+    bag: { ...bag, [item]: count }, gold: (gold - price).toString(),
+  };
+}
+
+function sell<T extends string>(bag: Inventory<T>, item: T, gold: bigint, price: number) {
+  const count = bag[item] ?? 0;
+  if (count < 1) return null;
+  const next = { ...bag };
+  if (count === 1) delete next[item];
+  else next[item] = count - 1;
+  return { bag: next, gold: (gold + BigInt(price)).toString() };
+}
 
 export function applyShopTrade(checkpoint: Checkpoint, trade: ShopTrade): Checkpoint | null {
-  const shopIndex = checkpoint.shops.findIndex(shop => shop.kind === trade.shop);
-  const shop = checkpoint.shops[shopIndex];
+  const shop = checkpoint.shops.find(shop => shop.kind === trade.shop);
   if (!shop || !canReachShop(checkpoint.position, shop)) return null;
   const gold = BigInt(checkpoint.gold);
   if (trade.type === 'buyGear') {
-    const index = trade.offerIndex;
-    if (!Number.isSafeInteger(index) || index < 0 || index >= shop.offers.length) return null;
-    const { item, sold } = shop.offers[index];
-    const price = BigInt(buyPrice(shop, index));
-    const count = (checkpoint.inventory[item] ?? 0) + 1;
-    if (sold || gold < price || !Number.isSafeInteger(count)) return null;
-    const offers = [...shop.offers];
-    offers[index] = { item, sold: true };
-    const shops = [...checkpoint.shops];
-    shops[shopIndex] = { ...shop, offers };
-    return { ...checkpoint, gold: (gold - price).toString(), inventory: { ...checkpoint.inventory, [item]: count }, shops };
+    const bought = purchase(shop.offers, trade.offerIndex, checkpoint.inventory, gold, () => buyPrice(shop, trade.offerIndex));
+    return bought && { ...checkpoint, gold: bought.gold, inventory: bought.bag,
+      shops: checkpoint.shops.map(entry => entry === shop ? { ...shop, offers: bought.offers } : entry) };
   }
-
-  const gear = readGear(trade.item);
-  if (!gear) return null;
-  const count = checkpoint.inventory[gear.id] ?? 0;
-  if (count < 1) return null;
-  const inventory = { ...checkpoint.inventory };
-  if (count === 1) delete inventory[gear.id];
-  else inventory[gear.id] = count - 1;
-  return { ...checkpoint, gold: (gold + BigInt(sellPrice(gear.id))).toString(), inventory };
+  if (trade.type === 'buyConsumable') {
+    const bought = purchase(shop.consumableOffers, trade.offerIndex, checkpoint.consumables, gold, consumableBuyPrice);
+    return bought && { ...checkpoint, gold: bought.gold, consumables: bought.bag,
+      shops: checkpoint.shops.map(entry => entry === shop ? { ...shop, consumableOffers: bought.offers } : entry) };
+  }
+  if (trade.type === 'sellGear') {
+    const item = readGear(trade.item);
+    const sold = item && sell(checkpoint.inventory, item.id, gold, sellPrice(item.id));
+    return sold && { ...checkpoint, gold: sold.gold, inventory: sold.bag };
+  }
+  if (trade.type === 'sellConsumable') {
+    const item = readConsumable(trade.item);
+    const sold = item && sell(checkpoint.consumables, item.id, gold, consumableSellPrice(item.id));
+    return sold && { ...checkpoint, gold: sold.gold, consumables: sold.bag };
+  }
+  return null;
 }

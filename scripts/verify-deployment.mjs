@@ -19,6 +19,7 @@ try{
   const response=await page.goto(url.href);assert.equal(response.status(),200);
   const html=await response.text();if(expected)assert.ok(html.includes(expected),'Main entry changed');
   if(url.pathname.includes('acceptance'))assert.ok(html.includes('/SimpleRpg/acceptance/assets/'));
+  await page.waitForLoadState('networkidle');
   return await page.locator('.edition').innerText();
  }
  async function begin(name='Adventurer',warrior=false,worldRoll=.5,classId='warrior'){
@@ -394,8 +395,59 @@ try{
   await page.getByRole('button', { name: 'Back to map' }).click();
   return { roster: true, migratedGear: true, exercisedShops: true, persistedTrade: true };
  }
+ async function exerciseConsumables(){
+  const prefix = new URL(page.url()).pathname.includes('/acceptance/') ? 'simple-rpg.acceptance.save.' : 'simple-rpg.save.';
+  const key = prefix + 'v22', prior = prefix + 'v21';
+  const potion = 'health-potion:common:1';
+  const legacy = {
+   ...checkpoint, version: 19,
+   character: { ...checkpoint.character, name: 'Smoke two', attributes: { prowess: 5, cunning: 1, resistance: 2 },
+    skills: { combat: 5, subterfuge: 0, lore: 0 } },
+   hp: 7, gold: '12', equipment: { weapon: 'weapon:prowess-resistance:1', armor: 'armor:prowess-resistance:1' },
+   position: { x: 15, y: 14 }, completedEncounterIds: ['slime-2', 'slime-3'],
+  };
+  for (const field of ['consumables', 'activeElixir', 'overextended', 'warriorCharge']) delete legacy[field];
+  const source = JSON.stringify({ version: 21, slots: [{ id:'00000000-0000-4000-8000-000000000001', revision:1, status:'active', checkpoint:legacy }] });
+  await page.evaluate(({ prior, source }) => localStorage.setItem(prior, source), { prior, source });
+  await page.reload();
+  await resume('Smoke two');
+  await expect(page.getByLabel('Hero health')).toHaveText('7 / 11 HP');
+  assert.equal((await snapshot(prefix))[key], undefined);
+  await steps(page, 'down');
+  await attack(page, [...Array(12).fill(8), ...Array(4).fill(1)]);
+  await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
+  await expect(page.getByLabel('Hero health')).toHaveText('7 / 11 HP');
+  await page.getByRole('button', { name: 'Back to clearing' }).click();
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.getByRole('button', { name: 'Find more monsters' }).click();
+  await page.getByRole('button', { name: 'Visit General Store' }).click();
+  await page.getByRole('combobox', { name: 'Offer' }).selectOption('item:0');
+  await expect(page.getByLabel('Item preview')).toContainText('Restores up to 2 Health.');
+  await page.getByRole('button', { name: 'Buy for 3 gold' }).click();
+  await expect(page.getByRole('button', { name: 'Sold out' })).toBeDisabled();
+  await page.getByRole('button', { name: 'Back to map' }).click();
+  assert.equal((await readCheckpoint(page, key)).consumables[potion], 3);
+  await page.getByText('Items', { exact: true }).click();
+  const use = page.getByRole('button', { name: 'Use item' });
+  await use.click();
+  await expect(page.getByLabel('Hero health')).toHaveText('9 / 11 HP');
+  await use.click();
+  await expect(page.getByLabel('Hero health')).toHaveText('11 / 11 HP');
+  await expect(use).toBeDisabled();
+  const durable = await readCheckpoint(page, key);
+  assert.equal(durable.consumables[potion], 1);
+  assert.equal(durable.shops.find(shop => shop.kind === 'general').consumableOffers[0].sold, true);
+  await page.reload();
+  await resume('Smoke two');
+  await expect(page.getByLabel('Hero health')).toHaveText('11 / 11 HP');
+  assert.deepEqual(await readCheckpoint(page, key), durable);
+  assert.equal((await snapshot(prefix))[prior], source);
+  await page.waitForLoadState('networkidle');
+  return { roster: true, migratedGear: true, retainedDamage: true, verifiedConsumablePurchaseAndUse: true };
+ }
  async function exercise(){
   const currentEdition = await page.locator('.edition').textContent();
+  if (currentEdition === 'ITERATION 25') return exerciseConsumables();
   if (currentEdition === 'ITERATION 24') return exerciseShops();
   if (currentEdition === 'ITERATION 23') return exerciseAffixGear();
   if (currentEdition === 'ITERATION 22') return exerciseAttributeGear();
@@ -655,12 +707,12 @@ try{
   return {roster:true,independentPlaythroughs:2};
  }
  const mainEdition=await open(root,expectedMainScript);
- assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18','ITERATION 19','ITERATION 20','ITERATION 21','ITERATION 22','ITERATION 23','ITERATION 24'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
+ assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18','ITERATION 19','ITERATION 20','ITERATION 21','ITERATION 22','ITERATION 23','ITERATION 24','ITERATION 25'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
  const mainChecks=await exercise();
  const mainSaves=await snapshot('simple-rpg.save.');
  const acceptance=new URL('acceptance/',root);
  const acceptanceEdition=await open(acceptance);
- assert.equal(acceptanceEdition,'ITERATION 24','Acceptance must serve Iteration 24');
+ assert.equal(acceptanceEdition,'ITERATION 25','Acceptance must serve Iteration 25');
  const acceptanceChecks=await exercise();
  assert.deepEqual(await snapshot('simple-rpg.save.'),mainSaves,'Acceptance changed main saves');
  const acceptanceSaves=await snapshot('simple-rpg.acceptance.save.');

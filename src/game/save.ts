@@ -1,3 +1,6 @@
+import { parseConsumables } from './consumable-save';
+import { emptyConsumableState, withElixir } from './consumable-effects';
+import { starterConsumables } from './consumables';
 import { parseShops } from './shop-save';
 import { parseBiomeRotation } from './biome-rotation';
 import type {Checkpoint} from './types';
@@ -30,9 +33,13 @@ function parseVersionedCheckpoint(raw: string | null, version: typeof CURRENT_RO
   const inventory = legacy ? {} : parseGearInventory(v.inventory, allowAffixes);
   const gold = legacy ? '0' : v.gold;
   if (!equipment || !inventory || typeof gold !== 'string' || !/^(?:0|[1-9][0-9]*)$/.test(gold)) return null;
+  const current = version === CURRENT_ROSTER_VERSION;
+  const items = current ? parseConsumables(v) : { ...emptyConsumableState(), consumables: wave === 1 ? starterConsumables() : {} };
+  if (!items) return null;
   const savedHero = effectiveCharacter(character, savedProgression);
   if (!hasSupportedCombatPools(savedHero)) return null;
-  const { maxHp, resourceCapacity } = deriveStats(legacy ? savedHero : withGear(savedHero, equipment));
+  const { maxHp, resourceCapacity } = deriveStats(legacy ? savedHero : withElixir(withGear(savedHero, equipment), items.activeElixir));
+  if (items.warriorCharge > resourceCapacity || (items.warriorCharge > 0 && (classId !== 'warrior' || !items.overextended))) return null;
   const currentResources = v.currentResources;
   let resources: Pick<Checkpoint, 'currentResources'> = {};
   if (classId === 'cleric' || classId === 'rogue') {
@@ -44,17 +51,17 @@ function parseVersionedCheckpoint(raw: string | null, version: typeof CURRENT_RO
   const initialWorld = parseInitialWorld(v.initialWorld);
   const biomeRotation = parseBiomeRotation(version === 16 ? null : v.biomeRotation, wave, progress.world.tileset);
   if (!initialWorld || biomeRotation === undefined) return null;
-  const current = version === CURRENT_ROSTER_VERSION;
-  const scheduled = current ? v.earlyBlackMarketWave : null;
+  const hasShops = version >= 21;
+  const scheduled = hasShops ? v.earlyBlackMarketWave : null;
   if (scheduled !== null && scheduled !== 2 && scheduled !== 3 && scheduled !== 4 && scheduled !== 5) return null;
-  const shops = current ? parseShops(v.shops, progress.world, wave, biomeRotation?.blockStartWave === wave, scheduled) : [];
+  const shops = hasShops ? parseShops(v.shops, progress.world, wave, biomeRotation?.blockStartWave === wave, scheduled, current) : [];
   if (!shops) return null;
   const progression = legacy ? refundAttributePoints(savedProgression) : savedProgression;
   const limits = legacy
     ? deriveStats(withGear(effectiveCharacter(character, progression), equipment))
     : { maxHp, resourceCapacity };
   return {
-    ...progress, version: 19, shops, earlyBlackMarketWave: scheduled, equipment, inventory, gold, character, progression, initialWorld, wave, waveRules, biomeRotation,
+    ...progress, ...items, version: 20, shops, earlyBlackMarketWave: scheduled, equipment, inventory, gold, character, progression, initialWorld, wave, waveRules, biomeRotation,
     hp: Math.min(progress.hp, limits.maxHp),
     ...(resources.currentResources === undefined ? {} : { currentResources: Math.min(resources.currentResources, limits.resourceCapacity) }),
   };
