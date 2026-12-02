@@ -76,6 +76,10 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
     const result = page.getByRole('status', { name: 'Map result' });
     await expect(result).toContainText(/Trap \(Tier 1\).*Found/);
     await expect(result).toBeInViewport({ ratio: 1 });
+    await expect.poll(() => result.evaluate(card => {
+      const { top, bottom } = card.getBoundingClientRect();
+      return Math.min(top, window.innerHeight - bottom);
+    })).toBeGreaterThanOrEqual(4);
     expect(await page.locator('.nearby-chest').getByRole('status', { name: 'Map result' }).count()).toBe(1);
     await expect(open).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
