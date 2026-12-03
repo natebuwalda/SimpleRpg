@@ -58,7 +58,7 @@ function characterDetails(checkpoint: Checkpoint, canSpend: boolean, open: boole
     <p aria-label="Derived stats">Health ${stats.maxHp} · Initiative ${initiativeText(pools)} · Resource capacity ${stats.resourceCapacity}</p>
     <p aria-label="Character class">${CLASS_DEFINITIONS[character.classId].label}</p>
     <p aria-label="Combat pools">${OFFENSIVE_ACTIONS[offense].label} ${pools.attack}d10 · Defense ${pools.defense}d10</p>${classActionDetails(character)}${controls}
-    ${equipmentSummary(equipment, checkpoint.gold)}${equipmentDraft ? equipmentPicker(withElixir(effectiveCharacter(checkpoint.character, progression), checkpoint.activeElixir), equipment, checkpoint.inventory, equipmentDraft, canSpend) : ''}</div></details>`;
+    ${equipmentSummary(equipment, checkpoint.gold)}${equipmentDraft ? equipmentPicker(checkpoint, equipmentDraft, canSpend) : ''}</div></details>`;
 }
 function diceText(label: string, roll: PoolRoll): string {
   return `<p aria-label="${label}"><strong>${label}</strong><br>Original: ${roll.original.join(', ')}. Bonus: ${roll.bonus.join(', ') || 'none'}. Successes: ${roll.successes}.</p>`;
@@ -329,8 +329,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     }
     const swapped = swapGear(checkpoint.equipment, checkpoint.inventory, proposed);
     equipmentDraft = swapped?.equipment ?? checkpoint.equipment;
-    const character = withElixir(effectiveCharacter(checkpoint.character, checkpoint.progression), checkpoint.activeElixir);
-    picker.querySelector('[aria-label="Equipment preview"]')!.textContent = equipmentPreview(character, equipmentDraft);
+    picker.querySelector('[aria-label="Equipment preview"]')!.textContent = equipmentPreview(checkpoint, equipmentDraft);
     picker.querySelector<HTMLButtonElement>('[data-action="equip"]')!.disabled = !swapped;
   });
   root.addEventListener('click', (event) => {
