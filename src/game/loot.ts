@@ -1,6 +1,6 @@
 import { GEAR_AFFIXES, type GearRarity } from './affixes';
 import type { RandomSource } from './dice';
-import { baseGearTier, GEAR_SLOTS, GEAR_VARIANTS, readGear, type GearId, type GearSlot, type GearVariant } from './gear';
+import { baseGearTier, GEAR_SLOTS, GEAR_VARIANTS, WEAPON_TYPES, readGear, type GearId, type GearSlot, type GearVariant } from './gear';
 import type { Checkpoint, EncounterId } from './types';
 
 const RARITY_BANDS = [
@@ -33,14 +33,18 @@ export function rollMonsterGear(wave: number, rng: RandomSource): GearId {
 }
 
 export function rollGearItem(slot: GearSlot, variant: GearVariant, tier: number, rarity: GearRarity, rng: RandomSource): GearId {
-  const base = `${slot}:${variant}:${tier}` as const;
-  if (rarity === 'common') return base;
-  const first = GEAR_AFFIXES[Math.floor(rng() * GEAR_AFFIXES.length)];
-  if (rarity === 'rare') return `${base}:rare:${first}`;
-  const others = GEAR_AFFIXES.filter(affix => affix !== first);
-  const second = others[Math.floor(rng() * others.length)];
-  const [a, b] = GEAR_AFFIXES.filter(affix => affix === first || affix === second);
-  return `${base}:epic:${a},${b}`;
+  let suffix = '';
+  if (rarity !== 'common') {
+    const first = GEAR_AFFIXES[Math.floor(rng() * GEAR_AFFIXES.length)];
+    suffix = `:rare:${first}`;
+    if (rarity === 'epic') {
+      const others = GEAR_AFFIXES.filter(affix => affix !== first);
+      const second = others[Math.floor(rng() * others.length)];
+      suffix = `:epic:${GEAR_AFFIXES.filter(affix => affix === first || affix === second).join(',')}`;
+    }
+  }
+  const prefix = slot === 'weapon' ? `weapon:${WEAPON_TYPES[Math.floor(rng() * WEAPON_TYPES.length)]}` : 'armor';
+  return `${prefix}:${variant}:${tier}${suffix}` as GearId;
 }
 
 export type VictoryAward = { encounterId: EncounterId; loot: ReturnType<typeof rollVictoryLoot> };

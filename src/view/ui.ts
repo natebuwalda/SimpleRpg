@@ -8,11 +8,11 @@ import { adventureCharacter, explorationItemReason, withElixir } from '../game/c
 import { mountShop } from './shop';
 import { AFFIX_LABELS } from '../game/affixes';
 import { deriveStats } from '../game/character';
-import { CLASS_ACTION_DEFINITIONS, CLASS_DEFINITIONS, OFFENSIVE_ACTIONS, getCappedCombatStats, offenseFor } from '../game/combat-actions';
+import { CLASS_ACTION_DEFINITIONS, CLASS_DEFINITIONS, OFFENSIVE_ACTIONS, getCappedCombatStats } from '../game/combat-actions';
 import type { PoolRoll } from '../game/dice';
 import { combatCommandUnavailableReason, getBattlePools, itemUnavailableReason, previewOpeningPrepare, projectHeroStart } from '../game/battle';
 import { BESTIARY, type MonsterId } from '../game/monsters';
-import { parseGearLoadout, swapGear, type GearLoadout } from '../game/gear';
+import { attackForLoadout, parseGearLoadout, swapGear, type GearLoadout } from '../game/gear';
 import { bindPreviewText, gearActionsPanel } from './gear-actions';
 import { equipmentPicker, equipmentPreview, equipmentSummary, gearLabel, initiativeText } from './equipment';
 import { canFindMoreMonsters, getRemainingMonsterCount } from '../game/world';
@@ -20,7 +20,8 @@ import { mountCharacterCreation } from './character-creation';
 import { classActionDetails, resourceText } from './class-action';
 import {mountRoster} from './roster';
 import {mountConfirmation} from './confirmation';
-import type {RosterObservation} from '../game/roster';
+import { SKILL_KEYS, SKILL_DESCRIPTIONS } from '../game/skills';
+import type {RosterObservation,RosterSlot} from '../game/roster';
 import {availablePoints,effectiveCharacter,hasSupportedCombatPools,progressionSummary,spendPoint,type Rating} from '../game/progression';
 
 export interface Ui {
@@ -36,14 +37,12 @@ export interface Ui {
   completeCreation():void;
 }
 
-const advancementRatings = [
-  {group:'skills',key:'combat'}, {group:'skills',key:'subterfuge'}, {group:'skills',key:'lore'},
-] as const satisfies readonly Rating[];
+const advancementRatings: Rating[] = SKILL_KEYS.map(key => ({ group: 'skills', key }));
 
 function characterDetails(checkpoint: Checkpoint, canSpend: boolean, open: boolean, equipmentDraft: GearLoadout | null, battle?: BattleState): string {
   const { progression, equipment } = checkpoint;
   const character = battle ? withElixir(battle.baseCharacter, battle.items.activeElixir) : adventureCharacter(checkpoint);
-  const a = character.attributes, s = character.skills, stats = deriveStats(character), offense = offenseFor(character.classId), pools = getCappedCombatStats(character, offense, stats.initiative);
+  const a = character.attributes, s = character.skills, stats = deriveStats(character), offense = battle?.offense ?? attackForLoadout(equipment), pools = getCappedCombatStats(character, offense, stats.initiative);
   const points = availablePoints(progression);
   const controls = canSpend && points > 0 ? `<div class="advancement-controls">${advancementRatings.map(rating => {
     const {key} = rating;
@@ -54,7 +53,7 @@ function characterDetails(checkpoint: Checkpoint, canSpend: boolean, open: boole
     <p aria-label="Character name"></p>
     <p aria-label="Character progression">${progressionSummary(progression)}</p>
     <p aria-label="Character attributes">Prowess ${a.prowess} · Cunning ${a.cunning} · Resistance ${a.resistance}</p>
-    <p aria-label="Character skills">Combat ${s.combat} · Subterfuge ${s.subterfuge} · Lore ${s.lore}</p>
+    <p aria-label="Character skills">${SKILL_KEYS.map(key => `${key[0].toUpperCase() + key.slice(1)} ${s[key]}${SKILL_DESCRIPTIONS[key] === 'No gameplay check yet' ? ' (unused)' : ''}`).join(' · ')}</p>
     <p aria-label="Derived stats">Health ${stats.maxHp} · Initiative ${initiativeText(pools)} · Resource capacity ${stats.resourceCapacity}</p>
     <p aria-label="Character class">${CLASS_DEFINITIONS[character.classId].label}</p>
     <p aria-label="Combat pools">${OFFENSIVE_ACTIONS[offense].label} ${pools.attack}d10 · Defense ${pools.defense}d10</p>${classActionDetails(character)}${controls}
@@ -188,7 +187,7 @@ function classBattleDetails(battle: BattleState): string {
 export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   root.innerHTML = `
     <main class="game-shell">
-      <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 26</span></header>
+      <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 27</span></header>
       <p id="combat-announcement" class="sr-only" role="status" aria-label="Combat result" aria-atomic="true"></p>
       <section class="play-area">
         <div class="world-frame"><div id="canvas" role="img" aria-label="Forest overworld"></div></div>
@@ -205,7 +204,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       <footer><span>A WORLD IN YOUR POCKET</span><span>TOUCH · KEYBOARD</span></footer>
     </main>`;
   let handler: (action: UiAction) => void = () => {};
-  let observation:RosterObservation={status:'empty',raw:null,roster:{version:23,slots:[]}},canMutate=false;
+  let observation:RosterObservation={status:'empty',raw:null,roster:{version:24,slots:[]}},canMutate=false;
   let roster:ReturnType<typeof mountRoster>|null=null;
   let discard:ReturnType<typeof mountConfirmation>|null=null;
   let shopView: ReturnType<typeof mountShop> | null = null;
@@ -233,17 +232,18 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     if(!creation || !active || currentState.kind!=='title')return;
     handler({type:'newGame',character});
   }
-  function openCreation(){
+  function openCreation(respec?: RosterSlot){
     if(creation || currentState.kind!=='title')return;
     roster?.destroy();roster=null;
     root.querySelector('.game-shell')!.classList.add('creating');
     creation=mountCharacterCreation(root.querySelector<HTMLElement>('#screen')!,{
       onBegin(character){
         if(!active)return;
-        commitCharacter(character);
+        if(respec)handler({type:'respecSkills',id:respec.id,expectedRevision:respec.revision,skills:character.skills});
+        else commitCharacter(character);
       },
       onCancel(){closeCreation();api.render(currentState,currentStatus);root.querySelector<HTMLButtonElement>('[data-roster="create"]')?.focus();},
-    });
+    }, respec?.checkpoint);
   }
   window.addEventListener('blur', () => { active = false; pointerAllowed = false; pendingFocus = null; pendingEquipmentFocus = false; });
   window.addEventListener('focus', () => { active = true; });
@@ -443,7 +443,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       if(state.kind==='title'){
         root.querySelector('.game-shell')!.classList.add('roster-visible');
         if(creation)return;
-        if(!roster)roster=mountRoster(root.querySelector<HTMLElement>('#screen')!,{onCreate:openCreation,onResume(id){focusNewAdventure=true;handler({type:'resumeSlot',id});},onRestart(id,revision){focusNewAdventure=true;handler({type:'restartSlot',id,revision});},onDelete(id,revision){handler({type:'deleteSlot',id,revision});},onReset(raw,source){handler({type:'resetRoster',raw,source});}});
+        if(!roster)roster=mountRoster(root.querySelector<HTMLElement>('#screen')!,{onCreate:openCreation,onRespec:openCreation,onResume(id){focusNewAdventure=true;handler({type:'resumeSlot',id});},onRestart(id,revision){focusNewAdventure=true;handler({type:'restartSlot',id,revision});},onDelete(id,revision){handler({type:'deleteSlot',id,revision});},onReset(raw,source){handler({type:'resetRoster',raw,source});}});
         roster.update(observation,canMutate);return;
       }
       roster?.destroy();roster=null;root.querySelector('.game-shell')!.classList.remove('roster-visible');

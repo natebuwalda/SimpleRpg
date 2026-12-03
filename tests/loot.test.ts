@@ -17,8 +17,8 @@ test('victories always grant inclusive gold and skip gear draws when no gear dro
 });
 
 test('base tiers change every four waves after the tutorial', () => {
-  expect([1, 4, 5, 8, 9, 13].map(wave => loot(wave, 1, 0, 0, .25, 0, 0, 0).gear))
-    .toEqual([1, 1, 2, 2, 3, 4].map(tier => `weapon:prowess:${tier}`));
+  expect([1, 4, 5, 8, 9, 13].map(wave => loot(wave, 1, 0, 0, .25, 0, 0, 0, 0).gear))
+    .toEqual([1, 1, 2, 2, 3, 4].map(tier => `weapon:melee:prowess:${tier}`));
 });
 
 test('rarity rolls are conditional with a possible tier 3 tutorial drop', () => {
@@ -35,7 +35,16 @@ test('rarity scales at waves 4 and 8 with exact inclusive boundaries', () => {
 });
 
 test('epic tutorial drops contain two distinct actions with canonical order', () => {
-  expect(loot(1,1,0,0,0,0,0,0,.95,.99,0).gear).toBe('weapon:prowess:3:epic:aid,bind');
-  expect(loot(1,1,0,0,0,0,0,0,.95,0,.99).gear).toBe('weapon:prowess:3:epic:aid,bind');
+  expect(loot(1,1,0,0,0,0,0,0,.95,.99,0,0).gear).toBe('weapon:melee:prowess:3:epic:aid,bind');
+  expect(loot(1,1,0,0,0,0,0,0,.95,0,.99,0).gear).toBe('weapon:melee:prowess:3:epic:aid,bind');
   expect(loot(5,1,0,0,.5,.7,0,.6,.7).gear).toBe('armor:prowess:2:rare:growth');
+});
+
+
+
+test('the three weapon types use equal draw intervals and armor consumes no type draw', () => {
+  for (const [draw, type] of [[1 / 3 - .001, 'melee'], [1 / 3, 'magic'], [2 / 3, 'ranged'], [.999, 'ranged']] as const) {
+    expect(loot(5, 1, 0, 0, .25, 0, .2, .6, .3, draw).gear).toBe(`weapon:${type}:cunning:2:rare:harm`);
+  }
+  expect(loot(5, 1, 0, 0, .25, .5, .2, .6, .3).gear).toBe('armor:cunning:2:rare:harm');
 });

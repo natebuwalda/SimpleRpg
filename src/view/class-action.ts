@@ -10,7 +10,7 @@ export function classActionDetails(character: Character): string {
   const action = actions[0];
   const { label } = CLASS_ACTION_DEFINITIONS[action];
   const values = action === 'nuke' ? `<p aria-label="Character Nuke damage">${label} · ${getNukeDamage(character)} base damage</p>`
-    : action === 'heal' ? `<p aria-label="Heal and Smite pool">Heal and Smite · ${getClericPool(character)}d10</p>` : '';
+    : action === 'heal' ? `<p aria-label="Heal and Smite pool">Heal · ${getClericPool(character)}d10 · Smite · ${getClericPool(character, 'smite')}d10</p>` : '';
   return values + actions.map(action => {
     const { label, description } = CLASS_ACTION_DEFINITIONS[action];
     return `<p class="class-action-description"><strong>${label}</strong> · ${description}</p>`;

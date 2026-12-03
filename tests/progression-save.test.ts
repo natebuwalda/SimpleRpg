@@ -5,7 +5,7 @@ import { awardXp, createProgression } from '../src/game/progression';
 import { makeCheckpoint } from './fixtures';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v23';
+const key = 'game.save.v24';
 
 
 test('only modern checkpoints read curve identifiers and each curve bounds its XP remainder', () => {
@@ -20,7 +20,7 @@ test('only modern checkpoints read curve identifiers and each curve bounds its X
 test('autosave accepts accumulated victories once and guards transactional spends and waves', async () => {
   const checkpoint = makeCheckpoint();
   checkpoint.progression = awardXp(createProgression(), 4);
-  let raw = JSON.stringify({ version: 23, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  let raw = JSON.stringify({ version: 24, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
   const store = createRosterStore({ getItem: () => raw, setItem: (_key, next) => { raw = next; } }, { request: async (_name, fn) => fn() }, key, { newWaveRandom: () => 0 });
   const cleared = { ...checkpoint, completedEncounterIds: checkpoint.world.encounters.map(s => s.id) };
   const awards = cleared.completedEncounterIds.map(encounterId => ({ encounterId, loot: { gold: 1, gear: null } }));
@@ -28,35 +28,35 @@ test('autosave accepts accumulated victories once and guards transactional spend
   expect((await store.transact(update)).kind).toBe('invalid');
   expect((await store.transact({ ...update, checkpoint: { ...cleared, gold: '3', progression: awardXp(checkpoint.progression, 3) } })).kind).toBe('saved');
   expect((await store.transact(update)).kind).toBe('stale');
-  const spend = { type: 'spendPoint', id, expectedRevision: 2, rating: { group: 'skills', key: 'combat' } } as const;
+  const spend = { type: 'spendPoint', id, expectedRevision: 2, rating: { group: 'skills', key: 'melee' } } as const;
   expect((await store.transact(spend)).kind).toBe('saved');
   expect((await store.transact(spend)).kind).toBe('stale');
   const find = { type: 'findMoreMonsters', id, expectedRevision: 3 } as const;
   expect((await store.transact(find)).kind).toBe('saved');
   expect((await store.transact(find)).kind).toBe('stale');
-  expect(store.read().roster?.slots[0].checkpoint.progression).toMatchObject({ level: 2, xp: 2, investments: { skills: { combat: 1 } } });
+  expect(store.read().roster?.slots[0].checkpoint.progression).toMatchObject({ level: 2, xp: 2, investments: { skills: { melee: 1 } } });
 });
 
 test('rejects impossible investments and malformed baseline placements', () => {
   const checkpoint = makeCheckpoint();
   expect(parseCheckpoint(JSON.stringify({ ...checkpoint, initialWorld: { ...checkpoint.initialWorld, encounters: [] } }))).toBeNull();
-  checkpoint.progression.investments.skills.combat = 1;
+  checkpoint.progression.investments.skills.melee = 1;
   expect(parseCheckpoint(JSON.stringify(checkpoint))).toBeNull();
 });
 
 test('rejects saved builds whose dice pools would exceed supported roll size', () => {
   const checkpoint = makeCheckpoint();
   checkpoint.progression.level = 4_294_967_297;
-  checkpoint.progression.investments.skills.combat = 4_294_967_296;
+  checkpoint.progression.investments.skills.melee = 4_294_967_296;
   expect(parseCheckpoint(JSON.stringify(checkpoint))).toBeNull();
 });
 
 test('a spend at the dice pool limit does not consume the point', async () => {
   const checkpoint = makeCheckpoint();
   checkpoint.progression.level = 1021;
-  checkpoint.progression.investments.skills.combat = 1019;
-  const raw = JSON.stringify({ version: 23, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  checkpoint.progression.investments.skills.melee = 1019;
+  const raw = JSON.stringify({ version: 24, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
   const store = createRosterStore({ getItem: () => raw, setItem: () => { throw Error('Unexpected write'); } }, { request: async (_name, fn) => fn() }, key);
   expect(store.read().roster?.slots).toHaveLength(1);
-  expect((await store.transact({ type:'spendPoint', id, expectedRevision:1, rating:{group:'skills',key:'combat'} })).kind).toBe('invalid');
+  expect((await store.transact({ type:'spendPoint', id, expectedRevision:1, rating:{group:'skills',key: 'melee'} })).kind).toBe('invalid');
 });

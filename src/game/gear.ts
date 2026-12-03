@@ -9,7 +9,9 @@ export const GEAR_SLOTS = ['weapon', 'armor'] as const;
 export const GEAR_VARIANTS = ['prowess', 'cunning', 'resistance', 'prowess-cunning', 'prowess-resistance', 'cunning-resistance'] as const;
 export type GearSlot = typeof GEAR_SLOTS[number];
 export type GearVariant = typeof GEAR_VARIANTS[number];
-type BaseGearId = `${GearSlot}:${GearVariant}:${number}`;
+export const WEAPON_TYPES = ['melee', 'magic', 'ranged'] as const;
+export type WeaponType = typeof WEAPON_TYPES[number];
+type BaseGearId = `armor:${GearVariant}:${number}` | `weapon:${WeaponType}:${GearVariant}:${number}`;
 export type GearId = BaseGearId | `${BaseGearId}:rare:${GearAffix}` | `${BaseGearId}:epic:${GearAffix},${GearAffix}`;
 export type GearLoadout = Record<GearSlot, GearId | null>;
 export type GearInventory = Partial<Record<GearId, number>>;
@@ -23,22 +25,41 @@ const starterVariants = {
 
 export function starterGear(classId: ClassId): GearLoadout {
   const variant = starterVariants[classId];
-  return { weapon: `weapon:${variant}:1`, armor: `armor:${variant}:1` };
+  return { weapon: `weapon:${starterWeaponType(classId)}:${variant}:1`, armor: `armor:${variant}:1` };
 }
 
-export function readGear(id: unknown): { id: GearId; slot: GearSlot; variant: GearVariant; tier: number; rarity: GearRarity; affixes: GearAffix[] } | null {
+export function starterWeaponType(classId: ClassId): WeaponType {
+  return classId === 'wizard' ? 'magic' : 'melee';
+}
+
+export function attackForLoadout(loadout: GearLoadout): WeaponType {
+  return readGear(loadout.weapon)?.weaponType ?? 'melee';
+}
+
+type GearItem = { id: GearId; variant: GearVariant; tier: number; rarity: GearRarity; affixes: GearAffix[] }
+  & ({ slot: 'weapon'; weaponType: WeaponType } | { slot: 'armor'; weaponType?: never });
+
+export function readGear(id: unknown): GearItem | null {
   if (typeof id !== 'string') return null;
-  const [slot, variant, rawTier, suffix, rawAffixes, extra] = id.split(':');
+  const [slot, ...parts] = id.split(':');
+  const weaponType = slot === 'weapon' ? parts.shift() as WeaponType : undefined;
+  if (slot === 'weapon' && !WEAPON_TYPES.includes(weaponType!)) return null;
+  const [variant, rawTier, suffix, rawAffixes, extra] = parts;
   if (extra !== undefined || !GEAR_SLOTS.includes(slot as GearSlot) || !GEAR_VARIANTS.includes(variant as GearVariant)
     || !rawTier || !/^[1-9][0-9]*$/.test(rawTier)) return null;
   const tier = Number(rawTier);
   if (tier > MAX_GEAR_TIER) return null;
   if (suffix !== undefined && suffix !== 'rare' && suffix !== 'epic') return null;
-  const rarity = suffix ?? 'common';
+  const rarity: GearRarity = suffix ?? 'common';
   const affixes = rawAffixes?.split(',') ?? [];
   if (affixes.length !== AFFIX_COUNT[rarity] || !affixes.every(isGearAffix)
     || affixes.some((affix, index) => index > 0 && GEAR_AFFIXES.indexOf(affixes[index - 1]) >= GEAR_AFFIXES.indexOf(affix))) return null;
-  return { id: id as GearId, slot: slot as GearSlot, variant: variant as GearVariant, tier, rarity, affixes };
+  const data = { id: id as GearId, variant: variant as GearVariant, tier, rarity, affixes };
+  return slot === 'weapon' ? { ...data, slot, weaponType: weaponType! } : { ...data, slot: 'armor' };
+}
+
+export function readLegacyGear(id: unknown, classId: ClassId): GearItem | null {
+  return readGear(typeof id === 'string' && id.startsWith('weapon:') ? `weapon:${starterWeaponType(classId)}:${id.slice(7)}` : id);
 }
 
 export function getGearActionTiers(loadout: GearLoadout): GearActionTiers {
@@ -50,21 +71,21 @@ export function getGearActionTiers(loadout: GearLoadout): GearActionTiers {
   return tiers;
 }
 
-export function parseGearLoadout(value: unknown, allowAffixes = true): GearLoadout | null {
+export function parseGearLoadout(value: unknown, allowAffixes = true, legacyClass?: ClassId): GearLoadout | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const input = value as Record<GearSlot, unknown>;
-  const weapon = readGear(input.weapon);
+  const weapon = legacyClass ? readLegacyGear(input.weapon, legacyClass) : readGear(input.weapon);
   const armor = readGear(input.armor);
   if ((input.weapon !== null && weapon?.slot !== 'weapon') || (input.armor !== null && armor?.slot !== 'armor')) return null;
   if (!allowAffixes && (weapon?.affixes.length || armor?.affixes.length)) return null;
   return { weapon: weapon?.id ?? null, armor: armor?.id ?? null };
 }
 
-export function parseGearInventory(value: unknown, allowAffixes = true): GearInventory | null {
+export function parseGearInventory(value: unknown, allowAffixes = true, legacyClass?: ClassId): GearInventory | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const inventory: GearInventory = {};
   for (const [id, count] of Object.entries(value)) {
-    const item = readGear(id);
+    const item = legacyClass ? readLegacyGear(id, legacyClass) : readGear(id);
     if (!item || (!allowAffixes && item.rarity !== 'common') || !Number.isSafeInteger(count) || count <= 0) return null;
     inventory[item.id] = count;
   }

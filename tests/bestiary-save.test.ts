@@ -11,7 +11,7 @@ import { monsterStats } from '../src/game/waves';
 import { makeCheckpoint } from './fixtures';
 import { scriptedFaces } from './rolls';
 
-const key = 'game.save.v23';
+const key = 'game.save.v24';
 const id = '00000000-0000-4000-8000-000000000001';
 const miss = () => 0;
 const misses = (count: number): number[] => Array(count).fill(1);
@@ -26,7 +26,7 @@ function waveCheckpoint(wave: number, species: [MonsterId, MonsterId, MonsterId]
 }
 
 function stored(checkpoint: Checkpoint) {
-  return JSON.stringify({ version: 23, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  return JSON.stringify({ version: 24, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
 }
 
 function open(values: Map<string, string>) {
@@ -114,7 +114,7 @@ test.each([
 ] as const)('a full clear at wave %i with %j persists %i XP', async (wave, species, xp) => {
   let checkpoint = waveCheckpoint(wave, [...species]);
   checkpoint.progression = awardXp(checkpoint.progression, 1050);
-  checkpoint.progression.investments.skills.combat = 20;
+  checkpoint.progression.investments.skills.melee = 20;
   const { store } = open(new Map([[key, stored(checkpoint)]]));
   let rewards = 0;
   const awards: VictoryAward[] = [];
@@ -162,7 +162,7 @@ test('running returns to the prior tile and each Easy, Medium, or Hard victory p
     const checkpoint = waveCheckpoint(wave, [...species]);
     checkpoint.position = { x: 14, y: 15 };
     checkpoint.progression = awardXp(checkpoint.progression, 105);
-    checkpoint.progression.investments.skills.combat = 6;
+    checkpoint.progression.investments.skills.melee = 6;
     const encounter = transition({ kind: 'exploring', checkpoint }, step, miss);
     const escaped = transition(encounter, { type: 'run' }, miss);
     expect(escaped).toEqual({ kind: 'exploring', checkpoint });
@@ -170,7 +170,7 @@ test('running returns to the prior tile and each Easy, Medium, or Hard victory p
     expect(sameEncounter).toMatchObject({ kind: 'battle', battle: { enemy: { species: species[0] } } });
     let draw = 0;
     const enemyFirst = monsterStats(species[0], wave, 'bestiary').initiative > 6;
-    const enemyActionDice = enemyFirst ? monsterStats(species[0], wave, 'bestiary').attack + 10 : 0;
+    const enemyActionDice = enemyFirst ? monsterStats(species[0], wave, 'bestiary').attack + 4 : 0;
     const victory = transition(sameEncounter, { type: 'melee' }, () => {
       const die = draw++;
       return die >= enemyActionDice && die < enemyActionDice + 11 ? .8 : 0;

@@ -8,14 +8,14 @@ test('creation explains the class choices and previews Nuke damage', async ({ pa
   await page.goto('./');
   await page.getByRole('button', { name: 'New Character', exact: true }).click();
   const classPicker = page.getByRole('combobox', { name: 'Class', exact: true });
-  await expect(classPicker).toHaveAccessibleDescription(/Combat for Melee.*Lore for Magic.*Melee builds Exploit stacks/);
+  await expect(classPicker).toHaveAccessibleDescription(/Warriors start with Melee.*Arcana for Nuke.*any weapon attack/);
   await createCharacter(page, wizard);
   await expect(page.getByLabel('Creation Nuke damage')).toHaveText('4 base damage');
-  await expect(page.getByText(/Cunning \+ Lore damage, reduced by the target\u2019s defense successes/)).toBeVisible();
+  await expect(page.getByText(/Cunning \+ Arcana damage, reduced by the target\u2019s defense successes/)).toBeVisible();
 });
 
 test('a saved Warrior builds Momentum, keeps it through Melee, and starts fresh after Run', async ({ page }) => {
-  await seed(page, { ...checkpoint, position: adjacent });
+  await seed(page, { ...checkpoint, position: adjacent, equipment: { weapon: 'weapon:melee:cunning:1', armor: null } });
   await steps(page, 'right');
   const momentum = page.getByRole('button', { name: 'Momentum', exact: true });
   const stacks = page.getByLabel('Momentum stacks');
@@ -61,8 +61,8 @@ test('a slime can defend against Nuke and the later Wizard victory persists', as
   await nuke.tap();
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
   await expect(result).toContainText('Nuke: 4 damage. Slime blocked 0 of 4.');
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('simple-rpg.save.v23')!));
-  expect(stored.version).toBe(23);
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('simple-rpg.save.v24')!));
+  expect(stored.version).toBe(24);
   expect(stored.slots[0].checkpoint).toMatchObject({
     ...checkpoint, inventory: expect.any(Object), gold: '1', position: adjacent, character: wizard, hp: 2, completedEncounterIds: ['slime-1'],
     progression: { ...checkpoint.progression, xp: 1 },
@@ -90,7 +90,8 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     test(`${name} stays reachable and ignores held input at ${viewport.width}×${viewport.height}`, async ({ page }) => {
       await page.setViewportSize(viewport);
       const character = name === 'Momentum' ? checkpoint.character : wizard;
-      await seed(page, { ...checkpoint, character, position: adjacent, wave: 3, world: worldWithSpecies(checkpoint.world, ['zombie', 'thug', 'warg']) });
+      await seed(page, { ...checkpoint, character, position: adjacent,
+        equipment: name === 'Momentum' ? { weapon: 'weapon:melee:cunning:1', armor: null } : checkpoint.equipment, wave: 3, world: worldWithSpecies(checkpoint.world, ['zombie', 'thug', 'warg']) });
       await steps(page, 'right');
       const action = page.getByRole('button', { name, exact: true });
       await expect(action).toBeEnabled();

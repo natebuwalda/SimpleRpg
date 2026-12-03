@@ -22,11 +22,11 @@ export function worldWithSpecies(geometry : typeof world, species: readonly [Mon
 }
 
 const starterItems: ConsumableState = { consumables: { 'health-potion:common:1': 2 }, activeElixir: null, overextended: 0, warriorCharge: 0 };
-export const checkpoint = {...starterItems,version:21,shops:[] as Shop[],earlyBlackMarketWave:2 as number|null,biomeRotation:null as BiomeRotation|null,equipment:{weapon:null,armor:null} as GearLoadout,inventory:{} as GearInventory,gold:'0',wave:1,waveRules:'bestiary' as WaveRules,progression:{curve:'linear-v1' as const,level:1,xp:0,investments:{attributes:{prowess:0,cunning:0,resistance:0},skills:{combat:0,subterfuge:0,lore:0}}},initialWorld:world,character:{classId:'warrior' as ClassId,name:'Adventurer',attributes:{prowess:3,cunning:3,resistance:2},skills:{combat:2,subterfuge:2,lore:1}},world,position:{x:3,y:3},hp:5,completedEncounterIds:[] as string[]};
+export const checkpoint = {...starterItems,version:22,shops:[] as Shop[],earlyBlackMarketWave:2 as number|null,biomeRotation:null as BiomeRotation|null,equipment:{weapon:null,armor:null} as GearLoadout,inventory:{} as GearInventory,gold:'0',wave:1,waveRules:'bestiary' as WaveRules,progression:{curve:'linear-v1' as const,level:1,xp:0,investments:{attributes:{prowess:0,cunning:0,resistance:0},skills:{melee:0,magic:0,ranged:0,defense:0,stealth:0,detection:0,speed:0,evasion:0,medicine:0,arcana:0,diplomacy:0,willpower:0}}},initialWorld:world,character:{classId:'warrior' as ClassId,name:'Adventurer',attributes:{prowess:3,cunning:3,resistance:2},skills:{...{melee:0,magic:0,ranged:0,defense:0,stealth:0,detection:0,speed:0,evasion:0,medicine:0,arcana:0,diplomacy:0,willpower:0},melee:2,magic:1,defense:2,detection:2,evasion:3,medicine:1,arcana:1}},world,position:{x:3,y:3},hp:5,completedEncounterIds:[] as string[]};
 export const slotId='00000000-0000-4000-8000-000000000001';
 type BrowserCheckpoint = typeof checkpoint & { currentResources?: number };
 export function wrapCheckpoint(value: BrowserCheckpoint = checkpoint) {
-  return { version:23, slots: [{ id: slotId, revision: 1, status: 'active', checkpoint: {
+  return { version:24, slots: [{ id: slotId, revision: 1, status: 'active', checkpoint: {
     ...value,
     initialWorld: value.wave === 1 ? value.world : value.initialWorld,
   } }] };
@@ -49,7 +49,7 @@ export async function startAdventure(page:Page,build=checkpoint.character) {
 }
 export async function seed(page:Page, value: BrowserCheckpoint = checkpoint) {
   await page.goto('./');
-  await page.evaluate(value => localStorage.setItem('simple-rpg.save.v23',JSON.stringify(value)), wrapCheckpoint(value));
+  await page.evaluate(value => localStorage.setItem('simple-rpg.save.v24',JSON.stringify(value)), wrapCheckpoint(value));
   await page.reload();
   await page.getByRole('button',{name:'Resume',exact:true}).tap();
   await expect(page.getByLabel('Position')).toBeVisible();
@@ -66,7 +66,7 @@ export async function steps(page:Page, direction:string, count=1, initiativeFace
     await random.dispose();
   }
 }
-export const readCheckpoint = (page: Page, key = 'simple-rpg.save.v23') =>
+export const readCheckpoint = (page: Page, key = 'simple-rpg.save.v24') =>
   page.evaluate(key => JSON.parse(localStorage.getItem(key)!).slots[0].checkpoint as BrowserCheckpoint, key);
 
 export async function walkToEncounter(page: Page, species?: MonsterId, key?: string) {
@@ -118,10 +118,10 @@ export async function setCombatFaces(page: Page, faces: number[]): Promise<void>
   }, faces);
 }
 export async function attack(page: Page, faces = tradingFaces): Promise<void> {
-  await expect(page.getByRole('button', { name: /^(Attack|Melee|Magic)$/ })).toBeEnabled();
+  await expect(page.getByRole('button', { name: /^(Attack|Melee|Magic|Ranged)$/ })).toBeEnabled();
   const result=page.getByRole('status',{name:'Combat result'}),before=await result.textContent();
   await setCombatFaces(page, faces);
-  await page.getByRole('button', { name: /^(Attack|Melee|Magic)$/ }).tap();
+  await page.getByRole('button', { name: /^(Attack|Melee|Magic|Ranged)$/ }).tap();
   await expect(result).not.toHaveText(before??'');
   await page.evaluate(() => { Math.random = window.__combatOriginal!; });
 }

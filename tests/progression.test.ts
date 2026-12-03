@@ -1,18 +1,19 @@
+import { sampleSkills } from './skill-fixtures';
 import { expect, test } from 'vitest';
 import { availablePoints, awardXp, createProgression, creditXp, effectiveCharacter, progressionSummary, refundAttributePoints, spendPoint, xpForLevel } from '../src/game/progression';
 import { createCheckpoint, findMoreMonsters, generateWorld, restartCheckpoint } from '../src/game/world';
 import { transition } from '../src/game/session';
 import { makeCheckpoint } from './fixtures';
 
-test('linear milestones bank one point per level and report lifetime XP', () => {
+test('linear milestones bank two points per level and report lifetime XP', () => {
   const start = createProgression();
   expect(awardXp(start, 4)).toMatchObject({ level: 1, xp: 4 });
-  expect(availablePoints(awardXp(start, 5))).toBe(1);
+  expect(availablePoints(awardXp(start, 5))).toBe(2n);
   expect(awardXp(start, 14)).toMatchObject({ level: 2, xp: 9 });
   expect(awardXp(start, 15)).toMatchObject({ level: 3, xp: 0 });
   const advanced = awardXp(start, 18);
   expect(advanced).toMatchObject({ level: 3, xp: 3 });
-  expect(progressionSummary(advanced)).toBe('Level 3 · 18 / 30 total XP · 2 points available');
+  expect(progressionSummary(advanced)).toBe('Level 3 · 18 / 30 total XP · 4 points available');
   expect([1, 2, 3, 4, 5, 6].map(level => xpForLevel(level, 'linear-v1'))).toEqual([0n, 5n, 15n, 30n, 50n, 75n]);
 });
 
@@ -21,9 +22,9 @@ test('ten waves spread new and legacy levels without changing the total XP earne
   const linear = wins.reduce((progress, reward) => awardXp(progress, reward), createProgression());
   const flat = wins.reduce((progress, reward) => awardXp(progress, reward), createProgression('flat-v1'));
   expect(linear).toMatchObject({ level: 8, xp: 25 });
-  expect(progressionSummary(linear)).toBe('Level 8 · 165 / 180 total XP · 7 points available');
+  expect(progressionSummary(linear)).toBe('Level 8 · 165 / 180 total XP · 14 points available');
   expect(flat).toMatchObject({ level: 34, xp: 0 });
-  expect(progressionSummary(flat)).toBe('Level 34 · 165 / 170 total XP · 33 points available');
+  expect(progressionSummary(flat)).toBe('Level 34 · 165 / 170 total XP · 66 points available');
 });
 
 test('large XP awards and a capped legacy character use exact milestones', () => {
@@ -45,25 +46,25 @@ test('exact linear awards can cross a milestone when the temporary XP sum is uns
 });
 
 test('can raise a starting Skill of five, rejects Attributes, and refunds old investments', () => {
-  const base = { ...makeCheckpoint().character, skills: { combat: 5, lore: 0, subterfuge: 0 } };
+  const base = { ...makeCheckpoint().character, skills: sampleSkills(5, 0, 0) };
   const earned = awardXp(createProgression(), 15);
-  const combat = { group: 'skills', key: 'combat' } as const;
+  const combat = { group: 'skills', key: 'melee' } as const;
   const skilled = spendPoint(earned, combat);
   expect(spendPoint(skilled, { group: 'attributes', key: 'prowess' })).toBe(skilled);
   const legacy = { ...skilled, investments: { ...skilled.investments, attributes: { prowess: 1, cunning: 0, resistance: 0 } } };
   const refunded = refundAttributePoints(legacy);
   expect(refunded).toEqual(skilled);
-  expect(availablePoints(refunded)).toBe(availablePoints(legacy) + 1);
-  expect(effectiveCharacter(base, refunded)).toMatchObject({ skills: { combat: 6 }, attributes: { prowess: 3 } });
-  const spent = spendPoint(refunded, combat);
+  expect(availablePoints(refunded)).toBe(availablePoints(legacy) + 1n);
+  expect(effectiveCharacter(base, refunded)).toMatchObject({ skills: { melee: 6 }, attributes: { prowess: 3 } });
+  const spent = Array.from({ length: 3 }).reduce<typeof refunded>(progress => spendPoint(progress, combat), refunded);
   expect(spendPoint(spent, combat)).toBe(spent);
-  expect(base.skills.combat).toBe(5);
+  expect(base.skills.melee).toBe(5);
 });
 
 test('winning grants one XP once, and entering battle uses the effective build', () => {
   const checkpoint = makeCheckpoint();
   checkpoint.position = { x: 14, y: 15 };
-  checkpoint.progression = spendPoint(awardXp(createProgression(), 5), { group: 'skills', key: 'combat' });
+  checkpoint.progression = spendPoint(awardXp(createProgression(), 5), { group: 'skills', key: 'melee' });
   const battle = transition({ kind: 'exploring', checkpoint }, { type: 'move', direction: 'right' }, () => 0);
   expect(battle).toMatchObject({ kind: 'battle', battle: { heroPools: { attack: 6 } } });
   expect(transition(battle, { type: 'run' })).toMatchObject({ checkpoint: { progression: checkpoint.progression } });

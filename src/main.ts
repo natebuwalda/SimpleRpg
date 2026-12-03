@@ -46,6 +46,7 @@ function failed(result:Exclude<RosterResult,{kind:'saved'}>){
  if(result.kind==='missing'||result.kind==='stale')stale=true;
 }
 function enter(slot:RosterSlot){
+ if(slot.needsSkillRespec)return;
  clearPendingOutcomes();selected=slot;dirty=false;stale=false;state=createSession();
  state=transition(state,{type:slot.status==='defeated'?'resumeDefeat':'continue',checkpoint:structuredClone(slot.checkpoint)});
  scene.resetViewport();ui.completeCreation();saveStatus=canMutate?'Adventure ready.':unsaved;
@@ -129,6 +130,13 @@ async function process(action:UiAction){
   if(state.kind!=='title')return;
   const result=await store.transact({type:'create',character:action.character});
   if(result.kind==='saved'&&result.slot)enter(result.slot);else if(result.kind!=='saved'){observation();failed(result);}return;
+ }
+ if(action.type==='respecSkills'){
+  if(state.kind!=='title')return;
+  const result=await store.transact(action);
+  if(result.kind==='saved'&&result.slot)enter(result.slot);
+  else if(result.kind!=='saved'){observation();failed(result);}
+  return;
  }
  if(action.type==='resumeSlot'){
   if(state.kind!=='title')return;const o=observation(),slot=o.roster?.slots.find(s=>s.id===action.id);

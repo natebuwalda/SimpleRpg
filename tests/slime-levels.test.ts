@@ -46,7 +46,7 @@ test('a level eleven victory can grant three player levels at once', () => {
   checkpoint.position = { x: 14, y: 15 };
   checkpoint.progression.xp = 4;
   checkpoint.progression.level = 15;
-  checkpoint.progression.investments.skills.combat = 14;
+  checkpoint.progression.investments.skills.melee = 14;
   let initiativeDie = 0;
   const battle = transition({ kind: 'exploring', checkpoint }, { type: 'move', direction: 'right' }, () => initiativeDie++ < 6 ? .8 : 0);
   let roll = 0;
@@ -61,7 +61,7 @@ test('the final slime wave is clearable within the recorded dice limit', () => {
   checkpoint.position = { x: 14, y: 15 };
   checkpoint.completedEncounterIds = ['slime-2', 'slime-3'];
   checkpoint.progression.level = 1020;
-  checkpoint.progression.investments.skills.combat = 1019;
+  checkpoint.progression.investments.skills.melee = 1019;
   let initiativeDie = 0;
   const battle = transition({ kind: 'exploring', checkpoint }, { type: 'move', direction: 'right' }, () => initiativeDie++ < 6 ? .8 : 0);
   let roll = 0;

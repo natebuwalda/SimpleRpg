@@ -8,6 +8,7 @@ import {loadRoster,parseCheckpoint,writeRoster} from './save';
 import {MAX_CHARACTERS,type RosterObservation,type RosterSave,type RosterSlot} from './roster';
 import type {Character,Checkpoint,WorldDefinition} from './types';
 import {isValidCharacter} from './character';
+import { isStartingAllocation, type SkillRatings } from './skills';
 import {createCheckpoint,findMoreMonsters,generateWorld,restartCheckpoint} from './world';
 import {awardXp,effectiveCharacter,hasSupportedCombatPools,spendPoint,type Rating} from './progression';
 import {monsterStats} from './waves';
@@ -22,6 +23,7 @@ export type RosterCommand=
  |{type:'update';id:string;expectedRevision:number;checkpoint:Checkpoint;status:'active'|'defeated';awards: readonly VictoryAward[];settlements?: readonly EncounterSettlement[]}
  |{type:'useItem';id:string;expectedRevision:number;item:ConsumableId}
  |{type:'restart';id:string;expectedRevision:number}
+ |{type:'respecSkills';id:string;expectedRevision:number;skills:SkillRatings}
  |{type:'delete';id:string;expectedRevision:number}
  |{type:'findMoreMonsters';id:string;expectedRevision:number;early?:boolean}
  |{type:'spendPoint';id:string;expectedRevision:number;rating:Rating}
@@ -60,7 +62,15 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
       if(previous.revision===Number.MAX_SAFE_INTEGER)return fail('invalid');
       let checkpoint:Checkpoint;
       let status=previous.status;
-      if(command.type==='restart'){
+      if(command.type==='respecSkills'){
+       if(!previous.needsSkillRespec||!isStartingAllocation(command.skills))return fail('invalid');
+       checkpoint={...previous.checkpoint,character:{...previous.checkpoint.character,skills:command.skills}};
+       const feature=checkpoint.mapFeatures;
+       if(feature&&!feature.trapDetected&&!feature.trapSpent){
+        checkpoint=discoverMapTrap({...checkpoint,mapFeatures:{...feature,checkedPairs:[]}});
+       }
+      }else if(previous.needsSkillRespec)return fail('invalid');
+      else if(command.type==='restart'){
        checkpoint=restartCheckpoint(previous.checkpoint,dependencies.newAdventureRandom);
        status='active';
       }else{
@@ -100,6 +110,7 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
        }
       }
       slot={...previous,revision:previous.revision+1,checkpoint,status};
+      if(command.type==='respecSkills')delete slot.needsSkillRespec;
       roster={...roster,slots:roster.slots.map((s,i)=>i===index?slot!:s)};
      }
     }

@@ -5,13 +5,13 @@ import { effectiveCharacter, spendPoint } from '../src/game/progression';
 import { transition } from '../src/game/session';
 import { createSlimeBattle as createBattle, makeCheckpoint } from './fixtures';
 
-test('class selects the offense and Lore improves only Magic', () => {
+test('starter weapon selects offense and Magic improves only that attack', () => {
   const checkpoint = makeCheckpoint();
   const warrior = { ...checkpoint.character, classId: 'warrior' as const };
   const wizard = { ...warrior, classId: 'wizard' as const };
   expect(createBattle(5, warrior)).toMatchObject({ offense: 'melee', heroPools: { attack: 5, defense: 4 } });
   expect(createBattle(5, wizard)).toMatchObject({ offense: 'magic', heroPools: { attack: 4, defense: 4 } });
-  const progress = spendPoint({ ...checkpoint.progression, level: 2 }, { group: 'skills', key: 'lore' });
+  const progress = spendPoint({ ...checkpoint.progression, level: 2 }, { group: 'skills', key: 'magic' });
   expect(createBattle(5, effectiveCharacter(wizard, progress)).heroPools.attack).toBe(5);
   expect(createBattle(5, effectiveCharacter(warrior, progress)).heroPools.attack).toBe(5);
 });
@@ -19,6 +19,7 @@ test('class selects the offense and Lore improves only Magic', () => {
 test('unauthorized attacks consume neither turns nor RNG, and Magic uses the usual damage rule', () => {
   const checkpoint = makeCheckpoint();
   checkpoint.character = { ...checkpoint.character, classId: 'wizard' };
+  checkpoint.equipment.weapon = 'weapon:magic:resistance:1';
   checkpoint.position = { x: 14, y: 15 };
   const state = transition({ kind: 'exploring', checkpoint }, { type: 'move', direction: 'right' });
   const rng = vi.fn(() => 0);

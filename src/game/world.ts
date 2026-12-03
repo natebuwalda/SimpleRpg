@@ -44,7 +44,7 @@ export function createCheckpoint(world: WorldDefinition, chosen: Character = cre
   const stats = deriveStats(withGear(character, equipment));
   return initializeMapFeatures({
     ...emptyConsumableState(), consumables: starterConsumables(),
-    version: 21, shops: [], earlyBlackMarketWave: chooseEarlyBlackMarketWave(FIRST_WAVE, rng), biomeRotation: null, equipment, inventory: {}, gold: '0', character, world, position: { ...world.spawn }, wave: FIRST_WAVE, waveRules: 'bestiary',
+    version: 22, shops: [], earlyBlackMarketWave: chooseEarlyBlackMarketWave(FIRST_WAVE, rng), biomeRotation: null, equipment, inventory: {}, gold: '0', character, world, position: { ...world.spawn }, wave: FIRST_WAVE, waveRules: 'bestiary',
     hp: stats.maxHp, completedEncounterIds: [],
     ...(character.classId === 'cleric' ? { currentResources: startingResources(stats.resourceCapacity) } : {}),
     ...(character.classId === 'rogue' ? { currentResources: 0 } : {}),

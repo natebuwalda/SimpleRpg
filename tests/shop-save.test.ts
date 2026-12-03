@@ -1,3 +1,4 @@
+import { legacyIdentity } from './skill-fixtures';
 import { expect, test } from 'vitest';
 import { nextBiome } from '../src/game/biome-rotation';
 import { createRosterStore, type RosterCommand } from '../src/game/roster-store';
@@ -8,9 +9,9 @@ import { findMoreMonsters, restartCheckpoint } from '../src/game/world';
 import type { Checkpoint } from '../src/game/types';
 import { makeCheckpoint, worldWithSpecies } from './fixtures';
 
-const key = 'game.save.v23';
+const key = 'game.save.v24';
 const id = '00000000-0000-4000-8000-000000000001';
-const item = 'weapon:prowess:1';
+const item = 'weapon:melee:prowess:1';
 const shop = stockShop('general', { x: 4, y: 3 }, 2, () => 0);
 const zero = () => 0;
 
@@ -36,7 +37,7 @@ function storageFixture(values: Map<string, string>) {
     block: (value: boolean) => { blocked = value; } };
 }
 
-function envelope(checkpoint: unknown, version = 23) {
+function envelope(checkpoint: unknown, version = 24) {
   return JSON.stringify({ version, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
 }
 
@@ -92,7 +93,7 @@ test('autosave cannot replace shop state and the parser rejects malformed placem
   for (const shops of [[{ ...shop, position: checkpoint.world.spawn }], [shop, shop],
     [{ ...shop, kind: ['traveling'], discountIndex: null, offers: shop.offers.slice(1) }],
     [{ ...shop, discountIndex: 0 }], [{ ...shop, offers: shop.offers.slice(1) }],
-    [{ ...shop, offers: [{ item: 'weapon:prowess:2', sold: false }, ...shop.offers.slice(1)] }]]) {
+    [{ ...shop, offers: [{ item: 'weapon:melee:prowess:2', sold: false }, ...shop.offers.slice(1)] }]]) {
     expect(parseCheckpoint(JSON.stringify({ ...checkpoint, shops }))).toBeNull();
   }
   expect(parseCheckpoint(JSON.stringify({ ...checkpoint, earlyBlackMarketWave: 2 }))).toBeNull();
@@ -104,18 +105,19 @@ test('older maps remain exact, with the first successful Find scheduling the rem
   current.world = worldWithSpecies(current.world, ['slime','thug','ooze']);
   current.completedEncounterIds = current.world.encounters.map(encounter => encounter.id);
   const { shops, earlyBlackMarketWave, ...prior } = current;
-  const raw = envelope({ ...prior, version: 18 }, 20);
+  const raw = envelope({ ...prior, ...legacyIdentity(current), version: 18, equipment: { ...prior.equipment, weapon: null }, inventory: { 'weapon:prowess:1': 1 } }, 20);
   const oldKey = 'game.save.v20';
   const data = new Map([[oldKey, raw]]);
   const { store, block } = storageFixture(data);
-  expect(store.read()).toMatchObject({ source: 20, roster: { slots: [{ checkpoint: { ...prior, version: 21, consumables: {}, shops: [], earlyBlackMarketWave: null } }] } });
-  const find = { type: 'findMoreMonsters', id, expectedRevision: 1 } as const;
+  expect(store.read()).toMatchObject({ source: 20, roster: { slots: [{ checkpoint: { world: prior.world, version: 22, consumables: {}, shops: [], earlyBlackMarketWave: null } }] } });
+  const respec = { type: 'respecSkills', id, expectedRevision: 1, skills: current.character.skills } as const;
   block(true);
-  expect((await store.transact(find)).kind).toBe('write-failed');
+  expect((await store.transact(respec)).kind).toBe('write-failed');
   expect(data.has(key)).toBe(false);
   expect(data.get(oldKey)).toBe(raw);
   block(false);
-  expect((await store.transact(find)).kind).toBe('saved');
+  expect((await store.transact(respec)).kind).toBe('saved');
+  expect((await store.transact({ type: 'findMoreMonsters', id, expectedRevision: 2 })).kind).toBe('saved');
   const found = store.read().roster!.slots[0].checkpoint;
   expect(found).toMatchObject({ wave: 5, earlyBlackMarketWave: 5, gold: prior.gold, inventory: prior.inventory, initialWorld: prior.initialWorld });
   expect(found.shops.map(entry => entry.kind)).toEqual(['general','traveling','black-market']);

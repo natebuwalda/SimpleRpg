@@ -6,7 +6,7 @@ import { isValidCharacter } from './character';
 import type { RandomSource } from './dice';
 import { createBattle, resolveTurn } from './battle';
 import { creditXp } from './progression';
-import { equippedCharacter, getGearActionTiers } from './gear';
+import { attackForLoadout, equippedCharacter, getGearActionTiers } from './gear';
 import { applyVictoryLoot, rollVictoryLoot } from './loot';
 import { BESTIARY } from './monsters';
 import { monsterStats } from './waves';
@@ -23,10 +23,12 @@ export function transition(state: GameState, action: Action, rng: RandomSource =
     if (position === state.checkpoint.position) return state;
     const encounter = getLivingEncounterAt(state.checkpoint, position);
     if (encounter) {
+      const { equipment } = state.checkpoint;
+      const offense = attackForLoadout(equipment);
       const hero = equippedCharacter(state.checkpoint);
       const { wave, waveRules } = state.checkpoint;
       const enemy = { species: encounter.species, stats: monsterStats(encounter.species, wave, waveRules) };
-      return { kind: 'battle', checkpoint: state.checkpoint, returnPosition: state.checkpoint.position, battle: createBattle(state.checkpoint.hp, hero, enemy, rng, state.checkpoint.currentResources, getGearActionTiers(state.checkpoint.equipment), consumableState(state.checkpoint)), encounterId: encounter.id };
+      return { kind: 'battle', checkpoint: state.checkpoint, returnPosition: state.checkpoint.position, battle: createBattle(state.checkpoint.hp, hero, enemy, rng, state.checkpoint.currentResources, getGearActionTiers(state.checkpoint.equipment), consumableState(state.checkpoint), { offense, meleeWeapon: !!equipment.weapon && offense === 'melee' }), encounterId: encounter.id };
     }
     return { kind: 'exploring', checkpoint: { ...state.checkpoint, position } };
   }

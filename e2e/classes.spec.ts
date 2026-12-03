@@ -17,7 +17,7 @@ test('a Wizard keeps the draft through Back and a failed Begin, then casts Magic
     const setItem = Storage.prototype.setItem;
     let failOnce = true;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v23') && failOnce) {
+      if (key.endsWith('.save.v24') && failOnce) {
         failOnce = false;
         throw Error('quota');
       }
@@ -39,25 +39,25 @@ test('a Wizard keeps the draft through Back and a failed Begin, then casts Magic
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
 });
 
-test('Lore improves Magic and Reload and Restart keep the Wizard action', async ({ page }) => {
+test('Magic investment improves Magic and Reload and Restart keep the Wizard action', async ({ page }) => {
   await seed(page, {
     ...checkpoint, position: { x: 3, y: 3 }, hp: 1,
-    character: { ...checkpoint.character, classId: 'wizard' },
+    character: { ...checkpoint.character, classId: 'wizard' }, equipment: { weapon: 'weapon:magic:resistance:1', armor: null },
     world: { ...checkpoint.world, encounters: [
       { id: 'slime-1', species: 'slime' as const, position: { x: 4, y: 3 } }, ...checkpoint.world.encounters.slice(1),
     ] },
     progression: { ...checkpoint.progression, level: 2 },
   });
   await page.getByText('Character', { exact: true }).click();
-  await expect(page.getByLabel('Combat pools')).toHaveText('Magic 4d10 · Defense 4d10');
-  await page.getByRole('button', { name: 'Raise Lore', exact: true }).click();
-  await expect(page.getByLabel('Combat pools')).toHaveText('Magic 5d10 · Defense 4d10');
+  await expect(page.getByLabel('Combat pools')).toHaveText('Magic 4d10 · Defense 6d10');
+  await page.getByRole('button', { name: 'Raise Magic', exact: true }).click();
+  await expect(page.getByLabel('Combat pools')).toHaveText('Magic 5d10 · Defense 6d10');
   await page.reload();
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
   await steps(page, 'right');
   const magic = page.getByRole('button', { name: 'Magic', exact: true });
   await expect(page.locator('.combat-result')).toHaveText('Magic 5d10 vs 4d10 defense.');
-  await setCombatFaces(page, [1,1,1,1,1, 1,1,1,1, 8,1,1, 1,1,1,1]);
+  await setCombatFaces(page, [1,1,1,1,1, 1,1,1,1, 8,1,1, 1,1,1,1,1,1]);
   await magic.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Defeated' })).toBeVisible();
@@ -71,7 +71,7 @@ test('Lore improves Magic and Reload and Restart keep the Wizard action', async 
 for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
   test(`held Magic input cannot queue a turn at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await seed(page, { ...checkpoint, position: { x: 14, y: 15 }, character: { ...checkpoint.character, classId: 'wizard' } });
+    await seed(page, { ...checkpoint, position: { x: 14, y: 15 }, character: { ...checkpoint.character, classId: 'wizard' }, equipment: { weapon: 'weapon:magic:resistance:1', armor: null } });
     await steps(page, 'right');
     const magic = page.getByRole('button', { name: 'Magic', exact: true });
     const box = (await magic.boundingBox())!;
@@ -80,7 +80,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     const now = new Date();
     await page.clock.install({ time: now });
     await page.clock.pauseAt(new Date(now.getTime() + 60_000));
-    await setCombatFaces(page, [8,8,1,1, 1,1,1,1, 1,1,1, 1,1,1,1]);
+    await setCombatFaces(page, [8,8,1,1, 1,1,1,1, 1,1,1, 1,1,1,1,1,1]);
     await magic.focus();
     await page.keyboard.press('Enter');
     await page.keyboard.down(' ');

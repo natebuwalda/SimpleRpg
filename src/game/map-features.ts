@@ -2,13 +2,14 @@ import { MAX_COMBAT_POOL, rollOpposed, rollPool, type RandomSource } from './dic
 import { ELIXIR_KINDS, POTION_KINDS, type ConsumableId } from './consumables';
 import { baseGearTier, type GearId } from './gear';
 import { gearRarityForWave, rollMonsterGear } from './loot';
+import { getDefensePool } from './combat-actions';
 import { trapAttackPool } from './waves';
 import { adventureCharacter } from './consumable-effects';
 import { isWalkable, STEP_OFFSETS } from './terrain';
 import type { Character, Checkpoint, Direction, Position } from './types';
 
 export type TrapTier = 1 | 2 | 3;
-export type DetectionPair = { cunning: number; subterfuge: number };
+export type DetectionPair = { cunning: number; detection: number };
 export type MapFeatureLayout = {
   chest: { position: Position; seed: number };
   trap: { kind: 'floor' | 'chest'; position: Position; tier: TrapTier; seed: number } | null;
@@ -95,7 +96,7 @@ export function discoverMapTrap(checkpoint: Checkpoint, hero = adventureCharacte
   const layout = checkpoint.world.features;
   const progress = checkpoint.mapFeatures;
   if (!layout?.trap || !progress) return checkpoint;
-  const next = checkTrapDetection(layout, progress, { cunning: hero.attributes.cunning, subterfuge: hero.skills.subterfuge });
+  const next = checkTrapDetection(layout, progress, { cunning: hero.attributes.cunning, detection: hero.skills.detection });
   return next === progress ? checkpoint : { ...checkpoint, mapFeatures: next };
 }
 
@@ -122,15 +123,15 @@ export function checkTrapDetection(
 ): MapFeatureProgress {
   const { trap } = layout;
   if (!trap || progress.trapSpent || progress.trapDetected
-      || progress.checkedPairs.some(previous => previous.cunning === pair.cunning && previous.subterfuge === pair.subterfuge)) return progress;
-  const seed = trap.seed ^ Math.imul(pair.cunning, 0x9E3779B1) ^ Math.imul(pair.subterfuge + 1, 0x85EBCA77);
-  const roll = rollPool(Math.min(MAX_COMBAT_POOL, pair.cunning + pair.subterfuge), rng ?? featureRandom(seed));
+      || progress.checkedPairs.some(previous => previous.cunning === pair.cunning && previous.detection === pair.detection)) return progress;
+  const seed = trap.seed ^ Math.imul(pair.cunning, 0x9E3779B1) ^ Math.imul(pair.detection + 1, 0x85EBCA77);
+  const roll = rollPool(Math.min(MAX_COMBAT_POOL, pair.cunning + pair.detection), rng ?? featureRandom(seed));
   return { ...progress, trapDetected: roll.successes > trap.tier, checkedPairs: [...progress.checkedPairs, pair] };
 }
 
 export function resolveTrapAttack(
   trap: NonNullable<MapFeatureLayout['trap']>, wave: number, hero: Character, rng = featureRandom(trap.seed),
 ): ReturnType<typeof rollOpposed> {
-  const defense = Math.min(MAX_COMBAT_POOL, hero.attributes.resistance + hero.skills.combat);
+  const defense = Math.min(MAX_COMBAT_POOL, getDefensePool(hero));
   return rollOpposed(trapAttackPool(wave, trap.tier), defense, rng);
 }

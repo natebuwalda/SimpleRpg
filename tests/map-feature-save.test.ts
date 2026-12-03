@@ -1,3 +1,4 @@
+import { legacyIdentity } from './skill-fixtures';
 import { expect, test } from 'vitest';
 import { checkTrapDetection, initializeMapFeatures, resolveMapFeature, type DetectionPair, type MapFeatureLayout } from '../src/game/map-features';
 import { awardXp } from '../src/game/progression';
@@ -7,11 +8,11 @@ import { makeCheckpoint } from './fixtures';
 import type { Checkpoint } from '../src/game/types';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v23';
+const key = 'game.save.v24';
 const open = { type: 'openChest', id, expectedRevision: 1 } as const;
 const locks = { request: async <T>(_key: string, run: () => T | Promise<T>) => run() };
 
-function fixture(checkpoint: unknown, source = key, version = 23) {
+function fixture(checkpoint: unknown, source = key, version = 24) {
   const raw = JSON.stringify({ version, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
   const data = new Map([[source, raw]]);
   let fail = false;
@@ -66,10 +67,11 @@ test('a lethal trapped chest spends the trap without awarding loot', async () =>
 });
 
 test('Iteration 25 progress migrates without adding features to its saved map', async () => {
-  const cp = { ...makeCheckpoint(), version: 20, hp: 3, consumables: { 'health-potion:common:1': 1 } };
+  const base = makeCheckpoint();
+  const cp = { ...base, ...legacyIdentity(base), version: 20, hp: 3, consumables: { 'health-potion:common:1': 1 } };
   const { store } = fixture(cp, 'game.save.v22', 22);
-  expect(store.read()).toMatchObject({ source: 22, roster: { version: 23,
-    slots: [{ checkpoint: { ...cp, version: 21 } }] } });
+  expect(store.read()).toMatchObject({ source: 22, roster: { version: 24,
+    slots: [{ checkpoint: { ...base, hp: cp.hp, consumables: cp.consumables } }] } });
 });
 
 function trapMap() {
@@ -95,16 +97,16 @@ test('ordinary movement preserves discovery while gear, Skills, and map elixirs 
   const elixir = 'cunning-elixir:common:1';
   const cp = withDetectionSeed({
     ...base, inventory: { [armor]: 1 }, consumables: { [elixir]: 1 }, progression: awardXp(base.progression, 5),
-  }, [{ cunning: 3, subterfuge: 2 }, { cunning: 5, subterfuge: 2 }, { cunning: 3, subterfuge: 3 }], { cunning: 4, subterfuge: 3 });
+  }, [{ cunning: 3, detection: 2 }, { cunning: 5, detection: 2 }, { cunning: 3, detection: 3 }], { cunning: 4, detection: 3 });
   const { store } = fixture(cp);
   const update = { type: 'update', id, expectedRevision: 1, status: 'active', checkpoint: cp, awards: [] } as const;
   expect(await store.transact(update)).toMatchObject({ kind: 'saved', slot: { checkpoint: { mapFeatures: cp.mapFeatures } } });
   expect((await store.transact({ type: 'equip', id, expectedRevision: 2, loadout: { weapon: null, armor } })).kind).toBe('saved');
   expect((await store.transact({ type: 'equip', id, expectedRevision: 3, loadout: { weapon: null, armor: null } })).kind).toBe('saved');
-  expect((await store.transact({ type: 'spendPoint', id, expectedRevision: 4, rating: { group: 'skills', key: 'subterfuge' } })).kind).toBe('saved');
+  expect((await store.transact({ type: 'spendPoint', id, expectedRevision: 4, rating: { group: 'skills', key: 'detection' } })).kind).toBe('saved');
   expect((await store.transact({ type: 'useItem', id, expectedRevision: 5, item: elixir })).kind).toBe('saved');
   expect(store.read().roster?.slots[0].checkpoint.mapFeatures).toMatchObject({ trapDetected: true, checkedPairs: [
-    { cunning: 3, subterfuge: 2 }, { cunning: 5, subterfuge: 2 }, { cunning: 3, subterfuge: 3 }, { cunning: 4, subterfuge: 3 },
+    { cunning: 3, detection: 2 }, { cunning: 5, detection: 2 }, { cunning: 3, detection: 3 }, { cunning: 4, detection: 3 },
   ] });
 });
 
@@ -113,7 +115,7 @@ test('combat settlement checks an elixir replacement and its expiry before publi
   const boost = 'cunning-elixir:common:1';
   const cp = withDetectionSeed({
     ...base, consumables: { [boost]: 1 }, activeElixir: { item: 'cunning-elixir:rare:1', remaining: 1 },
-  }, [{ cunning: 5, subterfuge: 2 }, { cunning: 4, subterfuge: 2 }], { cunning: 3, subterfuge: 2 });
+  }, [{ cunning: 5, detection: 2 }, { cunning: 4, detection: 2 }], { cunning: 3, detection: 2 });
   const ids = cp.world.encounters.slice(0, 2).map(enemy => enemy.id);
   const { store, block } = fixture(cp);
   const update: RosterCommand = { type: 'update', id, expectedRevision: 1, status: 'active',
@@ -127,6 +129,6 @@ test('combat settlement checks an elixir replacement and its expiry before publi
   expect(store.read().roster?.slots[0].checkpoint.mapFeatures).toEqual(cp.mapFeatures);
   block(false);
   expect(await store.transact(update)).toMatchObject({ kind: 'saved', slot: { checkpoint: { mapFeatures: {
-    trapDetected: true, checkedPairs: [{ cunning: 5, subterfuge: 2 }, { cunning: 4, subterfuge: 2 }, { cunning: 3, subterfuge: 2 }],
+    trapDetected: true, checkedPairs: [{ cunning: 5, detection: 2 }, { cunning: 4, detection: 2 }, { cunning: 3, detection: 2 }],
   } } } });
 });

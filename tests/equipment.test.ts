@@ -11,7 +11,7 @@ const base = createStarterCharacter();
 test('both starter slots match each class', () => {
   for (const [classId, variant] of [['warrior', 'prowess-resistance'], ['wizard', 'prowess-resistance'],
     ['rogue', 'prowess-cunning'], ['cleric', 'cunning-resistance']] as const) {
-    expect(starterGear(classId)).toEqual({ weapon: `weapon:${variant}:1`, armor: `armor:${variant}:1` });
+    expect(starterGear(classId)).toEqual({ weapon: `weapon:${classId === 'wizard' ? 'magic' : 'melee'}:${variant}:1`, armor: `armor:${variant}:1` });
   }
 });
 
@@ -31,13 +31,13 @@ test('equipped stats reach class actions and the correct starting balances', () 
     expect(battle.classAction).toMatchObject(action);
     expect(restartCheckpoint({ ...checkpoint, hp: 1 })).toMatchObject({ hp, equipment: checkpoint.equipment });
   }
-  const wizard = withGear({ ...base, classId: 'wizard' }, { weapon: 'weapon:cunning:3', armor: null });
+  const wizard = withGear({ ...base, classId: 'wizard' }, { weapon: 'weapon:melee:cunning:3', armor: null });
   expect(createBattle(5, wizard, enemy, () => 0).classAction).toMatchObject({ damage: 10, maxResources: 11 });
 });
 
 test('every variant applies the same additive rules in both slots', () => {
   for (const slot of GEAR_SLOTS) for (const variant of GEAR_VARIANTS) for (const tier of [1, 3]) {
-    const id = readGear(`${slot}:${variant}:${tier}`)!.id;
+    const id = readGear(`${slot === 'weapon' ? 'weapon:melee' : slot}:${variant}:${tier}`)!.id;
     const attributes = withGear(base, { weapon: null, armor: null, [slot]: id }).attributes;
     const keys = variant.split('-');
     for (const key of ['prowess', 'cunning', 'resistance'] as const) {
@@ -54,29 +54,29 @@ test('validates IDs and preserves quantities when replacing or removing gear', (
     expect(readGear(id)).toBeNull();
   }
   const current = starterGear('warrior');
-  const bag = { 'weapon:cunning:2': 2, 'armor:resistance:4': 1 };
-  expect(swapGear(current, bag, { weapon: 'weapon:cunning:2', armor: 'armor:resistance:4' })).toEqual({
-    equipment: { weapon: 'weapon:cunning:2', armor: 'armor:resistance:4' },
-    inventory: { 'weapon:cunning:2': 1, 'weapon:prowess-resistance:1': 1, 'armor:prowess-resistance:1': 1 },
+  const bag = { 'weapon:melee:cunning:2': 2, 'armor:resistance:4': 1 };
+  expect(swapGear(current, bag, { weapon: 'weapon:melee:cunning:2', armor: 'armor:resistance:4' })).toEqual({
+    equipment: { weapon: 'weapon:melee:cunning:2', armor: 'armor:resistance:4' },
+    inventory: { 'weapon:melee:cunning:2': 1, 'weapon:melee:prowess-resistance:1': 1, 'armor:prowess-resistance:1': 1 },
   });
   expect(swapGear(current, bag, { ...current, armor: null })?.inventory['armor:prowess-resistance:1']).toBe(1);
-  expect(swapGear(current, bag, { ...current, armor: 'weapon:cunning:2' })).toBeNull();
-  expect(swapGear(current, bag, { ...current, weapon: 'weapon:cunning:3' })).toBeNull();
+  expect(swapGear(current, bag, { ...current, armor: 'weapon:melee:cunning:2' })).toBeNull();
+  expect(swapGear(current, bag, { ...current, weapon: 'weapon:melee:cunning:3' })).toBeNull();
   expect(swapGear(current, bag, current)).toBeNull();
-  expect(bag).toEqual({ 'weapon:cunning:2': 2, 'armor:resistance:4': 1 });
+  expect(bag).toEqual({ 'weapon:melee:cunning:2': 2, 'armor:resistance:4': 1 });
 });
 test('affixes distinguish item identities and share a single action at the higher equipped tier', () => {
-  expect(readGear('weapon:cunning:1')).toMatchObject({ rarity: 'common', affixes: [] });
-  const weapon = 'weapon:cunning:5:epic:aid,growth';
+  expect(readGear('weapon:melee:cunning:1')).toMatchObject({ rarity: 'common', affixes: [] });
+  const weapon = 'weapon:melee:cunning:5:epic:aid,growth';
   const armor = 'armor:resistance:2:epic:aid,bind';
   expect(readGear(weapon)).toMatchObject({ tier: 5, rarity: 'epic', affixes: ['aid','growth'] });
   expect(getGearActionTiers({ weapon, armor })).toEqual({ aid: 5, growth: 5, bind: 2 });
-  for (const id of ['weapon:cunning:5:rare:aid,growth', 'weapon:cunning:5:epic:aid,aid',
-    'weapon:cunning:5:epic:growth,aid', 'weapon:cunning:5:rare:zap', 'weapon:cunning:5:common:aid']) {
+  for (const id of ['weapon:melee:cunning:5:rare:aid,growth', 'weapon:melee:cunning:5:epic:aid,aid',
+    'weapon:melee:cunning:5:epic:growth,aid', 'weapon:melee:cunning:5:rare:zap', 'weapon:melee:cunning:5:common:aid']) {
     expect(readGear(id)).toBeNull();
   }
-  const bag = { [weapon]: 2, 'weapon:cunning:5:epic:aid,bind': 1 };
+  const bag = { [weapon]: 2, 'weapon:melee:cunning:5:epic:aid,bind': 1 };
   expect(swapGear({ weapon: null, armor: null }, bag, { weapon, armor: null })?.inventory).toEqual({
-    [weapon]: 1, 'weapon:cunning:5:epic:aid,bind': 1,
+    [weapon]: 1, 'weapon:melee:cunning:5:epic:aid,bind': 1,
   });
 });

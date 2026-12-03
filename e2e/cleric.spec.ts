@@ -12,7 +12,7 @@ test('a Cleric starts with half Resources and can spend or restore one on a turn
   await command(page, 'New Character').click();
   await createCharacter(page, { ...character, attributes: { prowess: 2, cunning: 4, resistance: 2 } });
   await expect(page.getByLabel('Character class')).toHaveText('Cleric');
-  await expect(page.getByLabel('Creation Heal and Smite pool')).toHaveText('5d10');
+  await expect(page.getByLabel('Creation Heal and Smite pool')).toHaveText('5d10 · 5d10');
   await page.evaluate(() => { Math.random = () => 0; });
   await command(page, 'Begin adventure').click();
   await expect(balance(page)).toHaveText('5 / 10 Resources');
@@ -46,12 +46,12 @@ test('Heal stops at zero and a failed Smite victory save retries Health, XP and 
   await expect(command(page, 'Heal')).toBeDisabled();
   await expect(command(page, 'Heal')).toHaveAccessibleDescription('Heal requires at least one Resource.');
   await expect(command(page, 'Melee')).toBeFocused();
-  const before = await page.evaluate(() => localStorage.getItem('simple-rpg.save.v23'));
+  const before = await page.evaluate(() => localStorage.getItem('simple-rpg.save.v24'));
   await page.evaluate(() => {
     const setItem = Storage.prototype.setItem;
     let failOnce = true;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v23') && failOnce) { failOnce = false; throw Error('quota'); }
+      if (key.endsWith('.save.v24') && failOnce) { failOnce = false; throw Error('quota'); }
       setItem.call(this, key, value);
     };
   });
@@ -59,7 +59,7 @@ test('Heal stops at zero and a failed Smite victory save retries Health, XP and 
   await command(page, 'Smite').tap();
   await expect(command(page, 'Retry save')).toBeVisible();
   await expect(balance(page)).toHaveText('1 / 5 Resources');
-  expect(await page.evaluate(() => localStorage.getItem('simple-rpg.save.v23'))).toBe(before);
+  expect(await page.evaluate(() => localStorage.getItem('simple-rpg.save.v24'))).toBe(before);
   await command(page, 'Retry save').tap();
   await expect(command(page, 'Retry save')).toHaveCount(0);
   await page.reload();

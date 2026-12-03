@@ -50,7 +50,7 @@ test('large Momentum counts remain exact, cap the dice, and cannot be paid with 
 });
 
 test('Momentum clears after escape and defeat and a new encounter starts empty', () => {
-  const checkpoint = { ...makeCheckpoint(), hp: 1, position: { x: 14, y: 15 } };
+  const checkpoint = { ...makeCheckpoint(), equipment: { weapon: 'weapon:melee:cunning:1' as const, armor: null }, hp: 1, position: { x: 14, y: 15 } };
   const initial = transition({ kind: 'exploring', checkpoint }, moveRight, miss);
   const stacked = transition(initial, { type: 'momentum' }, miss);
   expect(stacked).toMatchObject({ battle: { classAction: { stacks: 1n } } });
@@ -104,7 +104,7 @@ test('advanced Cunning and Lore raise Nuke damage and victory credits XP and car
   const checkpoint = { ...makeCheckpoint(), character: wizard, hp: 2, wave: 4, waveRules: 'legacy-slime' as const, position: { x: 14, y: 15 } };
   checkpoint.progression.level = 4;
   checkpoint.progression.investments.attributes.cunning = 1;
-  checkpoint.progression.investments.skills.lore = 2;
+  checkpoint.progression.investments.skills.arcana = 2;
   const battle = transition({ kind: 'exploring', checkpoint }, moveRight, miss);
   expect(transition(battle, { type: 'nuke' }, scriptedFaces(1,1,1,1,1,1))).toMatchObject({
     kind: 'victory', xpAwarded: 4, lastTurn: [{ kind: 'nuke', damage: 7 }],
