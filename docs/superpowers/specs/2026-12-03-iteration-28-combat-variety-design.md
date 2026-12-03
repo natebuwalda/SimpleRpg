@@ -59,6 +59,10 @@ Award full threat as XP, including rarity cost. Keep the current XP curve and po
 
 All drops keep the existing base gear tier and higher-tier upgrade rolls. Keep chest and shop gear odds independent. Count rewards once per defeated encounter, including retrying a failed save. Resolve and validate rewards using the saved encounter's rarity and threat so an old or stale update cannot duplicate them.
 
+## Rarity indicators
+
+Common monsters have no glow. Rare monsters have a blue glow and Epic monsters have a purple glow, visible around the sprite on the overworld and in the battle panel. Preserve the existing green, blue, and red sprite palettes for Easy, Medium, and Hard monsters. Keep the glow outside the sprite silhouette so a Common Medium monster and a blue-glowing Rare monster read differently. Include the written rarity in the Monsters list and battle panel so recognition does not rely on color alone. Defeated monsters leave the map as usual.
+
 ## Saves and playtest
 
 Older adventures can finish their current saved wave with the old monster stats, reward rules, locations, and defeat progress. Their existing encounters are Common. Starting a new map with Find uses the new rules. Restart keeps the tutorial's original map and placements. Preserve the roster, characters, gear, XP, town and map features, and pending Skill respec status. Save the rarity and affixes per encounter so reload does not reroll them. Display actual wave counts in the roster and exploration screen.
