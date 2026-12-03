@@ -21,7 +21,7 @@ test('victory reports loot, keeps it through a failed save, and applies owned ge
     const write = Storage.prototype.setItem;
     let failed = false;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v22') && !failed) { failed = true; throw Error('Quota'); }
+      if (key.endsWith('.save.v23') && !failed) { failed = true; throw Error('Quota'); }
       write.call(this, key, value);
     };
   });
@@ -38,7 +38,7 @@ test('victory reports loot, keeps it through a failed save, and applies owned ge
   await expect(page.getByLabel('Gold balance')).toHaveText('Gold 1');
   await expect(page.getByLabel('Inventory')).toContainText('Tier 3 Weapon · +6 Prowess · Common ×2');
   await weapon(page).selectOption(weaponDrop);
-  await expect(preview(page)).toContainText('Melee 12d10');
+  await expect(preview(page)).toContainText('Melee 7d10 → 12d10 (+5 dice)');
   expect((await readCheckpoint(page)).equipment).toEqual(hero.equipment);
   await apply(page).tap();
   await expect(save(page)).toHaveText('Equipment saved.');
@@ -68,6 +68,46 @@ test('the preview rejects unowned and wrong-slot options', async ({ page }) => {
   }
 });
 
+test('equipment previews Health lost to the new cap without healing on the reverse swap', async ({ page }) => {
+  const durableWeapon = 'weapon:prowess-resistance:4';
+  const scoutingWeapon = 'weapon:cunning:2';
+  await seed(page, {
+    ...checkpoint, hp: 21,
+    character: { ...checkpoint.character, attributes: { prowess: 5, cunning: 1, resistance: 2 } },
+    equipment: { weapon: durableWeapon, armor: 'armor:prowess-resistance:3' },
+    inventory: { [scoutingWeapon]: 1 },
+    activeElixir: { item: 'cunning-elixir:common:1', remaining: 1 },
+  });
+  await sheet(page).click();
+  await expect(preview(page)).toHaveText('No stat or action changes.');
+  await weapon(page).selectOption(scoutingWeapon);
+  await expect(preview(page)).toContainText('Cunning 2 → 6 (+4)');
+  await expect(preview(page)).toContainText('Health 21/21 → 13/13 (−8 current HP, −8 max HP)');
+  await expect(page.getByLabel('Hero health')).toHaveText('21 / 21 HP');
+  expect((await readCheckpoint(page)).hp).toBe(21);
+  await apply(page).tap();
+  await expect(page.getByLabel('Hero health')).toHaveText('13 / 13 HP');
+  await expect(preview(page)).toHaveText('No stat or action changes.');
+  await weapon(page).selectOption(durableWeapon);
+  await expect(preview(page)).toContainText('Health 13/13 → 13/21 (+8 max HP)');
+  await apply(page).tap();
+  await expect(page.getByLabel('Hero health')).toHaveText('13 / 21 HP');
+  await page.reload();
+  await page.getByRole('button', { name: 'Resume', exact: true }).tap();
+  await expect(page.getByLabel('Hero health')).toHaveText('13 / 21 HP');
+});
+
+test('stat-equivalent gear still previews its action change', async ({ page }) => {
+  const replacement = 'weapon:cunning:1:rare:harm';
+  await seed(page, {
+    ...checkpoint, equipment: { weapon: 'weapon:cunning:1:rare:aid', armor: null }, inventory: { [replacement]: 1 },
+  });
+  await sheet(page).click();
+  await weapon(page).selectOption(replacement);
+  await expect(preview(page)).toHaveText(/^[\s]*Aid T1 lost\s+Harm T1 gained[\s]*$/);
+  await expect(apply(page)).toBeEnabled();
+});
+
 for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
   test(`equipment preview and Apply work with keyboard at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
@@ -80,7 +120,8 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     await page.keyboard.press('Enter');
     await expect(picker).toHaveValue(weaponDrop);
     await expect(picker).toBeFocused();
-    await expect(preview(page)).toContainText('Melee 11d10');
+    await expect(preview(page)).toContainText('Melee 5d10 → 11d10 (+6 dice)');
+    await expect(preview(page)).not.toContainText('Defense');
     await apply(page).focus();
     await page.keyboard.press('Enter');
     await expect(save(page)).toHaveText('Equipment saved.');

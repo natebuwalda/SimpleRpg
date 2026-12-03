@@ -146,6 +146,36 @@ export class GameScene extends Phaser.Scene {
         g.fillStyle(FALLBACK_TERRAIN[frame]).fillRect(px, py, TILE_SIZE, TILE_SIZE);
       }
     }
+    const featuresInView: string[] = [];
+    if (state.kind === 'exploring') {
+      const features = state.checkpoint.world.features;
+      const progress = state.checkpoint.mapFeatures;
+      if (features && progress) {
+        const detected = progress.trapDetected && !progress.trapSpent;
+        const chest = worldToScreen(features.chest.position, view);
+        if (!progress.chestOpened && inView(chest)) {
+          const x = chest.x * TILE_SIZE, y = chest.y * TILE_SIZE;
+          g.fillStyle(0x392821).fillRect(x + 2, y + 5, 12, 9);
+          g.fillStyle(0xb98039).fillRect(x + 3, y + 6, 10, 7);
+          g.fillStyle(0xf1c967).fillRect(x + 3, y + 9, 10, 1).fillRect(x + 7, y + 8, 2, 4);
+          const warned = detected && features.trap?.kind === 'chest';
+          if (warned) {
+            g.fillStyle(0x5d2d25).fillRect(x + 10, y + 1, 5, 7);
+            g.fillStyle(0xffe0a3).fillRect(x + 12, y + 2, 1, 3).fillRect(x + 12, y + 6, 1, 1);
+          }
+          featuresInView.push(`${warned ? 'Trapped chest' : 'Treasure chest'} at ${features.chest.position.x}, ${features.chest.position.y}.`);
+        }
+        if (detected && features.trap?.kind === 'floor') {
+          const tile = worldToScreen(features.trap.position, view);
+          if (inView(tile)) {
+            const x = tile.x * TILE_SIZE, y = tile.y * TILE_SIZE;
+            g.fillStyle(0x77372c).fillTriangle(x + 2, y + 13, x + 8, y + 2, x + 14, y + 13);
+            g.fillStyle(0xffd689).fillRect(x + 7, y + 5, 2, 4).fillRect(x + 7, y + 10, 2, 2);
+            featuresInView.push(`Trap (Tier ${features.trap.tier}) at ${features.trap.position.x}, ${features.trap.position.y}.`);
+          }
+        }
+      }
+    }
     if (state.kind === 'exploring') for (const [index, shop] of state.checkpoint.shops.entries()) {
       const tile = worldToScreen(shop.position, view);
       if (!inView(tile)) continue;
@@ -176,6 +206,6 @@ export class GameScene extends Phaser.Scene {
     }
     const biomeName = world.tileset[0].toUpperCase() + world.tileset.slice(1);
     canvas?.setAttribute('aria-label', `${biomeName} overworld`);
-    canvas?.setAttribute('aria-description', `World columns ${view.x}–${view.x + VIEWPORT_TILES - 1}, rows ${view.y}–${view.y + VIEWPORT_TILES - 1}.`);
+    canvas?.setAttribute('aria-description', [`World columns ${view.x}–${view.x + VIEWPORT_TILES - 1}, rows ${view.y}–${view.y + VIEWPORT_TILES - 1}.`, ...featuresInView].join(' '));
   }
 }

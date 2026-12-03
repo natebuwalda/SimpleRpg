@@ -1,5 +1,6 @@
 import { MAX_COMBAT_POOL, type RandomSource } from './dice';
 import { BESTIARY, type MonsterId, type MonsterStats, type MonsterTier } from './monsters';
+import type { TrapTier } from './map-features';
 
 export const FIRST_WAVE = 1;
 export const MAX_WAVE = MAX_COMBAT_POOL - 2;
@@ -22,6 +23,22 @@ export function waveBudget(wave: number): number {
 
 function compositionBudget(wave: number): number {
   return Math.min(waveBudget(wave), MAX_COMPOSITION_BUDGET);
+}
+
+export function trapTierForWave(wave: number): TrapTier | null {
+  return wave < 2 ? null : wave < 4 ? 1 : wave < 7 ? 2 : 3;
+}
+
+export function totalWaveThreatBudget(wave: number): number {
+  return waveBudget(wave) + (trapTierForWave(wave) ?? 0);
+}
+
+export function monsterScalingBonus(wave: number): number {
+  return Math.max(0, waveBudget(wave) - MAX_COMPOSITION_BUDGET);
+}
+
+export function trapAttackPool(wave: number, tier: TrapTier): number {
+  return Math.min(MAX_COMBAT_POOL, [7, 12, 16][tier - 1] + monsterScalingBonus(wave));
 }
 
 export function isValidWaveRoster(species: readonly MonsterId[], wave: number, rules: WaveRules): boolean {
@@ -66,6 +83,6 @@ export function monsterStats(id: MonsterId, wave: number, rules: WaveRules): Mon
     return { maxHp: rating, attack: rating, defense: rating, initiative: rating, xp: wave };
   }
   const { maxHp, attack, defense, initiative, threat } = BESTIARY[id];
-  const bonus = Math.max(0, waveBudget(wave) - MAX_COMPOSITION_BUDGET);
+  const bonus = monsterScalingBonus(wave);
   return { maxHp: maxHp + bonus, attack: attack + bonus, defense: defense + bonus, initiative: initiative + bonus, xp: threat };
 }

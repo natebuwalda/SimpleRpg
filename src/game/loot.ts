@@ -18,6 +18,10 @@ export function gearRarityForWave(wave: number, draw: number): GearRarity {
 export function rollVictoryLoot(wave: number, threat: number, rng: RandomSource): { gold: number; gear: GearId | null } {
   const gold = 1 + Math.floor(rng() * (threat * wave));
   if (rng() >= 0.5) return { gold, gear: null };
+  return { gold, gear: rollMonsterGear(wave, rng) };
+}
+
+export function rollMonsterGear(wave: number, rng: RandomSource): GearId {
   let tier = baseGearTier(wave);
   if (rng() < 0.25) {
     tier++;
@@ -25,7 +29,7 @@ export function rollVictoryLoot(wave: number, threat: number, rng: RandomSource)
   }
   const slot = GEAR_SLOTS[Math.floor(rng() * GEAR_SLOTS.length)];
   const variant = GEAR_VARIANTS[Math.floor(rng() * GEAR_VARIANTS.length)];
-  return { gold, gear: rollGearItem(slot, variant, tier, gearRarityForWave(wave, rng()), rng) };
+  return rollGearItem(slot, variant, tier, gearRarityForWave(wave, rng()), rng);
 }
 
 export function rollGearItem(slot: GearSlot, variant: GearVariant, tier: number, rarity: GearRarity, rng: RandomSource): GearId {

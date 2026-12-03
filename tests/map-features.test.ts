@@ -1,0 +1,42 @@
+import { expect, test } from 'vitest';
+import { checkTrapDetection, resolveTrapAttack, rollChestLoot } from '../src/game/map-features';
+import { totalWaveThreatBudget, trapAttackPool, trapTierForWave } from '../src/game/waves';
+import { makeCheckpoint } from './fixtures';
+import { scriptedFaces } from './rolls';
+
+const position = { x: 4, y: 4 };
+const trap = { kind: 'floor', position, tier: 2, seed: 42 } as const;
+const layout = { chest: { position: { x: 5, y: 5 }, seed: 23 }, trap };
+const hidden = { chestOpened: false, trapSpent: false, trapDetected: false, checkedPairs: [] };
+
+test('trap threat is additional and its attack follows existing late scaling', () => {
+  expect([1, 2, 3, 4, 6, 7].map(trapTierForWave)).toEqual([null, 1, 1, 2, 2, 3]);
+  expect(totalWaveThreatBudget(7)).toBe(8);
+  expect([trapAttackPool(2, 1), trapAttackPool(4, 2), trapAttackPool(7, 3), trapAttackPool(13, 3)]).toEqual([7, 12, 16, 17]);
+});
+
+test('chests use an 80 percent consumable boundary and guarantee the gear branch', () => {
+  for (const [draw, id] of [[0, 'health-potion'], [.4, 'resource-potion'], [.8, 'prowess-elixir']] as const) {
+    const draws = [.799, draw, 0, 0];
+    expect(rollChestLoot(5, () => draws.shift() ?? 0)).toEqual({ kind: 'consumable', item: `${id}:common:2` });
+  }
+  const draws = [.8, 0, 0, 0, 0, 0];
+  expect(rollChestLoot(1, () => draws.shift() ?? 0)).toEqual({ kind: 'gear', item: 'weapon:prowess:3' });
+});
+
+test('only unseen stat pairs can reveal a trap and successes must exceed its tier', () => {
+  const first = checkTrapDetection(layout, hidden, { cunning: 2, subterfuge: 1 }, scriptedFaces(8, 8, 1));
+  expect(first.trapDetected).toBe(false);
+  expect(checkTrapDetection(layout, first, { cunning: 2, subterfuge: 1 }, () => .8)).toBe(first);
+  const found = checkTrapDetection(layout, first, { cunning: 1, subterfuge: 2 }, scriptedFaces(8, 8, 8));
+  expect(found.trapDetected).toBe(true);
+  expect(found.checkedPairs).toHaveLength(2);
+  expect(checkTrapDetection(layout, found, { cunning: 1, subterfuge: 1 }, () => 0)).toBe(found);
+});
+
+test('trap damage uses one opposed roll against current Defense', () => {
+  const roll = resolveTrapAttack(trap, 4, makeCheckpoint().character, scriptedFaces(8, ...Array(11).fill(1), 8, 1, 1, 1));
+  expect(roll.attack.original).toHaveLength(12);
+  expect(roll.defense.original).toHaveLength(4);
+  expect(roll.damage).toBe(0);
+});

@@ -40,7 +40,7 @@ test('victory retains damage and shop and map item changes survive reload', asyn
     const write = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
       Storage.prototype.setItem = write;
-      if (key.endsWith('.save.v22')) throw Error('Quota');
+      if (key.endsWith('.save.v23')) throw Error('Quota');
       write.call(this, key, value);
     };
   });

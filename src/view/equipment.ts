@@ -1,7 +1,9 @@
 import { AFFIX_LABELS } from '../game/affixes';
-import { deriveStats, type Character } from '../game/character';
+import { deriveStats } from '../game/character';
 import { getCappedCombatStats, OFFENSIVE_ACTIONS, offenseFor } from '../game/combat-actions';
-import { gearBonuses, getGearActionTiers, readGear, swapGear, withGear, type GearId, type GearInventory, type GearLoadout, type GearSlot } from '../game/gear';
+import { adventureCharacter, clampConsumableCaps } from '../game/consumable-effects';
+import { gearBonuses, getGearActionTiers, readGear, swapGear, type GearId, type GearLoadout, type GearSlot } from '../game/gear';
+import type { Checkpoint } from '../game/types';
 
 type EquippedStats = ReturnType<typeof getCappedCombatStats>;
 const title = (word: string) => word[0].toUpperCase() + word.slice(1);
@@ -23,18 +25,53 @@ export function equipmentSummary(equipment: GearLoadout, gold: string): string {
     <p aria-label="Gold balance">Gold ${gold}</p></div>`;
 }
 
-export function equipmentPreview(character: Character, loadout: GearLoadout): string {
-  const hero = withGear(character, loadout);
-  const derived = deriveStats(hero);
-  const offense = offenseFor(hero.classId);
-  const stats = getCappedCombatStats(hero, offense, derived.initiative);
-  const initiative = stats.rawInitiative === stats.initiativeDice ? `${stats.initiativeDice}d10` : initiativeText(stats);
-  const { prowess, cunning, resistance } = hero.attributes;
-  const actions = Object.entries(getGearActionTiers(loadout)).map(([affix, tier]) => `${title(affix)} T${tier}`);
-  return `Prowess ${prowess} · Cunning ${cunning} · Resistance ${resistance} · ${OFFENSIVE_ACTIONS[offense].label} ${stats.attack}d10 · Defense ${stats.defense}d10 · Initiative ${initiative} · Max Health ${derived.maxHp} · Resource capacity ${derived.resourceCapacity}${actions.length ? ` · ${actions.join(', ')}` : ''}`;
+const signed = (change: number) => `${change > 0 ? '+' : '−'}${Math.abs(change)}`;
+
+export function equipmentPreview(checkpoint: Checkpoint, draft: GearLoadout): string {
+  const proposed = clampConsumableCaps({ ...checkpoint, equipment: draft });
+  const currentHero = adventureCharacter(checkpoint);
+  const nextHero = adventureCharacter(proposed);
+  const current = deriveStats(currentHero);
+  const next = deriveStats(nextHero);
+  const offense = offenseFor(currentHero.classId);
+  const currentPools = getCappedCombatStats(currentHero, offense, current.initiative);
+  const nextPools = getCappedCombatStats(nextHero, offense, next.initiative);
+  const rows: string[] = [];
+  const compare = (label: string, before: number, after: number, dice = false) => {
+    if (before === after) return;
+    const unit = dice ? 'd10' : '';
+    rows.push(`${label} ${before}${unit} → ${after}${unit} (${signed(after - before)}${dice ? ' dice' : ''})`);
+  };
+  for (const key of ['prowess', 'cunning', 'resistance'] as const) {
+    compare(title(key), currentHero.attributes[key], nextHero.attributes[key]);
+  }
+  compare(OFFENSIVE_ACTIONS[offense].label, currentPools.attack, nextPools.attack, true);
+  compare('Defense', currentPools.defense, nextPools.defense, true);
+  compare('Initiative', currentPools.initiativeDice, nextPools.initiativeDice, true);
+  if (currentPools.rawInitiative !== currentPools.initiativeDice || nextPools.rawInitiative !== nextPools.initiativeDice) {
+    compare('Raw Initiative', currentPools.rawInitiative, nextPools.rawInitiative);
+  }
+  const hpChanges = [];
+  if (checkpoint.hp !== proposed.hp) hpChanges.push(`${signed(proposed.hp - checkpoint.hp)} current HP`);
+  if (current.maxHp !== next.maxHp) hpChanges.push(`${signed(next.maxHp - current.maxHp)} max HP`);
+  if (hpChanges.length) rows.push(`Health ${checkpoint.hp}/${current.maxHp} → ${proposed.hp}/${next.maxHp} (${hpChanges.join(', ')})`);
+  compare('Resource capacity', current.resourceCapacity, next.resourceCapacity);
+
+  const oldActions = getGearActionTiers(checkpoint.equipment);
+  const actions = getGearActionTiers(draft);
+  for (const [affix, label] of Object.entries(AFFIX_LABELS)) {
+    const key = affix as keyof typeof AFFIX_LABELS;
+    const before = oldActions[key], after = actions[key];
+    if (before === after) continue;
+    rows.push(before === undefined ? `${label} T${after} gained`
+      : after === undefined ? `${label} T${before} lost`
+        : `${label} T${before} → T${after} (${signed(after - before)} tiers)`);
+  }
+  return rows.length ? rows.join('\n') : 'No stat or action changes.';
 }
 
-export function equipmentPicker(character: Character, equipment: GearLoadout, inventory: GearInventory, draft: GearLoadout, canChange: boolean): string {
+export function equipmentPicker(checkpoint: Checkpoint, draft: GearLoadout, canChange: boolean): string {
+  const { equipment, inventory } = checkpoint;
   const select = (slot: GearSlot) => {
     const equipped = equipment[slot];
     const options = Object.keys(inventory).map(readGear).filter(item => item?.slot === slot && item.id !== equipped);
@@ -47,7 +84,7 @@ export function equipmentPicker(character: Character, equipment: GearLoadout, in
   const items = Object.keys(inventory).map(readGear).filter(item => item !== null);
   return `<fieldset class="equipment-picker" data-equipment-picker ${canChange ? '' : 'disabled data-unavailable'}>
     <legend>Equipment</legend>${select('weapon')}${select('armor')}
-    <p role="status" aria-label="Equipment preview">${equipmentPreview(character, draft)}</p>
+    <p class="equipment-preview" role="status" aria-label="Equipment preview">${equipmentPreview(checkpoint, draft)}</p>
     <button type="button" data-action="equip" ${swapGear(equipment, inventory, draft) ? '' : 'disabled'}>Apply equipment</button>
     <div aria-label="Inventory"><p>Inventory</p>${items.length ? `<ul>${items.map(({ id }) => `<li>${gearLabel(id)} ×${inventory[id]}</li>`).join('')}</ul>` : '<p>Empty</p>'}</div>
   </fieldset>`;
