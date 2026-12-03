@@ -1,5 +1,6 @@
 import { GEAR_AFFIXES, type GearRarity } from './affixes';
 import type { RandomSource } from './dice';
+import type { MonsterRarity } from './monster-rarity';
 import { baseGearTier, GEAR_SLOTS, GEAR_VARIANTS, WEAPON_TYPES, readGear, type GearId, type GearSlot, type GearVariant } from './gear';
 import type { Checkpoint, EncounterId } from './types';
 
@@ -15,13 +16,13 @@ export function gearRarityForWave(wave: number, draw: number): GearRarity {
   return draw < band.epic ? 'rare' : 'epic';
 }
 
-export function rollVictoryLoot(wave: number, threat: number, rng: RandomSource): { gold: number; gear: GearId | null } {
+export function rollVictoryLoot(wave: number, threat: number, rng: RandomSource, rarity: MonsterRarity = 'common'): { gold: number; gear: GearId | null } {
   const gold = 1 + Math.floor(rng() * (threat * wave));
-  if (rng() >= 0.5) return { gold, gear: null };
-  return { gold, gear: rollMonsterGear(wave, rng) };
+  if (rarity === 'common' && rng() >= 0.5) return { gold, gear: null };
+  return { gold, gear: rollMonsterGear(wave, rng, rarity === 'epic') };
 }
 
-export function rollMonsterGear(wave: number, rng: RandomSource): GearId {
+export function rollMonsterGear(wave: number, rng: RandomSource, rareFloor = false): GearId {
   let tier = baseGearTier(wave);
   if (rng() < 0.25) {
     tier++;
@@ -29,7 +30,8 @@ export function rollMonsterGear(wave: number, rng: RandomSource): GearId {
   }
   const slot = GEAR_SLOTS[Math.floor(rng() * GEAR_SLOTS.length)];
   const variant = GEAR_VARIANTS[Math.floor(rng() * GEAR_VARIANTS.length)];
-  return rollGearItem(slot, variant, tier, gearRarityForWave(wave, rng()), rng);
+  const rarity = gearRarityForWave(wave, rng());
+  return rollGearItem(slot, variant, tier, rareFloor && rarity === 'common' ? 'rare' : rarity, rng);
 }
 
 export function rollGearItem(slot: GearSlot, variant: GearVariant, tier: number, rarity: GearRarity, rng: RandomSource): GearId {
@@ -49,14 +51,14 @@ export function rollGearItem(slot: GearSlot, variant: GearVariant, tier: number,
 
 export type VictoryAward = { encounterId: EncounterId; loot: ReturnType<typeof rollVictoryLoot> };
 
-export function isValidVictoryLoot(value: unknown, wave: number, threat: number): value is VictoryAward['loot'] {
+export function isValidVictoryLoot(value: unknown, wave: number, threat: number, rarity: MonsterRarity = 'common'): value is VictoryAward['loot'] {
   if (!value || typeof value !== 'object') return false;
   const { gold, gear } = value as Partial<VictoryAward['loot']>;
   if (typeof gold !== 'number' || !Number.isSafeInteger(gold) || gold < 1 || gold > threat * wave) return false;
-  if (gear === null) return true;
+  if (gear === null) return rarity === 'common';
   const item = readGear(gear);
   const base = baseGearTier(wave);
-  return !!item && item.tier >= base && item.tier <= base + 2;
+  return !!item && (rarity !== 'epic' || item.rarity !== 'common') && item.tier >= base && item.tier <= base + 2;
 }
 
 export function applyVictoryLoot(checkpoint: Checkpoint, { gold, gear }: VictoryAward['loot']): Checkpoint {

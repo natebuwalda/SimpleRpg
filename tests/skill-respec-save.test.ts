@@ -1,11 +1,11 @@
 import { expect, test } from 'vitest';
 import { createRosterStore } from '../src/game/roster-store';
 import { availablePoints } from '../src/game/progression';
-import { createCheckpoint, findMoreMonsters, generateWorld } from '../src/game/world';
-import { sampleSkills } from './skill-fixtures';
+import { createCheckpoint, findMoreMonsters, generateWorld, placeMonsters } from '../src/game/world';
+import { legacyWorld, sampleSkills } from './skill-fixtures';
 
 const oldKey = 'test.save.v23';
-const key = 'test.save.v24';
+const key = 'test.save.v25';
 const id = '00000000-0000-4000-8000-000000000001';
 const wizardId = '00000000-0000-4000-8000-000000000002';
 const hiddenId = '00000000-0000-4000-8000-000000000003';
@@ -16,9 +16,13 @@ test('respec converts saved gear and preserves each adventure across retries and
   const first = createCheckpoint(generateWorld(() => 0), undefined, () => 0);
   const wave = findMoreMonsters({ ...first, initialChestOpened: true,
     completedEncounterIds: first.world.encounters.map(entry => entry.id) }, () => 0);
+  const reserved = [wave.world.features!.chest.position, ...wave.shops.map(shop => shop.position)];
+  const trap = wave.world.features!.trap;
+  if (trap?.kind === 'floor') reserved.push(trap.position);
+  const oldWorld = legacyWorld({ ...wave.world, encounters: placeMonsters(wave.world, ['slime','thug','warg'], [], reserved, () => 0) });
   const oldWeapon = 'weapon:prowess-resistance:1';
   const legacy = {
-    ...wave, version: 21, equipment: { ...wave.equipment, weapon: oldWeapon },
+    ...wave, world: oldWorld, initialWorld: legacyWorld(wave.initialWorld), waveRules: 'bestiary', version: 21, equipment: { ...wave.equipment, weapon: oldWeapon },
     inventory: { 'weapon:cunning:2:rare:aid': 2 }, gold: '30', hp: 3,
     character: { ...wave.character, skills: { combat: 2, subterfuge: 2, lore: 1 } },
     progression: { ...wave.progression, level: 5, xp: 1, investments: {

@@ -17,7 +17,7 @@ test('a Wizard keeps the draft through Back and a failed Begin, then casts Magic
     const setItem = Storage.prototype.setItem;
     let failOnce = true;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v24') && failOnce) {
+      if (key.endsWith('.save.v25') && failOnce) {
         failOnce = false;
         throw Error('quota');
       }
@@ -44,7 +44,7 @@ test('Magic investment improves Magic and Reload and Restart keep the Wizard act
     ...checkpoint, position: { x: 3, y: 3 }, hp: 1,
     character: { ...checkpoint.character, classId: 'wizard' }, equipment: { weapon: 'weapon:magic:resistance:1', armor: null },
     world: { ...checkpoint.world, encounters: [
-      { id: 'slime-1', species: 'slime' as const, position: { x: 4, y: 3 } }, ...checkpoint.world.encounters.slice(1),
+      { id: 'slime-1', rarity: 'common' as const, affixes: [], species: 'slime' as const, position: { x: 4, y: 3 } }, ...checkpoint.world.encounters.slice(1),
     ] },
     progression: { ...checkpoint.progression, level: 2 },
   });

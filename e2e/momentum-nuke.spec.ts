@@ -52,7 +52,7 @@ test('a slime can defend against Nuke and the later Wizard victory persists', as
   const result = page.getByRole('status', { name: 'Combat result' });
   await setCombatFaces(page, [10,1,1,1, 8, ...Array(7).fill(1)]);
   await nuke.tap();
-  await expect(result).toContainText('Nuke: 2 damage. Slime blocked 2 of 4.');
+  await expect(result).toContainText('Nuke: 2 damage. Slime blocked 2 of 4 with Defense.');
   await expect(page.getByLabel('Enemy health')).toHaveText('2 / 4 HP');
   await page.getByText('Roll details', { exact: true }).click();
   await expect(page.getByLabel('Slime defense dice')).toContainText('Original: 10, 1, 1, 1. Bonus: 8. Successes: 2.');
@@ -60,9 +60,9 @@ test('a slime can defend against Nuke and the later Wizard victory persists', as
   await setCombatFaces(page, [1,1,1,1]);
   await nuke.tap();
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
-  await expect(result).toContainText('Nuke: 4 damage. Slime blocked 0 of 4.');
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('simple-rpg.save.v24')!));
-  expect(stored.version).toBe(24);
+  await expect(result).toContainText('Nuke: 4 damage. Slime blocked 0 of 4 with Defense.');
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('simple-rpg.save.v25')!));
+  expect(stored.version).toBe(25);
   expect(stored.slots[0].checkpoint).toMatchObject({
     ...checkpoint, inventory: expect.any(Object), gold: '1', position: adjacent, character: wizard, hp: 2, completedEncounterIds: ['slime-1'],
     progression: { ...checkpoint.progression, xp: 1 },

@@ -1,13 +1,14 @@
 import { expect, test } from '@playwright/test';
+import { legacyWorld } from '../tests/skill-fixtures';
 import { checkpoint, readCheckpoint, seed, slotId, steps } from './helpers';
 
 test('a phone player can cancel, retry and persist a one-time Skill respec', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('./');
   const oldKey = 'simple-rpg.save.v23';
-  const currentKey = 'simple-rpg.save.v24';
+  const currentKey = 'simple-rpg.save.v25';
   const old = JSON.stringify({ version: 23, slots: [{ id: slotId, revision: 1, status: 'active', checkpoint: {
-    ...checkpoint, version: 21, position: { x: 6, y: 6 }, gold: '17',
+    ...checkpoint, world: legacyWorld(checkpoint.world), initialWorld: legacyWorld(checkpoint.initialWorld), version: 21, position: { x: 6, y: 6 }, gold: '17',
     character: { ...checkpoint.character, classId: 'wizard', skills: { combat: 2, subterfuge: 2, lore: 1 } },
     progression: { ...checkpoint.progression, level: 2, xp: 6, investments: {
       ...checkpoint.progression.investments, skills: { combat: 1, subterfuge: 0, lore: 0 },

@@ -11,7 +11,7 @@ import { monsterStats } from '../src/game/waves';
 import { makeCheckpoint } from './fixtures';
 import { scriptedFaces } from './rolls';
 
-const key = 'game.save.v24';
+const key = 'game.save.v25';
 const id = '00000000-0000-4000-8000-000000000001';
 const miss = () => 0;
 const misses = (count: number): number[] => Array(count).fill(1);
@@ -26,7 +26,7 @@ function waveCheckpoint(wave: number, species: [MonsterId, MonsterId, MonsterId]
 }
 
 function stored(checkpoint: Checkpoint) {
-  return JSON.stringify({ version: 24, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  return JSON.stringify({ version: 25, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
 }
 
 function open(values: Map<string, string>) {
@@ -103,7 +103,7 @@ test.each([[3, ['slime','thug','warg']], [7, ['pudding','slime','thug']]] as con
     expect(results.map(result => result.kind)).toEqual(['saved','stale']);
     const next = store.read().roster!.slots[0].checkpoint;
     expect(next).toMatchObject({ wave: wave + 1, equipment: checkpoint.equipment, completedEncounterIds: [] });
-    expect(new Set(next.world.encounters.map(placement => placement.species)).size).toBe(3);
+    expect(new Set(next.world.encounters.map(placement => placement.species)).size).toBe(next.world.encounters.length);
   },
 );
 

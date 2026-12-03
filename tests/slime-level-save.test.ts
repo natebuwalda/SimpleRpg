@@ -7,11 +7,11 @@ import { makeCheckpoint, worldWithSpecies } from './fixtures';
 import type { Checkpoint } from '../src/game/types';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v24';
+const key = 'game.save.v25';
 const locks: SaveLocks = { request: async (_name, run) => run() };
 
 function fixture(checkpoint: Checkpoint) {
-  const data = new Map([[key, JSON.stringify({ version:24, slots: [{ id, revision: 1, status: 'active', checkpoint }] })]]);
+  const data = new Map([[key, JSON.stringify({ version:25, slots: [{ id, revision: 1, status: 'active', checkpoint }] })]]);
   let blocked = false;
   const storage = {
     getItem: (name: string) => data.get(name) ?? null,
@@ -37,7 +37,7 @@ test('Find persists level and placements together and stops at the dice limit', 
   block(false);
   expect((await store.transact(find)).kind).toBe('saved');
   expect((await store.transact(find)).kind).toBe('stale');
-  expect(store.read().roster?.slots[0].checkpoint).toMatchObject({ wave:2, waveRules: 'bestiary', completedEncounterIds:[] });
+  expect(store.read().roster?.slots[0].checkpoint).toMatchObject({ wave: 2, waveRules: 'rarity', completedEncounterIds:[] });
   expect((await fixture({...checkpoint,wave:MAX_WAVE, world: worldWithSpecies(checkpoint.world, ['pudding', 'mantis', 'ghast'])}).store.transact(find)).kind).toBe('invalid');
 });
 

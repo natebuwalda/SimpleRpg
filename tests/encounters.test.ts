@@ -5,7 +5,7 @@ import type {Checkpoint,GameState,EncounterId} from '../src/game/types';
 import {makeCheckpoint,makeWorld} from './fixtures';
 import {scriptedFaces, bestiaryLosingFaces, tradingFaces} from './rolls';
 const transition: typeof reduce = (state, action, rng = () => .7) => reduce(state, action, rng);
-const world={...makeWorld(),encounters:[{id:'slime-1' as const, species: 'slime' as const,position:{x:5,y:3}},{id:'slime-2' as const, species: 'slime' as const,position:{x:8,y:6}},{id:'slime-3' as const, species: 'slime' as const,position:{x:15,y:15}}]};
+const world={...makeWorld(),encounters:[{id:'slime-1' as const, rarity: 'common' as const, affixes: [], species: 'slime' as const,position:{x:5,y:3}},{id:'slime-2' as const, rarity: 'common' as const, affixes: [], species: 'slime' as const,position:{x:8,y:6}},{id:'slime-3' as const, rarity: 'common' as const, affixes: [], species: 'slime' as const,position:{x:15,y:15}}]};
 function enter(cp:Checkpoint,id:EncounterId):GameState{
  const p=cp.world.encounters.find(s=>s.id===id)!.position;
  return transition({kind:'exploring',checkpoint:{...cp,position:{x:p.x-1,y:p.y}}},{type:'move',direction:'right'});
@@ -45,5 +45,5 @@ it('Restart after partial progress and defeat restores the exact three placement
  const cp={...makeCheckpoint(world),completedEncounterIds:['slime-1' as const],hp:2};
  const defeat=transition(enter(cp,'slime-2'),{type:'melee'},scriptedFaces(...bestiaryLosingFaces));
  expect(defeat).toMatchObject({kind:'defeat',checkpoint:{hp:2,completedEncounterIds:['slime-1']}});
- expect(transition(defeat,{type:'restart'}, () => 0)).toEqual({kind:'exploring',checkpoint:makeCheckpoint(world)});
+ expect(transition(defeat,{type:'restart'}, () => 0)).toEqual({kind:'exploring',checkpoint:{ ...makeCheckpoint(world), waveRules: 'rarity' }});
 });

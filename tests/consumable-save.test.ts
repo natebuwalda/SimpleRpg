@@ -7,15 +7,15 @@ import { createProgression, awardXp } from '../src/game/progression';
 import { makeCheckpoint, worldWithSpecies } from './fixtures';
 import type { Checkpoint } from '../src/game/types';
 
-const key = 'game.save.v24', prior = 'game.save.v21';
+const key = 'game.save.v25', prior = 'game.save.v21';
 const id = '00000000-0000-4000-8000-000000000001';
 const potion = 'health-potion:common:1';
 const resource = 'resource-potion:epic:3';
 const elixir = 'resistance-elixir:rare:1';
 const locks = { request: async <T>(_key: string, run: () => T | Promise<T>) => run() };
-const rosterRaw = (checkpoint: unknown, version = 24) => JSON.stringify({ version, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+const rosterRaw = (checkpoint: unknown, version = 25) => JSON.stringify({ version, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
 
-function setup(checkpoint: unknown, source = key, version = 24) {
+function setup(checkpoint: unknown, source = key, version = 25) {
   const raw = rosterRaw(checkpoint, version);
   const data = new Map([[source, raw]]);
   let fail = false;

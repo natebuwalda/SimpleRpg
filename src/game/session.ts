@@ -8,7 +8,7 @@ import { createBattle, resolveTurn } from './battle';
 import { creditXp } from './progression';
 import { attackForLoadout, equippedCharacter, getGearActionTiers } from './gear';
 import { applyVictoryLoot, rollVictoryLoot } from './loot';
-import { BESTIARY } from './monsters';
+import { monsterAffixTier, monsterThreat } from './monster-rarity';
 import { monsterStats } from './waves';
 
 export function createSession(): GameState { return { kind: 'title' }; }
@@ -27,7 +27,8 @@ export function transition(state: GameState, action: Action, rng: RandomSource =
       const offense = attackForLoadout(equipment);
       const hero = equippedCharacter(state.checkpoint);
       const { wave, waveRules } = state.checkpoint;
-      const enemy = { species: encounter.species, stats: monsterStats(encounter.species, wave, waveRules) };
+      const enemy = { species: encounter.species, rarity: encounter.rarity, affixes: encounter.affixes,
+        affixTier: monsterAffixTier(wave), stats: monsterStats(encounter, wave, waveRules) };
       return { kind: 'battle', checkpoint: state.checkpoint, returnPosition: state.checkpoint.position, battle: createBattle(state.checkpoint.hp, hero, enemy, rng, state.checkpoint.currentResources, getGearActionTiers(state.checkpoint.equipment), consumableState(state.checkpoint), { offense, meleeWeapon: !!equipment.weapon && offense === 'melee' }), encounterId: encounter.id };
     }
     return { kind: 'exploring', checkpoint: { ...state.checkpoint, position } };
@@ -44,7 +45,8 @@ export function transition(state: GameState, action: Action, rng: RandomSource =
     const resources = battle.classAction.kind === 'cleric' || battle.classAction.kind === 'exploit'
       ? { currentResources: battle.classAction.currentResources } : {};
     if (battle.result === 'escaped') {
-      const lastTurn = battle.lastTurn?.some(entry => entry.kind === 'stealth' || entry.kind === 'affixTick') ? battle.lastTurn : null;
+      const lastTurn = battle.lastTurn?.some(entry => entry.kind === 'stealth' || entry.kind === 'affixTick' || entry.kind === 'monsterRegenerating'
+        || entry.kind === 'monsterGuarded' || entry.kind === 'monsterFrenzied') ? battle.lastTurn : null;
       return {
         kind: 'exploring', checkpoint: clampConsumableCaps({ ...state.checkpoint, ...items, ...resources, position: state.returnPosition, hp: battle.heroHp }),
         ...(changedItems ? { settlement } : {}),
@@ -57,11 +59,11 @@ export function transition(state: GameState, action: Action, rng: RandomSource =
       const { progression, creditedXp } = creditXp(checkpoint.progression, completed ? 0 : battle.enemy.stats.xp);
       const award = completed ? undefined : {
         encounterId: state.encounterId,
-        loot: rollVictoryLoot(checkpoint.wave, BESTIARY[battle.enemy.species].threat, lootRng),
+        loot: rollVictoryLoot(checkpoint.wave, monsterThreat(battle.enemy), lootRng, battle.enemy.rarity),
       };
       const rewarded = award ? applyVictoryLoot(checkpoint, award.loot) : checkpoint;
       return {
-        kind: 'victory', enemySpecies: battle.enemy.species, lastTurn: battle.lastTurn, xpAwarded: creditedXp,
+        kind: 'victory', enemySpecies: battle.enemy.species, enemyVariant: battle.enemy, lastTurn: battle.lastTurn, xpAwarded: creditedXp,
         levelGained: progression.level > checkpoint.progression.level, award, settlement,
         checkpoint: clampConsumableCaps({
           ...rewarded, ...items, ...resources, progression, position: state.returnPosition, hp: battle.heroHp,
@@ -69,7 +71,7 @@ export function transition(state: GameState, action: Action, rng: RandomSource =
         }),
       };
     }
-    return { kind: 'defeat', checkpoint: clampConsumableCaps({ ...state.checkpoint, ...items, ...resources }),
+    return { kind: 'defeat', enemyVariant: battle.enemy, checkpoint: clampConsumableCaps({ ...state.checkpoint, ...items, ...resources }),
       settlement, enemySpecies: battle.enemy.species, lastTurn: battle.lastTurn };
   }
   if (state.kind === 'victory' && action.type === 'acknowledgeVictory') return { kind: 'exploring', checkpoint: state.checkpoint };

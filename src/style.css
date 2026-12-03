@@ -137,3 +137,10 @@ footer { border-top: 1px solid #344a43; padding-top: 14px; font-size: 8px; }
 @media (orientation: landscape) and (max-height: 550px) { .game-shell { width: min(100%, 900px); padding-top: 12px; } header { margin-bottom: 10px; } .play-area { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 1fr); gap: 24px; align-items: center; } #canvas { max-width: min(240px, 65svh); } .panel { padding: 0; } footer { margin-top: 12px; } }
 .nearby-chest #chest-warning { color: #f0d69a; padding-inline: 4px; }
 .map-result { margin: 10px 0; padding: 10px 12px; border: 1px solid #826c43; border-radius: 8px; color: #f0d69a; line-height: 1.4; overflow-wrap: anywhere; scroll-margin-block: 8px; }
+
+
+
+.rarity-rare { color: #8bc9ff; }
+.rarity-epic { color: #dfacff; }
+.monster-affixes { margin: 0 0 .65rem; padding-inline-start: 1.15rem; color: #cad7cf; font-size: .875rem; }
+.monster-affixes li + li { margin-top: .25rem; }

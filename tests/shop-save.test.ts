@@ -9,7 +9,7 @@ import { findMoreMonsters, restartCheckpoint } from '../src/game/world';
 import type { Checkpoint } from '../src/game/types';
 import { makeCheckpoint, worldWithSpecies } from './fixtures';
 
-const key = 'game.save.v24';
+const key = 'game.save.v25';
 const id = '00000000-0000-4000-8000-000000000001';
 const item = 'weapon:melee:prowess:1';
 const shop = stockShop('general', { x: 4, y: 3 }, 2, () => 0);
@@ -37,7 +37,7 @@ function storageFixture(values: Map<string, string>) {
     block: (value: boolean) => { blocked = value; } };
 }
 
-function envelope(checkpoint: unknown, version = 24) {
+function envelope(checkpoint: unknown, version = 25) {
   return JSON.stringify({ version, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
 }
 
@@ -109,7 +109,7 @@ test('older maps remain exact, with the first successful Find scheduling the rem
   const oldKey = 'game.save.v20';
   const data = new Map([[oldKey, raw]]);
   const { store, block } = storageFixture(data);
-  expect(store.read()).toMatchObject({ source: 20, roster: { slots: [{ checkpoint: { world: prior.world, version: 22, consumables: {}, shops: [], earlyBlackMarketWave: null } }] } });
+  expect(store.read()).toMatchObject({ source: 20, roster: { slots: [{ checkpoint: { world: prior.world, version: 23, consumables: {}, shops: [], earlyBlackMarketWave: null } }] } });
   const respec = { type: 'respecSkills', id, expectedRevision: 1, skills: current.character.skills } as const;
   block(true);
   expect((await store.transact(respec)).kind).toBe('write-failed');

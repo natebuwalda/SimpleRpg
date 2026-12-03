@@ -12,9 +12,9 @@ import { isStartingAllocation, type SkillRatings } from './skills';
 import {createCheckpoint,findMoreMonsters,generateWorld,restartCheckpoint} from './world';
 import {awardXp,effectiveCharacter,hasSupportedCombatPools,spendPoint,type Rating} from './progression';
 import {monsterStats} from './waves';
+import { monsterThreat } from './monster-rarity';
 import { swapGear, type GearLoadout } from './gear';
 import { applyVictoryLoot, isValidVictoryLoot, type VictoryAward } from './loot';
-import { BESTIARY } from './monsters';
 import { discoverMapTrap, isUnspentFloorTrapAt, resolveMapFeature, type MapFeatureAction, type MapFeatureOutcome } from './map-features';
 import { discoverAfterCombat } from './map-feature-save';
 
@@ -141,9 +141,10 @@ function validUpdate(previous: Checkpoint, next: Checkpoint, awards: readonly Vi
  for (const [i, id] of defeated.entries()) {
    const encounter = previous.world.encounters.find(entry => entry.id === id);
    const award = awards[i];
-   if (!encounter || award?.encounterId !== id
-     || !isValidVictoryLoot(award.loot, previous.wave, BESTIARY[encounter.species].threat)) return false;
-   xp += monsterStats(encounter.species, previous.wave, previous.waveRules).xp;
+   if (!encounter || award?.encounterId !== id) return false;
+   const threat = monsterStats(encounter, previous.wave, previous.waveRules).xp;
+   if (!isValidVictoryLoot(award.loot, previous.wave, monsterThreat(encounter), encounter.rarity)) return false;
+   xp += threat;
    expected = applyVictoryLoot(expected, award.loot);
  }
  return same(awardXp(previous.progression, xp), next.progression)

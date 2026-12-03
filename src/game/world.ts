@@ -1,4 +1,4 @@
-import { ENCOUNTER_IDS, type Checkpoint, type Direction, type Position, type WorldDefinition, type WorldGeometry, type EncounterPlacement } from './types';
+import { ENCOUNTER_IDS, RARITY_ENCOUNTER_IDS, type EncounterId, type Checkpoint, type Direction, type Position, type WorldDefinition, type WorldGeometry, type EncounterPlacement } from './types';
 
 import { emptyConsumableState } from './consumable-effects';
 import { starterConsumables } from './consumables';
@@ -14,6 +14,7 @@ import { isWalkable, isReachableLayout, STEP_OFFSETS } from './terrain';
 export { isWalkable } from './terrain';
 import { createProgression } from './progression';
 import { FIRST_WAVE, MAX_WAVE, selectWaveMonsters, trapTierForWave } from './waves';
+import { commonMonster, type MonsterVariant } from './monster-rarity';
 import type { MonsterId } from './monsters';
 export function generateWorld(random: () => number = Math.random): WorldDefinition {
   return worldForWave(FIRST_WAVE, 'forest', random).world;
@@ -25,10 +26,10 @@ function worldForWave(wave: number, tileset: BiomeId, rng: () => number, previou
   const { world: geometry, shops: placements, chest, floorTrap } = generateTerrainWithFeatures(tileset, rng, kinds, { floorTrap: floor }, previous);
   const shops = kinds.map(kind => stockShop(kind, placements[kind]!, wave, rng));
   const reserved = [...shops.map(shop => shop.position), chest, ...(floorTrap ? [floorTrap] : [])];
-  const encounters = placeMonsters(geometry, selectWaveMonsters(wave, rng), [], reserved, rng);
+  const encounters = placeMonsters(geometry, selectWaveMonsters(wave, rng), [], reserved, rng, wave === FIRST_WAVE ? ENCOUNTER_IDS : RARITY_ENCOUNTER_IDS);
   if (!isReachableLayout(geometry, [...reserved, ...encounters.map(encounter => encounter.position)])) throw new Error('Invalid generated terrain');
   const seed = () => Math.floor(rng() * 0x100000000);
-  return { world: { ...geometry, version: 4, encounters, features: {
+  return { world: { ...geometry, version: 5, encounters, features: {
     chest: { position: chest, seed: seed() },
     trap: tier === null ? null : { kind: floorTrap ? 'floor' : 'chest', position: floorTrap ?? chest, tier, seed: seed() },
   } }, shops };
@@ -44,7 +45,7 @@ export function createCheckpoint(world: WorldDefinition, chosen: Character = cre
   const stats = deriveStats(withGear(character, equipment));
   return initializeMapFeatures({
     ...emptyConsumableState(), consumables: starterConsumables(),
-    version: 22, shops: [], earlyBlackMarketWave: chooseEarlyBlackMarketWave(FIRST_WAVE, rng), biomeRotation: null, equipment, inventory: {}, gold: '0', character, world, position: { ...world.spawn }, wave: FIRST_WAVE, waveRules: 'bestiary',
+    version: 23, shops: [], earlyBlackMarketWave: chooseEarlyBlackMarketWave(FIRST_WAVE, rng), biomeRotation: null, equipment, inventory: {}, gold: '0', character, world, position: { ...world.spawn }, wave: FIRST_WAVE, waveRules: 'rarity',
     hp: stats.maxHp, completedEncounterIds: [],
     ...(character.classId === 'cleric' ? { currentResources: startingResources(stats.resourceCapacity) } : {}),
     ...(character.classId === 'rogue' ? { currentResources: 0 } : {}),
@@ -57,7 +58,7 @@ export function restartCheckpoint(checkpoint: Checkpoint, rng = Math.random): Ch
   const stats = deriveStats(equippedCharacter(checkpoint));
   return initializeMapFeatures({
     ...checkpoint, ...emptyConsumableState(), consumables: checkpoint.consumables, shops: [], earlyBlackMarketWave: chooseEarlyBlackMarketWave(FIRST_WAVE, rng), world: structuredClone(checkpoint.initialWorld), biomeRotation: restartBiomeRotation(checkpoint.biomeRotation),
-    position: { ...checkpoint.initialWorld.spawn }, completedEncounterIds: [], wave: FIRST_WAVE, waveRules: 'bestiary',
+    position: { ...checkpoint.initialWorld.spawn }, completedEncounterIds: [], wave: FIRST_WAVE, waveRules: 'rarity',
     hp: stats.maxHp,
     ...(checkpoint.character.classId === 'cleric' ? { currentResources: startingResources(stats.resourceCapacity) } : {}),
     ...(checkpoint.character.classId === 'rogue' ? { currentResources: 0 } : {}),
@@ -75,10 +76,10 @@ export function findMoreMonsters(checkpoint: Checkpoint, random = Math.random, e
   const earlyBlackMarketWave = checkpoint.earlyBlackMarketWave ?? chooseEarlyBlackMarketWave(checkpoint.wave, random);
   const kinds = shopsForWave(wave, biomeRotation?.blockStartWave === wave, earlyBlackMarketWave, random);
   const { world, shops } = worldForWave(wave, tileset, random, checkpoint.world, kinds);
-  return initializeMapFeatures({ ...checkpoint, world, shops, earlyBlackMarketWave, biomeRotation, position: { ...world.spawn }, completedEncounterIds: [], wave, waveRules: 'bestiary' });
+  return initializeMapFeatures({ ...checkpoint, world, shops, earlyBlackMarketWave, biomeRotation, position: { ...world.spawn }, completedEncounterIds: [], wave, waveRules: 'rarity' });
 }
 
-export function placeMonsters(world: WorldGeometry, species: readonly [MonsterId, MonsterId, MonsterId], preserved: EncounterPlacement[] = [], excluded: Position[] = [], random: () => number = Math.random): EncounterPlacement[] {
+export function placeMonsters(world: WorldGeometry, monsters: readonly (MonsterId | MonsterVariant)[], preserved: EncounterPlacement[] = [], excluded: Position[] = [], random: () => number = Math.random, ids: readonly EncounterId[] = ENCOUNTER_IDS): EncounterPlacement[] {
   const key = (p: Position) => `${p.x},${p.y}`;
   const occupied = new Set([world.spawn, ...excluded, ...preserved.map(s => s.position)].map(key));
   const candidates: Position[] = [];
@@ -86,9 +87,13 @@ export function placeMonsters(world: WorldGeometry, species: readonly [MonsterId
     const position = { x, y };
     if (isWalkable(world, position) && !occupied.has(key(position))) candidates.push(position);
   }
-  const missing = ENCOUNTER_IDS.filter(id => !preserved.some(encounter => encounter.id === id));
-  if (candidates.length < missing.length) throw new RangeError('Not enough traversable tiles for three monsters.');
-  const added = missing.map(id => ({ id, species: species[ENCOUNTER_IDS.indexOf(id)], position: candidates.splice(Math.floor(random() * candidates.length), 1)[0] }));
+  const missing = ids.slice(0, monsters.length).filter(id => !preserved.some(encounter => encounter.id === id));
+  if (candidates.length < missing.length) throw new RangeError('Not enough traversable tiles for the monster roster.');
+  const added = missing.map(id => {
+    const monster = monsters[ids.indexOf(id)];
+    const variant = typeof monster === 'string' ? commonMonster(monster) : monster;
+    return { id, ...variant, position: candidates.splice(Math.floor(random() * candidates.length), 1)[0] };
+  });
   return [...preserved.map(s => ({ ...s, position: { ...s.position } })), ...added];
 }
 

@@ -6,7 +6,12 @@ import {interiorTrail} from '../e2e/interior-route.ts';
 import {BIOME_IDS} from '../src/game/biomes.ts';
 import {BESTIARY} from '../src/game/monsters.ts';
 
+function previousWorld(world) {
+ return { ...world, version: 4, encounters: world.encounters.map(({ id, species, position }) => ({ id, species, position })) };
+}
+
 const checkpoint = { ...currentCheckpoint, version: 21,
+ world: previousWorld(currentCheckpoint.world), initialWorld: previousWorld(currentCheckpoint.initialWorld),
  character: { ...currentCheckpoint.character, skills: { combat: 2, subterfuge: 2, lore: 1 } },
  progression: { ...currentCheckpoint.progression, investments: { ...currentCheckpoint.progression.investments,
   skills: { combat: 0, subterfuge: 0, lore: 0 },
@@ -91,7 +96,7 @@ try{
   const key = prefix + (interiorTrails ? 'v18' : 'v17'), previous = prefix + (interiorTrails ? 'v17' : 'v16');
   const readyWorld = () => expect(page.locator('#canvas')).toHaveAttribute('aria-description', /^World columns/);
   await readyWorld();
-  const originalWorld = interiorTrails ? iteration20World : checkpoint.world;
+  const originalWorld = interiorTrails ? previousWorld(iteration20World) : checkpoint.world;
   const { inventory, gold, ...legacy } = checkpoint;
   const starter = { ...legacy, version: 16, equipment: { unlockedTier: 1, weapon: null, armor: null }, world: originalWorld, initialWorld: originalWorld, position: originalWorld.spawn, character: { ...checkpoint.character, name: 'Smoke two',
     attributes: { prowess: 5, cunning: 1, resistance: 2 }, skills: { combat: 5, subterfuge: 0, lore: 0 },
@@ -546,8 +551,52 @@ try{
   assert.equal((await readCheckpoint(page, key)).equipment.weapon, ranged);
   return { roster: true, migratedGear: true, verifiedSkillRespec: true, verifiedWeaponType: true, expectedHealth: '4 / 7 HP' };
  }
+ async function exerciseMonsterRarity(){
+  const prefix = new URL(page.url()).pathname.includes('/acceptance/') ? 'simple-rpg.acceptance.save.' : 'simple-rpg.save.';
+  const key = prefix + 'v25', prior = prefix + 'v24';
+  const world = previousWorld(currentCheckpoint.world);
+  const species = ['slime', 'thug', 'warg'];
+  const legacy = { ...currentCheckpoint, version: 22, wave: 2, waveRules: 'bestiary', earlyBlackMarketWave: 4, hp: 4,
+   world: { ...world, encounters: world.encounters.map((encounter, index) => ({ ...encounter, species: species[index] })) },
+   initialWorld: world, completedEncounterIds: world.encounters.map(({ id }) => id),
+   character: { ...currentCheckpoint.character, name: 'Smoke two', attributes: { prowess: 5, cunning: 1, resistance: 2 },
+    skills: { ...currentCheckpoint.character.skills, melee: 5, magic: 0, defense: 5, detection: 0, evasion: 0, medicine: 0, arcana: 0, speed: 2 } },
+   equipment: { weapon: 'weapon:melee:prowess:1', armor: null },
+  };
+  const source = JSON.stringify({ version: 24, slots: [{ id: '00000000-0000-4000-8000-000000000001',
+   revision: 1, status: 'active', checkpoint: legacy }] });
+  await page.evaluate(({ prior, source }) => localStorage.setItem(prior, source), { prior, source });
+  await page.reload();
+  await resume('Smoke two');
+  await expect(page.getByLabel('Current wave')).toHaveText('Wave 2');
+  await expect(page.getByRole('button', { name: 'Choose Skills' })).toHaveCount(0);
+  assert.equal((await snapshot(prefix))[key], undefined);
+  await page.evaluate(() => { Math.random = () => 0; });
+  await page.getByRole('button', { name: 'Find more monsters' }).click();
+  await expect(page.getByLabel('Current wave')).toHaveText('Wave 3');
+  const next = await readCheckpoint(page, key);
+  assert.equal(next.waveRules, 'rarity');
+  const rare = next.world.encounters.find(entry => entry.rarity === 'rare');
+  assert.ok(rare, 'Generated wave should include a Rare monster');
+  assert.equal(rare.affixes.length, 1);
+  await page.reload();
+  await resume('Smoke two');
+  assert.deepEqual(await readCheckpoint(page, key), next);
+  await walkToEncounter(page, rare.species, key);
+  await expect(page.getByLabel('Monster rarity')).toHaveText('Rare');
+  await expect(page.getByLabel('Monster affixes')).toContainText('Swift');
+  await attack(page, [...Array(12).fill(8), ...Array(BESTIARY[rare.species].defense).fill(1)]);
+  await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
+  const won = await readCheckpoint(page, key);
+  assert.ok(won.completedEncounterIds.includes(rare.id));
+  assert.equal(Object.values(won.inventory).reduce((total, count) => total + count, 0), 1);
+  assert.equal(won.progression.xp, 2);
+  assert.equal((await snapshot(prefix))[prior], source);
+  return { roster: true, verifiedMonsterRarity: true, verifiedGuaranteedGear: true, verifiedOldWaveMigration: true, expectedHealth: '4 / 9 HP' };
+ }
  async function exercise(){
   const currentEdition = await page.locator('.edition').textContent();
+  if (currentEdition === 'ITERATION 28') return exerciseMonsterRarity();
   if (currentEdition === 'ITERATION 27') return exerciseSkillRespec();
   if (currentEdition === 'ITERATION 26') return exerciseMapFeatures();
   if (currentEdition === 'ITERATION 25') return exerciseConsumables();
@@ -810,12 +859,12 @@ try{
   return {roster:true,independentPlaythroughs:2};
  }
  const mainEdition=await open(root,expectedMainScript);
- assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18','ITERATION 19','ITERATION 20','ITERATION 21','ITERATION 22','ITERATION 23','ITERATION 24','ITERATION 25','ITERATION 26','ITERATION 27'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
+ assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18','ITERATION 19','ITERATION 20','ITERATION 21','ITERATION 22','ITERATION 23','ITERATION 24','ITERATION 25','ITERATION 26','ITERATION 27','ITERATION 28'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
  const mainChecks=await exercise();
  const mainSaves=await snapshot('simple-rpg.save.');
  const acceptance=new URL('acceptance/',root);
  const acceptanceEdition=await open(acceptance);
- assert.equal(acceptanceEdition,'ITERATION 27','Acceptance must serve Iteration 27');
+ assert.equal(acceptanceEdition,'ITERATION 28','Acceptance must serve Iteration 28');
  const acceptanceChecks=await exercise();
  assert.deepEqual(await snapshot('simple-rpg.save.'),mainSaves,'Acceptance changed main saves');
  const acceptanceSaves=await snapshot('simple-rpg.acceptance.save.');
