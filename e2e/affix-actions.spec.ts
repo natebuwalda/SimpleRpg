@@ -3,7 +3,7 @@ import { attack, checkpoint, readCheckpoint, seed, setCombatFaces, steps } from 
 
 declare global { interface Window { __affixLootDraws?: number[] } }
 
-const epic = 'weapon:prowess:1:epic:harm,growth';
+const epic = 'weapon:melee:prowess:1:epic:harm,growth';
 const encounterLine = { ...checkpoint.world, encounters: checkpoint.world.encounters.map((entry, i) =>
   ({ ...entry, position: { x: 4 + i, y: 3 } })) };
 
@@ -19,17 +19,17 @@ test('a phone player can retry an Epic reward and equip and use its actions', as
   await seed(page, { ...checkpoint, character: { ...checkpoint.character, classId: 'wizard' }, world: encounterLine });
   await steps(page, 'right');
   await page.evaluate(() => {
-    window.__affixLootDraws = [0, 0, .5, 0, 0, .99, .3, .5];
+    window.__affixLootDraws = [0, 0, .5, 0, 0, .99, .3, .5, 0];
     const write = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v23')) {
+      if (key.endsWith('.save.v24')) {
         Storage.prototype.setItem = write;
         throw Error('Quota');
       }
       write.call(this, key, value);
     };
   });
-  await attack(page, [8,8,8,8,1,1,1,1]);
+  await attack(page, [8,8,8,8,1,1,1,1,1]);
   await expect(page.locator('#screen .description').filter({ hasText: /Found Tier 1 Weapon.*Epic.*Harm.*Growth/ })).toBeVisible();
   expect((await readCheckpoint(page)).inventory).toEqual({});
   await page.getByRole('button', { name: 'Retry save' }).tap();
@@ -60,7 +60,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
     await page.setViewportSize(viewport);
     await seed(page, { ...checkpoint, character: { ...checkpoint.character, classId: 'rogue' },
       currentResources: 3, world: encounterLine,
-      equipment: { weapon: 'weapon:cunning:2:epic:harm,growth', armor: 'armor:resistance:2:epic:aid,bind' },
+      equipment: { weapon: 'weapon:melee:cunning:2:epic:harm,growth', armor: 'armor:resistance:2:epic:aid,bind' },
     });
     await steps(page, 'right', 1, [...Array(10).fill(1), 8, 1, 1]);
     const group = page.getByRole('group', { name: 'Gear actions' });
@@ -89,7 +89,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
 
 test('two equipped items grant a single action at the higher tier', async ({ page }) => {
   await seed(page, { ...checkpoint, world: encounterLine, character: { ...checkpoint.character, classId: 'wizard' },
-    equipment: { weapon: 'weapon:cunning:3:rare:aid', armor: 'armor:resistance:1:rare:aid' } });
+    equipment: { weapon: 'weapon:melee:cunning:3:rare:aid', armor: 'armor:resistance:1:rare:aid' } });
   await steps(page, 'right');
   const aid = page.getByRole('button', { name: 'Aid', exact: true });
   await expect(aid).toHaveCount(1);

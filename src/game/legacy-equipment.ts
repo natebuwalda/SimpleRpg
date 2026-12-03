@@ -1,5 +1,5 @@
 import type { ClassId } from './combat-actions';
-import { readGear, starterGear, type GearLoadout, type GearSlot } from './gear';
+import { readGear, starterGear, type GearId, type GearLoadout, type GearSlot } from './gear';
 
 export function migrateEquipment(value: unknown, wave: number, classId: ClassId): GearLoadout | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
@@ -13,8 +13,8 @@ export function migrateEquipment(value: unknown, wave: number, classId: ClassId)
     if (typeof id !== 'string') return undefined;
     const match = /^t([123])-(weapon|armor)-[12]$/.exec(id);
     if (!match || match[0] !== id || match[2] !== slot || Number(match[1]) > tierLimit) return undefined;
-    const variant = readGear(starters[slot])!.variant;
-    return `${slot}:${variant}:${Number(match[1])}` as const;
+    const starter = starters[slot]!;
+    return `${starter.slice(0, -1)}${match[1]}` as GearId;
   }
   const nextWeapon = convert(weapon, 'weapon');
   const nextArmor = convert(armor, 'armor');

@@ -3,7 +3,7 @@ import { consumeItem, emptyConsumableState, itemReason, withElixir, type Consuma
 import { AFFIX_LABELS, isGearAffix, type GearActionTiers } from './affixes';
 import type { BattleClassAction, BattleEffects, TimedAffix, BattleEnemy, BattleState, Character, Combatant, InitiativeResult, TurnOrder, TurnRolls } from './types';
 import { deriveStats } from './character';
-import { CLASS_DEFINITIONS, getCappedCombatStats, getClericPool, getNukeDamage, startingResources, type CombatCommand } from './combat-actions';
+import { CLASS_DEFINITIONS, getCappedCombatStats, getClericPool, getNukeDamage, getStealthPool, startingResources, type CombatCommand, type OffensiveAction } from './combat-actions';
 import { MAX_COMBAT_POOL, rollOpposed, rollPool, type RandomSource } from './dice';
 
 function createClassAction(character: Character, stats: ReturnType<typeof deriveStats>, currentResources?: number): BattleClassAction {
@@ -13,10 +13,10 @@ function createClassAction(character: Character, stats: ReturnType<typeof derive
     case 'wizard': return { kind: 'nuke', damage: getNukeDamage(character), reservedResources: 0, currentResources: maxResources, maxResources };
     case 'rogue': return {
       kind: 'exploit', stacks: 0n, currentResources: Math.max(1, currentResources ?? 0), maxResources,
-      openingPrepareAvailable: true, stealthed: false, stealthPool: Math.min(character.attributes.cunning, MAX_COMBAT_POOL),
+      openingPrepareAvailable: true, stealthed: false, stealthPool: getStealthPool(character),
     };
     case 'cleric': return {
-      kind: 'cleric', pool: getClericPool(character), maxHp: stats.maxHp, maxResources,
+      kind: 'cleric', pool: getClericPool(character), smitePool: getClericPool(character, 'smite'), maxHp: stats.maxHp, maxResources,
       currentResources: currentResources ?? startingResources(maxResources),
     };
   }
@@ -50,9 +50,9 @@ export function previewBind(state: BattleState, amount: number): TurnOrder | nul
   return canUseCombatCommand(state, 'bind', amount) ? rankRound(state.initiative, amount) : null;
 }
 
-export function createBattle(heroHp: number, baseCharacter: Character, battleEnemy: BattleEnemy, rng: RandomSource = Math.random, currentResources?: number, gearActions: GearActionTiers = {}, items: ConsumableState = emptyConsumableState()): BattleState {
+export function createBattle(heroHp: number, baseCharacter: Character, battleEnemy: BattleEnemy, rng: RandomSource = Math.random, currentResources?: number, gearActions: GearActionTiers = {}, items: ConsumableState = emptyConsumableState(), weapon = { offense: CLASS_DEFINITIONS[baseCharacter.classId].offense as OffensiveAction, meleeWeapon: baseCharacter.classId !== 'wizard' }): BattleState {
   const character = withElixir(baseCharacter, items.activeElixir);
-  const { offense } = CLASS_DEFINITIONS[character.classId];
+  const { offense, meleeWeapon } = weapon;
   const enemy = battleEnemy.stats;
   const rollInitiative = (combatant: Combatant, rawInitiative: number, dice: number): InitiativeResult => ({
     combatant, rawInitiative, successes: rollPool(dice, rng).successes,
@@ -63,7 +63,7 @@ export function createBattle(heroHp: number, baseCharacter: Character, battleEne
   const enemyOrder = rollInitiative('enemy', enemy.initiative, Math.min(enemy.initiative, MAX_COMBAT_POOL));
   return {
     baseCharacter, items: { ...items, warriorCharge: 0 }, consumed: [], heroPending: false,
-    offense, heroHp, enemy: battleEnemy, enemyHp: enemy.maxHp, heroPools: { attack, defense },
+    offense, meleeWeapon, heroHp, enemy: battleEnemy, enemyHp: enemy.maxHp, heroPools: { attack, defense },
     classAction: character.classId === 'warrior'
       ? { kind: 'momentum', stacks: 0n, currentResources: items.warriorCharge, maxResources: stats.resourceCapacity }
       : createClassAction(character, stats, currentResources),
@@ -91,7 +91,10 @@ export function combatCommandUnavailableReason(state: BattleState, command: Comb
     return currentResources >= tier ? null : `${AFFIX_LABELS[command]} requires ${tier} ${tier === 1 ? 'Resource' : 'Resources'}.`;
   }
   if (action.kind === 'momentum') {
-    if (command === 'momentum') return action.stacks <= BigInt(currentResources) ? null : 'Momentum costs one Resource per current stack.';
+    if (command === 'momentum') {
+      if (!state.meleeWeapon) return 'Momentum requires a Melee weapon.';
+      return action.stacks <= BigInt(currentResources) ? null : 'Momentum costs one Resource per current stack.';
+    }
     if (command === 'execute') return state.enemyHp < currentResources ? null : 'Execute requires less target Health than your current Resources.';
   }
   if (action.kind === 'exploit') {
@@ -148,7 +151,7 @@ export function itemUnavailableReason(state: BattleState, id: ConsumableId): str
     maxHp: state.maxHeroHp, availableCapacity: availableCapacity(state.classAction) });
 }
 
-function updateElixirStats(base: Character, items: ConsumableState, action: BattleClassAction) {
+function updateElixirStats(base: Character, items: ConsumableState, action: BattleClassAction, offense: OffensiveAction) {
   const hero = withElixir(base, items.activeElixir);
   const stats = deriveStats(hero);
   const maxResources = stats.resourceCapacity;
@@ -159,11 +162,11 @@ function updateElixirStats(base: Character, items: ConsumableState, action: Batt
     classAction = { ...limited, reservedResources, damage: getNukeDamage(hero),
       currentResources: Math.min(limited.currentResources, maxResources - reservedResources) };
   } else if (limited.kind === 'cleric') {
-    classAction = { ...limited, maxHp: stats.maxHp, pool: getClericPool(hero) };
+    classAction = { ...limited, maxHp: stats.maxHp, pool: getClericPool(hero), smitePool: getClericPool(hero, 'smite') };
   } else if (limited.kind === 'exploit') {
-    classAction = { ...limited, stealthPool: Math.min(hero.attributes.cunning, MAX_COMBAT_POOL) };
+    classAction = { ...limited, stealthPool: getStealthPool(hero) };
   }
-  return { stats, classAction, pools: getCappedCombatStats(hero, CLASS_DEFINITIONS[hero.classId].offense, stats.initiative) };
+  return { stats, classAction, pools: getCappedCombatStats(hero, offense, stats.initiative) };
 }
 
 export function resolveTurn(state: BattleState, action: CombatCommand | { type: 'useItem'; item: ConsumableId }, rng: RandomSource = Math.random, amount?: number): BattleState {
@@ -223,7 +226,7 @@ export function resolveTurn(state: BattleState, action: CombatCommand | { type: 
           applied = Math.min(applied, values.availableCapacity - values.currentResources);
           classAction = { ...classAction, currentResources: values.currentResources + applied };
         } else {
-          const updated = updateElixirStats(state.baseCharacter, items, classAction);
+          const updated = updateElixirStats(state.baseCharacter, items, classAction, state.offense);
           maxHeroHp = updated.stats.maxHp;
           heroHp = Math.min(heroHp, maxHeroHp);
           heroPools = { attack: updated.pools.attack, defense: updated.pools.defense };
@@ -272,7 +275,7 @@ export function resolveTurn(state: BattleState, action: CombatCommand | { type: 
         classAction = { ...classAction, currentResources: classAction.currentResources - 1 };
         rolls.push({ kind: 'nuke', baseDamage, defense, damage, currentResources: classAction.currentResources });
       } else if ((command === 'heal' || command === 'smite') && classAction.kind === 'cleric') {
-        const roll = rollPool(classAction.pool, rng);
+        const roll = rollPool(command === 'heal' ? classAction.pool : classAction.smitePool, rng);
         const { currentResources, maxResources, maxHp } = classAction;
         const amount = command === 'heal'
           ? Math.min(roll.successes, currentResources, maxHp - heroHp)
@@ -283,7 +286,7 @@ export function resolveTurn(state: BattleState, action: CombatCommand | { type: 
         rolls.push({ kind: command, roll, amount, currentResources: classAction.currentResources });
       } else {
         const roll = rollOpposed(getBattlePools({ heroPools, classAction }).attack, enemy.defense, rng);
-        const resourceGain = classAction.kind === 'momentum' && classAction.currentResources < classAction.maxResources ? 1 : 0;
+        const resourceGain = command === 'melee' && classAction.kind === 'momentum' && classAction.currentResources < classAction.maxResources ? 1 : 0;
         const stacksAdded = classAction.kind === 'exploit' ? 1 : 0;
         if (resourceGain) classAction = { ...classAction, currentResources: classAction.currentResources + resourceGain };
         if (classAction.kind === 'exploit') classAction = { ...classAction, stacks: classAction.stacks + 1n, stealthed: false };

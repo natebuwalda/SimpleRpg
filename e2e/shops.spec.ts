@@ -6,7 +6,7 @@ import { checkpoint, readCheckpoint, seed, steps, worldWithSpecies } from './hel
 
 const biome = nextBiome(1, null, () => 0);
 const world = { ...worldWithSpecies(checkpoint.world, ['slime','thug','warg']), tileset: biome.tileset };
-const common = 'weapon:prowess:1';
+const common = 'weapon:melee:prowess:1';
 const rare = 'armor:resistance:2:rare:aid';
 const saved = {
   ...checkpoint, wave: 2, world, biomeRotation: biome.rotation, earlyBlackMarketWave: 2,
@@ -75,7 +75,7 @@ test('a shop buy and sale persist and a failed write leaves gold, bag, and stock
   await page.evaluate(() => {
     const original = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v23')) {
+      if (key.endsWith('.save.v24')) {
         Storage.prototype.setItem = original;
         throw Error('Quota');
       }

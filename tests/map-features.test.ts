@@ -20,18 +20,18 @@ test('chests use an 80 percent consumable boundary and guarantee the gear branch
     const draws = [.799, draw, 0, 0];
     expect(rollChestLoot(5, () => draws.shift() ?? 0)).toEqual({ kind: 'consumable', item: `${id}:common:2` });
   }
-  const draws = [.8, 0, 0, 0, 0, 0];
-  expect(rollChestLoot(1, () => draws.shift() ?? 0)).toEqual({ kind: 'gear', item: 'weapon:prowess:3' });
+  const draws = [.8, 0, 0, 0, 0, 0, .9];
+  expect(rollChestLoot(1, () => draws.shift() ?? 0)).toEqual({ kind: 'gear', item: 'weapon:ranged:prowess:3' });
 });
 
 test('only unseen stat pairs can reveal a trap and successes must exceed its tier', () => {
-  const first = checkTrapDetection(layout, hidden, { cunning: 2, subterfuge: 1 }, scriptedFaces(8, 8, 1));
+  const first = checkTrapDetection(layout, hidden, { cunning: 2, detection: 1 }, scriptedFaces(8, 8, 1));
   expect(first.trapDetected).toBe(false);
-  expect(checkTrapDetection(layout, first, { cunning: 2, subterfuge: 1 }, () => .8)).toBe(first);
-  const found = checkTrapDetection(layout, first, { cunning: 1, subterfuge: 2 }, scriptedFaces(8, 8, 8));
+  expect(checkTrapDetection(layout, first, { cunning: 2, detection: 1 }, () => .8)).toBe(first);
+  const found = checkTrapDetection(layout, first, { cunning: 2, detection: 2 }, scriptedFaces(8, 8, 8, 1));
   expect(found.trapDetected).toBe(true);
   expect(found.checkedPairs).toHaveLength(2);
-  expect(checkTrapDetection(layout, found, { cunning: 1, subterfuge: 1 }, () => 0)).toBe(found);
+  expect(checkTrapDetection(layout, found, { cunning: 1, detection: 1 }, () => 0)).toBe(found);
 });
 
 test('trap damage uses one opposed roll against current Defense', () => {

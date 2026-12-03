@@ -18,7 +18,7 @@ function later(kind: 'chest' | 'floor', detected: boolean, hp = 5) {
   return { ...checkpoint, wave: 2, hp, shops: [], earlyBlackMarketWave: null, biomeRotation: biome.rotation,
     world: { ...worldWithSpecies(checkpoint.world, ['slime', 'warg', 'thug']), tileset: biome.tileset, tiles, features: { chest, trap } },
     position: kind === 'chest' ? { x: 4, y: 3 } : checkpoint.position,
-    mapFeatures: { ...initialProgress, trapDetected: detected, checkedPairs: [{ cunning: 3, subterfuge: 2 }] } };
+    mapFeatures: { ...initialProgress, trapDetected: detected, checkedPairs: [{ cunning: 3, detection: 2 }] } };
 }
 
 test('a tutorial chest claim saves once and a failed write can be retried', async ({ page }) => {
@@ -31,7 +31,7 @@ test('a tutorial chest claim saves once and a failed write can be retried', asyn
     const write = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
       Storage.prototype.setItem = write;
-      if (key.endsWith('.save.v23')) throw Error('quota');
+      if (key.endsWith('.save.v24')) throw Error('quota');
       write.call(this, key, value);
     };
   });

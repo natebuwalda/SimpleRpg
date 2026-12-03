@@ -95,7 +95,7 @@ test('an earlier lethal attack cancels normal Prepare, and Exploit breaks existi
 
 test('detection uses effective Cunning including gear and respects the dice limit', () => {
   const veteran = { ...rogue, attributes: { ...rogue.attributes, cunning: 2049 } };
-  const loadout = { weapon: 'weapon:cunning:2', armor: 'armor:prowess:3' } as const;
+  const loadout = { weapon: 'weapon:melee:cunning:2', armor: 'armor:prowess:3' } as const;
   const battle = createBattle(5, withGear(veteran, loadout), 1022, miss, 3);
   const rng = vi.fn(miss);
   const round = resolveTurn(battle, 'prepare', rng);

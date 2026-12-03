@@ -1,10 +1,17 @@
 import assert from 'node:assert/strict';
 import {chromium,expect} from '@playwright/test';
-import {attack,createCharacter,checkpoint,setCombatFaces,steps,readCheckpoint,walkToEncounter} from '../e2e/helpers.ts';
+import {attack,createCharacter,checkpoint as currentCheckpoint,setCombatFaces,steps,readCheckpoint,walkToEncounter} from '../e2e/helpers.ts';
 import {iteration20World} from '../e2e/iteration20-world.ts';
 import {interiorTrail} from '../e2e/interior-route.ts';
 import {BIOME_IDS} from '../src/game/biomes.ts';
 import {BESTIARY} from '../src/game/monsters.ts';
+
+const checkpoint = { ...currentCheckpoint, version: 21,
+ character: { ...currentCheckpoint.character, skills: { combat: 2, subterfuge: 2, lore: 1 } },
+ progression: { ...currentCheckpoint.progression, investments: { ...currentCheckpoint.progression.investments,
+  skills: { combat: 0, subterfuge: 0, lore: 0 },
+ } },
+};
 
 const root=new URL(process.argv[2]??'http://127.0.0.1:4181/SimpleRpg/');
 const expectedMainScript=process.argv[3],browser=await chromium.launch({headless:true});
@@ -492,8 +499,56 @@ try{
   await page.waitForLoadState('networkidle');
   return { roster: true, migratedGear: true, verifiedChestAndTrap: true, expectedHealth: `${after.hp} / 11 HP` };
  }
+ async function exerciseSkillRespec(){
+  const prefix = new URL(page.url()).pathname.includes('/acceptance/') ? 'simple-rpg.acceptance.save.' : 'simple-rpg.save.';
+  const key = prefix + 'v24', prior = prefix + 'v23';
+  const world = { ...checkpoint.world, encounters: checkpoint.world.encounters.map((monster, index) =>
+   ({ ...monster, position: { x: 4 + index, y: 3 } })) };
+  const legacy = { ...checkpoint, character: { ...checkpoint.character, name: 'Smoke two' },
+   initialWorld: world, world, hp: 4, gold: '17', progression: { ...checkpoint.progression, level: 2, xp: 6 },
+   equipment: { weapon: 'weapon:prowess-resistance:1', armor: null },
+  };
+  const source = JSON.stringify({ version: 23, slots: [{ id: '00000000-0000-4000-8000-000000000001',
+   revision: 1, status: 'active', checkpoint: legacy }] });
+  await page.evaluate(({ prior, source }) => localStorage.setItem(prior, source), { prior, source });
+  await page.reload();
+  await page.getByRole('button', { name: 'Choose Skills' }).click();
+  assert.equal((await snapshot(prefix))[key], undefined);
+  for (const [skill, points] of [['melee', 5], ['ranged', 5], ['defense', 2]]) {
+   for (let count = 0; count < points; count++) await page.getByRole('button', { name: 'Increase ' + skill }).click();
+  }
+  await page.getByRole('button', { name: 'Review character' }).click();
+  await page.getByRole('button', { name: 'Save Skills' }).click();
+  await expect(page.getByLabel('Hero health')).toHaveText('4 / 7 HP');
+  await page.getByText('Character', { exact: true }).click();
+  await expect(page.getByLabel('Character progression')).toContainText('2 points available');
+  const converted = await readCheckpoint(page, key);
+  assert.equal(converted.equipment.weapon, 'weapon:melee:prowess-resistance:1');
+  assert.equal(converted.gold, '17');
+  assert.equal((await snapshot(prefix))[prior], source);
+  const ranged = 'weapon:ranged:prowess-resistance:1';
+  await page.evaluate(({ key, ranged }) => {
+   const roster = JSON.parse(localStorage.getItem(key));
+   roster.slots[0].checkpoint.inventory[ranged] = 1;
+   localStorage.setItem(key, JSON.stringify(roster));
+  }, { key, ranged });
+  await page.reload();
+  await resume('Smoke two');
+  await page.getByText('Character', { exact: true }).click();
+  await page.getByRole('combobox', { name: 'Weapon setup' }).selectOption(ranged);
+  await page.getByRole('button', { name: 'Apply equipment' }).click();
+  await expect(page.getByLabel('Combat pools')).toHaveText('Ranged 9d10 · Defense 5d10');
+  await steps(page, 'right');
+  await expect(page.getByRole('button', { name: 'Ranged', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Momentum', exact: true })).toBeDisabled();
+  await page.reload();
+  await resume('Smoke two');
+  assert.equal((await readCheckpoint(page, key)).equipment.weapon, ranged);
+  return { roster: true, migratedGear: true, verifiedSkillRespec: true, verifiedWeaponType: true, expectedHealth: '4 / 7 HP' };
+ }
  async function exercise(){
   const currentEdition = await page.locator('.edition').textContent();
+  if (currentEdition === 'ITERATION 27') return exerciseSkillRespec();
   if (currentEdition === 'ITERATION 26') return exerciseMapFeatures();
   if (currentEdition === 'ITERATION 25') return exerciseConsumables();
   if (currentEdition === 'ITERATION 24') return exerciseShops();
@@ -755,12 +810,12 @@ try{
   return {roster:true,independentPlaythroughs:2};
  }
  const mainEdition=await open(root,expectedMainScript);
- assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18','ITERATION 19','ITERATION 20','ITERATION 21','ITERATION 22','ITERATION 23','ITERATION 24','ITERATION 25','ITERATION 26'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
+ assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18','ITERATION 19','ITERATION 20','ITERATION 21','ITERATION 22','ITERATION 23','ITERATION 24','ITERATION 25','ITERATION 26','ITERATION 27'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
  const mainChecks=await exercise();
  const mainSaves=await snapshot('simple-rpg.save.');
  const acceptance=new URL('acceptance/',root);
  const acceptanceEdition=await open(acceptance);
- assert.equal(acceptanceEdition,'ITERATION 26','Acceptance must serve Iteration 26');
+ assert.equal(acceptanceEdition,'ITERATION 27','Acceptance must serve Iteration 27');
  const acceptanceChecks=await exercise();
  assert.deepEqual(await snapshot('simple-rpg.save.'),mainSaves,'Acceptance changed main saves');
  const acceptanceSaves=await snapshot('simple-rpg.acceptance.save.');

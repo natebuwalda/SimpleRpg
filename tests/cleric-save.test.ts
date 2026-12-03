@@ -7,10 +7,10 @@ import { makeCheckpoint, makeWorld } from './fixtures';
 import { scriptedFaces } from './rolls';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v23';
+const key = 'game.save.v24';
 const cleric = { ...makeCheckpoint().character, classId: 'cleric' as const };
 const locks = { request: async <T>(_name: string, run: () => Promise<T> | T) => run() };
-const roster = (checkpoint = makeCheckpoint()) => ({ version:23, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+const roster = (checkpoint = makeCheckpoint()) => ({ version:24, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
 
 test('New Game initializes odd and even resource capacity and Restart uses the effective midpoint', () => {
   const odd = createCheckpoint(makeWorld(), cleric);
@@ -21,7 +21,7 @@ test('New Game initializes odd and even resource capacity and Restart uses the e
   expect(even.currentResources).toBe(4);
   odd.currentResources = 1;
   odd.progression.level = 3;
-  odd.equipment = { weapon: 'weapon:cunning:3', armor: null };
+  odd.equipment = { weapon: 'weapon:melee:cunning:3', armor: null };
   expect(restartCheckpoint(odd)).toMatchObject({ currentResources: 6, progression: odd.progression });
 });
 
@@ -45,10 +45,10 @@ test('spending advancement on a Skill preserves Resources', async () => {
     getItem: () => raw, setItem: (_key, value) => { raw = value; },
   }, locks, key);
   const updated = await store.transact({
-    type: 'spendPoint', id, expectedRevision: 1, rating: { group: 'skills', key: 'lore' },
+    type: 'spendPoint', id, expectedRevision: 1, rating: { group: 'skills', key: 'arcana' },
   });
   expect(updated).toMatchObject({ kind: 'saved', slot: { checkpoint: {
-    currentResources: 1, progression: { investments: { skills: { lore: 1 } } },
+    currentResources: 1, progression: { investments: { skills: { arcana: 1 } } },
   } } });
   expect(store.read().roster?.slots[0].checkpoint.currentResources).toBe(1);
 });

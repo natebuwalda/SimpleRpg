@@ -1,12 +1,12 @@
-import type { Character, CharacterRatings } from './character';
-import { getCombatPools, offenseFor } from './combat-actions';
+import type { Character, CharacterRatings, LegacyCharacter } from './character';
+import { getCombatPools } from './combat-actions';
 import { MAX_COMBAT_POOL } from './dice';
+import { emptySkills, LEGACY_SKILL_KEYS, SKILL_KEYS, SKILL_POINTS_PER_LEVEL, type SkillKey } from './skills';
 
 const attributeKeys = ['prowess', 'cunning', 'resistance'] as const;
-const skillKeys = ['combat', 'subterfuge', 'lore'] as const;
 export type Rating =
   | { group: 'attributes'; key: typeof attributeKeys[number] }
-  | { group: 'skills'; key: typeof skillKeys[number] };
+  | { group: 'skills'; key: SkillKey };
 export type XpCurve = 'flat-v1' | 'linear-v1';
 export type Progression = { curve: XpCurve; level: number; xp: number; investments: CharacterRatings };
 
@@ -31,7 +31,7 @@ export function xpForLevel(level: number, curve: XpCurve): bigint {
 export function createProgression(curve: XpCurve = 'linear-v1'): Progression {
   return { curve, level: 1, xp: 0, investments: {
     attributes: { prowess: 0, cunning: 0, resistance: 0 },
-    skills: { combat: 0, subterfuge: 0, lore: 0 },
+    skills: emptySkills(),
   } };
 }
 
@@ -67,15 +67,16 @@ export function creditXp(progress: Progression, amount: number): { progression: 
   return { progression: { ...progress, level, xp }, creditedXp };
 }
 
-export function availablePoints(progress: Progression): number {
+export function availablePoints(progress: Progression): bigint {
   const { attributes, skills } = progress.investments;
-  return progress.level - 1 - [...Object.values(attributes), ...Object.values(skills)].reduce((sum, rating) => sum + rating, 0);
+  return BigInt(progress.level - 1) * BigInt(SKILL_POINTS_PER_LEVEL)
+    - [...Object.values(attributes), ...Object.values(skills)].reduce((sum, rating) => sum + BigInt(rating), 0n);
 }
 
 export function progressionSummary(progress: Progression): string {
   const points = availablePoints(progress);
   const next = xpForLevel(progress.level + 1, progress.curve);
-  return `Level ${progress.level} · ${totalXp(progress)} / ${next} total XP · ${points} ${points === 1 ? 'point' : 'points'} available`;
+  return `Level ${progress.level} · ${totalXp(progress)} / ${next} total XP · ${points} ${points === 1n ? 'point' : 'points'} available`;
 }
 
 export function effectiveCharacter(base: Character, { investments }: Progression): Character {
@@ -88,23 +89,22 @@ export function effectiveCharacter(base: Character, { investments }: Progression
       cunning: attributes.cunning + investments.attributes.cunning,
       resistance: attributes.resistance + investments.attributes.resistance,
     },
-    skills: {
-      combat: skills.combat + investments.skills.combat,
-      subterfuge: skills.subterfuge + investments.skills.subterfuge,
-      lore: skills.lore + investments.skills.lore,
-    },
+    skills: Object.fromEntries(SKILL_KEYS.map(key => [key, skills[key] + investments.skills[key]])) as Character['skills'],
   };
 }
 
 export function hasSupportedCombatPools(character: Character): boolean {
-  const {attack, defense} = getCombatPools(character, offenseFor(character.classId));
-  return attack <= MAX_COMBAT_POOL && defense <= MAX_COMBAT_POOL;
+  return SKILL_KEYS.every(key => Number.isSafeInteger(character.skills[key]))
+    && (['melee', 'magic', 'ranged'] as const).every(action => {
+      const { attack, defense } = getCombatPools(character, action);
+      return attack <= MAX_COMBAT_POOL && defense <= MAX_COMBAT_POOL;
+    });
 }
 
 export function spendPoint(progress: Progression, rating: Rating): Progression {
   if (availablePoints(progress) <= 0) return progress;
   const { skills } = progress.investments;
-  if (rating.group === 'skills' && skillKeys.includes(rating.key)) {
+  if (rating.group === 'skills' && SKILL_KEYS.includes(rating.key) && skills[rating.key] < Number.MAX_SAFE_INTEGER) {
     return { ...progress, investments: { ...progress.investments, skills: { ...skills, [rating.key]: skills[rating.key] + 1 } } };
   }
   return progress;
@@ -114,7 +114,7 @@ export function refundAttributePoints(progress: Progression): Progression {
   return { ...progress, investments: { ...progress.investments, attributes: { prowess: 0, cunning: 0, resistance: 0 } } };
 }
 
-export function parseProgression(value: unknown, legacy = false): Progression | null {
+export function parseProgression(value: unknown, legacy = false, oldSkills = legacy, legacyCharacter?: LegacyCharacter): Progression | null {
   if (!value || typeof value !== 'object') return null;
   const input = value as Partial<Progression>;
   const { level, xp, investments } = input;
@@ -124,18 +124,30 @@ export function parseProgression(value: unknown, legacy = false): Progression | 
     || typeof xp !== 'number' || !Number.isSafeInteger(xp) || xp < 0) return null;
   if (BigInt(xp) >= xpForLevel(level + 1, curve) - xpForLevel(level, curve)) return null;
   const result = createProgression(curve);
-  let remaining = level - 1;
+  let remaining = BigInt(level - 1) * BigInt(oldSkills ? 1 : SKILL_POINTS_PER_LEVEL);
   function copy<K extends string>(keys: readonly K[], source: Partial<Record<K, number>> | undefined, target: Record<K, number>) {
     if (!source) return false;
     for (const key of keys) {
       const rating = source[key];
-      if (typeof rating !== 'number' || !Number.isSafeInteger(rating) || rating < 0 || rating > remaining) return false;
+      if (typeof rating !== 'number' || !Number.isSafeInteger(rating) || rating < 0 || BigInt(rating) > remaining) return false;
       target[key] = rating;
-      remaining -= rating;
+      remaining -= BigInt(rating);
     }
     return true;
   }
-  if (!copy(attributeKeys, investments?.attributes, result.investments.attributes)
-    || !copy(skillKeys, investments?.skills, result.investments.skills)) return null;
+  if (!copy(attributeKeys, investments?.attributes, result.investments.attributes)) return null;
+  if (oldSkills) {
+    const oldInvestments = { combat: 0, subterfuge: 0, lore: 0 };
+    if (!copy(LEGACY_SKILL_KEYS, investments?.skills as unknown as Partial<typeof oldInvestments>, oldInvestments)) return null;
+    if (legacyCharacter) {
+      const { attributes, skills } = legacyCharacter;
+      const invested = result.investments.attributes;
+      const offense = legacyCharacter.classId === 'wizard' ? 'lore' : 'combat';
+      const attack = attributes.prowess + invested.prowess + skills[offense] + oldInvestments[offense];
+      const defense = attributes.resistance + invested.resistance + skills.combat + oldInvestments.combat;
+      if (attack > MAX_COMBAT_POOL || defense > MAX_COMBAT_POOL) return null;
+    }
+  } else if (!investments?.skills || Object.keys(investments.skills).length !== SKILL_KEYS.length
+    || !copy(SKILL_KEYS, investments.skills, result.investments.skills)) return null;
   return { ...result, level, xp };
 }

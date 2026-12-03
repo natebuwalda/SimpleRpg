@@ -1,8 +1,8 @@
 import { AFFIX_LABELS } from '../game/affixes';
 import { deriveStats } from '../game/character';
-import { getCappedCombatStats, OFFENSIVE_ACTIONS, offenseFor } from '../game/combat-actions';
+import { getCappedCombatStats, OFFENSIVE_ACTIONS } from '../game/combat-actions';
 import { adventureCharacter, clampConsumableCaps } from '../game/consumable-effects';
-import { gearBonuses, getGearActionTiers, readGear, swapGear, type GearId, type GearLoadout, type GearSlot } from '../game/gear';
+import { attackForLoadout, gearBonuses, getGearActionTiers, readGear, swapGear, type GearId, type GearLoadout, type GearSlot } from '../game/gear';
 import type { Checkpoint } from '../game/types';
 
 type EquippedStats = ReturnType<typeof getCappedCombatStats>;
@@ -16,7 +16,7 @@ export function gearLabel(id: GearId): string {
   const item = readGear(id)!;
   const bonuses = gearBonuses(item).map(({ key, amount }) => `+${amount} ${title(key)}`).join(', ');
   const actions = item.affixes.map(affix => AFFIX_LABELS[affix]);
-  return `Tier ${item.tier} ${title(item.slot)} · ${bonuses} · ${title(item.rarity)}${actions.length ? ` · ${actions.join(' · ')}` : ''}`;
+  return `Tier ${item.tier} ${title(item.slot)}${item.weaponType ? ` · ${title(item.weaponType)}` : ''} · ${bonuses} · ${title(item.rarity)}${actions.length ? ` · ${actions.join(' · ')}` : ''}`;
 }
 
 export function equipmentSummary(equipment: GearLoadout, gold: string): string {
@@ -33,9 +33,10 @@ export function equipmentPreview(checkpoint: Checkpoint, draft: GearLoadout): st
   const nextHero = adventureCharacter(proposed);
   const current = deriveStats(currentHero);
   const next = deriveStats(nextHero);
-  const offense = offenseFor(currentHero.classId);
+  const offense = attackForLoadout(checkpoint.equipment);
+  const nextOffense = attackForLoadout(draft);
   const currentPools = getCappedCombatStats(currentHero, offense, current.initiative);
-  const nextPools = getCappedCombatStats(nextHero, offense, next.initiative);
+  const nextPools = getCappedCombatStats(nextHero, nextOffense, next.initiative);
   const rows: string[] = [];
   const compare = (label: string, before: number, after: number, dice = false) => {
     if (before === after) return;
@@ -45,7 +46,8 @@ export function equipmentPreview(checkpoint: Checkpoint, draft: GearLoadout): st
   for (const key of ['prowess', 'cunning', 'resistance'] as const) {
     compare(title(key), currentHero.attributes[key], nextHero.attributes[key]);
   }
-  compare(OFFENSIVE_ACTIONS[offense].label, currentPools.attack, nextPools.attack, true);
+  if (offense === nextOffense) compare(OFFENSIVE_ACTIONS[offense].label, currentPools.attack, nextPools.attack, true);
+  else rows.push(`${OFFENSIVE_ACTIONS[offense].label} ${currentPools.attack}d10 → ${OFFENSIVE_ACTIONS[nextOffense].label} ${nextPools.attack}d10${currentPools.attack === nextPools.attack ? '' : ` (${signed(nextPools.attack - currentPools.attack)} dice)`}`);
   compare('Defense', currentPools.defense, nextPools.defense, true);
   compare('Initiative', currentPools.initiativeDice, nextPools.initiativeDice, true);
   if (currentPools.rawInitiative !== currentPools.initiativeDice || nextPools.rawInitiative !== nextPools.initiativeDice) {

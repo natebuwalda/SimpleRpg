@@ -76,13 +76,14 @@ test('Melee and Run use the normal pools without changing Resources', () => {
     .toMatchObject({ result: 'escaped', classAction: { currentResources: 3 } });
 });
 
-test('earned Resistance and Lore contribute, and both actions cap their dice', () => {
+test('earned Resistance, Medicine, and Arcana contribute, and both actions cap their dice', () => {
   const progress = makeCheckpoint().progression;
   progress.level = 3;
   progress.investments.attributes.resistance = 1;
-  progress.investments.skills.lore = 1;
+  progress.investments.skills.arcana = 1;
+  progress.investments.skills.medicine = 1;
   expect(getClericPool(effectiveCharacter(cleric, progress))).toBe(5);
-  const large = { ...cleric, skills: { ...cleric.skills, lore: 2_000 } };
+  const large = { ...cleric, skills: { ...cleric.skills, medicine: 2_000, arcana: 2_000 } };
   for (const command of ['heal', 'smite'] as const) {
     const rng = vi.fn(miss);
     const round = resolveTurn(createBattle(1, large, 1, miss, 3), command, rng);

@@ -2,7 +2,7 @@ import { isGearAffix, type GearAffix } from './affixes';
 import type { CharacterRatings } from './character';
 import { MAX_COMBAT_POOL } from './dice';
 
-export type OffensiveAction = 'melee' | 'magic';
+export type OffensiveAction = 'melee' | 'magic' | 'ranged';
 export type ClassAction = 'momentum' | 'nuke' | 'exploit' | 'heal' | 'smite' | 'execute' | 'prepare' | 'study';
 export type CombatCommand = OffensiveAction | ClassAction | GearAffix | 'run' | 'openingPrepare';
 export type ClassId = 'warrior' | 'wizard' | 'rogue' | 'cleric';
@@ -17,17 +17,18 @@ export const CLASS_DEFINITIONS = {
 export const CLASS_ACTION_DEFINITIONS = {
   momentum: { label: 'Momentum', description: 'Spend one Resource per existing stack to gain another. Each stack adds one Melee and Defense die.' },
   execute: { label: 'Execute', description: 'Defeat a target with less Health than your current Resources.' },
-  nuke: { label: 'Nuke', description: 'Spend one Resource to deal Cunning + Lore damage, reduced by the target’s defense successes.' },
+  nuke: { label: 'Nuke', description: 'Spend one Resource to deal Cunning + Arcana damage, reduced by the target’s defense successes.' },
   study: { label: 'Study', description: 'Reserve Resources for Shield. Study again to release them.' },
-  exploit: { label: 'Exploit', description: 'Act first to convert Melee stacks into Resources and deal damage equal to the resulting balance.' },
+  exploit: { label: 'Exploit', description: 'Act first to convert Exploit stacks into Resources and deal damage equal to the resulting balance.' },
   prepare: { label: 'Prepare', description: 'Spend one Resource to gain Stealth and add one initiative success starting next round.' },
   heal: { label: 'Heal', description: 'Restore Health up to current Resources, then spend one Resource.' },
   smite: { label: 'Smite', description: 'Deal direct damage up to missing Resources, then gain one Resource.' },
 } as const satisfies Record<ClassAction, { label: string; description: string }>;
 
 export const OFFENSIVE_ACTIONS = {
-  melee: { label: 'Melee', skill: 'combat' },
-  magic: { label: 'Magic', skill: 'lore' },
+  melee: { label: 'Melee', skill: 'melee' },
+  magic: { label: 'Magic', skill: 'magic' },
+  ranged: { label: 'Ranged', skill: 'ranged' },
 } as const satisfies Record<OffensiveAction, { label: string; skill: keyof CharacterRatings['skills'] }>;
 
 export function isClassId(value: unknown): value is ClassId {
@@ -38,14 +39,10 @@ export function isCombatCommand(value: string): value is CombatCommand {
   return value === 'run' || value === 'openingPrepare' || Object.hasOwn(OFFENSIVE_ACTIONS, value) || Object.hasOwn(CLASS_ACTION_DEFINITIONS, value) || isGearAffix(value);
 }
 
-export function offenseFor(classId: ClassId): OffensiveAction {
-  return CLASS_DEFINITIONS[classId].offense;
-}
-
 export function getCombatPools({ attributes, skills }: CharacterRatings, action: OffensiveAction) {
   return {
     attack: attributes.prowess + skills[OFFENSIVE_ACTIONS[action].skill],
-    defense: attributes.resistance + skills.combat,
+    defense: getDefensePool({ attributes, skills }),
   };
 }
 
@@ -58,11 +55,19 @@ export function getCappedCombatStats(character: CharacterRatings, offense: Offen
 }
 
 export function getNukeDamage({ attributes, skills }: CharacterRatings): number {
-  return attributes.cunning + skills.lore;
+  return attributes.cunning + skills.arcana;
 }
 
-export function getClericPool({ attributes, skills }: CharacterRatings): number {
-  return Math.min(attributes.resistance + skills.lore, MAX_COMBAT_POOL);
+export function getDefensePool({ attributes, skills }: CharacterRatings): number {
+  return attributes.resistance + skills.defense;
+}
+
+export function getStealthPool({ attributes, skills }: CharacterRatings): number {
+  return Math.min(attributes.cunning + skills.stealth, MAX_COMBAT_POOL);
+}
+
+export function getClericPool({ attributes, skills }: CharacterRatings, action: 'heal' | 'smite' = 'heal'): number {
+  return Math.min(attributes.resistance + skills[action === 'heal' ? 'medicine' : 'arcana'], MAX_COMBAT_POOL);
 }
 
 export function startingResources(maxResources: number): number {

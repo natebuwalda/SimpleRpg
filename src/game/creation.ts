@@ -1,5 +1,6 @@
 import { isValidCharacter, type Character } from './character';
 import type { ClassId } from './combat-actions';
+import { emptySkills, STARTING_SKILL_POINTS } from './skills';
 
 export type CharacterDraft = Omit<Character, 'classId'> & { classId: ClassId | null };
 
@@ -9,10 +10,10 @@ export type AllocationChange =
   | { group:'skills'; key:keyof Character['skills']; delta:-1|1 };
 
 export function createCharacterDraft(): CharacterDraft {
-  return {name:'',classId:null,attributes:{prowess:1,cunning:1,resistance:1},skills:{combat:0,subterfuge:0,lore:0}};
+  return {name:'',classId:null,attributes:{prowess:1,cunning:1,resistance:1},skills:emptySkills()};
 }
 export function remainingPoints(draft: CharacterDraft, group: AllocationGroup): number {
-  return (group === 'attributes' ? 8 : 5) - Object.values(draft[group]).reduce((sum,n)=>sum+n,0);
+  return (group === 'attributes' ? 8 : STARTING_SKILL_POINTS) - Object.values(draft[group]).reduce((sum,n)=>sum+n,0);
 }
 export function allocatePoint(draft: CharacterDraft, change: AllocationChange): CharacterDraft {
   const group=draft[change.group], value=(group as Record<string,number>)[change.key];

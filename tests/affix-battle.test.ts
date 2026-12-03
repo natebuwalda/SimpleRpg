@@ -92,7 +92,7 @@ test('Bind floors successes, can renew for one round, and expires on defeat', ()
 
 test('lethal Harm awards normal XP, gold and gear once through the session', () => {
   const base = makeCheckpoint();
-  const checkpoint = { ...base, equipment: { weapon: 'weapon:cunning:4:rare:harm', armor: null } as const,
+  const checkpoint = { ...base, equipment: { weapon: 'weapon:melee:cunning:4:rare:harm', armor: null } as const,
     character: { ...base.character, classId: 'wizard' as const }, position: { x: 14, y: 15 } };
   const battle = transition({ kind: 'exploring', checkpoint }, { type: 'move', direction: 'right' }, miss);
   const roll = vi.fn(() => .99);

@@ -6,10 +6,10 @@ const weapon = (page: Page) => page.getByRole('combobox', { name: 'Weapon setup'
 const apply = (page: Page) => page.getByRole('button', { name: 'Apply equipment', exact: true });
 const preview = (page: Page) => page.getByRole('status', { name: 'Equipment preview' });
 const save = (page: Page) => page.getByRole('status', { name: 'Save status' });
-const weaponDrop = 'weapon:prowess:3';
+const weaponDrop = 'weapon:melee:prowess:3';
 const hero = {
   ...checkpoint, position: { x: 14, y: 15 }, hp: 9,
-  equipment: { weapon: 'weapon:prowess-resistance:1', armor: 'armor:prowess-resistance:1' } as const,
+  equipment: { weapon: 'weapon:melee:prowess-resistance:1', armor: 'armor:prowess-resistance:1' } as const,
   inventory: { [weaponDrop]: 1 },
 };
 
@@ -21,7 +21,7 @@ test('victory reports loot, keeps it through a failed save, and applies owned ge
     const write = Storage.prototype.setItem;
     let failed = false;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v23') && !failed) { failed = true; throw Error('Quota'); }
+      if (key.endsWith('.save.v24') && !failed) { failed = true; throw Error('Quota'); }
       write.call(this, key, value);
     };
   });
@@ -36,7 +36,7 @@ test('victory reports loot, keeps it through a failed save, and applies owned ge
   await page.getByRole('button', { name: 'Back to clearing' }).tap();
   await sheet(page).click();
   await expect(page.getByLabel('Gold balance')).toHaveText('Gold 1');
-  await expect(page.getByLabel('Inventory')).toContainText('Tier 3 Weapon · +6 Prowess · Common ×2');
+  await expect(page.getByLabel('Inventory')).toContainText('Tier 3 Weapon · Melee · +6 Prowess · Common ×2');
   await weapon(page).selectOption(weaponDrop);
   await expect(preview(page)).toContainText('Melee 7d10 → 12d10 (+5 dice)');
   expect((await readCheckpoint(page)).equipment).toEqual(hero.equipment);
@@ -48,7 +48,7 @@ test('victory reports loot, keeps it through a failed save, and applies owned ge
   expect(durable.inventory).toEqual({ [weaponDrop]: 1, [hero.equipment.weapon]: 1 });
   await page.reload();
   await page.getByRole('button', { name: 'View', exact: true }).tap();
-  await expect(page.getByLabel('Equipped weapon')).toHaveText('Tier 3 Weapon · +6 Prowess · Common');
+  await expect(page.getByLabel('Equipped weapon')).toHaveText('Tier 3 Weapon · Melee · +6 Prowess · Common');
   await expect(page.getByLabel('Gold balance')).toHaveText('Gold 1');
 });
 
@@ -56,7 +56,7 @@ test('the preview rejects unowned and wrong-slot options', async ({ page }) => {
   await seed(page, hero);
   await sheet(page).click();
   const picker = weapon(page);
-  for (const id of ['weapon:cunning:2', 'armor:resistance:1']) {
+  for (const id of ['weapon:melee:cunning:2', 'armor:resistance:1']) {
     await picker.evaluate((select: HTMLSelectElement, value) => {
       const option = new Option('Invalid item', value);
       select.add(option);
@@ -69,8 +69,8 @@ test('the preview rejects unowned and wrong-slot options', async ({ page }) => {
 });
 
 test('equipment previews Health lost to the new cap without healing on the reverse swap', async ({ page }) => {
-  const durableWeapon = 'weapon:prowess-resistance:4';
-  const scoutingWeapon = 'weapon:cunning:2';
+  const durableWeapon = 'weapon:melee:prowess-resistance:4';
+  const scoutingWeapon = 'weapon:melee:cunning:2';
   await seed(page, {
     ...checkpoint, hp: 21,
     character: { ...checkpoint.character, attributes: { prowess: 5, cunning: 1, resistance: 2 } },
@@ -98,9 +98,9 @@ test('equipment previews Health lost to the new cap without healing on the rever
 });
 
 test('stat-equivalent gear still previews its action change', async ({ page }) => {
-  const replacement = 'weapon:cunning:1:rare:harm';
+  const replacement = 'weapon:melee:cunning:1:rare:harm';
   await seed(page, {
-    ...checkpoint, equipment: { weapon: 'weapon:cunning:1:rare:aid', armor: null }, inventory: { [replacement]: 1 },
+    ...checkpoint, equipment: { weapon: 'weapon:melee:cunning:1:rare:aid', armor: null }, inventory: { [replacement]: 1 },
   });
   await sheet(page).click();
   await weapon(page).selectOption(replacement);

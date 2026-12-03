@@ -1,11 +1,12 @@
 import { readConsumable, type ConsumableOffer } from './consumables';
-import { baseGearTier, GEAR_SLOTS, readGear } from './gear';
+import { baseGearTier, GEAR_SLOTS, readGear, readLegacyGear } from './gear';
 import { SHOP_LABELS, type Shop, type ShopKind, type ShopOffer } from './shops';
+import type { ClassId } from './combat-actions';
 import { isWalkable } from './terrain';
 import type { Position, WorldDefinition } from './types';
 
 export function parseShops(
-  value: unknown, world: WorldDefinition, wave: number, startsBiomeBlock: boolean, earlyBlackMarketWave: number | null, withConsumables = false,
+  value: unknown, world: WorldDefinition, wave: number, startsBiomeBlock: boolean, earlyBlackMarketWave: number | null, withConsumables = false, legacyClass?: ClassId,
 ): Shop[] | null {
   if (!Array.isArray(value) || value.length > 3 || (wave === 1 && value.length)) return null;
   const shops: Shop[] = [];
@@ -23,7 +24,7 @@ export function parseShops(
     if (kind === 'traveling' ? discountIndex !== 0 && discountIndex !== 1 && discountIndex !== 2 : discountIndex !== null) return null;
     const stock: ShopOffer[] = [];
     for (const [index, offer] of offers.entries()) {
-      const gear = readGear(offer?.item);
+      const gear = legacyClass ? readLegacyGear(offer?.item, legacyClass) : readGear(offer?.item);
       if (!gear || gear.tier !== tier || typeof offer.sold !== 'boolean') return null;
       if (kind === 'general' && (gear.rarity !== 'common' || gear.slot !== GEAR_SLOTS[Math.floor(index / 2)]
         || gear.variant.includes('-') !== (index % 2 === 1))) return null;

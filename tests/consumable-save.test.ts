@@ -1,3 +1,4 @@
+import { legacyIdentity } from './skill-fixtures';
 import { expect, test } from 'vitest';
 import { createRosterStore } from '../src/game/roster-store';
 import { nextBiome } from '../src/game/biome-rotation';
@@ -6,15 +7,15 @@ import { createProgression, awardXp } from '../src/game/progression';
 import { makeCheckpoint, worldWithSpecies } from './fixtures';
 import type { Checkpoint } from '../src/game/types';
 
-const key = 'game.save.v23', prior = 'game.save.v21';
+const key = 'game.save.v24', prior = 'game.save.v21';
 const id = '00000000-0000-4000-8000-000000000001';
 const potion = 'health-potion:common:1';
 const resource = 'resource-potion:epic:3';
 const elixir = 'resistance-elixir:rare:1';
 const locks = { request: async <T>(_key: string, run: () => T | Promise<T>) => run() };
-const rosterRaw = (checkpoint: unknown, version = 23) => JSON.stringify({ version, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+const rosterRaw = (checkpoint: unknown, version = 24) => JSON.stringify({ version, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
 
-function setup(checkpoint: unknown, source = key, version = 23) {
+function setup(checkpoint: unknown, source = key, version = 24) {
   const raw = rosterRaw(checkpoint, version);
   const data = new Map([[source, raw]]);
   let fail = false;
@@ -28,17 +29,18 @@ function setup(checkpoint: unknown, source = key, version = 23) {
 test('a migrated Wave 1 receives the starter allocation once and retries locked map use', async () => {
   const base = makeCheckpoint();
   const { consumables, activeElixir, overextended, warriorCharge, ...priorCheckpoint } = base;
-  const { store, data, raw, block } = setup({ ...priorCheckpoint, version: 19, hp: 3 }, prior, 21);
+  const { store, data, raw, block } = setup({ ...priorCheckpoint, ...legacyIdentity(base), version: 19, hp: 3 }, prior, 21);
   expect(store.read()).toMatchObject({ source: 21, roster: { slots: [{ checkpoint: { consumables: { [potion]: 2 }, hp: 3 } }] } });
-  const use = { type: 'useItem', item: potion, id, expectedRevision: 1 } as const;
+  expect((await store.transact({ type: 'respecSkills', id, expectedRevision: 1, skills: base.character.skills })).kind).toBe('saved');
+  const use = { type: 'useItem', item: potion, id, expectedRevision: 2 } as const;
   block(true);
   expect((await store.transact(use)).kind).toBe('write-failed');
-  expect(data.has(key)).toBe(false);
+  expect(store.read().roster?.slots[0].revision).toBe(2);
   block(false);
   expect((await store.transact(use)).kind).toBe('saved');
   expect(data.get(prior)).toBe(raw);
   expect((await store.transact(use)).kind).toBe('stale');
-  expect((await store.transact({ ...use, expectedRevision: 2 })).kind).toBe('invalid');
+  expect((await store.transact({ ...use, expectedRevision: 3 })).kind).toBe('invalid');
   expect(store.read().roster?.slots[0].checkpoint).toMatchObject({ hp: 5, consumables: { [potion]: 1 } });
 });
 

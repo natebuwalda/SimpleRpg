@@ -62,7 +62,7 @@ test('Restart after a boosted defeat preserves advancement and restores level on
   await page.getByText('Monsters', { exact: true }).click();
   await expect(page.locator('[data-wave-monsters] li')).toHaveText(['Slime · Easy · (15, 15)', 'Slime · Easy · (8, 8)', 'Slime · Easy · (10, 10)']);
   await page.getByText('Character',{exact:true}).click();
-  await expect(page.getByLabel('Character progression')).toContainText('Level 3 · 17 / 30 total XP · 2 points available');
+  await expect(page.getByLabel('Character progression')).toContainText('Level 3 · 17 / 30 total XP · 4 points available');
 });
 
 test('only one tab advances a cleared wave', async ({ page, context }) => {
@@ -76,7 +76,7 @@ test('only one tab advances a cleared wave', async ({ page, context }) => {
   await other.bringToFront();
   await find(other).click();
   await expect(other.getByRole('status', { name:'Save status' })).toContainText('changed in another tab');
-  const wave = await other.evaluate(() => JSON.parse(localStorage.getItem('simple-rpg.save.v23')!).slots[0]);
+  const wave = await other.evaluate(() => JSON.parse(localStorage.getItem('simple-rpg.save.v24')!).slots[0]);
   expect(wave.revision).toBe(2);
   expect(wave.checkpoint.wave).toBe(2);
 });

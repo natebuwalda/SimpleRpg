@@ -96,7 +96,7 @@ test('Wizard reserves a chosen amount, shields hits, and can release at zero ava
 for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
   test(`Study amount and four Wizard actions remain usable at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await seed(page, { ...checkpoint, character: wizard, position: adjacent });
+    await seed(page, { ...checkpoint, character: wizard, position: adjacent, equipment: { weapon: 'weapon:magic:prowess:1', armor: null } });
     await steps(page, 'right');
     const amount = page.getByRole('spinbutton', { name: 'Resources to reserve' });
     await amount.fill('2');

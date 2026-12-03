@@ -40,7 +40,7 @@ export function readFeatureLayout(rawWorld: unknown, world: WorldDefinition, wav
   return isReachableLayout(world, [position, ...(result.trap ? [result.trap.position] : [])]) ? result : null;
 }
 
-export function readFeatureProgress(raw: unknown, layout: MapFeatureLayout): MapFeatureProgress | null {
+export function readFeatureProgress(raw: unknown, layout: MapFeatureLayout, legacy = false): MapFeatureProgress | null {
   const p = record(raw);
   if (!p || typeof p.chestOpened !== 'boolean' || typeof p.trapSpent !== 'boolean' || typeof p.trapDetected !== 'boolean'
     || !Array.isArray(p.checkedPairs)) return null;
@@ -51,12 +51,13 @@ export function readFeatureProgress(raw: unknown, layout: MapFeatureLayout): Map
   const pairs: MapFeatureProgress['checkedPairs'] = [];
   for (const rawPair of p.checkedPairs) {
     const pair = record(rawPair);
+    const detection = pair?.[legacy ? 'subterfuge' : 'detection'];
     if (!pair || !Number.isSafeInteger(pair.cunning) || Number(pair.cunning) < 1
-      || !Number.isSafeInteger(pair.subterfuge) || Number(pair.subterfuge) < 0) return null;
-    const key = `${pair.cunning},${pair.subterfuge}`;
+      || !Number.isSafeInteger(detection) || Number(detection) < 0) return null;
+    const key = `${pair.cunning},${detection}`;
     if (seen.has(key)) return null;
     seen.add(key);
-    pairs.push({ cunning: Number(pair.cunning), subterfuge: Number(pair.subterfuge) });
+    pairs.push({ cunning: Number(pair.cunning), detection: Number(detection) });
   }
   return { chestOpened: p.chestOpened, trapSpent: p.trapSpent, trapDetected: p.trapDetected, checkedPairs: pairs };
 }

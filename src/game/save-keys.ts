@@ -2,8 +2,8 @@ export function isAcceptanceBase(baseUrl: string): boolean {
   return baseUrl.startsWith('/SimpleRpg/acceptance/');
 }
 
-export const CURRENT_ROSTER_VERSION = 23;
-const previousVersions = [22, 21, 20, 19, 18, 17, 16] as const;
+export const CURRENT_ROSTER_VERSION = 24;
+const previousVersions = [23, 22, 21, 20, 19, 18, 17, 16] as const;
 export type PreviousRosterVersion = typeof previousVersions[number];
 
 export function previousSaveKeys(current: string) {

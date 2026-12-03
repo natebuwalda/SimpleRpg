@@ -1,3 +1,4 @@
+import type { SkillRatings } from './skills';
 import type { ConsumableId } from './consumables';
 import type { ConsumableState, EncounterSettlement } from './consumable-effects';
 import type { ShopTrade } from './shop-transactions';
@@ -22,7 +23,7 @@ export type EncounterId = typeof ENCOUNTER_IDS[number];
 export type EncounterPlacement = { id: EncounterId; position: Position; species: MonsterId };
 export type WorldGeometry = { tileset: BiomeId; width: number; height: number; spawn: Position; tiles: string[] };
 export type WorldDefinition = WorldGeometry & { version: 4; encounters: EncounterPlacement[]; features?: MapFeatureLayout };
-export type Checkpoint = ConsumableState & { version: 21; shops: Shop[]; earlyBlackMarketWave: number | null; biomeRotation: BiomeRotation | null; equipment: GearLoadout; inventory: GearInventory; gold: string; character: Character; world: WorldDefinition; position: Position; hp: number; currentResources?: number; completedEncounterIds: EncounterId[]; progression: Progression; initialWorld: WorldDefinition; wave: number; waveRules: WaveRules; mapFeatures?: MapFeatureProgress; initialChestOpened?: boolean };
+export type Checkpoint = ConsumableState & { version: 22; shops: Shop[]; earlyBlackMarketWave: number | null; biomeRotation: BiomeRotation | null; equipment: GearLoadout; inventory: GearInventory; gold: string; character: Character; world: WorldDefinition; position: Position; hp: number; currentResources?: number; completedEncounterIds: EncounterId[]; progression: Progression; initialWorld: WorldDefinition; wave: number; waveRules: WaveRules; mapFeatures?: MapFeatureProgress; initialChestOpened?: boolean };
 export type Combatant = 'hero' | 'enemy';
 export type InitiativeResult = { combatant: Combatant; rawInitiative: number; successes: number };
 export type TurnOrder = readonly [InitiativeResult, InitiativeResult];
@@ -49,10 +50,10 @@ export type BattleClassAction = { currentResources: number; maxResources: number
   | { kind: 'momentum'; stacks: bigint }
   | { kind: 'nuke'; damage: number; reservedResources: number }
   | { kind: 'exploit'; stacks: bigint; openingPrepareAvailable: boolean; stealthed: boolean; stealthPool: number }
-  | { kind: 'cleric'; pool: number; maxHp: number }
+  | { kind: 'cleric'; pool: number; smitePool: number; maxHp: number }
 );
 export type BattleEnemy = { species: MonsterId; stats: MonsterStats };
-export type BattleState = { baseCharacter: Character; items: ConsumableState; consumed: ConsumableId[]; heroPending: boolean; offense: OffensiveAction; heroHp: number; enemyHp: number; enemy: BattleEnemy; heroPools: { attack: number; defense: number }; turnOrder: TurnOrder; initiative: { hero: InitiativeResult; enemy: InitiativeResult }; activeBind: number; maxHeroHp: number; gearActions: GearActionTiers; effects: BattleEffects; classAction: BattleClassAction; lastTurn: TurnRolls | null; result: 'active' | 'victory' | 'defeat' | 'escaped' };
+export type BattleState = { baseCharacter: Character; items: ConsumableState; consumed: ConsumableId[]; heroPending: boolean; offense: OffensiveAction; meleeWeapon: boolean; heroHp: number; enemyHp: number; enemy: BattleEnemy; heroPools: { attack: number; defense: number }; turnOrder: TurnOrder; initiative: { hero: InitiativeResult; enemy: InitiativeResult }; activeBind: number; maxHeroHp: number; gearActions: GearActionTiers; effects: BattleEffects; classAction: BattleClassAction; lastTurn: TurnRolls | null; result: 'active' | 'victory' | 'defeat' | 'escaped' };
 export type GameState =
   | { kind: 'title' }
   | { kind: 'exploring'; checkpoint: Checkpoint; mapNotice?: string; settlement?: EncounterSettlement; enemySpecies?: MonsterId; lastTurn?: TurnRolls | null }
@@ -70,8 +71,9 @@ export type Action =
   | { type: 'continue'; checkpoint: Checkpoint }
   | { type: 'move'; direction: Direction };
 
+
 export type UiAction = Exclude<Action, { type: 'newGame' }> | { type: 'newGame'; character: Character }
- |{type:'openChest'}
+ |{type:'openChest'}|{type:'respecSkills';id:string;expectedRevision:number;skills:SkillRatings}
  |{type:'resumeSlot';id:string}|{type:'restartSlot'|'deleteSlot';id:string;revision:number}
  |{type:'resetRoster';raw:string;source?:PreviousRosterVersion}|{type:'discardProgress'|'retrySave'}
  |{type:'openShop';shop:ShopKind}|{type:'closeShop'}|ShopTrade

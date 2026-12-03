@@ -19,11 +19,12 @@ test('appearances match the biome block, independent odds and one early Black Ma
 });
 
 test('each shop sells its selected catalog at the wave base tier', () => {
-  const general = stockShop('general', position, 9, () => 0);
+  const weaponDraws = [0, .4, 0, .8];
+  const general = stockShop('general', position, 9, () => weaponDraws.shift() ?? 0);
   expect(general.discountIndex).toBeNull();
   expect(general.offers.map(({ item }) => readGear(item))).toMatchObject([
-    { slot: 'weapon', variant: 'prowess', rarity: 'common', tier: 3 },
-    { slot: 'weapon', variant: 'prowess-cunning', rarity: 'common', tier: 3 },
+    { slot: 'weapon', weaponType: 'magic', variant: 'prowess', rarity: 'common', tier: 3 },
+    { slot: 'weapon', weaponType: 'ranged', variant: 'prowess-cunning', rarity: 'common', tier: 3 },
     { slot: 'armor', variant: 'prowess', rarity: 'common', tier: 3 },
     { slot: 'armor', variant: 'prowess-cunning', rarity: 'common', tier: 3 },
   ]);
@@ -41,7 +42,7 @@ test('each shop sells its selected catalog at the wave base tier', () => {
 test('discounts never reach resale and round down at Tier 1', () => {
   const suffixes = ['', ':rare:aid', ':epic:aid,harm'] as const;
   for (const tier of [1, MAX_GEAR_TIER]) for (const [i, suffix] of suffixes.entries()) {
-    const item = `weapon:prowess:${tier}${suffix}` as GearId;
+    const item = `weapon:melee:prowess:${tier}${suffix}` as GearId;
     const shop: Shop = { kind: 'traveling', position, discountIndex: 0, consumableOffers: [], offers: [{ item, sold: false }, { item, sold: false }] };
     expect(sellPrice(item)).toBe(2 * (i + 1) * tier);
     expect(buyPrice(shop, 1)).toBe(6 * (i + 1) * tier);

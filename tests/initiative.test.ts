@@ -38,8 +38,8 @@ test('high-Cunning gear roll at most 1,024 player dice and keep the raw tiebreak
   const checkpoint = atEncounter();
   checkpoint.wave = 1022;
   checkpoint.world = worldWithSpecies(checkpoint.world, ['mantis', 'cerberus', 'ghast']);
-  checkpoint.equipment = { weapon: 'weapon:cunning:258', armor: 'armor:cunning:258' };
-  const raw = JSON.stringify({ version:23, slots: [{
+  checkpoint.equipment = { weapon: 'weapon:melee:cunning:258', armor: 'armor:cunning:258' };
+  const raw = JSON.stringify({ version:24, slots: [{
     id: '00000000-0000-4000-8000-000000000001', revision: 1, status: 'active', checkpoint,
   }] });
   const saved = parseRoster(raw)?.slots[0].checkpoint;
