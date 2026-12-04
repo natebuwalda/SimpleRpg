@@ -2,7 +2,9 @@ import { parseConsumables } from './consumable-save';
 import { emptyConsumableState, withElixir } from './consumable-effects';
 import { starterConsumables } from './consumables';
 import { parseShops } from './shop-save';
-import { parseBiomeRotation } from './biome-rotation';
+import { BOSS_IDS_BY_BIOME, TUTORIAL_BOSS_ID } from './bosses';
+import { validateBossRoom } from './boss-room';
+import { isBiomeCapstone, parseBiomeRotation } from './biome-rotation';
 import type {Checkpoint} from './types';
 import {decodeRecord,parsePlacedProgress,parseInitialWorld} from './save-validation';
 import {createStarterCharacter,deriveStats,isValidCharacter,isValidLegacyCharacter} from './character';
@@ -24,7 +26,7 @@ function parseVersionedCheckpoint(raw: string | null, version: typeof CURRENT_RO
   const legacy = version <= 18;
   const checkpointVersion = version === 16 ? 15 : legacy ? 16 : version - 2;
   const allowAffixes = version >= 20;
-  const current = version === CURRENT_ROSTER_VERSION;
+  const sourceWorldVersion = version >= 26 ? 6 : version === 25 ? 5 : 4;
   const expandedSkills = version >= 24;
   if (!v || v.version !== checkpointVersion) return null;
   const legacyCharacter = !expandedSkills && isValidLegacyCharacter(v.character) ? v.character : undefined;
@@ -35,7 +37,7 @@ function parseVersionedCheckpoint(raw: string | null, version: typeof CURRENT_RO
   const character={name,classId,attributes:{prowess:a.prowess,cunning:a.cunning,resistance:a.resistance},skills};
   const savedProgression = parseProgression(v.progression, false, !expandedSkills, legacyCharacter);
   const { wave, waveRules } = v;
-  if (!savedProgression || !isWave(wave) || (waveRules !== 'bestiary' && !(current && waveRules === 'rarity'))) return null;
+  if (!savedProgression || !isWave(wave) || (waveRules !== 'bestiary' && !(version >= 25 && waveRules === 'rarity'))) return null;
   if (!legacy && Object.values(savedProgression.investments.attributes).some(rating => rating !== 0)) return null;
   const equipment = legacy ? migrateEquipment(v.equipment, wave, classId) : parseGearLoadout(v.equipment, allowAffixes, expandedSkills ? undefined : classId);
   const inventory = legacy ? {} : parseGearInventory(v.inventory, allowAffixes, expandedSkills ? undefined : classId);
@@ -54,26 +56,43 @@ function parseVersionedCheckpoint(raw: string | null, version: typeof CURRENT_RO
     if (typeof currentResources !== 'number' || !Number.isSafeInteger(currentResources) || currentResources < 0 || currentResources > resourceCapacity) return null;
     resources = { currentResources };
   } else if (currentResources !== undefined) return null;
-  const progress = parsePlacedProgress(v, maxHp, !current, waveRules === 'rarity' && wave > 1);
-  if (!progress || !(waveRules === 'rarity' ? isValidRarityRoster(progress.world.encounters, wave)
-    : isValidWaveRoster(progress.world.encounters.map(encounter => encounter.species), wave, waveRules))) return null;
-  const initialWorld = parseInitialWorld(v.initialWorld, !current);
-  const biomeRotation = parseBiomeRotation(version === 16 ? null : v.biomeRotation, wave, progress.world.tileset);
+  const shortcut = v.bossShortcutFromWave;
+  if (shortcut !== undefined && (typeof shortcut !== 'number' || !Number.isInteger(shortcut) || shortcut < 1
+    || shortcut >= wave || sourceWorldVersion !== 6 || waveRules !== 'rarity')) return null;
+  const bossOnly = shortcut !== undefined;
+  const progress = parsePlacedProgress(v, maxHp, sourceWorldVersion, waveRules === 'rarity' && wave > 1, bossOnly);
+  if (!progress || (!bossOnly && !(waveRules === 'rarity' ? isValidRarityRoster(progress.world.encounters, wave)
+    : isValidWaveRoster(progress.world.encounters.map(encounter => encounter.species), wave, waveRules)))) return null;
+  const initialWorld = parseInitialWorld(v.initialWorld, sourceWorldVersion);
+  const biomeRotation = parseBiomeRotation(version === 16 ? null : v.biomeRotation, shortcut ?? wave, progress.world.tileset);
   if (!initialWorld || biomeRotation === undefined) return null;
   const hasShops = version >= 21;
   const scheduled = hasShops ? v.earlyBlackMarketWave : null;
   if (scheduled !== null && scheduled !== 2 && scheduled !== 3 && scheduled !== 4 && scheduled !== 5) return null;
-  const shops = hasShops ? parseShops(v.shops, progress.world, wave, biomeRotation?.blockStartWave === wave, scheduled, hasConsumables, expandedSkills ? undefined : classId) : [];
+  const shops = hasShops ? parseShops(v.shops, progress.world, wave, biomeRotation?.blockStartWave === wave, bossOnly ? null : scheduled, hasConsumables, expandedSkills ? undefined : classId) : [];
   if (!shops) return null;
   const hasFeatures = version >= 23;
   const layout = hasFeatures ? readFeatureLayout(v.world, progress.world, wave, shops) : undefined;
   const initialLayout = hasFeatures ? readFeatureLayout(v.initialWorld, initialWorld, 1, []) : undefined;
   if (layout === null || initialLayout === null) return null;
+  const { bossRoom } = progress.world;
+  if (bossOnly && (!bossRoom || shops.length || layout)) return null;
+  const expectedBoss = wave === 1 ? TUTORIAL_BOSS_ID
+    : bossOnly || isBiomeCapstone(wave, biomeRotation) ? BOSS_IDS_BY_BIOME[progress.world.tileset] : undefined;
+  if (bossRoom && (bossRoom.bossId !== expectedBoss
+    || !validateBossRoom(progress.world, bossRoom, [
+      ...progress.world.encounters.map(entry => entry.position), ...shops.map(shop => shop.position),
+      ...(layout ? [layout.chest.position, ...(layout.trap ? [layout.trap.position] : [])] : []),
+    ]))) return null;
+  if (initialWorld.bossRoom && !validateBossRoom(initialWorld, initialWorld.bossRoom, [
+    ...initialWorld.encounters.map(entry => entry.position), ...(initialLayout ? [initialLayout.chest.position] : []),
+  ])) return null;
   const mapFeatures = layout ? readFeatureProgress(v.mapFeatures, layout, !expandedSkills) : undefined;
   if (mapFeatures === null || (!layout && hasFeatures && v.mapFeatures !== undefined)) return null;
   const initialChestOpened = initialLayout ? v.initialChestOpened : undefined;
   if (initialLayout ? typeof initialChestOpened !== 'boolean' : hasFeatures && v.initialChestOpened !== undefined) return null;
-  if (wave === 1 && (JSON.stringify(layout) !== JSON.stringify(initialLayout) || mapFeatures?.chestOpened !== initialChestOpened)) return null;
+  if (wave === 1 && (JSON.stringify(bossRoom) !== JSON.stringify(initialWorld.bossRoom)
+    || JSON.stringify(layout) !== JSON.stringify(initialLayout) || mapFeatures?.chestOpened !== initialChestOpened)) return null;
   if (layout) progress.world.features = layout;
   if (initialLayout) initialWorld.features = initialLayout;
   const progression = legacy ? refundAttributePoints(savedProgression) : savedProgression;
@@ -81,7 +100,8 @@ function parseVersionedCheckpoint(raw: string | null, version: typeof CURRENT_RO
     ? deriveStats(withGear(effectiveCharacter(character, progression), equipment))
     : { maxHp, resourceCapacity };
   return {
-    ...progress, ...items, version: 23, shops, earlyBlackMarketWave: scheduled, equipment, inventory, gold, character, progression, initialWorld, wave, waveRules, biomeRotation,
+    ...progress, ...items, version: 24, shops, earlyBlackMarketWave: scheduled, equipment, inventory, gold, character, progression, initialWorld, wave, waveRules, biomeRotation,
+    ...(shortcut === undefined ? {} : { bossShortcutFromWave: shortcut }),
     ...(mapFeatures ? { mapFeatures } : {}),
     ...(typeof initialChestOpened === 'boolean' ? { initialChestOpened } : {}),
     hp: Math.min(progress.hp, limits.maxHp),

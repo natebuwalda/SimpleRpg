@@ -50,12 +50,12 @@ test('five wins across two waves unlock a spend and save the effective build', a
 
 test('failed wave generation and spending preserve the durable checkpoint', async ({ page }) => {
   await seed(page, { ...checkpoint, completedEncounterIds: checkpoint.world.encounters.map(s => s.id), progression: { ...checkpoint.progression, level: 2 } });
-  const read = () => page.evaluate(() => localStorage.getItem('simple-rpg.save.v25'));
+  const read = () => page.evaluate(() => localStorage.getItem('simple-rpg.save.v26'));
   const before = await read();
   await page.evaluate(() => {
     const original = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
-      if (key === 'simple-rpg.save.v25') throw Error('quota');
+      if (key === 'simple-rpg.save.v26') throw Error('quota');
       original.call(this, key, value);
     };
   });
@@ -93,7 +93,7 @@ test('two open tabs cannot spend the same point twice', async ({page,context}) =
   await second.bringToFront();
   await second.getByRole('button', {name:'Raise Arcana', exact:true}).click();
   await expect(second.getByRole('status', {name:'Save status'})).toContainText('changed in another tab');
-  const progress=await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v25')!).slots[0].checkpoint.progression);
+  const progress=await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v26')!).slots[0].checkpoint.progression);
   expect(progress.investments).toMatchObject({attributes:{prowess:0},skills:{melee:1}});
 });
 
@@ -105,7 +105,7 @@ test('Retry save commits two pending victories and their loot exactly once', asy
     const original = Storage.prototype.setItem;
     window.restoreProgressionTestWrites = () => { Storage.prototype.setItem = original; };
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.v25')) throw Error('quota');
+      if (key.endsWith('.v26')) throw Error('quota');
       original.call(this, key, value);
     };
   });

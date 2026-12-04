@@ -17,7 +17,8 @@ import { availablePoints, effectiveCharacter } from './game/progression';
 import { canReachShop } from './game/shop-placement';
 import type { VictoryAward } from './game/loot';
 import { isUnspentFloorTrapAt, type MapFeatureAction } from './game/map-features';
-import { move } from './game/world';
+import { moveAdventure } from './game/world';
+import { getBossRoomState, isBossRoomTile } from './game/boss-room';
 import { consumableLabel } from './view/items';
 import { gearLabel } from './view/equipment';
 
@@ -37,7 +38,11 @@ const unsaved='Progress cannot be saved in this browser. You can still play.';
 let saveStatus='';
 const messages:Record<Exclude<RosterResult['kind'],'saved'>,string>={full:'All 10 slots are in use. Return to characters and delete one to make room.',stale:'This adventure changed in another tab. Return to characters to load the latest save.',missing:'This character was deleted in another tab. Return to characters.',invalid:'Saved data could not be read or this change is invalid.',unavailable:unsaved,'write-failed':unsaved};
 function observation(){const o=store.read();ui.setRoster(o,canMutate&&o.status!=='unavailable');return o;}
-function render(){ui.render(state,saveStatus,dirty||!!pendingFeature,canMutate&&!stale,!!pendingFeature);scene.renderState(state);ui.setBusy(busy||pending>0);}
+function bossUnlockPending(): boolean {
+ return !!selected && state.kind !== 'title' && getBossRoomState(selected.checkpoint) === 'sealed'
+   && getBossRoomState(state.checkpoint) === 'open';
+}
+function render(){const gatePending=bossUnlockPending();ui.render(state,saveStatus,dirty||!!pendingFeature,canMutate&&!stale,!!pendingFeature,gatePending);scene.renderState(state,gatePending);ui.setBusy(busy||pending>0);}
 function refresh(){if(state.kind!=='title')return;const o=observation();saveStatus=o.status==='invalid'?'Your roster could not be read.':o.status==='unavailable'||!canMutate?unsaved:'';render();}
 function failed(result:Exclude<RosterResult,{kind:'saved'}>){
  // A failed read can recover in this session; failed lock acquisition cannot.
@@ -111,7 +116,10 @@ async function process(action:UiAction){
  }
  if(state.kind==='shopping')return;
  if(state.kind==='exploring'){
-  const floor=action.type==='move'&&isUnspentFloorTrapAt(state.checkpoint,move(state.checkpoint.world,state.checkpoint.position,action.direction));
+  const destination=action.type==='move'?moveAdventure(state.checkpoint,action.direction):null;
+  const room=state.checkpoint.world.bossRoom;
+  if(destination&&room&&bossUnlockPending()&&isBossRoomTile(room,destination))return;
+  const floor=destination&&isUnspentFloorTrapAt(state.checkpoint,destination);
   if(floor||action.type==='openChest'){
    if(!selected||stale||!canMutate){
     saveStatus='This action requires a writable save. Return to characters to reload the adventure.';
@@ -144,8 +152,8 @@ async function process(action:UiAction){
    enter(slot);
   }else{saveStatus='This character is no longer available.';ui.showRosterMessage(saveStatus);}return;
  }
- if(action.type==='findMoreMonsters'||action.type==='findInNextBiome'||action.type==='spendPoint'||action.type==='equip'||(action.type==='useItem'&&state.kind==='exploring')){
-  if(action.type==='findInNextBiome'&&!allowEarlyBiome)return;
+ if(action.type==='findMoreMonsters'||action.type==='findInNextBiome'||action.type==='findAndSpawnBoss'||action.type==='spendPoint'||action.type==='equip'||(action.type==='useItem'&&state.kind==='exploring')){
+  if((action.type==='findInNextBiome'||action.type==='findAndSpawnBoss')&&!allowEarlyBiome)return;
   if(!selected||state.kind!=='exploring'||dirty||stale||!canMutate)return;
   const id=selected.id,expectedRevision=selected.revision;
   const result=await store.transact(action.type==='findMoreMonsters'||action.type==='findInNextBiome'
@@ -155,8 +163,9 @@ async function process(action:UiAction){
    const discovered = !state.checkpoint.mapFeatures?.trapDetected && result.slot.checkpoint.mapFeatures?.trapDetected;
    selected=result.slot;
    state={kind:'exploring',checkpoint:result.slot.checkpoint};
-   if(action.type==='findMoreMonsters'||action.type==='findInNextBiome')scene.resetViewport();
-   saveStatus=action.type==='equip'?'Equipment saved.':action.type==='useItem'?'Potion or elixir used.':'Three more monsters appeared.';
+   if(action.type==='findMoreMonsters'||action.type==='findInNextBiome'||action.type==='findAndSpawnBoss')scene.resetViewport();
+   saveStatus=action.type==='equip'?'Equipment saved.':action.type==='useItem'?'Potion or elixir used.':
+    action.type==='findAndSpawnBoss'?'Boss room unlocked.':'More monsters appeared.';
    if(action.type==='spendPoint'){
     const {group,key}=action.rating;
     const hero=effectiveCharacter(state.checkpoint.character,state.checkpoint.progression);

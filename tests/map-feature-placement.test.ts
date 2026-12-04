@@ -31,7 +31,7 @@ test('tutorial, chest-trap, and floor-trap maps retain the right monster budget 
   for (const [draw, kind] of [[0, 'chest'], [.25, 'floor']] as const) {
     let cp = start;
     for (let wave = 2; wave <= 13; wave++) {
-      cp = findMoreMonsters({ ...cp, completedEncounterIds: cp.world.encounters.map(enemy => enemy.id) }, () => draw);
+      cp = findMoreMonsters({ ...cp, completedEncounterIds: [...cp.world.encounters.map(enemy => enemy.id), ...(cp.world.bossRoom ? ['boss' as const] : [])] }, () => draw);
       const feature = cp.world.features!;
       expect(feature.trap).toMatchObject({ kind, tier: wave < 4 ? 1 : wave < 7 ? 2 : 3 });
       const reserved = [cp.world.spawn, feature.chest.position, ...cp.shops.map(shop => shop.position), ...cp.world.encounters.map(enemy => enemy.position)];

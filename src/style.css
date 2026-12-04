@@ -144,3 +144,7 @@ footer { border-top: 1px solid #344a43; padding-top: 14px; font-size: 8px; }
 .rarity-epic { color: #dfacff; }
 .monster-affixes { margin: 0 0 .65rem; padding-inline-start: 1.15rem; color: #cad7cf; font-size: .875rem; }
 .monster-affixes li + li { margin-top: .25rem; }
+
+
+
+.boss-notice { margin: .65rem 0; padding: .45rem .6rem; border-inline-start: 3px solid #e8b875; background: #302b26; color: #f0d4a7; font-size: .875rem; }

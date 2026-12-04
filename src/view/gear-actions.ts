@@ -1,5 +1,6 @@
 import { AFFIX_LABELS, GEAR_AFFIXES, type GearAffix } from '../game/affixes';
 import { combatCommandUnavailableReason, previewBind, projectHeroStart } from '../game/battle';
+import { gazeInBindPreview } from '../game/boss-combat';
 import type { BattleState } from '../game/types';
 
 export function affixDescription(affix: GearAffix, tier: number): string {
@@ -16,7 +17,10 @@ export function bindPreviewText(battle: BattleState, amount: number, enemyName: 
   const order = previewBind(battle, amount);
   if (!order) return '';
   const enemy = order.find(entry => entry.combatant === 'enemy')!;
-  return `${order[0].combatant === 'hero' ? 'You' : enemyName} would act first next round. ${enemyName}: ${enemy.successes} ${enemy.successes === 1 ? 'success' : 'successes'}.`;
+  const first = order[0].combatant === 'hero' ? 'You' : enemyName;
+  const announcedGaze = gazeInBindPreview(battle) && !battle.bossEffects.gazeQueued;
+  const condition = announcedGaze ? ' if Petrifying Gaze lands' : '';
+  return `${first} would act first next round${condition}. ${enemyName}: ${enemy.successes} ${enemy.successes === 1 ? 'success' : 'successes'}.`;
 }
 
 export function gearActionsPanel(battle: BattleState, bindDraft: string, enemyName: string): string {
@@ -38,8 +42,11 @@ export function gearActionsPanel(battle: BattleState, bindDraft: string, enemyNa
     const effect = effects[affix];
     return effect ? [`${AFFIX_LABELS[affix]} · ${effect.remaining} ${effect.remaining === 1 ? 'turn' : 'turns'}`] : [];
   });
+  const projectedBalance = `${currentResources} ${currentResources === 1 ? 'Resource' : 'Resources'}`;
+  const forecast = battle.bossEffects.venomTicks ? `Projected balance at turn start: ${projectedBalance}.`
+    : `Growth brings you to ${projectedBalance} at turn start.`;
   const projection = currentResources > battle.classAction.currentResources
-    ? `<p aria-label="Resources at turn start">Growth brings you to ${currentResources} ${currentResources === 1 ? 'Resource' : 'Resources'} at turn start.</p>` : '';
+    ? `<p aria-label="Resources at turn start">${forecast}</p>` : '';
   return `<fieldset class="gear-actions"><legend>Gear actions</legend>
     ${active.length ? `<p aria-label="Active gear effects">${active.join(' · ')}</p>` : ''}${projection}
     <div class="gear-action-grid">${entries.join('')}</div>

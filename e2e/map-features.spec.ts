@@ -31,7 +31,7 @@ test('a tutorial chest claim saves once and a failed write can be retried', asyn
     const write = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
       Storage.prototype.setItem = write;
-      if (key.endsWith('.save.v25')) throw Error('quota');
+      if (key.endsWith('.save.v26')) throw Error('quota');
       write.call(this, key, value);
     };
   });

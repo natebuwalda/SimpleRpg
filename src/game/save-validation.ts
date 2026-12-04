@@ -1,4 +1,6 @@
 import { ENCOUNTER_IDS, RARITY_ENCOUNTER_IDS, type Checkpoint, type EncounterPlacement, type Position, type WorldDefinition } from './types';
+import { canEnterBossRoom, livingBossAt, readBossRoom } from './boss-room';
+import { TUTORIAL_BOSS_ID } from './bosses';
 import { isBiomeId } from './biomes';
 import { readMonsterTraits } from './monster-rarity';
 import { isValidRarityRoster } from './waves';
@@ -17,13 +19,15 @@ export function validProgress(value: Record<string, unknown>, allowedIds: readon
     && Array.isArray(value.completedEncounterIds) && value.completedEncounterIds.every(id => allowedIds.includes(id))
     && new Set(value.completedEncounterIds).size === value.completedEncounterIds.length;
 }
-function parseWorld(value: unknown, historical: boolean, varied: boolean): WorldDefinition | null {
+function parseWorld(value: unknown, sourceWorldVersion: 4 | 5 | 6, varied: boolean, bossOnly = false): WorldDefinition | null {
   if (!value || typeof value !== 'object') return null;
   const world = value as Omit<WorldDefinition, 'version'> & { version: number };
   const allowed: readonly string[] = varied ? RARITY_ENCOUNTER_IDS : ENCOUNTER_IDS;
-  if (world.version !== (historical ? 4 : 5) || !isBiomeId(world.tileset) || !Array.isArray(world.tiles)
+  if (world.version !== sourceWorldVersion || !isBiomeId(world.tileset) || !Array.isArray(world.tiles)
     || !world.spawn || typeof world.spawn !== 'object'
-    || !Array.isArray(world.encounters) || (varied ? world.encounters.length < 2 || world.encounters.length > allowed.length : world.encounters.length !== allowed.length)) return null;
+    || !Array.isArray(world.encounters)) return null;
+  const count = world.encounters.length;
+  if (bossOnly ? count !== 0 : varied ? count < 2 || count > allowed.length : count !== allowed.length) return null;
   const spawn = { x: world.spawn.x, y: world.spawn.y };
   const ids = new Set<string>(), tiles = new Set<string>();
   const encounters: EncounterPlacement[] = [];
@@ -35,28 +39,39 @@ function parseWorld(value: unknown, historical: boolean, varied: boolean): World
     if (tiles.has(tile) || (x === spawn.x && y === spawn.y)) return null;
     tiles.add(tile);
     ids.add(entry.id);
-    const traits = historical ? { rarity: 'common' as const, affixes: [] } : readMonsterTraits(entry.rarity, entry.affixes);
+    const traits = sourceWorldVersion === 4 ? { rarity: 'common' as const, affixes: [] } : readMonsterTraits(entry.rarity, entry.affixes);
     if (!traits || (!varied && traits.rarity !== 'common')) return null;
     encounters.push({ id: entry.id, species: entry.species, ...traits, position: { x, y } });
   }
-  const normalized: WorldDefinition = { version: 5, tileset: world.tileset, width: world.width, height: world.height,
-    spawn, tiles: [...world.tiles], encounters };
+  let bossRoom: WorldDefinition['bossRoom'];
+  if (world.bossRoom !== undefined) {
+    if (sourceWorldVersion !== 6) return null;
+    bossRoom = readBossRoom(world.bossRoom) ?? undefined;
+    if (!bossRoom || (bossRoom.bossId === TUTORIAL_BOSS_ID ? varied || world.tileset !== 'forest' : !varied)) return null;
+  }
+  const normalized: WorldDefinition = { version: 6, tileset: world.tileset, width: world.width, height: world.height,
+    spawn, tiles: [...world.tiles], encounters, ...(bossRoom ? { bossRoom } : {}) };
   return isReachableLayout(normalized, encounters.map(entry => entry.position)) ? normalized : null;
 }
 
-export function parseInitialWorld(value: unknown, historical: boolean): WorldDefinition | null {
-  const world = parseWorld(value, historical, false);
+export function parseInitialWorld(value: unknown, sourceWorldVersion: 4 | 5 | 6): WorldDefinition | null {
+  const world = parseWorld(value, sourceWorldVersion, false);
   return world?.tileset === 'forest' && isValidRarityRoster(world.encounters, 1) ? world : null;
 }
 
 type PlacedProgress = Pick<Checkpoint, 'world' | 'position' | 'hp' | 'completedEncounterIds'>;
 
-export function parsePlacedProgress(v: Record<string, unknown>, maxHp: number, historical: boolean, varied: boolean): PlacedProgress | null {
-  const world = parseWorld(v.world, historical, varied);
-  if (!world || !validProgress(v, world.encounters.map(entry => entry.id), maxHp) || !v.position || typeof v.position !== 'object') return null;
+export function parsePlacedProgress(v: Record<string, unknown>, maxHp: number, sourceWorldVersion: 4 | 5 | 6, varied: boolean, bossOnly = false): PlacedProgress | null {
+  const world = parseWorld(v.world, sourceWorldVersion, varied, bossOnly);
+  if (!world) return null;
+  const ids = world.encounters.map(entry => entry.id);
+  if (world.bossRoom) ids.push('boss');
+  if (!validProgress(v, ids, maxHp) || !v.position || typeof v.position !== 'object') return null;
   const { x, y } = v.position as Position;
   const position = { x, y };
   if (!isWalkable(world, position)) return null;
   const progress: PlacedProgress = { world, position, hp: v.hp as number, completedEncounterIds: [...v.completedEncounterIds as Checkpoint['completedEncounterIds']] };
-  return getLivingEncounterAt(progress, position) ? null : progress;
+  const defeat = progress.completedEncounterIds.indexOf('boss');
+  if (defeat !== -1 && (defeat !== world.encounters.length || defeat !== progress.completedEncounterIds.length - 1)) return null;
+  return !canEnterBossRoom(progress, position) || getLivingEncounterAt(progress, position) || livingBossAt(progress, position) ? null : progress;
 }

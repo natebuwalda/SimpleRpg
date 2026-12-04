@@ -35,6 +35,14 @@ export function nextBiome(
   return { tileset: next.order[next.index], rotation: next };
 }
 
+export function isBiomeCapstone(wave: number, rotation: BiomeRotation | null): boolean {
+  return rotation !== null && wave === rotation.blockStartWave + WAVES_PER_BIOME - 1;
+}
+
+export function canAdvanceBiomeEarly(wave: number, rotation: BiomeRotation | null): boolean {
+  return wave >= FIRST_BIOME_WAVE && (!rotation || wave === rotation.blockStartWave);
+}
+
 export function restartBiomeRotation(rotation: BiomeRotation | null): BiomeRotation | null {
   return rotation && { ...rotation, index: 0, blockStartWave: FIRST_BIOME_WAVE };
 }

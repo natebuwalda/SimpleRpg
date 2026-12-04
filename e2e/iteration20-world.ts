@@ -2,7 +2,7 @@ import type { WorldDefinition } from '../src/game/types';
 
 // Iteration 20 generated this perimeter map with zero draws after two .5 size rolls.
 export const iteration20World: WorldDefinition = {
-  version: 5, tileset: 'forest', width: 30, height: 30, spawn: { x: 6, y: 6 },
+  version: 6, tileset: 'forest', width: 30, height: 30, spawn: { x: 6, y: 6 },
   tiles: [
     '555555555555555555555555555555',
     '555555555555555555555555555555',

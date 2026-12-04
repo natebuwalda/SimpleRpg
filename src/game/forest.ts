@@ -1,3 +1,5 @@
+import type { BossId } from './bosses';
+import { carveBossRoom } from './boss-room';
 import type { BiomeId } from './biomes';
 import type { RandomSource } from './dice';
 import { isReachableLayout, isValidLayout, MAP_BORDER, STEP_OFFSETS } from './terrain';
@@ -53,7 +55,7 @@ export function generateTerrainWithShops(tileset: BiomeId, rng: RandomSource, ki
 }
 
 export function generateTerrainWithFeatures(
-  tileset: BiomeId, rng: RandomSource, kinds: readonly ShopKind[], request: { floorTrap: boolean }, previous?: WorldGeometry,
+  tileset: BiomeId, rng: RandomSource, kinds: readonly ShopKind[], request: { floorTrap: boolean; boss?: BossId }, previous?: WorldGeometry,
 ) {
   const result = generateMapTerrain(tileset, rng, kinds, previous, request);
   if (!result.chest) throw new Error('No terminal for the required chest.');
@@ -61,7 +63,7 @@ export function generateTerrainWithFeatures(
 }
 
 function generateMapTerrain(
-  tileset: BiomeId, rng: RandomSource, kinds: readonly ShopKind[], previous?: WorldGeometry, request?: { floorTrap: boolean },
+  tileset: BiomeId, rng: RandomSource, kinds: readonly ShopKind[], previous?: WorldGeometry, request?: { floorTrap: boolean; boss?: BossId },
 ) {
   const width = 20 + Math.floor(rng() * 21);
   const height = 20 + Math.floor(rng() * 21);
@@ -86,7 +88,10 @@ function generateMapTerrain(
     if (request?.floorTrap && !floorTrap) return null;
     if (floorTrap) occupied.push(floorTrap);
     if (!isReachableLayout(expanded.world, occupied)) return null;
-    return { world: expanded.world, shops, chest, floorTrap };
+    const room = request?.boss && carveBossRoom(expanded.world, request.boss, occupied, rng);
+    if (request?.boss && !room) return null;
+    if (room && repeatsLayout(room.world, previous)) return null;
+    return { world: room ? room.world : expanded.world, shops, chest, floorTrap, bossRoom: room ? room.bossRoom : undefined };
   }
 
   for (let attempt = 0; attempt < MAX_CANDIDATES; attempt++) {
@@ -98,6 +103,14 @@ function generateMapTerrain(
   for (const family of ['cross', 'spiral', 'offset-loop'] as const) {
     const result = accept(carveTerrain(tileset, width, height, family, () => 0), false);
     if (result) return result;
+  }
+  if (request?.boss) {
+    // A small map can have no isolated chamber after the other features reserve their tiles.
+    // Try roomier layouts with distinct dimensions so one cannot repeat the previous map.
+    for (const [fallbackWidth, fallbackHeight] of [[30, 30], [32, 28]]) {
+      const result = accept(carveTerrain(tileset, fallbackWidth, fallbackHeight, 'cross', () => 0), false);
+      if (result) return result;
+    }
   }
   throw new Error('No valid trail layout found.');
 }

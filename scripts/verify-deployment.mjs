@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {chromium,expect} from '@playwright/test';
-import {attack,createCharacter,checkpoint as currentCheckpoint,setCombatFaces,steps,readCheckpoint,walkToEncounter} from '../e2e/helpers.ts';
+import {attack,createCharacter,checkpoint as currentCheckpoint,fixtureGeometry,setCombatFaces,steps,readCheckpoint,walkToEncounter} from '../e2e/helpers.ts';
 import {iteration20World} from '../e2e/iteration20-world.ts';
 import {interiorTrail} from '../e2e/interior-route.ts';
 import {BIOME_IDS} from '../src/game/biomes.ts';
@@ -594,8 +594,69 @@ try{
   assert.equal((await snapshot(prefix))[prior], source);
   return { roster: true, verifiedMonsterRarity: true, verifiedGuaranteedGear: true, verifiedOldWaveMigration: true, expectedHealth: '4 / 9 HP' };
  }
+ async function exerciseBossPilot(){
+  const prefix = new URL(page.url()).pathname.includes('/acceptance/') ? 'simple-rpg.acceptance.save.' : 'simple-rpg.save.';
+  const key = prefix + 'v26';
+  const geometry = fixtureGeometry(24, 24);
+  const bossRoom = { bossId: 'dire-boar', entrance: { x: 10, y: 12 }, bossPosition: { x: 12, y: 12 },
+   footprint: Array.from({ length: 9 }, (_, index) => ({ x: 11 + index % 3, y: 11 + Math.floor(index / 3) })),
+  };
+  const tiles = geometry.tiles.map((row, y) => [...row].map((tile, x) => {
+   if (x < 10 || x > 14 || y < 10 || y > 14) return tile;
+   return (x === 10 && y === 12) || bossRoom.footprint.some(cell => cell.x === x && cell.y === y) ? '0' : '4';
+  }).join(''));
+  const encounters = [
+   { id: 'monster-1', species: 'slime', rarity: 'common', affixes: [], position: { x: 9, y: 11 } },
+   { id: 'monster-2', species: 'pudding', rarity: 'epic', affixes: ['swift', 'guarded'], position: { x: 5, y: 4 } },
+   { id: 'monster-3', species: 'raider', rarity: 'epic', affixes: ['swift', 'guarded'], position: { x: 6, y: 4 } },
+  ];
+  const order = [...BIOME_IDS.filter(biome => biome !== 'forest'), 'forest'];
+  const fixture = { ...currentCheckpoint, wave: 7, waveRules: 'rarity', hp: 9, position: { x: 9, y: 12 },
+   biomeRotation: { order, index: 7, blockStartWave: 5 }, world: { ...geometry, tiles, encounters, bossRoom },
+   completedEncounterIds: ['monster-2', 'monster-3'], equipment: { weapon: 'weapon:melee:prowess:3', armor: null },
+   character: { ...currentCheckpoint.character, name: 'Smoke two', attributes: { prowess: 5, cunning: 1, resistance: 2 },
+    skills: { ...currentCheckpoint.character.skills, melee: 5, evasion: 0 } },
+  };
+  const raw = JSON.stringify({ version: 26, slots: [{ id: '00000000-0000-4000-8000-000000000001',
+   status: 'active', revision: 1, checkpoint: fixture }] });
+  await page.evaluate(({ key, raw }) => localStorage.setItem(key, raw), { key, raw });
+  await page.reload();
+  await resume('Smoke two');
+  const status = page.getByLabel('Boss room status');
+  await expect(status).toContainText('Boss room sealed');
+  await steps(page, 'right');
+  await expect(page.getByLabel('Position')).toHaveText('9, 12');
+  await steps(page, 'up');
+  await attack(page, [...Array(16).fill(8), ...Array(4).fill(1)]);
+  await page.getByRole('button', { name: 'Back to clearing' }).click();
+  await expect(status).toContainText('Boss room unlocked');
+  await expect(page.getByRole('button', { name: 'Find more monsters' })).toHaveCount(0);
+  await steps(page, 'right', 3);
+  await expect(page.getByRole('heading', { name: 'Dire Boar' })).toBeVisible();
+  await attack(page, Array(34).fill(1));
+  await expect(page.getByLabel('Next boss action')).toContainText('Wind-up');
+  await attack(page, Array(22).fill(1));
+  await expect(page.getByLabel('Next boss action')).toContainText('Charge');
+  const before = await readCheckpoint(page, key);
+  await attack(page, [...Array(16).fill(8), ...Array(22).fill(1)]);
+  await attack(page, [...Array(16).fill(8), ...Array(6).fill(1)]);
+  await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Save status' })).toContainText('Adventure saved');
+  const after = await readCheckpoint(page, key);
+  assert.equal(after.completedEncounterIds.at(-1), 'boss');
+  assert.deepEqual({ level: after.progression.level, xp: after.progression.xp }, { level: 2, xp: 7 });
+  const added = Object.entries(after.inventory).filter(([id, count]) => count > (before.inventory[id] ?? 0));
+  assert.equal(added.length, 1);
+  assert.ok(added[0][0].includes(':epic:'));
+  await page.reload();
+  await resume('Smoke two');
+  await expect(status).toContainText('Dire Boar defeated');
+  await expect(page.getByRole('button', { name: 'Find more monsters' })).toBeEnabled();
+  return { roster: true, verifiedBossRoom: true, verifiedBossCharge: true, verifiedEpicBossAward: true, expectedHealth: '9 / 13 HP' };
+ }
  async function exercise(){
   const currentEdition = await page.locator('.edition').textContent();
+  if (currentEdition === 'ITERATION 29') return exerciseBossPilot();
   if (currentEdition === 'ITERATION 28') return exerciseMonsterRarity();
   if (currentEdition === 'ITERATION 27') return exerciseSkillRespec();
   if (currentEdition === 'ITERATION 26') return exerciseMapFeatures();
@@ -859,12 +920,12 @@ try{
   return {roster:true,independentPlaythroughs:2};
  }
  const mainEdition=await open(root,expectedMainScript);
- assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18','ITERATION 19','ITERATION 20','ITERATION 21','ITERATION 22','ITERATION 23','ITERATION 24','ITERATION 25','ITERATION 26','ITERATION 27','ITERATION 28'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
+ assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18','ITERATION 19','ITERATION 20','ITERATION 21','ITERATION 22','ITERATION 23','ITERATION 24','ITERATION 25','ITERATION 26','ITERATION 27','ITERATION 28','ITERATION 29'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
  const mainChecks=await exercise();
  const mainSaves=await snapshot('simple-rpg.save.');
  const acceptance=new URL('acceptance/',root);
  const acceptanceEdition=await open(acceptance);
- assert.equal(acceptanceEdition,'ITERATION 28','Acceptance must serve Iteration 28');
+ assert.equal(acceptanceEdition,'ITERATION 29','Acceptance must serve Iteration 29');
  const acceptanceChecks=await exercise();
  assert.deepEqual(await snapshot('simple-rpg.save.'),mainSaves,'Acceptance changed main saves');
  const acceptanceSaves=await snapshot('simple-rpg.acceptance.save.');
