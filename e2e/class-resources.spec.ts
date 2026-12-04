@@ -41,6 +41,9 @@ test('Warrior gains and spends Resources, and Execute uses a strict Health thres
   await button(page, 'Execute').tap();
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
   await expect(announcement(page)).toContainText('Execute: Target defeated.');
+  const result = page.getByRole('list', { name: 'Last turn' });
+  await expect(result.getByRole('listitem')).toHaveText(['Execute: Target defeated.']);
+  await expect(result.locator('.player-damage')).toHaveCount(0);
 });
 
 test('a Rogue entering at zero can Prepare despite losing initiative and carry Exploit Resources after Run', async ({ page }) => {
@@ -82,6 +85,9 @@ test('Wizard reserves a chosen amount, shields hits, and can release at zero ava
   await expect(page.getByRole('button', { name: 'Shield · 3 block' })).toBeVisible();
   await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
   await expect(announcement(page)).toContainText('Shield absorbed 3');
+  const blocked = page.getByRole('list', { name: 'Last turn' }).getByRole('listitem').filter({ hasText: 'Shield absorbed 3 damage' });
+  await expect(blocked).toContainText('no damage');
+  await expect(blocked.locator('.monster-damage')).toHaveCount(0);
   const nukeRound = [...Array(10).fill(1), ...incoming];
   await commandWithDice(page, 'Nuke', nukeRound);
   await commandWithDice(page, 'Nuke', nukeRound);

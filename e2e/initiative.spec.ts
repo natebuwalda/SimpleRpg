@@ -18,13 +18,21 @@ test('shows initiative before combat and keeps the same order across rounds', as
   await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
   const summary = page.locator('.combat-result');
   await attack(page, [...oneDamage, 8,1,1,1,1, 1,1,1,1]);
-  await expect(summary).toHaveText(/^Slime:.*You:/);
+  const rows = summary.getByRole('listitem');
+  await expect(rows).toHaveText([/^Slime.*1 damage/, /^You.*1 damage/]);
+  await expect(rows.nth(0).locator('.monster-damage')).toHaveText('1 damage');
+  await expect(rows.nth(1).locator('.player-damage')).toHaveText('1 damage');
   await expect(order).toHaveText(['Slime · 1 success', 'You · 0 successes']);
   await page.getByText('Roll details', { exact: true }).click();
   const rollLabels = await page.locator('[data-roll-details] [aria-label$=" dice"]').filter({ visible: true }).evaluateAll(
     nodes => nodes.map(node => node.getAttribute('aria-label')),
   );
   expect(rollLabels).toEqual(['Slime attack dice', 'Your defense dice', 'Your attack dice', 'Slime defense dice']);
+  await page.getByText('Items', { exact: true }).click();
+  await setCombatFaces(page, Array(7).fill(1));
+  await page.getByRole('button', { name: 'Use item' }).click();
+  await expect(rows).toHaveText([/^Slime.*no damage/, /Health Potion.*1 Health restored/]);
+  await expect(rows.nth(1).locator('.player-healing')).toHaveText('1 Health restored');
 });
 
 test('Run uses initiative and saves surviving damage without persisting the order', async ({ page }) => {
@@ -59,7 +67,9 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     await run.focus();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name: 'Defeated' })).toBeVisible();
-    await expect(page.locator('.combat-result')).toHaveText(/^Slime:/);
+    const rows = page.locator('.combat-result').getByRole('listitem');
+    await expect(rows).toHaveText([/^Slime.*1 damage/]);
+    await expect(rows.first().locator('.monster-damage')).toHaveText('1 damage');
     await page.getByText('Roll details', { exact: true }).click();
     await expect(page.getByLabel('Slime attack dice')).toBeVisible();
     await expect(page.getByLabel('Your attack dice')).toHaveCount(0);

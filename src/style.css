@@ -38,6 +38,13 @@ p { line-height: 1.5; }
 .turn-order h2 { font: inherit; font-size: 14px; font-weight: 700; letter-spacing: normal; margin: 0; }
 .turn-order ol { color: #b2c1b4; font-size: 14px; line-height: 1.4; margin: 0; padding-left: 22px; }
 .four-combat-actions + .combat-result { margin: 8px 0; overflow-wrap: anywhere; }
+.turn-result { list-style: none; padding: 0; line-height: 1.4; overflow-wrap: anywhere; }
+.turn-result li { padding: 5px 0 5px 8px; border-inline-start: 2px solid #40564d; }
+.turn-result li + li { margin-top: 3px; }
+.turn-result .player-damage { color: #ffc18a; }
+.turn-result .player-healing { color: #b8e89d; }
+.turn-result .monster-damage { color: #ffa5ad; }
+.turn-result .monster-healing { color: #a6ceff; }
 .actions { display: flex; gap: 10px; }
 .actions button { flex: 1; }
 .four-combat-actions button { min-width: 0; padding-inline: 8px; overflow-wrap: anywhere; }

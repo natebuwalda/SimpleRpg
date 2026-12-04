@@ -27,7 +27,9 @@ test('a phone player reads both sides of combat and opens an effect without acti
   await attack(page, Array(20).fill(1));
   await expect(elixir).toHaveAttribute('aria-expanded', 'true');
   await expect(enemy.getByRole('button', { name: 'Exploit ×2' })).toBeVisible();
-  await expect(page.locator('.combat-result')).toContainText('no damage');
+  const rows = page.locator('.combat-result').getByRole('listitem');
+  await expect(rows).toHaveText([/^You.*no damage.*Exploit stack/, /^Slime.*no damage/]);
+  await expect(rows.locator('.player-damage, .monster-damage')).toHaveCount(0);
   await page.getByText('Roll details', { exact: true }).tap();
   await expect(page.getByLabel('Full turn result')).toContainText('0 vs 0 → 0 damage');
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
@@ -73,7 +75,10 @@ test('choosing another action preserves chits and the partially resolved turn', 
   await expect(page.getByLabel('Resources', { exact: true })).toHaveText('5 / 5 Resources');
   await expect(momentum).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByLabel('Hero health')).toHaveText('4 / 7 HP');
+  const rows = page.locator('.combat-result').getByRole('listitem');
+  await expect(rows).toHaveText([/^Slime.*1 damage/]);
   await attack(page, Array(20).fill(1));
+  await expect(rows).toHaveText([/^Slime.*1 damage/, /^You.*no damage/]);
   await expect(page.getByText('Choose another action to finish this turn.')).toHaveCount(0);
   await expect(page.getByLabel('Hero health')).toHaveText('4 / 7 HP');
   expect((await readCheckpoint(page)).consumables[potion]).toBe(1);

@@ -83,6 +83,7 @@ test('a phone player can fight Slymok after the three Slimes and earn one Tier 1
   await page.reload();
   await resume();
   await expect(find).toBeEnabled();
+  const inventoryBeforeBoss = new Map(Object.entries((await readCheckpoint(page)).inventory));
   const sprite = await mapSpriteOrigin(page, bossPosition);
   expect(await spritePixelMismatches(page, './sprites/bosses/slymok-map.png', sprite)).toBeLessThanOrEqual(1);
   await steps(page, 'right', 3);
@@ -99,6 +100,7 @@ test('a phone player can fight Slymok after the three Slimes and earn one Tier 1
   await expect(page.getByLabel('Boss mechanics')).toContainText('1d10');
   await attack(page, [...Array(16).fill(8), ...Array(10).fill(1)]);
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
+  await expect(page.locator('.combat-result').getByRole('listitem').locator('.player-damage')).toHaveText(/\d+ damage/);
   await expect(page.locator('#screen')).toContainText('Tier 1');
   await expect(page.locator('#screen')).toContainText('Rare');
   await expect(page.locator('#screen')).toHaveAttribute('aria-busy', 'false');
@@ -108,7 +110,10 @@ test('a phone player can fight Slymok after the three Slimes and earn one Tier 1
   const saved = await readCheckpoint(page);
   expect(saved.progression).toMatchObject({ xp: 4, level: 1 });
   expect(saved.completedEncounterIds).toContain('boss');
-  expect(Object.entries(saved.inventory).filter(([piece]) => piece.includes(':rare:'))).toEqual([[expect.stringMatching(/:1:rare:[^,]+$/), 1]]);
+  const bossLoot = Object.entries(saved.inventory)
+    .map(([piece, count]) => [piece, (count ?? 0) - (inventoryBeforeBoss.get(piece) ?? 0)] as const)
+    .filter(([, gained]) => gained > 0);
+  expect(bossLoot).toEqual([[expect.stringMatching(/:1:rare:[^,]+$/), 1]]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
@@ -164,6 +169,7 @@ for (const biome of BIOME_IDS) {
       await expect(cue).toContainText(biome === 'swamp' ? 'Murk' : biome === 'grass' ? 'Parry stance' : 'Warning');
     }
     if (biome === 'crypt') {
+      const begin = await readCheckpoint(page);
       await attack(page, [...Array(9).fill(8), ...Array(45).fill(1)]);
       await expect(cue).toContainText('Heals up to 5 HP');
       await expect(page.getByLabel('Boss mechanics')).toContainText('0/3 Health damage');
@@ -172,6 +178,11 @@ for (const biome of BIOME_IDS) {
       await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Stitch Flesh interrupted');
       await expect(page.getByLabel('Enemy health')).toHaveText('5 / 17 HP');
       await expect(cue).toContainText('Attack');
+      await seed(page, { ...begin, position: origin });
+      await steps(page, 'right', 3);
+      await attack(page, [...Array(9).fill(8), ...Array(45).fill(1)]);
+      await attack(page, Array(60).fill(1));
+      await expect(page.locator('.combat-result').getByRole('listitem').locator('.monster-healing')).toHaveText('5 Health restored');
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   });

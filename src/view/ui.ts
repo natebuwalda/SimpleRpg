@@ -2,7 +2,7 @@ import type { UiAction, Character, Checkpoint, Direction, GameState, BattleState
 import { SHOP_LABELS, type ShopKind } from '../game/shops';
 import { canReachShop } from '../game/shop-placement';
 import { canOpenChest } from '../game/map-features';
-import { consumableDescription, consumableDetail, describeConsumableUse, itemPanel, ownedConsumables } from './items';
+import { consumableDescription, consumableDetail, consumableLabel, describeConsumableUse, itemPanel, ownedConsumables } from './items';
 import { readConsumable, type ConsumableId } from '../game/consumables';
 import { adventureCharacter, explorationItemReason, withElixir } from '../game/consumable-effects';
 import { mountShop } from './shop';
@@ -68,11 +68,6 @@ function characterDetails(checkpoint: Checkpoint, canSpend: boolean, open: boole
 function diceText(label: string, roll: PoolRoll): string {
   return `<p aria-label="${label}"><strong>${label}</strong><br>Original: ${roll.original.join(', ')}. Bonus: ${roll.bonus.join(', ') || 'none'}. Successes: ${roll.successes}.</p>`;
 }
-function resourceActionSummary(kind: 'heal' | 'smite', amount: number, current: number): string {
-  const effect = kind === 'heal' ? `Heal: ${amount} HP restored. Spent` : `Smite: ${amount} direct damage. Gained`;
-  return `${effect} 1 Resource. ${current} remaining.`;
-}
-
 function attackEffects({ attacker, resourceGain, stacksAdded, absorbed }: Extract<TurnRolls[number], { kind: 'attack' }>): string {
   return [
     resourceGain ? `Gained ${resourceGain} Resource.` : '',
@@ -81,13 +76,17 @@ function attackEffects({ attacker, resourceGain, stacksAdded, absorbed }: Extrac
   ].filter(Boolean).join(' ');
 }
 
-function describeTurnEntry(entry: TurnRolls[number], enemyName: string): string {
+type HealthOutcome = 'player-damage' | 'player-healing' | 'monster-damage' | 'monster-healing';
+
+function describeTurnEntry(entry: TurnRolls[number], enemyName: string, compact = false): string {
+  const health = (kind: HealthOutcome, amount: number, text: string) =>
+    compact && amount > 0 ? `<strong class="${kind}">${text}</strong>` : text;
   switch (entry.kind) {
-    case 'exploit': return `Exploit: ${entry.damage} direct damage. Converted ${entry.stacks} stacks and gained ${entry.resourceGain} Resources. ${entry.currentResources} remaining.`;
+    case 'exploit': return `Exploit: ${health('player-damage', entry.damage, `${entry.damage} direct damage`)}. Converted ${entry.stacks} stacks and gained ${entry.resourceGain} Resources. ${entry.currentResources} remaining.`;
     case 'momentum': return `Momentum: 1 stack gained (${entry.stacks} total). Spent ${entry.cost} Resources. ${entry.currentResources} remaining.`;
-    case 'nuke': return `Nuke: ${entry.damage} damage. ${enemyName} blocked ${Math.min(entry.baseDamage, entry.defense.successes)} of ${entry.baseDamage} with Defense. Spent 1 Resource. ${entry.currentResources} remaining.`;
+    case 'nuke': return `Nuke: ${health('player-damage', entry.damage, `${entry.damage} damage`)}. ${enemyName} blocked ${Math.min(entry.baseDamage, entry.defense.successes)} of ${entry.baseDamage} with Defense. Spent 1 Resource. ${entry.currentResources} remaining.`;
     case 'monsterGuarded': return `${enemyName} used Guarded to absorb ${entry.absorbed} damage.`;
-    case 'monsterRegenerating': return `${enemyName} regenerated ${entry.healed} Health. ${entry.remaining} ${entry.remaining === 1 ? 'heal' : 'heals'} left.`;
+    case 'monsterRegenerating': return `${enemyName} regenerated ${health('monster-healing', entry.healed, `${entry.healed} Health`)}. ${entry.remaining} ${entry.remaining === 1 ? 'heal' : 'heals'} left.`;
     case 'monsterFrenzied': return `${enemyName} became Frenzied and gained ${entry.bonus} attack dice.`;
     case 'bossWindUp': return `${enemyName} paws the ground. Charge is next.`;
     case 'bossCharge': return `${enemyName} Charges with +${entry.bonus} attack dice.`;
@@ -98,12 +97,14 @@ function describeTurnEntry(entry: TurnRolls[number], enemyName: string): string 
     case 'bossMaul': return `${enemyName} uses Maul with +${MAUL_DICE} attack dice.`;
     case 'bossRecover': return `${enemyName} recovers and skips its attack.`;
     case 'bossVenomApplied': return `${enemyName} applies Venom for your next two turns.`;
-    case 'bossVenomTick': return `Venom: ${entry.damage} damage. ${entry.remaining} ticks left.${entry.absorbed ? ' Shield absorbed the tick.' : ''}${entry.resourceGain ? ' Gained 1 Resource.' : ''}`;
+    case 'bossVenomTick': return `Venom: ${health('monster-damage', entry.damage, `${entry.damage} damage`)}. ${entry.remaining} ticks left.${entry.absorbed ? ' Shield absorbed the tick.' : ''}${entry.resourceGain ? ' Gained 1 Resource.' : ''}`;
     case 'bossGazeWarning': return `${enemyName} fixes its gaze on you. Petrifying Gaze is next.`;
     case 'bossGaze': return `Petrifying Gaze lowers your initiative successes by ${GAZE_PENALTY} next round.`;
     case 'bossGazeExpired': return 'Petrifying Gaze expired.';
     case 'bossStitchPrep': return `${enemyName} prepares Stitch Flesh. Deal ${STITCH_INTERRUPT} Health damage to interrupt it.`;
-    case 'bossStitchHeal': return `Stitch Flesh restores ${entry.healed} Health.`;
+    case 'bossStitchHeal': return compact
+      ? `Stitch Flesh: ${health('monster-healing', entry.healed, `${entry.healed} Health restored`)}.`
+      : `Stitch Flesh restores ${entry.healed} Health.`;
     case 'bossStitchInterrupted': return 'Stitch Flesh interrupted. The Flesh Golem attacks instead.';
     case 'bossBreakChains': return `Break Chains: +${OGRE_ATTACK_BONUS} attack and −${OGRE_DEFENSE_PENALTY} Defense dice for the encounter.`;
     case 'bossPuffUp': return `Slymok puffs up. +${SLYMOK_DEFENSE_SWING} Defense dice for your next action.`;
@@ -119,24 +120,31 @@ function describeTurnEntry(entry: TurnRolls[number], enemyName: string): string 
     case 'study': return entry.released
       ? `Study: Released ${entry.released} reserved Resources. ${entry.currentResources} available.`
       : `Study: Reserved ${entry.reservedResources} Resources for Shield. ${entry.currentResources} available.`;
-    case 'heal':
-    case 'smite': return resourceActionSummary(entry.kind, entry.amount, entry.currentResources);
+    case 'heal': return `Heal: ${health('player-healing', entry.amount, `${entry.amount} HP restored`)}. Spent 1 Resource. ${entry.currentResources} remaining.`;
+    case 'smite': return `Smite: ${health('player-damage', entry.amount, `${entry.amount} direct damage`)}. Gained 1 Resource. ${entry.currentResources} remaining.`;
     case 'affixCast': {
       if (entry.affix === 'bind') return `Bind: Spent ${entry.cost} to reduce ${enemyName}'s initiative successes next round.`;
       const spent = entry.cost ? ` Spent ${entry.cost} ${entry.cost === 1 ? 'Resource' : 'Resources'}.` : '';
       return `${AFFIX_LABELS[entry.affix]}: Active for ${entry.duration} ${entry.duration === 1 ? 'turn' : 'turns'}.${spent}`;
     }
     case 'affixTick': {
-      const effect = entry.affix === 'aid' ? `${entry.amount} HP restored`
-        : entry.affix === 'harm' ? `${entry.amount} direct damage to ${enemyName}` : `${entry.amount} Resource gained`;
+      const effect = entry.affix === 'aid' ? health('player-healing', entry.amount, `${entry.amount} HP restored`)
+        : entry.affix === 'harm' ? `${health('player-damage', entry.amount, `${entry.amount} direct damage`)} to ${enemyName}` : `${entry.amount} Resource gained`;
       return `${AFFIX_LABELS[entry.affix]}: ${effect}.${entry.remaining ? '' : ' Effect expired.'}`;
     }
     case 'bindExpired': return 'Bind expired.';
-    case 'itemUsed': return describeConsumableUse(entry.item, entry.amount);
+    case 'itemUsed': return compact && readConsumable(entry.item)?.kind === 'health-potion'
+      ? `${consumableLabel(entry.item)}: ${health('player-healing', entry.amount, `${entry.amount} Health restored`)}.`
+      : describeConsumableUse(entry.item, entry.amount);
     case 'attack': {
       const { attacker, roll, absorbed = 0 } = entry;
       const effects = attackEffects(entry);
-      return `${attacker === 'hero' ? 'You' : enemyName}: ${roll.attack.successes} vs ${roll.defense.successes} → ${roll.damage - absorbed} damage.${effects ? ' ' + effects : ''}`;
+      const name = attacker === 'hero' ? 'You' : enemyName;
+      const damage = roll.damage - absorbed;
+      const outcome = compact
+        ? health(attacker === 'hero' ? 'player-damage' : 'monster-damage', damage, damage ? `${damage} damage` : 'no damage')
+        : `${roll.attack.successes} vs ${roll.defense.successes} → ${damage} damage`;
+      return `${name}: ${outcome}.${effects ? ' ' + effects : ''}`;
     }
   }
 }
@@ -167,16 +175,11 @@ function turnSummary(turn: TurnRolls, enemyName: string, separator = '<br>'): st
   return turn.map(entry => describeTurnEntry(entry, enemyName)).join(separator);
 }
 
-function compactTurnResult(turn: TurnRolls, enemyName: string): string {
-  return turn.map(entry => {
-    if (entry.kind === 'attack') {
-      const damage = entry.roll.damage - (entry.absorbed ?? 0);
-      const who = entry.attacker === 'hero' ? 'You' : enemyName;
-      const effects = attackEffects(entry);
-      return `${who}: ${damage ? `${damage} damage` : 'no damage'}.${effects ? ` ${effects}` : ''}`;
-    }
-    return describeTurnEntry(entry, enemyName);
-  }).join(' ');
+function turnResult(turn: TurnRolls, enemyName: string): string {
+  if (!turn.length) return '';
+  return `<ol class="description combat-result turn-result" role="list" aria-label="Last turn">${turn.map(entry =>
+    `<li>${describeTurnEntry(entry, enemyName, true)}</li>`,
+  ).join('')}</ol>`;
 }
 
 function turnOrderDetails(battle: BattleState, enemyName: string): string {
@@ -640,7 +643,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         ${turnOrderDetails(battle, enemyName)}
         <div class="actions four-combat-actions"><button class="primary" data-combat-command data-action="${battle.offense}">${OFFENSIVE_ACTIONS[battle.offense].label}</button>
           ${actionButtons}<button data-combat-command data-action="run">Run</button></div>
-        <p class="description combat-result">${battle.lastTurn ? compactTurnResult(battle.lastTurn, enemyName) : `${OFFENSIVE_ACTIONS[battle.offense].label} ${pools.attack}d10 vs ${bossCombatPools(battle).defense}d10 defense.`}</p>
+        ${battle.lastTurn ? turnResult(battle.lastTurn, enemyName) : `<p class="description combat-result">${OFFENSIVE_ACTIONS[battle.offense].label} ${pools.attack}d10 vs ${bossCombatPools(battle).defense}d10 defense.</p>`}
         ${chitDetails}
         ${classBattleDetails(battle)}
         ${battle.heroPending ? '<p class="action-reason">Choose another action to finish this turn.</p>' : ''}
@@ -685,7 +688,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
           screen.insertAdjacentHTML('beforeend', itemPanel(items, list, chosenItem, keepItemsOpen, state.kind === 'battle'));
           updateItemControls();
         }
-        if (state.kind !== 'battle' && turn) screen.insertAdjacentHTML('beforeend', `<p class="description combat-result">${turnSummary(turn, enemyName)}</p>`);
+        if (state.kind !== 'battle' && turn) screen.insertAdjacentHTML('beforeend', turnResult(turn, enemyName));
         if (findControls) {
           const anchor = screen.querySelector('.nearby-chest') ?? screen.querySelector('.boss-notice') ?? screen.querySelector('.dpad');
           anchor?.insertAdjacentHTML('afterend', findControls);
