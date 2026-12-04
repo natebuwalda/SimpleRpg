@@ -141,7 +141,7 @@ for (const biome of BIOME_IDS) {
     await steps(page, 'right', 3);
     await expect(page.getByRole('heading', { name: BOSSES[bossId].name })).toBeVisible();
     const battleSprite = `./sprites/bosses/${bossId}-battle.png`;
-    const usesLargeSprite = bossId === 'black-dragon' || bossId === 'flesh-golem';
+    const usesLargeSprite = bossId === 'black-dragon' || bossId === 'flesh-golem' || bossId === 'ogre-hulk';
     if (usesLargeSprite) {
       const dimensions = await page.evaluate(async src => {
         const image = new Image();
