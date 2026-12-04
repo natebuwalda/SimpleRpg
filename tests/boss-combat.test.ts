@@ -13,6 +13,49 @@ function against(bossId: BossId, character = hero) {
   return createBattle(5, character, { kind: 'boss', bossId, stats: bossStats(bossId, 4) }, miss);
 }
 
+test('Slymok changes its Defense for one actual hero action before returning to Attack', () => {
+  const start = against('slymok');
+  expect(start.enemy.stats).toEqual({ maxHp: 8, attack: 4, defense: 3, initiative: 3, xp: 1 });
+  expect(nextBossAction(start)).toBe('attack');
+  const first = resolveTurn(start, 'melee', miss);
+  expect(nextBossAction(first)).toBe('puffUp');
+  const puffed = resolveTurn(first, 'melee', miss);
+  expect(nextBossAction(puffed)).toBe('deflate');
+  expect(bossCombatPools(puffed).defense).toBe(5);
+  expect(resolveTurn(puffed, 'nuke', miss)).toBe(puffed);
+  const deflated = resolveTurn(puffed, 'melee', miss);
+  expect(deflated.lastTurn?.find(entry => entry.kind === 'attack' && entry.attacker === 'hero'))
+    .toMatchObject({ roll: { defense: { original: Array(5).fill(1) } } });
+  expect(bossCombatPools(deflated).defense).toBe(1);
+  expect(nextBossAction(deflated)).toBe('attack');
+  const reset = resolveTurn(deflated, 'momentum', miss);
+  expect(bossCombatPools(reset).defense).toBe(3);
+  expect(nextBossAction(reset)).toBe('puffUp');
+});
+
+test('Stealth skips Slymok’s queued Puff Up', () => {
+  const rogue = { ...hero, classId: 'rogue' as const };
+  const started = resolveTurn(against('slymok', rogue), 'melee', miss);
+  let draw = 0;
+  const hidden = resolveTurn(started, 'prepare', () => draw++ === 0 ? .8 : 0);
+  expect(nextBossAction(hidden)).toBe('puffUp');
+  expect(bossCombatPools(hidden).defense).toBe(3);
+});
+
+test('Slymok can replace Puff Up with Deflate before the hero acts when Bind expires', () => {
+  const start = against('slymok');
+  const bound = { ...start, bossTurns: 1, activeBind: 1,
+    initiative: { ...start.initiative, enemy: { ...start.initiative.enemy, successes: 1 } } };
+  const puffed = resolveTurn(bound, 'melee', miss);
+  expect(puffed.turnOrder[0].combatant).toBe('enemy');
+  expect(bossCombatPools(puffed).defense).toBe(5);
+  expect(nextBossAction(puffed)).toBe('deflate');
+  const deflated = resolveTurn(puffed, 'melee', miss);
+  expect(deflated.lastTurn?.find(entry => entry.kind === 'attack' && entry.attacker === 'hero'))
+    .toMatchObject({ roll: { defense: { original: [1] } } });
+  expect(bossCombatPools(deflated).defense).toBe(3);
+});
+
 test('the Flesh Golem delays a threshold crossed by Harm and counts Harm toward the interrupt', () => {
   const start = { ...against('flesh-golem'), enemyHp: 9, effects: { harm: { tier: 2, remaining: 2 } } };
   const crossed = resolveTurn(start, 'melee', miss);

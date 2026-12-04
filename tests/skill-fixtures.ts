@@ -12,7 +12,7 @@ export function sampleSkills(melee = 2, detection = 2, lore = 1) {
 }
 
 
-export function legacyWorld(world: import('../src/game/types').WorldDefinition) {
+export function legacyWorld({ bossRoom: _bossRoom, ...world }: import('../src/game/types').WorldDefinition) {
   return { ...world, version: 4, encounters: world.encounters.map(({ id, species, position }) => ({ id, species, position })) };
 }
 

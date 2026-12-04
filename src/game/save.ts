@@ -2,7 +2,7 @@ import { parseConsumables } from './consumable-save';
 import { emptyConsumableState, withElixir } from './consumable-effects';
 import { starterConsumables } from './consumables';
 import { parseShops } from './shop-save';
-import { BOSS_IDS_BY_BIOME } from './bosses';
+import { BOSS_IDS_BY_BIOME, TUTORIAL_BOSS_ID } from './bosses';
 import { validateBossRoom } from './boss-room';
 import { isBiomeCapstone, parseBiomeRotation } from './biome-rotation';
 import type {Checkpoint} from './types';
@@ -77,16 +77,22 @@ function parseVersionedCheckpoint(raw: string | null, version: typeof CURRENT_RO
   if (layout === null || initialLayout === null) return null;
   const { bossRoom } = progress.world;
   if (bossOnly && (!bossRoom || shops.length || layout)) return null;
-  if (bossRoom && ((!bossOnly && !isBiomeCapstone(wave, biomeRotation)) || BOSS_IDS_BY_BIOME[progress.world.tileset] !== bossRoom.bossId
+  const expectedBoss = wave === 1 ? TUTORIAL_BOSS_ID
+    : bossOnly || isBiomeCapstone(wave, biomeRotation) ? BOSS_IDS_BY_BIOME[progress.world.tileset] : undefined;
+  if (bossRoom && (bossRoom.bossId !== expectedBoss
     || !validateBossRoom(progress.world, bossRoom, [
       ...progress.world.encounters.map(entry => entry.position), ...shops.map(shop => shop.position),
       ...(layout ? [layout.chest.position, ...(layout.trap ? [layout.trap.position] : [])] : []),
     ]))) return null;
+  if (initialWorld.bossRoom && !validateBossRoom(initialWorld, initialWorld.bossRoom, [
+    ...initialWorld.encounters.map(entry => entry.position), ...(initialLayout ? [initialLayout.chest.position] : []),
+  ])) return null;
   const mapFeatures = layout ? readFeatureProgress(v.mapFeatures, layout, !expandedSkills) : undefined;
   if (mapFeatures === null || (!layout && hasFeatures && v.mapFeatures !== undefined)) return null;
   const initialChestOpened = initialLayout ? v.initialChestOpened : undefined;
   if (initialLayout ? typeof initialChestOpened !== 'boolean' : hasFeatures && v.initialChestOpened !== undefined) return null;
-  if (wave === 1 && (JSON.stringify(layout) !== JSON.stringify(initialLayout) || mapFeatures?.chestOpened !== initialChestOpened)) return null;
+  if (wave === 1 && (JSON.stringify(bossRoom) !== JSON.stringify(initialWorld.bossRoom)
+    || JSON.stringify(layout) !== JSON.stringify(initialLayout) || mapFeatures?.chestOpened !== initialChestOpened)) return null;
   if (layout) progress.world.features = layout;
   if (initialLayout) initialWorld.features = initialLayout;
   const progression = legacy ? refundAttributePoints(savedProgression) : savedProgression;

@@ -1,4 +1,5 @@
 import { GEAR_AFFIXES, type GearRarity } from './affixes';
+import { SLYMOK_GOLD_MAX, TUTORIAL_BOSS_ID, type BossId } from './bosses';
 import type { RandomSource } from './dice';
 import type { MonsterRarity } from './monster-rarity';
 import { baseGearTier, GEAR_SLOTS, GEAR_VARIANTS, WEAPON_TYPES, readGear, type GearId, type GearSlot, type GearVariant } from './gear';
@@ -22,7 +23,12 @@ export function rollVictoryLoot(wave: number, threat: number, rng: RandomSource,
   return { gold, gear: rollMonsterGear(wave, rng, rarity === 'epic' ? 'rare' : 'common') };
 }
 
-export function rollBossVictoryLoot(wave: number, threat: number, rng: RandomSource): { gold: number; gear: GearId } {
+export function rollBossVictoryLoot(wave: number, threat: number, rng: RandomSource, bossId?: BossId): { gold: number; gear: GearId } {
+  if (bossId === TUTORIAL_BOSS_ID) {
+    const gold = 1 + Math.floor(rng() * SLYMOK_GOLD_MAX);
+    const { slot, variant } = rollGearProfile(rng);
+    return { gold, gear: rollGearItem(slot, variant, 1, 'rare', rng) };
+  }
   return { gold: 1 + Math.floor(rng() * threat * wave), gear: rollMonsterGear(wave, rng, 'epic') };
 }
 
@@ -32,10 +38,13 @@ export function rollMonsterGear(wave: number, rng: RandomSource, rarityFloor: Ge
     tier++;
     if (rng() < 0.05) tier++;
   }
-  const slot = GEAR_SLOTS[Math.floor(rng() * GEAR_SLOTS.length)];
-  const variant = GEAR_VARIANTS[Math.floor(rng() * GEAR_VARIANTS.length)];
+  const { slot, variant } = rollGearProfile(rng);
   const rarity = gearRarityForWave(wave, rng());
   return rollGearItem(slot, variant, tier, rarityFloor === 'epic' || rarity === 'common' ? rarityFloor : rarity, rng);
+}
+
+function rollGearProfile(rng: RandomSource) {
+  return { slot: GEAR_SLOTS[Math.floor(rng() * GEAR_SLOTS.length)], variant: GEAR_VARIANTS[Math.floor(rng() * GEAR_VARIANTS.length)] };
 }
 
 export function rollGearItem(slot: GearSlot, variant: GearVariant, tier: number, rarity: GearRarity, rng: RandomSource): GearId {
@@ -65,7 +74,12 @@ export function isValidVictoryLoot(value: unknown, wave: number, threat: number,
   return !!item && (rarity !== 'epic' || item.rarity !== 'common') && item.tier >= base && item.tier <= base + 2;
 }
 
-export function isValidBossVictoryLoot(value: unknown, wave: number, threat: number): value is VictoryAward['loot'] {
+export function isValidBossVictoryLoot(value: unknown, wave: number, threat: number, bossId?: BossId): value is VictoryAward['loot'] {
+  if (bossId === TUTORIAL_BOSS_ID) {
+    if (wave !== 1 || !isValidVictoryLoot(value, wave, SLYMOK_GOLD_MAX, 'epic')) return false;
+    const gear = readGear(value.gear);
+    return gear?.tier === 1 && gear.rarity === 'rare';
+  }
   return isValidVictoryLoot(value, wave, threat, 'epic') && readGear(value.gear)?.rarity === 'epic';
 }
 

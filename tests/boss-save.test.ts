@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { BIOME_IDS } from '../src/game/biomes';
 import { getBossRoomState } from '../src/game/boss-room';
-import { findAndSpawnBoss, findMoreMonsters, restartCheckpoint } from '../src/game/world';
+import { canFindMoreMonsters, createCheckpoint, findAndSpawnBoss, findMoreMonsters, generateWorld, restartCheckpoint } from '../src/game/world';
 import { loadRoster, parseCheckpoint } from '../src/game/save';
 import { createRosterStore } from '../src/game/roster-store';
 import { applyVictoryLoot, rollBossVictoryLoot } from '../src/game/loot';
@@ -36,6 +36,54 @@ function storeWith(checkpoint: Checkpoint, allowEarlyBiome = false) {
   } }, rosterKey, { allowEarlyBiome, newWaveRandom: () => 0 });
   return { store, snapshot: () => raw, block: (value: boolean) => { failing = value; } };
 }
+
+test('the original tutorial saves Slymok, unlocks it durably, and pays once on victory', async () => {
+  const initial = createCheckpoint(generateWorld(() => .2));
+  expect(initial.world.bossRoom?.bossId).toBe('slymok');
+  expect(initial.world.encounters.map(entry => entry.species)).toEqual(['slime', 'slime', 'slime']);
+  const parse = (checkpoint: Checkpoint) => parseCheckpoint(JSON.stringify(checkpoint));
+  expect(parse(initial)).toEqual(initial);
+  expect(parse({ ...initial, initialWorld: { ...initial.initialWorld, bossRoom: undefined } })).toBeNull();
+  expect(parse({ ...initial, position: initial.world.bossRoom!.entrance })).toBeNull();
+  const ids = initial.world.encounters.map(entry => entry.id);
+  const before = { ...initial, completedEncounterIds: ids.slice(0, 2), progression: awardXp(initial.progression, 2) };
+  const { store, snapshot, block } = storeWith(before);
+  const slimeLoot = { gold: 1, gear: null };
+  const cleared = { ...applyVictoryLoot(before, slimeLoot), completedEncounterIds: ids, progression: awardXp(before.progression, 1) };
+  const clear = { type: 'update', id, expectedRevision: 1, status: 'active', checkpoint: cleared,
+    awards: [{ encounterId: ids[2], loot: slimeLoot }] } as const;
+  const old = snapshot();
+  block(true);
+  expect((await store.transact(clear)).kind).toBe('write-failed');
+  expect(snapshot()).toBe(old);
+  expect(getBossRoomState(store.read().roster!.slots[0].checkpoint)).toBe('sealed');
+  block(false);
+  expect((await store.transact(clear)).kind).toBe('saved');
+  expect(getBossRoomState(store.read().roster!.slots[0].checkpoint)).toBe('open');
+  expect(canFindMoreMonsters(cleared)).toBe(true);
+  const skipped = findMoreMonsters(cleared, () => .2);
+  expect(skipped).toMatchObject({ wave: 2, progression: { xp: 3 }, initialWorld: initial.world });
+  expect(parse(skipped)).toEqual(skipped);
+  expect(parse({ ...skipped, world: { ...skipped.world, bossRoom: initial.world.bossRoom } })).toBeNull();
+  expect(restartCheckpoint(skipped).world).toEqual(initial.world);
+  expect(restartCheckpoint(makeCheckpoint()).world.bossRoom).toBeUndefined();
+
+  const loot = rollBossVictoryLoot(1, 1, () => .999, 'slymok');
+  expect(loot).toEqual({ gold: 3, gear: expect.stringMatching(/:1:rare:[^,]+$/) });
+  const victory = { ...applyVictoryLoot(cleared, loot), completedEncounterIds: [...ids, 'boss' as const],
+    progression: awardXp(cleared.progression, 1) };
+  const finish = { ...clear, expectedRevision: 2, checkpoint: victory, awards: [{ encounterId: 'boss', loot }] } as const;
+  expect((await store.transact({ ...finish, awards: [{ encounterId: 'boss', loot: { ...loot, gold: 4 } }] })).kind).toBe('invalid');
+  block(true);
+  const open = snapshot();
+  expect((await store.transact(finish)).kind).toBe('write-failed');
+  expect(snapshot()).toBe(open);
+  block(false);
+  expect((await store.transact(finish)).kind).toBe('saved');
+  expect((await store.transact(finish)).kind).toBe('stale');
+  expect(store.read().roster!.slots[0].checkpoint).toMatchObject({ completedEncounterIds: [...ids, 'boss'],
+    progression: { level: 1, xp: 4 }, inventory: { [loot.gear]: 1 } });
+});
 
 test('the Acceptance shortcut opens a durable boss-only map and resumes the rotation', async () => {
   const cap = capstone();

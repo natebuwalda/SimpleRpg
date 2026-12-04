@@ -6,7 +6,7 @@ import { createStarterCharacter, deriveStats, type Character } from './character
 import { startingResources } from './combat-actions';
 import { equippedCharacter, starterGear, withGear } from './gear';
 import { canEnterBossRoom, getBossRoomState, type BossRoom } from './boss-room';
-import { BOSS_IDS_BY_BIOME, type BossId } from './bosses';
+import { BOSS_IDS_BY_BIOME, TUTORIAL_BOSS_ID, type BossId } from './bosses';
 import { generateTerrainWithFeatures } from './forest';
 import { initializeMapFeatures } from './map-features';
 import { chooseEarlyBlackMarketWave, shopsForWave, stockShop, type Shop, type ShopKind } from './shops';
@@ -19,7 +19,7 @@ import { FIRST_WAVE, MAX_WAVE, selectWaveMonsters, trapTierForWave } from './wav
 import { commonMonster, type MonsterVariant } from './monster-rarity';
 import type { MonsterId } from './monsters';
 export function generateWorld(random: () => number = Math.random): WorldDefinition {
-  return worldForWave(FIRST_WAVE, 'forest', random).world;
+  return worldForWave(FIRST_WAVE, 'forest', random, undefined, [], TUTORIAL_BOSS_ID).world;
 }
 
 function worldForWave(wave: number, tileset: BiomeId, rng: () => number, previous?: WorldGeometry, kinds: ShopKind[] = [], boss?: BossId): { world: WorldDefinition; shops: Shop[] } {
@@ -78,7 +78,8 @@ export function restartCheckpoint({ bossShortcutFromWave: _shortcut, ...checkpoi
 
 export function canFindMoreMonsters(checkpoint: Checkpoint): boolean {
   const room = getBossRoomState(checkpoint);
-  return checkpoint.wave < MAX_WAVE && getRemainingMonsterCount(checkpoint) === 0 && (room === 'none' || room === 'defeated');
+  return checkpoint.wave < MAX_WAVE && getRemainingMonsterCount(checkpoint) === 0
+    && (room === 'none' || room === 'defeated' || (room === 'open' && checkpoint.world.bossRoom?.bossId === TUTORIAL_BOSS_ID));
 }
 
 export function canFindInNextBiome(checkpoint: Checkpoint): boolean {

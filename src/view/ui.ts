@@ -16,10 +16,10 @@ import { MONSTER_AFFIX_LABELS, MONSTER_RARITY_LABELS, monsterAffixTier, type Mon
 import { attackForLoadout, parseGearLoadout, swapGear, type GearLoadout } from '../game/gear';
 import { bindPreviewText, gearActionsPanel } from './gear-actions';
 import { equipmentPicker, equipmentPreview, equipmentSummary, gearLabel, initiativeText } from './equipment';
-import { BOSSES } from '../game/bosses';
+import { BOSSES, TUTORIAL_BOSS_ID } from '../game/bosses';
 import { getBossRoomState } from '../game/boss-room';
 import { BOAR_CHARGE_DICE, GAZE_PENALTY, MAUL_DICE, MURK_PENALTY, OGRE_ATTACK_BONUS, OGRE_DEFENSE_PENALTY,
-  STITCH_HEAL, STITCH_INTERRUPT, bossCombatPools, nextBossAction, type BossAction } from '../game/boss-combat';
+  SLYMOK_DEFENSE_SWING, STITCH_HEAL, STITCH_INTERRUPT, bossCombatPools, nextBossAction, type BossAction } from '../game/boss-combat';
 import { canFindInNextBiome, canFindMoreMonsters, getRemainingMonsterCount } from '../game/world';
 import { mountCharacterCreation } from './character-creation';
 import { classActionDetails, resourceText } from './class-action';
@@ -105,6 +105,9 @@ function describeTurnEntry(entry: TurnRolls[number], enemyName: string): string 
     case 'bossStitchHeal': return `Stitch Flesh restores ${entry.healed} Health.`;
     case 'bossStitchInterrupted': return 'Stitch Flesh interrupted. The Flesh Golem attacks instead.';
     case 'bossBreakChains': return `Break Chains: +${OGRE_ATTACK_BONUS} attack and −${OGRE_DEFENSE_PENALTY} Defense dice for the encounter.`;
+    case 'bossPuffUp': return `Slymok puffs up. +${SLYMOK_DEFENSE_SWING} Defense dice for your next action.`;
+    case 'bossDeflate': return `Slymok deflates. −${SLYMOK_DEFENSE_SWING} Defense dice for your next action.`;
+    case 'bossSlymokDefenseExpired': return 'Slymok returns to normal Defense.';
     case 'execute': return 'Execute: Target defeated.';
     case 'openingPrepare': return `Opening Prepare: ${entry.successes} initiative successes for round one. Stealth active. Spent 1 Resource. ${entry.currentResources} remaining.`;
     case 'prepare': return `Prepare: ${entry.successes} initiative successes next round. Stealth active. Spent 1 Resource. ${entry.currentResources} remaining.`;
@@ -220,12 +223,14 @@ const bossCues: Record<BossAction, string> = {
   stitchPrep: 'Stitch Flesh · Prepares to heal on its following turn.',
   stitchHeal: `Stitch Flesh · Heals up to ${STITCH_HEAL} HP.`,
   stitchInterrupted: 'Attack · Stitch Flesh has been interrupted.',
+  puffUp: `Puff Up · Spends its turn to gain ${SLYMOK_DEFENSE_SWING} Defense dice for your next action.`,
+  deflate: `Deflate · Spends its turn and loses ${SLYMOK_DEFENSE_SWING} Defense dice for your next action.`,
 };
 
 function enemyDetails(battle: BattleState, name: string): string {
   const { enemy } = battle;
   if (enemy.kind === 'boss') {
-    const { fog, parry, venomApplied, venomTicks, gazeActive, gazeQueued, stitchDamage, stitchUsed, chainsBroken } = battle.bossEffects;
+    const { fog, parry, venomApplied, venomTicks, gazeActive, gazeQueued, stitchDamage, stitchUsed, chainsBroken, slymokDefense } = battle.bossEffects;
     const pools = bossCombatPools(battle);
     const conditions = [
       fog && `Murk · −${MURK_PENALTY} basic attack dice on your next action.`,
@@ -239,6 +244,7 @@ function enemyDetails(battle: BattleState, name: string): string {
       stitchDamage !== null && `Stitch Flesh interrupt · ${stitchDamage}/${STITCH_INTERRUPT} Health damage.`,
       enemy.bossId === 'ogre-hulk' && !chainsBroken && `Break Chains at half Health · +${OGRE_ATTACK_BONUS} Attack / −${OGRE_DEFENSE_PENALTY} Defense.`,
       chainsBroken && `Break Chains active · ${pools.attack}d10 Attack / ${pools.defense}d10 Defense.`,
+      enemy.bossId === TUTORIAL_BOSS_ID && `Slymok’s current Defense · ${pools.defense}d10${slymokDefense > 0 ? ' (Puff Up)' : slymokDefense < 0 ? ' (Deflate)' : ''}.`,
     ].filter(Boolean);
     return `<div class="eyebrow">BOSS</div><h1>${name}</h1><p class="boss-notice" aria-label="Next boss action"><strong>Next boss action</strong> · ${bossCues[nextBossAction(battle) ?? 'attack']}</p>
       ${conditions.length ? `<ul class="monster-affixes" aria-label="Boss mechanics">${conditions.map(condition => `<li>${condition}</li>`).join('')}</ul>` : ''}`;
@@ -543,13 +549,14 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       const enemyName = bossId ? BOSSES[bossId].name : species ? BESTIARY[species].name : 'Monster';
       const roomStatus = getBossRoomState(state.checkpoint);
       const room = state.checkpoint.world.bossRoom;
+      const optionalBoss = room?.bossId === TUTORIAL_BOSS_ID;
       const entranceLocation = room ? `Entrance at ${room.entrance.x}, ${room.entrance.y}.` : '';
       const roomNotice = !room ? '' : gatePending ? `Retry save to unlock the boss room. ${entranceLocation}`
         : roomStatus === 'sealed' ? `Boss room sealed. ${entranceLocation}`
-        : roomStatus === 'open' ? `Boss room unlocked. ${entranceLocation}`
+        : roomStatus === 'open' ? `Boss room unlocked. ${entranceLocation}${optionalBoss ? ' Fight Slymok or choose Find more monsters to move on.' : ''}`
         : `${BOSSES[room.bossId].name} defeated.`;
       const bossNotice = roomNotice ? `<p class="boss-notice" role="status" aria-label="Boss room status">${roomNotice}</p>` : '';
-      const canFind = state.kind === 'exploring' && canFindMoreMonsters(state.checkpoint);
+      const canFind = state.kind === 'exploring' && !gatePending && canFindMoreMonsters(state.checkpoint);
       const mapNotice = 'mapNotice' in state ? state.mapNotice : undefined;
       const mapResult = mapNotice ? '<p class="map-result" role="status" aria-label="Map result" tabindex="-1"></p>' : '';
       if (state.kind === 'exploring') root.querySelector('#screen')!.innerHTML = `

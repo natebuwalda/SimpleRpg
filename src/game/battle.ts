@@ -3,7 +3,7 @@ import { consumeItem, emptyConsumableState, itemReason, withElixir, type Consuma
 import { AFFIX_LABELS, isGearAffix, type GearActionTiers } from './affixes';
 import type { BattleClassAction, BattleEffects, TimedAffix, BattleBoss, BattleMonster, BattleEnemy, BattleState, Character, Combatant, InitiativeResult, TurnOrder, TurnRolls } from './types';
 import { deriveStats } from './character';
-import { BOAR_CHARGE_DICE, GAZE_PENALTY, MAUL_DICE, MURK_PENALTY, STITCH_HEAL, STITCH_INTERRUPT, bossCombatPools, freshBossEffects, gazeInBindPreview, nextBossAction } from './boss-combat';
+import { BOAR_CHARGE_DICE, GAZE_PENALTY, MAUL_DICE, MURK_PENALTY, SLYMOK_DEFENSE_SWING, STITCH_HEAL, STITCH_INTERRUPT, bossCombatPools, freshBossEffects, gazeInBindPreview, nextBossAction } from './boss-combat';
 import { commonMonster } from './monster-rarity';
 import { CLASS_DEFINITIONS, getCappedCombatStats, getClericPool, getNukeDamage, getStealthPool, startingResources, type CombatCommand, type OffensiveAction } from './combat-actions';
 import { MAX_COMBAT_POOL, rollOpposed, rollPool, type RandomSource } from './dice';
@@ -369,6 +369,10 @@ export function resolveTurn(state: BattleState, action: CombatCommand | { type: 
         bossEffects.fog = false;
         rolls.push({ kind: 'bossFogCleared' });
       }
+      if (bossEffects.slymokDefense) {
+        bossEffects.slymokDefense = 0;
+        rolls.push({ kind: 'bossSlymokDefenseExpired' });
+      }
       if (bossEffects.parry) {
         bossEffects.parry = false;
         if (command === state.offense && enemyHp > 0) {
@@ -419,6 +423,11 @@ export function resolveTurn(state: BattleState, action: CombatCommand | { type: 
         case 'recover': rolls.push({ kind: 'bossRecover' }); continue;
         case 'gazeWarning': rolls.push({ kind: 'bossGazeWarning' }); continue;
         case 'gaze': bossEffects.gazeQueued = true; rolls.push({ kind: 'bossGaze' }); continue;
+        case 'puffUp':
+        case 'deflate':
+          bossEffects.slymokDefense = bossAction === 'puffUp' ? SLYMOK_DEFENSE_SWING : -SLYMOK_DEFENSE_SWING;
+          rolls.push({ kind: bossAction === 'puffUp' ? 'bossPuffUp' : 'bossDeflate' });
+          continue;
         case 'stitchPrep':
           bossEffects.stitchUsed = true;
           bossEffects.stitchDamage = 0;

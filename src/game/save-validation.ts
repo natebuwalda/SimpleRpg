@@ -1,5 +1,6 @@
 import { ENCOUNTER_IDS, RARITY_ENCOUNTER_IDS, type Checkpoint, type EncounterPlacement, type Position, type WorldDefinition } from './types';
 import { canEnterBossRoom, livingBossAt, readBossRoom } from './boss-room';
+import { TUTORIAL_BOSS_ID } from './bosses';
 import { isBiomeId } from './biomes';
 import { readMonsterTraits } from './monster-rarity';
 import { isValidRarityRoster } from './waves';
@@ -44,9 +45,9 @@ function parseWorld(value: unknown, sourceWorldVersion: 4 | 5 | 6, varied: boole
   }
   let bossRoom: WorldDefinition['bossRoom'];
   if (world.bossRoom !== undefined) {
-    if (sourceWorldVersion !== 6 || !varied) return null;
+    if (sourceWorldVersion !== 6) return null;
     bossRoom = readBossRoom(world.bossRoom) ?? undefined;
-    if (!bossRoom) return null;
+    if (!bossRoom || (bossRoom.bossId === TUTORIAL_BOSS_ID ? varied || world.tileset !== 'forest' : !varied)) return null;
   }
   const normalized: WorldDefinition = { version: 6, tileset: world.tileset, width: world.width, height: world.height,
     spawn, tiles: [...world.tiles], encounters, ...(bossRoom ? { bossRoom } : {}) };

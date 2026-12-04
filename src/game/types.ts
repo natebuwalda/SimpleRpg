@@ -49,6 +49,7 @@ export type TurnRolls = readonly (
       | 'bossVenomApplied' | 'bossGazeWarning' | 'bossGaze' | 'bossGazeExpired' | 'bossStitchPrep' | 'bossStitchInterrupted' | 'bossBreakChains' }
   | { kind: 'bossVenomTick'; damage: number; absorbed: number; remaining: number; resourceGain: number }
   | { kind: 'bossStitchHeal'; healed: number }
+  | { kind: 'bossPuffUp' | 'bossDeflate' | 'bossSlymokDefenseExpired' }
   | { kind: 'execute' }
   | { kind: 'affixCast'; affix: GearAffix; cost: number; duration: number }
   | { kind: 'affixTick'; affix: TimedAffix; amount: number; remaining: number }

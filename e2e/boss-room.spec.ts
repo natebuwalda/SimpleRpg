@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { createServer } from 'vite';
 import { BIOME_IDS } from '../src/game/biomes';
 import { BOSSES, BOSS_IDS_BY_BIOME } from '../src/game/bosses';
@@ -22,6 +22,93 @@ const tiles = geometry.tiles.map((row, y) => [...row].map((tile, x) => {
   return '4';
 }).join(''));
 const positions = [{ x: 9, y: 11 }, { x: 5, y: 4 }, { x: 6, y: 4 }];
+
+function blockOneWrite(page: Page) {
+  return page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      if (key.endsWith('.save.v26')) {
+        Storage.prototype.setItem = write;
+        throw Error('Quota');
+      }
+      write.call(this, key, value);
+    };
+  });
+}
+
+function slymokTutorial() {
+  const encounters = checkpoint.world.encounters.map((entry, index) => ({ ...entry, position: positions[index] }));
+  return { ...checkpoint, waveRules: 'rarity' as const, position: origin, completedEncounterIds: encounters.slice(1).map(entry => entry.id),
+    progression: { ...checkpoint.progression, xp: 2 },
+    character: { ...checkpoint.character, attributes: { prowess: 5, cunning: 1, resistance: 2 },
+      skills: { ...checkpoint.character.skills, melee: 5, evasion: 0 } },
+    equipment: { weapon: 'weapon:melee:prowess:3' as const, armor: null },
+    world: { ...geometry, tiles, encounters, bossRoom: { ...room, bossId: 'slymok' as const } },
+  };
+}
+
+test('a phone player can fight Slymok after the three Slimes and earn one Tier 1 Rare', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await seed(page, slymokTutorial());
+  const status = page.getByLabel('Boss room status');
+  const find = page.getByRole('button', { name: 'Find more monsters', exact: true });
+  const resume = () => page.getByRole('button', { name: 'Resume', exact: true }).click();
+  await expect(status).toContainText('Boss room sealed');
+  await expect(find).toHaveCount(0);
+  await steps(page, 'right');
+  await expect(page.getByLabel('Position')).toHaveText('9, 12');
+  await steps(page, 'up');
+  await blockOneWrite(page);
+  await attack(page, [...Array(16).fill(8), ...Array(10).fill(1)]);
+  await page.getByRole('button', { name: 'Back to clearing' }).click();
+  await expect(status).toContainText('Retry save');
+  await expect(find).toHaveCount(0);
+  await page.getByRole('button', { name: 'Retry save' }).click();
+  await expect(status).toContainText('Entrance at 10, 12');
+  await expect(status).toContainText('Fight Slymok or choose Find more monsters');
+  await expect(find).toBeEnabled();
+  await page.reload();
+  await resume();
+  await expect(find).toBeEnabled();
+  const sprite = await mapSpriteOrigin(page, bossPosition);
+  expect(await spritePixelMismatches(page, './sprites/bosses/slymok-map.png', sprite)).toBeLessThanOrEqual(1);
+  await steps(page, 'right', 3);
+  await expect(page.getByRole('heading', { name: 'Slymok' })).toBeVisible();
+  expect(await spritePixelMismatches(page, './sprites/bosses/slymok-battle.png', { x: 84, y: 68 })).toBeLessThanOrEqual(1);
+  const cue = page.getByLabel('Next boss action');
+  await expect(cue).toContainText('Attack');
+  await attack(page, Array(40).fill(1));
+  await expect(cue).toContainText('Puff Up');
+  await attack(page, Array(40).fill(1));
+  await expect(page.getByLabel('Boss mechanics')).toContainText('5d10');
+  await expect(cue).toContainText('Deflate');
+  await attack(page, Array(40).fill(1));
+  await expect(page.getByLabel('Boss mechanics')).toContainText('1d10');
+  await attack(page, [...Array(16).fill(8), ...Array(10).fill(1)]);
+  await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
+  await expect(page.locator('#screen')).toContainText('Tier 1');
+  await expect(page.locator('#screen')).toContainText('Rare');
+  await expect(page.locator('#screen')).toHaveAttribute('aria-busy', 'false');
+  await page.reload();
+  await resume();
+  await expect(status).toHaveText('Slymok defeated.');
+  const saved = await readCheckpoint(page);
+  expect(saved.progression).toMatchObject({ xp: 4, level: 1 });
+  expect(saved.completedEncounterIds).toContain('boss');
+  expect(Object.entries(saved.inventory).filter(([piece]) => piece.includes(':rare:'))).toEqual([[expect.stringMatching(/:1:rare:[^,]+$/), 1]]);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('Find can leave the tutorial with Slymok undefeated', async ({ page }) => {
+  const tutorial = slymokTutorial();
+  await seed(page, { ...tutorial, completedEncounterIds: tutorial.world.encounters.map(entry => entry.id),
+    progression: { ...tutorial.progression, xp: 3 } });
+  const status = page.getByLabel('Boss room status');
+  await expect(status).toContainText('Fight Slymok or choose Find more monsters');
+  await page.getByRole('button', { name: 'Find more monsters', exact: true }).click();
+  await expect.poll(async () => (await readCheckpoint(page)).wave).toBe(2);
+  expect(await readCheckpoint(page)).toMatchObject({ progression: { xp: 3 }, initialWorld: { bossRoom: { bossId: 'slymok' } } });
+});
 
 const openings = {
   swamp: 'Attack',
@@ -164,20 +251,10 @@ test('a phone player unlocks the boss room durably, reads Charge, and retries on
   const find = page.getByRole('button', { name: 'Find more monsters', exact: true });
   const retry = page.getByRole('button', { name: 'Retry save' });
   const resume = () => page.getByRole('button', { name: 'Resume', exact: true }).click();
-  const blockOneWrite = () => page.evaluate(() => {
-    const write = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v26')) {
-        Storage.prototype.setItem = write;
-        throw Error('Quota');
-      }
-      write.call(this, key, value);
-    };
-  });
   await expect(status).toContainText('Boss room sealed');
   await steps(page, 'right');
   await expect(page.getByLabel('Position')).toHaveText('9, 12');
-  await blockOneWrite();
+  await blockOneWrite(page);
   await steps(page, 'up');
   await attack(page, [...Array(16).fill(8), ...Array(4).fill(1)]);
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
@@ -215,7 +292,7 @@ test('a phone player unlocks the boss room durably, reads Charge, and retries on
   await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('paws the ground');
   await attack(page, [...Array(16).fill(8), ...Array(22).fill(1)]);
   await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Charges');
-  await blockOneWrite();
+  await blockOneWrite(page);
   const before = await readCheckpoint(page);
   await attack(page, [...Array(16).fill(8), ...Array(6).fill(1)]);
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();

@@ -95,10 +95,10 @@
 
 **Files** — Extend `src/game/bosses.ts`, `boss-room.ts`, `boss-combat.ts`, `world.ts`, `save.ts`, `session.ts`, `loot.ts`, `roster-store.ts`, and the boss views. Add Slymok map and battle sprites under `public/sprites/bosses/`. Extend `tests/boss-room.test.ts`, `tests/boss-save.test.ts`, `tests/boss-combat.test.ts`, and `e2e/boss-room.spec.ts`.
 
-- [ ] Test that clearing the three Common Slimes opens the Slymok room and enables Find in the same durable write. Verify leaving for Wave 2, choosing to fight, reload, and Restart with or without a Slymok room in the original tutorial. Reject Slymok on a later wave and confirm Find still requires the boss on a biome capstone.
-- [ ] Test Attack, Puff Up, and Deflate from an opening 8 HP, 4 Attack, 3 Defense, and 3 Initiative. Assert +2 then −2 Defense for the player's next action. Check skipped and retried turns and the displayed preview. Verify one award of exactly 1 XP, 1–3 gold, and a Tier 1 Rare item.
-- [ ] Run the focused suites before implementation. Reuse the boss room and saved award flows and give Slymok its fixed reward and optional gate rules. Use the original tutorial world to restore the boss on Restart when present. Add the twig-crowned Slime art and phone cues.
-- [ ] Rerun the focused suites and type checking, then commit.
+- [x] Test that clearing the three Common Slimes opens the Slymok room and enables Find in the same durable write. Verify leaving for Wave 2, choosing to fight, reload, and Restart with or without a Slymok room in the original tutorial. Reject Slymok on a later wave and confirm Find still requires the boss on a biome capstone.
+- [x] Test Attack, Puff Up, and Deflate from an opening 8 HP, 4 Attack, 3 Defense, and 3 Initiative. Assert +2 then −2 Defense for the player's next action. Check skipped and retried turns and the displayed preview. Verify one award of exactly 1 XP, 1–3 gold, and a Tier 1 Rare item.
+- [x] Run the focused suites before implementation. Reuse the boss room and saved award flows and give Slymok its fixed reward and optional gate rules. Use the original tutorial world to restore the boss on Restart when present. Add the twig-crowned Slime art and phone cues.
+- [x] Rerun the focused suites and type checking, then commit.
 
 ### Task 7 — Add Find and Spawn Boss on Acceptance
 

@@ -65,7 +65,7 @@ export function transition(state: GameState, action: Action, rng: RandomSource =
       const { progression, creditedXp } = creditXp(checkpoint.progression, completed ? 0 : battle.enemy.stats.xp);
       const award = completed ? undefined : {
         encounterId: state.encounterId,
-        loot: enemy.kind === 'boss' ? rollBossVictoryLoot(checkpoint.wave, enemy.stats.xp, lootRng)
+        loot: enemy.kind === 'boss' ? rollBossVictoryLoot(checkpoint.wave, enemy.stats.xp, lootRng, enemy.bossId)
           : rollVictoryLoot(checkpoint.wave, monsterThreat(enemy), lootRng, enemy.rarity),
       };
       const rewarded = award ? applyVictoryLoot(checkpoint, award.loot) : checkpoint;

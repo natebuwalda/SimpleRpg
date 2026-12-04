@@ -151,7 +151,7 @@ function validUpdate(previous: Checkpoint, next: Checkpoint, awards: readonly Vi
      const room = previous.world.bossRoom;
      if (!room || getBossRoomState(previous) !== 'open') return false;
      const threat = bossStats(room.bossId, previous.wave).xp;
-     if (!isValidBossVictoryLoot(award.loot, previous.wave, threat)) return false;
+     if (!isValidBossVictoryLoot(award.loot, previous.wave, threat, room.bossId)) return false;
      xp += threat;
    } else {
      const encounter = previous.world.encounters.find(entry => entry.id === id);
