@@ -5,10 +5,12 @@ import { starterConsumables } from './consumables';
 import { createStarterCharacter, deriveStats, type Character } from './character';
 import { startingResources } from './combat-actions';
 import { equippedCharacter, starterGear, withGear } from './gear';
+import { canEnterBossRoom, getBossRoomState, type BossRoom } from './boss-room';
+import { enabledBoss, type BossId } from './bosses';
 import { generateTerrainWithFeatures } from './forest';
 import { initializeMapFeatures } from './map-features';
 import { chooseEarlyBlackMarketWave, shopsForWave, stockShop, type Shop, type ShopKind } from './shops';
-import { nextBiome, restartBiomeRotation } from './biome-rotation';
+import { canAdvanceBiomeEarly, isBiomeCapstone, nextBiome, restartBiomeRotation } from './biome-rotation';
 import type { BiomeId } from './biomes';
 import { isWalkable, isReachableLayout, STEP_OFFSETS } from './terrain';
 export { isWalkable } from './terrain';
@@ -20,20 +22,29 @@ export function generateWorld(random: () => number = Math.random): WorldDefiniti
   return worldForWave(FIRST_WAVE, 'forest', random).world;
 }
 
-function worldForWave(wave: number, tileset: BiomeId, rng: () => number, previous?: WorldGeometry, kinds: ShopKind[] = []): { world: WorldDefinition; shops: Shop[] } {
+function worldForWave(wave: number, tileset: BiomeId, rng: () => number, previous?: WorldGeometry, kinds: ShopKind[] = [], boss?: BossId): { world: WorldDefinition; shops: Shop[] } {
   const tier = trapTierForWave(wave);
   const floor = tier !== null && rng() >= .25;
-  const { world: geometry, shops: placements, chest, floorTrap } = generateTerrainWithFeatures(tileset, rng, kinds, { floorTrap: floor }, previous);
+  const { world: geometry, shops: placements, chest, floorTrap, bossRoom } = generateTerrainWithFeatures(tileset, rng, kinds, { floorTrap: floor, boss }, previous);
   const shops = kinds.map(kind => stockShop(kind, placements[kind]!, wave, rng));
-  const reserved = [...shops.map(shop => shop.position), chest, ...(floorTrap ? [floorTrap] : [])];
+  const reserved = [...shops.map(shop => shop.position), chest, ...(floorTrap ? [floorTrap] : []), ...bossRoomTiles(bossRoom)];
   const encounters = placeMonsters(geometry, selectWaveMonsters(wave, rng), [], reserved, rng, wave === FIRST_WAVE ? ENCOUNTER_IDS : RARITY_ENCOUNTER_IDS);
   if (!isReachableLayout(geometry, [...reserved, ...encounters.map(encounter => encounter.position)])) throw new Error('Invalid generated terrain');
   const seed = () => Math.floor(rng() * 0x100000000);
-  return { world: { ...geometry, version: 5, encounters, features: {
+  return { world: { ...geometry, version: 6, encounters, ...(bossRoom ? { bossRoom } : {}), features: {
     chest: { position: chest, seed: seed() },
     trap: tier === null ? null : { kind: floorTrap ? 'floor' : 'chest', position: floorTrap ?? chest, tier, seed: seed() },
   } }, shops };
 }
+function bossRoomTiles(room?: BossRoom): Position[] {
+  return room ? [room.entrance, ...room.footprint] : [];
+}
+
+export function moveAdventure(checkpoint: Checkpoint, direction: Direction): Position {
+  const next = move(checkpoint.world, checkpoint.position, direction);
+  return canEnterBossRoom(checkpoint, next) ? next : checkpoint.position;
+}
+
 export function move(world: WorldGeometry, position: Position, direction: Direction): Position {
   const offset = STEP_OFFSETS[direction];
   const next = { x: position.x + offset.x, y: position.y + offset.y };
@@ -45,7 +56,7 @@ export function createCheckpoint(world: WorldDefinition, chosen: Character = cre
   const stats = deriveStats(withGear(character, equipment));
   return initializeMapFeatures({
     ...emptyConsumableState(), consumables: starterConsumables(),
-    version: 23, shops: [], earlyBlackMarketWave: chooseEarlyBlackMarketWave(FIRST_WAVE, rng), biomeRotation: null, equipment, inventory: {}, gold: '0', character, world, position: { ...world.spawn }, wave: FIRST_WAVE, waveRules: 'rarity',
+    version: 24, shops: [], earlyBlackMarketWave: chooseEarlyBlackMarketWave(FIRST_WAVE, rng), biomeRotation: null, equipment, inventory: {}, gold: '0', character, world, position: { ...world.spawn }, wave: FIRST_WAVE, waveRules: 'rarity',
     hp: stats.maxHp, completedEncounterIds: [],
     ...(character.classId === 'cleric' ? { currentResources: startingResources(stats.resourceCapacity) } : {}),
     ...(character.classId === 'rogue' ? { currentResources: 0 } : {}),
@@ -66,16 +77,22 @@ export function restartCheckpoint(checkpoint: Checkpoint, rng = Math.random): Ch
 }
 
 export function canFindMoreMonsters(checkpoint: Checkpoint): boolean {
-  return checkpoint.wave < MAX_WAVE && getRemainingMonsterCount(checkpoint) === 0;
+  const room = getBossRoomState(checkpoint);
+  return checkpoint.wave < MAX_WAVE && getRemainingMonsterCount(checkpoint) === 0 && (room === 'none' || room === 'defeated');
+}
+
+export function canFindInNextBiome(checkpoint: Checkpoint): boolean {
+  return canFindMoreMonsters(checkpoint) && canAdvanceBiomeEarly(checkpoint.wave, checkpoint.biomeRotation);
 }
 
 export function findMoreMonsters(checkpoint: Checkpoint, random = Math.random, early = false): Checkpoint {
-  if (!canFindMoreMonsters(checkpoint)) return checkpoint;
+  if (early ? !canFindInNextBiome(checkpoint) : !canFindMoreMonsters(checkpoint)) return checkpoint;
   const wave = checkpoint.wave + 1;
   const { tileset, rotation: biomeRotation } = nextBiome(checkpoint.wave, checkpoint.biomeRotation, random, early);
   const earlyBlackMarketWave = checkpoint.earlyBlackMarketWave ?? chooseEarlyBlackMarketWave(checkpoint.wave, random);
   const kinds = shopsForWave(wave, biomeRotation?.blockStartWave === wave, earlyBlackMarketWave, random);
-  const { world, shops } = worldForWave(wave, tileset, random, checkpoint.world, kinds);
+  const { world, shops } = worldForWave(wave, tileset, random, checkpoint.world, kinds,
+    isBiomeCapstone(wave, biomeRotation) ? enabledBoss(tileset) : undefined);
   return initializeMapFeatures({ ...checkpoint, world, shops, earlyBlackMarketWave, biomeRotation, position: { ...world.spawn }, completedEncounterIds: [], wave, waveRules: 'rarity' });
 }
 

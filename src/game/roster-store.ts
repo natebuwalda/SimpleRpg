@@ -1,3 +1,5 @@
+import { bossStats } from './bosses';
+import { canEnterBossRoom, getBossRoomState } from './boss-room';
 import { validateSettlements } from './consumable-save';
 import { applyExplorationItem, clampConsumableCaps, type EncounterSettlement } from './consumable-effects';
 import type { ConsumableId } from './consumables';
@@ -14,7 +16,7 @@ import {awardXp,effectiveCharacter,hasSupportedCombatPools,spendPoint,type Ratin
 import {monsterStats} from './waves';
 import { monsterThreat } from './monster-rarity';
 import { swapGear, type GearLoadout } from './gear';
-import { applyVictoryLoot, isValidVictoryLoot, type VictoryAward } from './loot';
+import { applyVictoryLoot, isValidBossVictoryLoot, isValidVictoryLoot, type VictoryAward } from './loot';
 import { discoverMapTrap, isUnspentFloorTrapAt, resolveMapFeature, type MapFeatureAction, type MapFeatureOutcome } from './map-features';
 import { discoverAfterCombat } from './map-feature-save';
 
@@ -128,7 +130,7 @@ function validUpdate(previous: Checkpoint, next: Checkpoint, awards: readonly Vi
    || !same(previous.initialWorld, next.initialWorld) || !same(previous.biomeRotation, next.biomeRotation)
    || !same(previous.equipment, next.equipment) || !same(previous.shops, next.shops)
    || !same(previous.mapFeatures, next.mapFeatures) || previous.initialChestOpened !== next.initialChestOpened
-   || isUnspentFloorTrapAt(previous,next.position)
+   || !canEnterBossRoom(previous, next.position) || isUnspentFloorTrapAt(previous,next.position)
    || previous.earlyBlackMarketWave !== next.earlyBlackMarketWave) return false;
  const count = previous.completedEncounterIds.length;
  if (!same(previous.completedEncounterIds, next.completedEncounterIds.slice(0, count))) return false;
@@ -139,12 +141,19 @@ function validUpdate(previous: Checkpoint, next: Checkpoint, awards: readonly Vi
  let expected = previous;
  let xp = 0;
  for (const [i, id] of defeated.entries()) {
-   const encounter = previous.world.encounters.find(entry => entry.id === id);
    const award = awards[i];
-   if (!encounter || award?.encounterId !== id) return false;
-   const threat = monsterStats(encounter, previous.wave, previous.waveRules).xp;
-   if (!isValidVictoryLoot(award.loot, previous.wave, monsterThreat(encounter), encounter.rarity)) return false;
-   xp += threat;
+   if (award?.encounterId !== id) return false;
+   if (id === 'boss') {
+     const room = previous.world.bossRoom;
+     if (!room || getBossRoomState(previous) !== 'open') return false;
+     const threat = bossStats(room.bossId, previous.wave).xp;
+     if (!isValidBossVictoryLoot(award.loot, previous.wave, threat)) return false;
+     xp += threat;
+   } else {
+     const encounter = previous.world.encounters.find(entry => entry.id === id);
+     if (!encounter || !isValidVictoryLoot(award.loot, previous.wave, monsterThreat(encounter), encounter.rarity)) return false;
+     xp += monsterStats(encounter, previous.wave, previous.waveRules).xp;
+   }
    expected = applyVictoryLoot(expected, award.loot);
  }
  return same(awardXp(previous.progression, xp), next.progression)

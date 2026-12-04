@@ -6,7 +6,7 @@ test('a phone player can cancel, retry and persist a one-time Skill respec', asy
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('./');
   const oldKey = 'simple-rpg.save.v23';
-  const currentKey = 'simple-rpg.save.v25';
+  const currentKey = 'simple-rpg.save.v26';
   const old = JSON.stringify({ version: 23, slots: [{ id: slotId, revision: 1, status: 'active', checkpoint: {
     ...checkpoint, world: legacyWorld(checkpoint.world), initialWorld: legacyWorld(checkpoint.initialWorld), version: 21, position: { x: 6, y: 6 }, gold: '17',
     character: { ...checkpoint.character, classId: 'wizard', skills: { combat: 2, subterfuge: 2, lore: 1 } },

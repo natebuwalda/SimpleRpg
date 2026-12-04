@@ -1,3 +1,4 @@
+import { getBossRoomState } from './boss-room';
 import { parseConsumableInventory, readConsumable } from './consumables';
 import { consumeItem, consumableState, finishConsumableEncounter, type ConsumableState, type EncounterSettlement } from './consumable-effects';
 import type { Checkpoint, EncounterId } from './types';
@@ -33,6 +34,7 @@ export function validateSettlements(
   }
   if (!Array.isArray(settlements)) return false;
   const living = new Set(previous.world.encounters.map(entry => entry.id).filter(id => !previous.completedEncounterIds.includes(id)));
+  if (getBossRoomState(previous) === 'open') living.add('boss');
   let items = consumableState(previous);
   let wins = 0;
   let lost = false;

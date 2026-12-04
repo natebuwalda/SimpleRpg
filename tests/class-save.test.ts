@@ -6,7 +6,7 @@ import { createRosterStore } from '../src/game/roster-store';
 import { restartCheckpoint } from '../src/game/world';
 import { makeCheckpoint, worldWithSpecies } from './fixtures';
 
-const key = 'game.save.v25';
+const key = 'game.save.v26';
 const id = '00000000-0000-4000-8000-000000000001';
 
 
@@ -29,7 +29,7 @@ test('weapon Skill investments are capped even when the weapon is unequipped', a
   checkpoint.progression.investments.skills.magic = MAX_COMBAT_POOL - 4;
   for (const [classId, expected] of [['warrior', 'invalid'], ['wizard', 'invalid']] as const) {
     checkpoint.character.classId = classId;
-    const before = JSON.stringify({ version:25, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+    const before = JSON.stringify({ version:26, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
     let raw = before;
     const store = createRosterStore({ getItem: () => raw, setItem: (_key, value) => { raw = value; } },
       { request: async (_key, run) => run() }, key);
@@ -41,7 +41,7 @@ test('weapon Skill investments are capped even when the weapon is unequipped', a
 
 test('both current and stale autosaves cannot switch the class', async () => {
   const checkpoint = makeCheckpoint();
-  const before = JSON.stringify({ version:25, slots: [{ id, revision: 2, status: 'active', checkpoint }] });
+  const before = JSON.stringify({ version:26, slots: [{ id, revision: 2, status: 'active', checkpoint }] });
   let raw = before;
   const store = createRosterStore({ getItem: () => raw, setItem: (_key, value) => { raw = value; } },
     { request: async (_key, run) => run() }, key);

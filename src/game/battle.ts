@@ -1,8 +1,9 @@
 import { readConsumable, type ConsumableId } from './consumables';
 import { consumeItem, emptyConsumableState, itemReason, withElixir, type ConsumableState } from './consumable-effects';
 import { AFFIX_LABELS, isGearAffix, type GearActionTiers } from './affixes';
-import type { BattleClassAction, BattleEffects, TimedAffix, BattleEnemy, BattleState, Character, Combatant, InitiativeResult, TurnOrder, TurnRolls } from './types';
+import type { BattleClassAction, BattleEffects, TimedAffix, BattleBoss, BattleMonster, BattleEnemy, BattleState, Character, Combatant, InitiativeResult, TurnOrder, TurnRolls } from './types';
 import { deriveStats } from './character';
+import { BOAR_CHARGE_DICE, nextBossAction } from './boss-combat';
 import { commonMonster } from './monster-rarity';
 import { CLASS_DEFINITIONS, getCappedCombatStats, getClericPool, getNukeDamage, getStealthPool, startingResources, type CombatCommand, type OffensiveAction } from './combat-actions';
 import { MAX_COMBAT_POOL, rollOpposed, rollPool, type RandomSource } from './dice';
@@ -51,12 +52,14 @@ export function previewBind(state: BattleState, amount: number): TurnOrder | nul
   return canUseCombatCommand(state, 'bind', amount) ? rankRound(state.initiative, amount) : null;
 }
 
-export function createBattle(heroHp: number, baseCharacter: Character, inputEnemy: Pick<BattleEnemy, 'species' | 'stats'> & Partial<BattleEnemy>, rng: RandomSource = Math.random, currentResources?: number, gearActions: GearActionTiers = {}, items: ConsumableState = emptyConsumableState(), weapon = { offense: CLASS_DEFINITIONS[baseCharacter.classId].offense as OffensiveAction, meleeWeapon: baseCharacter.classId !== 'wizard' }): BattleState {
+export function createBattle(heroHp: number, baseCharacter: Character, inputEnemy: (Pick<BattleMonster, 'species' | 'stats'> & Partial<BattleMonster>) | BattleBoss, rng: RandomSource = Math.random, currentResources?: number, gearActions: GearActionTiers = {}, items: ConsumableState = emptyConsumableState(), weapon = { offense: CLASS_DEFINITIONS[baseCharacter.classId].offense as OffensiveAction, meleeWeapon: baseCharacter.classId !== 'wizard' }): BattleState {
   const character = withElixir(baseCharacter, items.activeElixir);
   const { offense, meleeWeapon } = weapon;
-  const battleEnemy: BattleEnemy = { ...commonMonster(inputEnemy.species), affixTier: 1, ...inputEnemy };
+  const battleEnemy: BattleEnemy = inputEnemy.kind === 'boss' ? inputEnemy
+    : { ...commonMonster(inputEnemy.species), affixTier: 1, ...inputEnemy };
   const enemy = battleEnemy.stats;
-  const swift = battleEnemy.affixes.includes('swift') ? battleEnemy.affixTier + 1 : 0;
+  const affixes = battleEnemy.kind === 'boss' ? [] : battleEnemy.affixes;
+  const swift = battleEnemy.kind !== 'boss' && affixes.includes('swift') ? battleEnemy.affixTier + 1 : 0;
   const rollInitiative = (combatant: Combatant, rawInitiative: number, dice: number): InitiativeResult => ({
     combatant, rawInitiative, successes: rollPool(dice, rng).successes,
   });
@@ -66,8 +69,9 @@ export function createBattle(heroHp: number, baseCharacter: Character, inputEnem
   const enemyOrder = rollInitiative('enemy', enemy.initiative, Math.min(enemy.initiative + swift, MAX_COMBAT_POOL));
   return {
     baseCharacter, items: { ...items, warriorCharge: 0 }, consumed: [], heroPending: false,
-    monsterEffects: { guarded: battleEnemy.affixes.includes('guarded'), frenzied: false,
-      regeneration: battleEnemy.affixes.includes('regenerating') ? 'waiting' : 0 },
+    bossTurns: 0,
+    monsterEffects: { guarded: affixes.includes('guarded'), frenzied: false,
+      regeneration: affixes.includes('regenerating') ? 'waiting' : 0 },
     offense, meleeWeapon, heroHp, enemy: battleEnemy, enemyHp: enemy.maxHp, heroPools: { attack, defense },
     classAction: character.classId === 'warrior'
       ? { kind: 'momentum', stacks: 0n, currentResources: items.warriorCharge, maxResources: stats.resourceCapacity }
@@ -189,7 +193,9 @@ export function resolveTurn(state: BattleState, action: CombatCommand | { type: 
     };
   }
   const enemy = state.enemy.stats;
-  const affixTier = state.enemy.affixTier;
+  const affixTier = state.enemy.kind === 'boss' ? 1 : state.enemy.affixTier;
+  const affixes = state.enemy.kind === 'boss' ? [] : state.enemy.affixes;
+  let bossTurns = state.bossTurns;
   const monsterEffects = { ...state.monsterEffects };
   const rolls: TurnRolls[number][] = state.heroPending ? [...(state.lastTurn ?? [])] : [];
   let { heroPools, maxHeroHp, items, consumed, heroHp, enemyHp, classAction, initiative } = state;
@@ -205,7 +211,7 @@ export function resolveTurn(state: BattleState, action: CombatCommand | { type: 
     enemyHp = Math.max(0, enemyHp - damage);
     if (damage > 0 && enemyHp > 0) {
       if (monsterEffects.regeneration === 'waiting') monsterEffects.regeneration = 2;
-      if (!monsterEffects.frenzied && state.enemy.affixes.includes('frenzied') && enemyHp * 2 <= enemy.maxHp) {
+      if (!monsterEffects.frenzied && affixes.includes('frenzied') && enemyHp * 2 <= enemy.maxHp) {
         monsterEffects.frenzied = true;
         rolls.push({ kind: 'monsterFrenzied', bonus: affixTier + 1 });
       }
@@ -239,7 +245,7 @@ export function resolveTurn(state: BattleState, action: CombatCommand | { type: 
       if (command === 'useItem' && item) {
         const values = { hp: heroHp, maxHp: maxHeroHp, currentResources: classAction.currentResources, availableCapacity: availableCapacity(classAction) };
         if (itemReason(items, item, values)) {
-          return { ...state, heroHp, enemyHp, classAction, effects, monsterEffects, heroPending: true, lastTurn: rolls };
+          return { ...state, heroHp, enemyHp, classAction, effects, monsterEffects, bossTurns, heroPending: true, lastTurn: rolls };
         }
         items = consumeItem(items, item)!;
         consumed = [...consumed, item.id];
@@ -345,7 +351,15 @@ export function resolveTurn(state: BattleState, action: CombatCommand | { type: 
         rolls.push({ kind: 'stealth', cunning, detection, detected });
         if (!detected) continue;
       }
-      const attack = Math.min(MAX_COMBAT_POOL, enemy.attack + (monsterEffects.frenzied ? affixTier + 1 : 0));
+      const bossAction = nextBossAction({ enemy: state.enemy, bossTurns });
+      if (bossAction) bossTurns++;
+      if (bossAction === 'windUp') {
+        rolls.push({ kind: 'bossWindUp' });
+        continue;
+      }
+      const charge = bossAction === 'charge' ? BOAR_CHARGE_DICE : 0;
+      if (charge) rolls.push({ kind: 'bossCharge', bonus: charge });
+      const attack = Math.min(MAX_COMBAT_POOL, enemy.attack + charge + (monsterEffects.frenzied ? affixTier + 1 : 0));
       const roll = rollOpposed(attack, getBattlePools({ heroPools, classAction }).defense, rng);
       const absorbed = classAction.kind === 'nuke' ? Math.min(roll.damage, classAction.reservedResources) : 0;
       const damage = roll.damage - absorbed;
@@ -370,6 +384,6 @@ export function resolveTurn(state: BattleState, action: CombatCommand | { type: 
   const turnOrder = orderChanged ? rankRound(initiative, active ? nextBind : 0) : state.turnOrder;
   return {
     ...state, heroHp, enemyHp, heroPools, maxHeroHp, items, consumed, heroPending: false, classAction, initiative, turnOrder, activeBind: active ? nextBind : 0,
-    effects: active ? effects : {}, monsterEffects, lastTurn: rolls.length ? rolls : null, result,
+    effects: active ? effects : {}, monsterEffects, bossTurns, lastTurn: rolls.length ? rolls : null, result,
   };
 }

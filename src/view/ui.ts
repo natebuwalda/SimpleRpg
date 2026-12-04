@@ -16,7 +16,10 @@ import { MONSTER_AFFIX_LABELS, MONSTER_RARITY_LABELS, monsterAffixTier, type Mon
 import { attackForLoadout, parseGearLoadout, swapGear, type GearLoadout } from '../game/gear';
 import { bindPreviewText, gearActionsPanel } from './gear-actions';
 import { equipmentPicker, equipmentPreview, equipmentSummary, gearLabel, initiativeText } from './equipment';
-import { canFindMoreMonsters, getRemainingMonsterCount } from '../game/world';
+import { BOSSES } from '../game/bosses';
+import { getBossRoomState } from '../game/boss-room';
+import { BOAR_CHARGE_DICE, nextBossAction } from '../game/boss-combat';
+import { canFindInNextBiome, canFindMoreMonsters, getRemainingMonsterCount } from '../game/world';
 import { mountCharacterCreation } from './character-creation';
 import { classActionDetails, resourceText } from './class-action';
 import {mountRoster} from './roster';
@@ -26,7 +29,7 @@ import type {RosterObservation,RosterSlot} from '../game/roster';
 import {availablePoints,effectiveCharacter,hasSupportedCombatPools,progressionSummary,spendPoint,type Rating} from '../game/progression';
 
 export interface Ui {
-  render(state: GameState, saveStatus: string, unsavedProgress?:boolean, canSave?:boolean, featurePending?: boolean): void;
+  render(state: GameState, saveStatus: string, unsavedProgress?:boolean, canSave?:boolean, featurePending?: boolean, gatePending?: boolean): void;
   isConfirming():boolean;
   onAction(handler: (action: UiAction) => void): void;
   setBusy(busy: boolean): void;
@@ -84,6 +87,8 @@ function describeTurnEntry(entry: TurnRolls[number], enemyName: string): string 
     case 'monsterGuarded': return `${enemyName} used Guarded to absorb ${entry.absorbed} damage.`;
     case 'monsterRegenerating': return `${enemyName} regenerated ${entry.healed} Health. ${entry.remaining} ${entry.remaining === 1 ? 'heal' : 'heals'} left.`;
     case 'monsterFrenzied': return `${enemyName} became Frenzied and gained ${entry.bonus} attack dice.`;
+    case 'bossWindUp': return `${enemyName} paws the ground. Charge is next.`;
+    case 'bossCharge': return `${enemyName} Charges with +${entry.bonus} attack dice.`;
     case 'execute': return 'Execute: Target defeated.';
     case 'openingPrepare': return `Opening Prepare: ${entry.successes} initiative successes for round one. Stealth active. Spent 1 Resource. ${entry.currentResources} remaining.`;
     case 'prepare': return `Prepare: ${entry.successes} initiative successes next round. Stealth active. Spent 1 Resource. ${entry.currentResources} remaining.`;
@@ -182,6 +187,22 @@ function waveMonsters(checkpoint: Checkpoint, open: boolean): string {
     <div class="detail-content"><ul>${monsters.join('')}</ul></div></details>`;
 }
 
+function battleEnemyName({ enemy }: BattleState): string {
+  return enemy.kind === 'boss' ? BOSSES[enemy.bossId].name : BESTIARY[enemy.species].name;
+}
+
+function enemyDetails(battle: BattleState, name: string): string {
+  const { enemy } = battle;
+  if (enemy.kind === 'boss') {
+    const action = nextBossAction(battle);
+    const cue = action === 'windUp' ? 'Wind-up · The boar announces Charge and spends its turn.'
+      : action === 'charge' ? `Charge · A heavy attack with +${BOAR_CHARGE_DICE} dice.` : 'Attack';
+    return `<div class="eyebrow">BOSS</div><h1>${name}</h1><p class="boss-notice" aria-label="Next boss action"><strong>Next boss action</strong> · ${cue}</p>`;
+  }
+  return `<div class="eyebrow"><span aria-label="Monster difficulty">${monsterDifficulty(enemy.species)}</span> · <span class="rarity-${enemy.rarity}" aria-label="Monster rarity">${MONSTER_RARITY_LABELS[enemy.rarity]}</span></div><h1>${name}</h1>
+  ${enemy.affixes.length ? `<ul class="monster-affixes" aria-label="Monster affixes">${enemy.affixes.map(affix => `<li><strong>${MONSTER_AFFIX_LABELS[affix]}</strong> · ${monsterAffixDescription(affix, enemy.affixTier)}</li>`).join('')}</ul>` : ''}`;
+}
+
 function classBattleDetails(battle: BattleState): string {
   const { classAction: action } = battle;
   switch (action.kind) {
@@ -203,7 +224,7 @@ function classBattleDetails(battle: BattleState): string {
 export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   root.innerHTML = `
     <main class="game-shell">
-      <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 28</span></header>
+      <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 29</span></header>
       <p id="combat-announcement" class="sr-only" role="status" aria-label="Combat result" aria-atomic="true"></p>
       <section class="play-area">
         <div class="world-frame"><div id="canvas" role="img" aria-label="Forest overworld"></div></div>
@@ -220,7 +241,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       <footer><span>A WORLD IN YOUR POCKET</span><span>TOUCH · KEYBOARD</span></footer>
     </main>`;
   let handler: (action: UiAction) => void = () => {};
-  let observation:RosterObservation={status:'empty',raw:null,roster:{version:25,slots:[]}},canMutate=false;
+  let observation:RosterObservation={status:'empty',raw:null,roster:{version:26,slots:[]}},canMutate=false;
   let roster:ReturnType<typeof mountRoster>|null=null;
   let discard:ReturnType<typeof mountConfirmation>|null=null;
   let shopView: ReturnType<typeof mountShop> | null = null;
@@ -229,6 +250,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   let currentState: GameState = { kind: 'title' };
   let currentStatus = '';
   let currentDirty=false;
+  let currentGatePending=false;
   let currentCanSave=true;
   let busy = false;
   let active = true;
@@ -319,7 +341,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     button.disabled = busy || !!reason;
     if (action === 'bind') {
       event.target.setAttribute('aria-invalid', String(!!reason));
-      root.querySelector('#bind-preview')!.textContent = reason ?? bindPreviewText(battle, valueAsNumber, BESTIARY[battle.enemy.species].name);
+      root.querySelector('#bind-preview')!.textContent = reason ?? bindPreviewText(battle, valueAsNumber, battleEnemyName(battle));
     } else if (reason) button.setAttribute('aria-describedby', details.id);
     else button.removeAttribute('aria-describedby');
     details.textContent = reason ?? '';
@@ -383,7 +405,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     completeCreation(){closeCreation();focusNewAdventure=true;},
     confirmDiscard(){
       if(discard)return;
-      discard=mountConfirmation(root.querySelector<HTMLElement>('#screen')!,{title:'Leave unsaved progress?',message:'Your latest progress could not be saved. Returning to characters discards these unsaved changes.',cancel:'Keep playing',confirm:'Discard unsaved progress',onCancel(){discard?.destroy();discard=null;api.render(currentState,currentStatus,currentDirty,currentCanSave);root.querySelector<HTMLButtonElement>('[data-direction="up"],#screen [data-action]')?.focus({preventScroll:true});},onConfirm(){discard?.destroy();discard=null;handler({type:'discardProgress'});}});
+      discard=mountConfirmation(root.querySelector<HTMLElement>('#screen')!,{title:'Leave unsaved progress?',message:'Your latest progress could not be saved. Returning to characters discards these unsaved changes.',cancel:'Keep playing',confirm:'Discard unsaved progress',onCancel(){discard?.destroy();discard=null;api.render(currentState,currentStatus,currentDirty,currentCanSave,false,currentGatePending);root.querySelector<HTMLButtonElement>('[data-direction="up"],#screen [data-action]')?.focus({preventScroll:true});},onConfirm(){discard?.destroy();discard=null;handler({type:'discardProgress'});}});
     },
     setBusy(nextBusy) {
       busy = nextBusy;
@@ -421,7 +443,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         pendingFocus = null;
       }
     },
-    render(state, saveStatus, unsavedProgress=false, canSave=true, featurePending=false) {
+    render(state, saveStatus, unsavedProgress=false, canSave=true, featurePending=false, gatePending=false) {
       const newMapNotice = state !== currentState && 'mapNotice' in state && !!state.mapNotice;
       const returningFromShop = currentState.kind === 'shopping' && state.kind === 'exploring' ? currentState.shop : null;
       const remaining = state.kind === 'title' ? 3 : getRemainingMonsterCount(state.checkpoint);
@@ -432,6 +454,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       currentState = state;
       currentStatus = saveStatus;
       currentDirty=unsavedProgress;
+      currentGatePending=gatePending;
       currentCanSave=canSave;
       const waveIndicator = root.querySelector<HTMLElement>('.wave-indicator')!;
       waveIndicator.hidden = state.kind === 'title';
@@ -469,16 +492,27 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         : `<p class="battle-pools" aria-label="Resources">${resourceText(currentResources, resourceCapacity)}</p>`;
       const loot = state.kind === 'victory' ? state.award?.loot : undefined;
       const reward=state.kind==='victory'?`+${state.xpAwarded} XP.${loot ? ` +${loot.gold} gold.${loot.gear ? ` Found ${gearLabel(loot.gear)}.` : ''}` : ''}${state.levelGained?` Level ${state.checkpoint.progression.level} reached.`:''}`:'';
-      const species = state.kind === 'battle' ? state.battle.enemy.species : state.enemySpecies;
-      const enemyName = species ? BESTIARY[species].name : 'Monster';
+      const species = state.kind === 'battle'
+        ? state.battle.enemy.kind === 'boss' ? undefined : state.battle.enemy.species : state.enemySpecies;
+      const bossId = state.kind === 'battle'
+        ? state.battle.enemy.kind === 'boss' ? state.battle.enemy.bossId : undefined : state.enemyBossId;
+      const enemyName = bossId ? BOSSES[bossId].name : species ? BESTIARY[species].name : 'Monster';
+      const roomStatus = getBossRoomState(state.checkpoint);
+      const room = state.checkpoint.world.bossRoom;
+      const entranceLocation = room ? `Entrance at ${room.entrance.x}, ${room.entrance.y}.` : '';
+      const roomNotice = !room ? '' : gatePending ? `Retry save to unlock the boss room. ${entranceLocation}`
+        : roomStatus === 'sealed' ? `Boss room sealed. ${entranceLocation}`
+        : roomStatus === 'open' ? `Boss room unlocked. ${entranceLocation}`
+        : `${BOSSES[room.bossId].name} defeated.`;
+      const bossNotice = roomNotice ? `<p class="boss-notice" role="status" aria-label="Boss room status">${roomNotice}</p>` : '';
       const canFind = state.kind === 'exploring' && canFindMoreMonsters(state.checkpoint);
       const mapNotice = 'mapNotice' in state ? state.mapNotice : undefined;
       const mapResult = mapNotice ? '<p class="map-result" role="status" aria-label="Map result" tabindex="-1"></p>' : '';
       if (state.kind === 'exploring') root.querySelector('#screen')!.innerHTML = `
         <h1>Find your way.</h1>
         <div class="stats"><span>HERO <strong aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</strong></span><span>POSITION <strong aria-label="Position">${state.checkpoint.position.x}, ${state.checkpoint.position.y}</strong></span><span>WORLD <strong aria-label="World size">${state.checkpoint.world.width} × ${state.checkpoint.world.height} tiles</strong></span></div>
-        ${checkpointResources}<p class="description"><span aria-label="Monsters remaining">${remainingText}</span><br>${remaining === 0 ? canFind ? 'The clearing is peaceful.' : 'There are no higher waves.' : 'Explore the clearing.'}</p>
-        <nav class="dpad" aria-label="Movement"><button data-direction="up" aria-label="Move up" ${featurePending ? 'disabled' : ''}>↑</button><button data-direction="left" aria-label="Move left" ${featurePending ? 'disabled' : ''}>←</button><button data-direction="down" aria-label="Move down" ${featurePending ? 'disabled' : ''}>↓</button><button data-direction="right" aria-label="Move right" ${featurePending ? 'disabled' : ''}>→</button></nav>`;
+        ${checkpointResources}<p class="description"><span aria-label="Monsters remaining">${remainingText}</span><br>${remaining === 0 ? roomStatus === 'open' ? 'Ordinary monsters defeated.' : canFind ? 'The clearing is peaceful.' : 'There are no higher waves.' : 'Explore the clearing.'}</p>
+        <nav class="dpad" aria-label="Movement"><button data-direction="up" aria-label="Move up" ${featurePending ? 'disabled' : ''}>↑</button><button data-direction="left" aria-label="Move left" ${featurePending ? 'disabled' : ''}>←</button><button data-direction="down" aria-label="Move down" ${featurePending ? 'disabled' : ''}>↓</button><button data-direction="right" aria-label="Move right" ${featurePending ? 'disabled' : ''}>→</button></nav>${bossNotice}`;
       if (state.kind === 'battle') {
         const { battle } = state;
         const actionState = battle.classAction;
@@ -499,8 +533,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         ).join('');
         const pools = getBattlePools(battle);
         root.querySelector('#screen')!.innerHTML = `
-        <div class="eyebrow"><span aria-label="Monster difficulty">${monsterDifficulty(battle.enemy.species)}</span> · <span class="rarity-${battle.enemy.rarity}" aria-label="Monster rarity">${MONSTER_RARITY_LABELS[battle.enemy.rarity]}</span></div><h1>${enemyName}</h1>
-        ${battle.enemy.affixes.length ? `<ul class="monster-affixes" aria-label="Monster affixes">${battle.enemy.affixes.map(affix => `<li><strong>${MONSTER_AFFIX_LABELS[affix]}</strong> · ${monsterAffixDescription(affix, battle.enemy.affixTier)}</li>`).join('')}</ul>` : ''}
+        ${enemyDetails(battle, enemyName)}
         <div class="stats"><span>HERO <strong aria-label="Hero health">${battle.heroHp} / ${battle.maxHeroHp} HP</strong></span><span>ENEMY <strong aria-label="Enemy health">${battle.enemyHp} / ${battle.enemy.stats.maxHp} HP</strong></span></div>
         ${turnOrderDetails(battle, enemyName)}
         <p class="description combat-result">${battle.lastTurn ? turnSummary(battle.lastTurn, enemyName) : `${OFFENSIVE_ACTIONS[battle.offense].label} ${pools.attack}d10 vs ${battle.enemy.stats.defense}d10 defense.`}</p>
@@ -517,7 +550,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       }
       if (state.kind === 'victory' || state.kind === 'defeat') {
         const won = state.kind === 'victory';
-        root.querySelector('#screen')!.innerHTML = `<div class="eyebrow">${won ? remaining === 0 ? 'CLEARING COMPLETE' : 'MONSTER DEFEATED' : 'ADVENTURE INTERRUPTED'}</div><h1>${won ? 'Victory!' : 'Defeated'}</h1><p class="description">${won ? `${enemyName} defeated.<br>${remainingText}<br>${reward}` : 'Even small adventures take practice.<br>Take a breath and begin again.'}</p><div class="actions"><button class="primary" data-action="${won ? 'acknowledgeVictory' : 'restart'}" ${!won&&!canChange?'disabled':''}>${won ? 'Back to clearing' : 'Restart'}</button></div>`;
+        root.querySelector('#screen')!.innerHTML = `<div class="eyebrow">${won ? remaining === 0 && roomStatus !== 'open' ? 'CLEARING COMPLETE' : 'MONSTER DEFEATED' : 'ADVENTURE INTERRUPTED'}</div><h1>${won ? 'Victory!' : 'Defeated'}</h1><p class="description">${won ? `${enemyName} defeated.<br>${remainingText}<br>${reward}` : 'Even small adventures take practice.<br>Take a breath and begin again.'}</p><div class="actions"><button class="primary" data-action="${won ? 'acknowledgeVictory' : 'restart'}" ${!won&&!canChange?'disabled':''}>${won ? 'Back to clearing' : 'Restart'}</button></div>`;
       }
       {
         const turn = state.kind === 'battle' ? state.battle.lastTurn : state.lastTurn;
@@ -536,6 +569,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         }
         const result = screen.querySelector<HTMLElement>('.map-result');
         if (result && mapNotice) result.textContent = mapNotice;
+        if (state.kind === 'victory' && roomStatus === 'open') screen.insertAdjacentHTML('beforeend', bossNotice);
         if (state.kind === 'victory') screen.insertAdjacentHTML('beforeend', `<p aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</p>${checkpointResources}`);
         if (state.kind === 'battle' || state.kind === 'exploring') {
           const items = state.kind === 'battle' ? state.battle.items : state.checkpoint;
@@ -546,7 +580,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         }
         if (state.kind !== 'battle' && turn) screen.insertAdjacentHTML('beforeend', `<p class="description combat-result">${turnSummary(turn, enemyName)}</p>`);
         if(canFind)screen.insertAdjacentHTML('beforeend',`<button class="roster-wide" data-find-command data-action="findMoreMonsters" ${canChange?'':'disabled data-unavailable'}>Find more monsters</button>`);
-        if(canFind&&allowEarlyBiome&&state.checkpoint.wave>=2)screen.insertAdjacentHTML('beforeend',`<button class="roster-wide" data-find-command data-action="findInNextBiome" ${canChange?'':'disabled data-unavailable'}>Find in next biome</button>`);
+        if(canFind&&allowEarlyBiome&&canFindInNextBiome(state.checkpoint))screen.insertAdjacentHTML('beforeend',`<button class="roster-wide" data-find-command data-action="findInNextBiome" ${canChange?'':'disabled data-unavailable'}>Find in next biome</button>`);
         if (state.kind === 'exploring') {
           const nearby = state.checkpoint.shops.filter(shop => canReachShop(state.checkpoint.position, shop));
           if (nearby.length) screen.insertAdjacentHTML('beforeend', `<div class="nearby-shops" aria-label="Nearby shops">${nearby.map(shop =>

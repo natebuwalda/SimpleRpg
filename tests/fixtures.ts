@@ -9,7 +9,7 @@ export function fixtureGeometry(width = 20, height = 20) {
   const tiles = Array.from({ length: height }, (_, y) => Array.from({ length: width }, (_, x) =>
     x < 3 || y < 3 || x >= width - 3 || y >= height - 3 || (x === 6 && y === 5) ? '4' : '0',
   ).join(''));
-  return { version: 5 as const, tileset: 'forest' as const, width, height, spawn: { x: 3, y: 3 }, tiles };
+  return { version: 6 as const, tileset: 'forest' as const, width, height, spawn: { x: 3, y: 3 }, tiles };
 }
 
 export function makeWorld(width = 20, height = 20): WorldDefinition {

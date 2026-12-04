@@ -71,7 +71,7 @@ Easy, Medium, and Hard have base threat of 1, 2, and 3. Common monsters have no 
 
 Rares glow blue and Epics glow purple on the map and in battle. **Swift** adds opening initiative dice. **Guarded** absorbs damage from the first damaging hit. **Regenerating** heals on two turns after the monster survives its first wound. **Frenzied** increases attack dice when the monster reaches half Health and stays active through healing. Affixes use the base wave gear tier up to Tier 3.
 
-Reload restores the saved layout, position, remaining monsters, defeats, and biome rotation. Earlier perimeter maps stay playable, and Find generates the next map with interior trails. Restart restores the original wave 1 layout, spawn, three Slimes, and full Health while preserving XP, levels, and gear. Use **Retry save** after an autosave failure before advancing the wave, spending a point, or restarting. On acceptance, **Find in next biome** advances one wave into a new biome after clearing Wave 2 or later.
+Reload restores the saved layout, position, remaining monsters, defeats, and biome rotation. Earlier perimeter maps stay playable, and Find generates the next map with interior trails. Restart restores the original wave 1 layout, spawn, three Slimes, and full Health while preserving XP, levels, and gear. Use **Retry save** after an autosave failure before advancing the wave, spending a point, or restarting. On acceptance, **Find in next biome** advances one wave into a new biome after clearing the first map of a biome block.
 
 For the balance playtest, track each character's first defeat, including class, build, gear, total XP, wave, species, and whether the player acted. The target is around wave 15. A fresh character who clears every encounter in the first 14 waves enters Wave 15 with 168 XP at Level 8.
 
@@ -100,6 +100,12 @@ New adventures start with two Health Potions. Shops sell Health Potions, Resourc
 
 Look for chests at the ends of side paths. Stand beside a chest and choose **Open chest** to collect a consumable or a piece of gear. Starting in Wave 2, a trap can be on the main trail or attached to the chest. Cunning + Detection can reveal the danger. Stepping onto a floor trap or opening a trapped chest triggers one attack against Defense. Survive the trap to collect the chest's contents.
 
+## Dire Boar pilot
+
+Clear the ordinary monsters on the third Forest map in a biome block to open the boss room. The entrance coordinates appear beneath the movement controls. Heal, visit shops, or change equipment before entering. Defeat the Dire Boar to unlock the next biome. During the pilot, other biomes use their ordinary maps.
+
+The Dire Boar attacks, winds up, then Charges with four extra dice. Read **Next boss action** to see what is coming. Victory awards the wave's full threat in additional XP, gold, and one Epic item. The room unlock and boss victory survive reload. Existing maps can be finished as generated, and newly generated Forest capstones can include the room.
+
 ## Iteration 5 manual acceptance
 
 1. Create two different builds and worlds; move/fight, return, Resume each, refresh, and confirm separate positions, Health and defeated monsters.
@@ -115,4 +121,4 @@ Look for chests at the ends of side paths. Stand beside a chest and choose **Ope
 
 GitHub Pages serves `/SimpleRpg/` and pinned `/SimpleRpg/acceptance/`. Checks run on pushes/PRs. Publish game repeats checks, builds both paths and deploys after success. `ACCEPTANCE_REF` stores the acceptance commit; manual input can override it. See [acceptance hosting](docs/superpowers/acceptance-hosting.md).
 
-With Playwright Chromium installed, run `node scripts/verify-deployment.mjs https://natebuwalda.github.io/SimpleRpg/ [expected-main-entry]`. The verifier runs release-specific browser checks on both paths. Iteration 28 checks older wave migration, rarity, guaranteed gear, and save isolation.
+With Playwright Chromium installed, run `node scripts/verify-deployment.mjs https://natebuwalda.github.io/SimpleRpg/ [expected-main-entry]`. The verifier runs release-specific browser checks on both paths. Iteration 29 checks the Dire Boar gate, Charge warning, Epic reward persistence, and isolated saves.

@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import { CLASS_DEFINITIONS } from '../game/combat-actions';
 import { BIOME_IDS } from '../game/biomes';
 import { SHOP_LABELS, type ShopKind } from '../game/shops';
+import { BOSSES } from '../game/bosses';
+import { getBossRoomState } from '../game/boss-room';
 import { BESTIARY } from '../game/monsters';
 import type { GameState, Position } from '../game/types';
 import type { MonsterRarity } from '../game/monster-rarity';
@@ -38,6 +40,8 @@ export class GameScene extends Phaser.Scene {
   private terrainTiles: Phaser.GameObjects.Image[] = [];
   private drawing?: Phaser.GameObjects.Graphics;
   private heroSprite?: Phaser.GameObjects.Image;
+  private bossSprite?: Phaser.GameObjects.Image;
+  private gatePending = false;
   private merchantSprites: Phaser.GameObjects.Image[] = [];
   private monsterSprites: Phaser.GameObjects.Image[] = [];
   private current: GameState = { kind: 'title' };
@@ -63,6 +67,8 @@ export class GameScene extends Phaser.Scene {
       this.load.image(`battle-${classId}`, `${path}classes/${classId}-battle.png`);
     }
     for (const kind of Object.keys(SHOP_LABELS)) this.load.image(`shop-${kind}`, `${path}shops/${kind}.png`);
+    this.load.image('boss-map-dire-boar', `${path}bosses/dire-boar-map.png`);
+    this.load.image('boss-battle-dire-boar', `${path}bosses/dire-boar-battle.png`);
     for (const species of Object.keys(BESTIARY)) {
       this.load.image(`monster-map-${species}`, `${path}monsters/${species}-map.png`);
       this.load.image(`monster-battle-${species}`, `${path}monsters/${species}-battle.png`);
@@ -76,7 +82,8 @@ export class GameScene extends Phaser.Scene {
     this.merchantSprites = Object.keys(SHOP_LABELS).map(() => this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false));
     this.heroSprite = this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false);
     this.monsterSprites = Array.from({ length: MAX_WAVE_MONSTERS }, () => this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false));
-    this.renderState(this.current);
+    this.bossSprite = this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false);
+    this.renderState(this.current, this.gatePending);
   }
 
   private showSprite(sprite: Phaser.GameObjects.Image | undefined, texture: string, x: number, y: number, frame?: number): boolean {
@@ -126,14 +133,16 @@ export class GameScene extends Phaser.Scene {
     this.walkFrame = facing + (sameFacing && this.walkFrame < FACING_COUNT ? FACING_COUNT : 0);
   }
 
-  renderState(state: GameState): void {
+  renderState(state: GameState, gatePending = false): void {
     this.current = state;
+    this.gatePending = gatePending;
     if (state.kind === 'shopping') return;
     if (state.kind === 'exploring') this.updateWalkFrame(state.checkpoint.position);
     const g = this.drawing;
     if (!g) return;
     g.clear();
     this.heroSprite?.setVisible(false);
+    this.bossSprite?.setVisible(false);
     for (const sprite of [...this.monsterSprites, ...this.merchantSprites]) sprite.setVisible(false);
     const classId = state.kind === 'title' ? 'warrior' : state.checkpoint.character.classId;
     const canvas = document.querySelector('#canvas');
@@ -145,10 +154,20 @@ export class GameScene extends Phaser.Scene {
       g.fillStyle(0x365344).fillRect(0, 100, 160, 60);
       g.lineStyle(1, 0x648268).lineBetween(0, 100, 160, 100);
       for (let i = 0; i < 8; i++) g.fillStyle(0x789371, .3).fillRect(i * 23, 112 + i % 3 * 10, 10, 1);
-      const variant = state.kind === 'battle' ? state.battle.enemy : state.kind === 'defeat' ? state.enemyVariant : undefined;
+      const enemy = state.kind === 'battle' ? state.battle.enemy : undefined;
+      const variant = enemy?.kind !== 'boss' ? enemy ?? (state.kind === 'defeat' ? state.enemyVariant : undefined) : undefined;
+      const bossId = enemy?.kind === 'boss' ? enemy.bossId : state.kind === 'defeat' ? state.enemyBossId : undefined;
       const species = variant?.species ?? (state.kind === 'defeat' ? state.enemySpecies : undefined);
       const rarity = variant?.rarity ?? 'common';
-      if (species) {
+      if (bossId) {
+        canvas?.setAttribute('aria-description', `Battle scene. Boss: ${BOSSES[bossId].name}.`);
+        g.fillStyle(0x152c29).fillEllipse(BATTLE_ENEMY_CENTER_X, BATTLE_ENEMY_GROUND_Y, 44, 10);
+        if (!this.showSprite(this.bossSprite, `boss-battle-${bossId}`,
+          BATTLE_ENEMY_CENTER_X - BATTLE_ENEMY_SIZE / 2, BATTLE_ENEMY_GROUND_Y - BATTLE_ENEMY_BASELINE)) {
+          g.fillStyle(0x94623c).fillRoundedRect(84, 77, 39, 26, 5);
+          g.fillStyle(0xffdf9d).fillRect(84, 91, 8, 3);
+        }
+      } else if (species) {
         g.fillStyle(0x152c29).fillEllipse(BATTLE_ENEMY_CENTER_X, BATTLE_ENEMY_GROUND_Y, 44, 10);
         if (!this.showMonster(0, `monster-battle-${species}`, rarity,
           BATTLE_ENEMY_CENTER_X - BATTLE_ENEMY_SIZE / 2, BATTLE_ENEMY_GROUND_Y - BATTLE_ENEMY_BASELINE)) {
@@ -238,6 +257,31 @@ export class GameScene extends Phaser.Scene {
         if (placement.rarity !== 'common') g.lineStyle(1, GLOW_COLORS[placement.rarity]).strokeRoundedRect(px + 1, py + 3, 15, 11, 4);
         g.fillStyle(0x9dc67c).fillRoundedRect(px + 2, py + 4, 13, 9, 4);
         g.fillStyle(0x203b32).fillRect(px + 5, py + 7, 2, 2).fillRect(px + 10, py + 7, 2, 2);
+      }
+    }
+    if (state.kind === 'exploring' && state.checkpoint.world.bossRoom) {
+      const room = state.checkpoint.world.bossRoom;
+      const status = gatePending ? 'sealed' : getBossRoomState(state.checkpoint);
+      const gate = worldToScreen(room.entrance, view);
+      if (inView(gate)) {
+        const x = gate.x * TILE_SIZE, y = gate.y * TILE_SIZE;
+        g.fillStyle(0x3e2d25).fillRect(x + 2, y + 2, 12, 13);
+        g.lineStyle(1, 0xffd483).strokeRect(x + 2, y + 2, 12, 13);
+        if (status === 'sealed') {
+          g.fillStyle(0xa76442).fillRect(x + 4, y + 4, 8, 10);
+          g.fillStyle(0xffd483).fillRect(x + 7, y + 8, 2, 3);
+        }
+        featuresInView.push(`Boss room ${status} at ${room.entrance.x}, ${room.entrance.y}.`);
+      }
+      if (status === 'open') {
+        const tile = worldToScreen(room.bossPosition, view);
+        if (inView(tile)) {
+          const x = tile.x * TILE_SIZE, y = tile.y * TILE_SIZE;
+          g.lineStyle(1, 0xffd483).strokeRect(x + 1, y + 1, 14, 14);
+          if (!this.showSprite(this.bossSprite, `boss-map-${room.bossId}`, x, y)) {
+            g.fillStyle(0xa76442).fillRect(x + 3, y + 3, 10, 10);
+          }
+        }
       }
     }
     const biomeName = world.tileset[0].toUpperCase() + world.tileset.slice(1);
