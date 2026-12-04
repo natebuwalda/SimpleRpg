@@ -12,7 +12,7 @@
 
 ## Global constraints
 
-- Wave 1 stays the Forest tutorial with three Common Slimes. Preserve the ordinary monster roster and its rewards on all three maps of each biome block, including four Hard Epics per map from Wave 13 onward.
+- Wave 1 stays the Forest tutorial with three Common Slimes. During Phase 2, new tutorial maps also get an optional Slymok room. Preserve the ordinary monster roster and its rewards on all three maps of each biome block, including four Hard Epics per map from Wave 13 onward.
 - Use the active rotation's third map as the boss map. Boss rooms arrive at Waves 4, 7, 10, 13, and every third wave under normal rotation. Start with the Dire Boar for the acceptance pilot and validate it before adding the other seven bosses.
 - Derive the gate unlock from ordinary encounter progress. Find requires the boss win when a room is present. Permit preparation, equipment changes, consumables, and reachable shops between the ordinary clear and the boss fight.
 - Award the boss an additional full wave budget in XP, random gold from 1 through boss threat × wave, and one guaranteed Epic item with ordinary tier and upgrade rolls. Preserve existing XP thresholds, classes, shop stock, trap rules, and ordinary rewards.
@@ -89,11 +89,20 @@
 - [ ] Run `npm test -- tests/boss-combat.test.ts` before implementation. Add boss mechanics through the existing battle actor ordering, incoming and outgoing damage handling, and one-time effect bookkeeping. Add original map and battle art for each boss in the existing art style.
 - [ ] Enable the remaining biomes. Verify that every biome generates its boss on its third map and that boss-specific cues and sprites match. Run the focused unit, browser, and type checks, then commit.
 
-### Task 6 — Verify the full release
+### Task 6 — Add Slymok to the tutorial
+
+**Files** — Extend `src/game/bosses.ts`, `boss-room.ts`, `boss-combat.ts`, `world.ts`, `save.ts`, `session.ts`, `loot.ts`, `roster-store.ts`, and the boss views. Add Slymok map and battle sprites under `public/sprites/bosses/`. Extend `tests/boss-room.test.ts`, `tests/boss-save.test.ts`, `tests/boss-combat.test.ts`, and `e2e/boss-room.spec.ts`.
+
+- [ ] Test that clearing the three Common Slimes opens the Slymok room and enables Find in the same durable write. Verify leaving for Wave 2, choosing to fight, reload, and Restart with or without a Slymok room in the original tutorial. Reject Slymok on a later wave and confirm Find still requires the boss on a biome capstone.
+- [ ] Test Attack, Puff Up, and Deflate from an opening 8 HP, 4 Attack, 3 Defense, and 3 Initiative. Assert +2 then −2 Defense for the player's next action. Check skipped and retried turns and the displayed preview. Verify one award of exactly 1 XP, 1–3 gold, and a Tier 1 Rare item.
+- [ ] Run the focused suites before implementation. Reuse the boss room and saved award flows and give Slymok its fixed reward and optional gate rules. Use the original tutorial world to restore the boss on Restart when present. Add the twig-crowned Slime art and phone cues.
+- [ ] Rerun the focused suites and type checking, then commit.
+
+### Task 7 — Verify the full release
 
 **Files** — Update `README.md`, `scripts/verify-deployment.mjs`, and the final acceptance fixtures.
 
 - [ ] Verify every boss can appear with Wave 4 strength in a controlled fixture and every biome can host a later scaled encounter. Confirm the same gate, progress, and reward rules under varied boss actions and monster counts.
-- [ ] Confirm the normal-rotation full-clear XP benchmark of 222 XP entering Wave 15, including the four additional boss awards. Check the same XP thresholds and reward retry behavior across older and newer saves.
+- [ ] Confirm the normal-rotation full-clear XP benchmark of 222 XP entering Wave 15, including the four additional biome boss awards. With the optional Slymok, confirm the benchmark is 223 XP. Check the same XP thresholds and reward retry behavior across older and newer saves.
 - [ ] Run `npm run typecheck`, `npm test`, `npm run test:e2e`, `npm run build`, and `git diff --check`. Smoke-test Iteration 28 production with the full Iteration 29 acceptance build, then Iteration 29 on both paths. Check save isolation and absence of runtime and asset failures. Obtain an independent whole-branch review before publishing.
 - [ ] For the acceptance playtest, record first defeats, time from ordinary clear to entering the room, choices triggered by boss tells, total XP, and whether the guaranteed Epics change the build. Leave broader balance tuning to later work.

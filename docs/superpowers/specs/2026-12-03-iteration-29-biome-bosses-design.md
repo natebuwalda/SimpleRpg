@@ -1,6 +1,6 @@
 # Iteration 29 Biome bosses
 
-Give each biome a boss that feels like the end of a chapter. The first visit should teach the player how that boss fights, and later visits can offer a different boss once the roster grows. The opening release has one boss per biome. Use the Dire Boar to prove the room, combat cues, and rewards in acceptance before building the other seven encounters.
+Give each biome a boss that feels like the end of a chapter. The first visit should teach the player how that boss fights, and later visits can offer a different boss once the roster grows. The opening release has one boss per biome and an optional tutorial boss. Use the Dire Boar to prove the room, combat cues, and rewards in acceptance before building the other seven encounters.
 
 ## Where bosses appear
 
@@ -9,6 +9,14 @@ Wave 1 remains the Forest tutorial with three Common Slimes. Beginning with Wave
 Generate the room and its entrance with the third map. Put the entrance on a short path off the main trail, seal it until the ordinary roster is defeated, and place one boss behind it. Clearing the last ordinary encounter opens the entrance without changing the rest of the map. Display **Boss room unlocked** and the entrance location near the movement controls. Entering the room remains a separate choice, so the player can visit a shop, use supplies, or adjust gear before engaging. Use the existing chest, shop, and trap rules. From Wave 13 onward, generate four Hard Epics as the ordinary roster on every wave, including waves with a boss room. Keep normal routes and reserved features reachable while the room is sealed. After it opens, the boss must be reachable through the entrance. We considered a dedicated boss-only map. Keeping the room on the third map gives the player a reason to clear the whole map and a chance to prepare before the boss.
 
 Find becomes available after the boss is defeated and advances to the next biome when another wave is available. On the third map, show the ordinary monsters remaining and the boss room status separately. The acceptance-only early biome control can still help test tilesets on ordinary maps. After clearing a block's second map, hide that shortcut so the third map and its boss room remain in the sequence. After the boss, the normal Find button switches biomes. The maximum supported wave can fall partway through a biome block. In acceptance, an early transition from a block's first map deliberately starts a new block for testing.
+
+## Slymok, the optional tutorial boss
+
+New Wave 1 Forest maps have a small sealed room for **Slymok**, an oversized Slime with a twig crown. The three Common Slimes are the ordinary tutorial roster. Their defeat opens the room and makes Find available at the same time. The player can fight Slymok or advance to Wave 2. Show that choice beside the entrance coordinates.
+
+Start with 8 Health, 4 Attack dice, 3 Defense dice, and 3 Initiative. Slymok repeats Attack, **Puff Up**, and **Deflate**. Puff Up spends its turn and adds 2 Defense dice for the player's next action. Deflate spends its turn and lowers Defense by 2 for the player's next action. The two effects replace one another. The next-action cue and active Defense pool show the change. A skipped boss turn leaves the move queued, and a canceled player action does not spend the effect.
+
+Slymok guarantees one Tier 1 Rare piece of gear, with the regular weapon and armor options and one affix. The proposed extra rewards are 1 XP and 1–3 gold. Clearing all four tutorial fights grants 4 XP total, leaving the first level-up for Wave 2 or later. Slymok uses the existing boss defeat and reward retry rules. Existing tutorial layouts carry forward. Restart restores Slymok only when the saved original tutorial has the room.
 
 ## Boss roster and proposed opening stats
 
@@ -62,7 +70,7 @@ Keep these cues near Turn Order and the action buttons. Show the cue for what th
 
 ## Rewards and progression
 
-The ordinary roster awards its full existing rewards. The boss has its own threat rating equal to the full monster threat budget for that wave and awards that amount of additional XP. Boss gold is a separate random reward from 1 through boss threat multiplied by wave. The boss guarantees one Epic weapon or armor using the existing wave tier and tier upgrade rolls. Gear can roll any legal weapon or armor profile. A fresh character who clears every encounter through Wave 14 earns 222 XP, including 54 XP from the bosses on Waves 4, 7, 10, and 13. That puts them at Level 9, three XP shy of Level 10.
+The ordinary roster awards its full existing rewards. The boss has its own threat rating equal to the full monster threat budget for that wave and awards that amount of additional XP. Boss gold is a separate random reward from 1 through boss threat multiplied by wave. The boss guarantees one Epic weapon or armor using the existing wave tier and tier upgrade rolls. Gear can roll any legal weapon or armor profile. A fresh character who clears every encounter through Wave 14 earns 222 XP, including 54 XP from the bosses on Waves 4, 7, 10, and 13. That puts them at Level 9, three XP shy of Level 10. Defeating the optional Slymok adds 1 XP, bringing the same full clear to 223 XP.
 
 The transaction that records the boss defeat also records XP, gold, and gear. A failed write can be retried with the same award. After a successful write, revisiting the empty room or reloading cannot grant the reward again. Class rules, XP thresholds, item balance, and the ordinary wave rewards stay as they are.
 
