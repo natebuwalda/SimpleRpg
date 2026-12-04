@@ -3,15 +3,15 @@ import { placeMonsters, isWalkable, move, getLivingEncounterAt, getRemainingMons
 import { makeWorld, makeCheckpoint } from './fixtures';
 it('constant RNG terminates without duplicate positions',()=>{
   expect(placeMonsters(makeWorld(),['slime','slime','slime'],[],[],()=>0)).toEqual([
-    {id:'slime-1', species: 'slime' as const,position:{x:4,y:3}},{id:'slime-2', species: 'slime' as const,position:{x:5,y:3}},{id:'slime-3', species: 'slime' as const,position:{x:6,y:3}},
+    {id:'slime-1', rarity: 'common' as const, affixes: [], species: 'slime' as const,position:{x:4,y:3}},{id:'slime-2', rarity: 'common' as const, affixes: [], species: 'slime' as const,position:{x:5,y:3}},{id:'slime-3', rarity: 'common' as const, affixes: [], species: 'slime' as const,position:{x:6,y:3}},
   ]);
   expect(placeMonsters(makeWorld(),['slime','slime','slime'],[],[],()=>.999999)).toEqual([
-    {id:'slime-1', species: 'slime' as const,position:{x:16,y:16}},{id:'slime-2', species: 'slime' as const,position:{x:15,y:16}},{id:'slime-3', species: 'slime' as const,position:{x:14,y:16}},
+    {id:'slime-1', rarity: 'common' as const, affixes: [], species: 'slime' as const,position:{x:16,y:16}},{id:'slime-2', rarity: 'common' as const, affixes: [], species: 'slime' as const,position:{x:15,y:16}},{id:'slime-3', rarity: 'common' as const, affixes: [], species: 'slime' as const,position:{x:14,y:16}},
   ]);
 });
 it('preserves old placements and excludes the hero and start',()=>{
-  expect(placeMonsters(makeWorld(),['slime','slime','slime'],[{id:'slime-1', species: 'slime' as const,position:{x:4,y:3}}],[{x:5,y:3}],()=>0)).toEqual([
-    {id:'slime-1', species: 'slime' as const,position:{x:4,y:3}},{id:'slime-2', species: 'slime' as const,position:{x:6,y:3}},{id:'slime-3', species: 'slime' as const,position:{x:7,y:3}},
+  expect(placeMonsters(makeWorld(),['slime','slime','slime'],[{id:'slime-1', rarity: 'common' as const, affixes: [], species: 'slime' as const,position:{x:4,y:3}}],[{x:5,y:3}],()=>0)).toEqual([
+    {id:'slime-1', rarity: 'common' as const, affixes: [], species: 'slime' as const,position:{x:4,y:3}},{id:'slime-2', rarity: 'common' as const, affixes: [], species: 'slime' as const,position:{x:6,y:3}},{id:'slime-3', rarity: 'common' as const, affixes: [], species: 'slime' as const,position:{x:7,y:3}},
   ]);
   expect(()=>placeMonsters(makeWorld(7,7),['slime','slime','slime'],[],[],()=>0)).toThrow(RangeError);
 });

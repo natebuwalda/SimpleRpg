@@ -3,6 +3,7 @@ import { consumeItem, emptyConsumableState, itemReason, withElixir, type Consuma
 import { AFFIX_LABELS, isGearAffix, type GearActionTiers } from './affixes';
 import type { BattleClassAction, BattleEffects, TimedAffix, BattleEnemy, BattleState, Character, Combatant, InitiativeResult, TurnOrder, TurnRolls } from './types';
 import { deriveStats } from './character';
+import { commonMonster } from './monster-rarity';
 import { CLASS_DEFINITIONS, getCappedCombatStats, getClericPool, getNukeDamage, getStealthPool, startingResources, type CombatCommand, type OffensiveAction } from './combat-actions';
 import { MAX_COMBAT_POOL, rollOpposed, rollPool, type RandomSource } from './dice';
 
@@ -50,19 +51,23 @@ export function previewBind(state: BattleState, amount: number): TurnOrder | nul
   return canUseCombatCommand(state, 'bind', amount) ? rankRound(state.initiative, amount) : null;
 }
 
-export function createBattle(heroHp: number, baseCharacter: Character, battleEnemy: BattleEnemy, rng: RandomSource = Math.random, currentResources?: number, gearActions: GearActionTiers = {}, items: ConsumableState = emptyConsumableState(), weapon = { offense: CLASS_DEFINITIONS[baseCharacter.classId].offense as OffensiveAction, meleeWeapon: baseCharacter.classId !== 'wizard' }): BattleState {
+export function createBattle(heroHp: number, baseCharacter: Character, inputEnemy: Pick<BattleEnemy, 'species' | 'stats'> & Partial<BattleEnemy>, rng: RandomSource = Math.random, currentResources?: number, gearActions: GearActionTiers = {}, items: ConsumableState = emptyConsumableState(), weapon = { offense: CLASS_DEFINITIONS[baseCharacter.classId].offense as OffensiveAction, meleeWeapon: baseCharacter.classId !== 'wizard' }): BattleState {
   const character = withElixir(baseCharacter, items.activeElixir);
   const { offense, meleeWeapon } = weapon;
+  const battleEnemy: BattleEnemy = { ...commonMonster(inputEnemy.species), affixTier: 1, ...inputEnemy };
   const enemy = battleEnemy.stats;
+  const swift = battleEnemy.affixes.includes('swift') ? battleEnemy.affixTier + 1 : 0;
   const rollInitiative = (combatant: Combatant, rawInitiative: number, dice: number): InitiativeResult => ({
     combatant, rawInitiative, successes: rollPool(dice, rng).successes,
   });
   const stats = deriveStats(character);
   const { attack, defense, initiativeDice, rawInitiative } = getCappedCombatStats(character, offense, stats.initiative);
   const hero = rollInitiative('hero', rawInitiative, initiativeDice);
-  const enemyOrder = rollInitiative('enemy', enemy.initiative, Math.min(enemy.initiative, MAX_COMBAT_POOL));
+  const enemyOrder = rollInitiative('enemy', enemy.initiative, Math.min(enemy.initiative + swift, MAX_COMBAT_POOL));
   return {
     baseCharacter, items: { ...items, warriorCharge: 0 }, consumed: [], heroPending: false,
+    monsterEffects: { guarded: battleEnemy.affixes.includes('guarded'), frenzied: false,
+      regeneration: battleEnemy.affixes.includes('regenerating') ? 'waiting' : 0 },
     offense, meleeWeapon, heroHp, enemy: battleEnemy, enemyHp: enemy.maxHp, heroPools: { attack, defense },
     classAction: character.classId === 'warrior'
       ? { kind: 'momentum', stacks: 0n, currentResources: items.warriorCharge, maxResources: stats.resourceCapacity }
@@ -184,9 +189,29 @@ export function resolveTurn(state: BattleState, action: CombatCommand | { type: 
     };
   }
   const enemy = state.enemy.stats;
+  const affixTier = state.enemy.affixTier;
+  const monsterEffects = { ...state.monsterEffects };
   const rolls: TurnRolls[number][] = state.heroPending ? [...(state.lastTurn ?? [])] : [];
   let { heroPools, maxHeroHp, items, consumed, heroHp, enemyHp, classAction, initiative } = state;
   const effects: BattleEffects = { ...state.effects };
+  const hurtEnemy = (incoming: number) => {
+    if (incoming <= 0) return 0;
+    const absorbed = monsterEffects.guarded ? Math.min(incoming, affixTier + 1) : 0;
+    if (absorbed) {
+      monsterEffects.guarded = false;
+      rolls.push({ kind: 'monsterGuarded', absorbed });
+    }
+    const damage = incoming - absorbed;
+    enemyHp = Math.max(0, enemyHp - damage);
+    if (damage > 0 && enemyHp > 0) {
+      if (monsterEffects.regeneration === 'waiting') monsterEffects.regeneration = 2;
+      if (!monsterEffects.frenzied && state.enemy.affixes.includes('frenzied') && enemyHp * 2 <= enemy.maxHp) {
+        monsterEffects.frenzied = true;
+        rolls.push({ kind: 'monsterFrenzied', bonus: affixTier + 1 });
+      }
+    }
+    return damage;
+  };
   let nextBind = 0;
   const tick = (affix: TimedAffix, amount: number) => {
     const effect = effects[affix]!;
@@ -214,7 +239,7 @@ export function resolveTurn(state: BattleState, action: CombatCommand | { type: 
       if (command === 'useItem' && item) {
         const values = { hp: heroHp, maxHp: maxHeroHp, currentResources: classAction.currentResources, availableCapacity: availableCapacity(classAction) };
         if (itemReason(items, item, values)) {
-          return { ...state, heroHp, enemyHp, classAction, effects, heroPending: true, lastTurn: rolls };
+          return { ...state, heroHp, enemyHp, classAction, effects, monsterEffects, heroPending: true, lastTurn: rolls };
         }
         items = consumeItem(items, item)!;
         consumed = [...consumed, item.id];
@@ -253,10 +278,10 @@ export function resolveTurn(state: BattleState, action: CombatCommand | { type: 
         const { stacks, currentResources, maxResources } = classAction;
         const space = BigInt(maxResources - currentResources);
         const resourceGain = Number(stacks < space ? stacks : space);
-        const damage = currentResources + resourceGain;
-        classAction = { ...classAction, stacks: 0n, currentResources: damage, stealthed: false };
-        enemyHp = Math.max(0, enemyHp - damage);
-        rolls.push({ kind: 'exploit', damage, stacks, resourceGain, currentResources: damage });
+        const balance = currentResources + resourceGain;
+        classAction = { ...classAction, stacks: 0n, currentResources: balance, stealthed: false };
+        const damage = hurtEnemy(balance);
+        rolls.push({ kind: 'exploit', damage, stacks, resourceGain, currentResources: balance });
       } else if (command === 'prepare' && classAction.kind === 'exploit') {
         const successes = initiative.hero.successes + 1;
         initiative = { ...initiative, hero: { ...initiative.hero, successes } };
@@ -270,18 +295,17 @@ export function resolveTurn(state: BattleState, action: CombatCommand | { type: 
       } else if (command === 'nuke' && classAction.kind === 'nuke') {
         const baseDamage = classAction.damage;
         const defense = rollPool(enemy.defense, rng);
-        const damage = Math.max(0, baseDamage - defense.successes);
-        enemyHp = Math.max(0, enemyHp - damage);
+        const damage = hurtEnemy(Math.max(0, baseDamage - defense.successes));
         classAction = { ...classAction, currentResources: classAction.currentResources - 1 };
         rolls.push({ kind: 'nuke', baseDamage, defense, damage, currentResources: classAction.currentResources });
       } else if ((command === 'heal' || command === 'smite') && classAction.kind === 'cleric') {
         const roll = rollPool(command === 'heal' ? classAction.pool : classAction.smitePool, rng);
         const { currentResources, maxResources, maxHp } = classAction;
-        const amount = command === 'heal'
+        let amount = command === 'heal'
           ? Math.min(roll.successes, currentResources, maxHp - heroHp)
           : Math.min(roll.successes, maxResources - currentResources);
         if (command === 'heal') heroHp += amount;
-        else enemyHp = Math.max(0, enemyHp - amount);
+        else amount = hurtEnemy(amount);
         classAction = { ...classAction, currentResources: currentResources + (command === 'heal' ? -1 : 1) };
         rolls.push({ kind: command, roll, amount, currentResources: classAction.currentResources });
       } else {
@@ -290,18 +314,25 @@ export function resolveTurn(state: BattleState, action: CombatCommand | { type: 
         const stacksAdded = classAction.kind === 'exploit' ? 1 : 0;
         if (resourceGain) classAction = { ...classAction, currentResources: classAction.currentResources + resourceGain };
         if (classAction.kind === 'exploit') classAction = { ...classAction, stacks: classAction.stacks + 1n, stealthed: false };
-        rolls.push({ kind: 'attack', attacker: 'hero', roll, resourceGain, stacksAdded });
-        enemyHp = Math.max(0, enemyHp - roll.damage);
+        const absorbed = roll.damage - hurtEnemy(roll.damage);
+        rolls.push({ kind: 'attack', attacker: 'hero', roll, resourceGain, stacksAdded, ...(absorbed ? { absorbed } : {}) });
       }
       if (enemyHp === 0) {
         result = 'victory';
         break;
       }
     } else {
+      const remaining = monsterEffects.regeneration;
+      if (remaining === 1 || remaining === 2) {
+        const healed = Math.min(affixTier, enemy.maxHp - enemyHp);
+        enemyHp += healed;
+        monsterEffects.regeneration = remaining === 2 ? 1 : 0;
+        rolls.push({ kind: 'monsterRegenerating', healed, remaining: monsterEffects.regeneration });
+      }
       if (effects.harm) {
-        const damage = Math.min(enemyHp, effects.harm.tier);
-        enemyHp -= damage;
-        tick('harm', damage);
+        const before = enemyHp;
+        hurtEnemy(effects.harm.tier);
+        tick('harm', before - enemyHp);
         if (enemyHp === 0) {
           result = 'victory';
           break;
@@ -314,7 +345,8 @@ export function resolveTurn(state: BattleState, action: CombatCommand | { type: 
         rolls.push({ kind: 'stealth', cunning, detection, detected });
         if (!detected) continue;
       }
-      const roll = rollOpposed(enemy.attack, getBattlePools({ heroPools, classAction }).defense, rng);
+      const attack = Math.min(MAX_COMBAT_POOL, enemy.attack + (monsterEffects.frenzied ? affixTier + 1 : 0));
+      const roll = rollOpposed(attack, getBattlePools({ heroPools, classAction }).defense, rng);
       const absorbed = classAction.kind === 'nuke' ? Math.min(roll.damage, classAction.reservedResources) : 0;
       const damage = roll.damage - absorbed;
       const resourceGain = damage > 0 && classAction.kind === 'momentum' && classAction.currentResources < classAction.maxResources ? 1 : 0;
@@ -338,6 +370,6 @@ export function resolveTurn(state: BattleState, action: CombatCommand | { type: 
   const turnOrder = orderChanged ? rankRound(initiative, active ? nextBind : 0) : state.turnOrder;
   return {
     ...state, heroHp, enemyHp, heroPools, maxHeroHp, items, consumed, heroPending: false, classAction, initiative, turnOrder, activeBind: active ? nextBind : 0,
-    effects: active ? effects : {}, lastTurn: rolls.length ? rolls : null, result,
+    effects: active ? effects : {}, monsterEffects, lastTurn: rolls.length ? rolls : null, result,
   };
 }

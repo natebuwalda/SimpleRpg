@@ -8,14 +8,14 @@ import type { Checkpoint } from '../src/game/types';
 import { makeCheckpoint } from './fixtures';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v24';
+const key = 'game.save.v25';
 const locks = { request: async <T>(_name: string, run: () => T | Promise<T>) => run() };
 const gear = 'weapon:melee:resistance:3:epic:aid,harm';
 const other = 'weapon:melee:resistance:3:epic:aid,bind';
 
 test('grouped awards preserve exact gold, reject unauthorized changes, and save once', async () => {
   const checkpoint: Checkpoint = { ...makeCheckpoint(), gold:  '9007199254740993', inventory: { [gear]: 1 } };
-  const prior = JSON.stringify({ version: 24, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  const prior = JSON.stringify({ version: 25, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
   let raw = prior;
   let blocked = true;
   const store = createRosterStore({ getItem: () => raw, setItem: (_key, value) => { if (blocked) throw Error('Quota'); raw = value; } }, locks, key);
@@ -72,7 +72,7 @@ test('v18 validates old maxima and budgets before refunding and converting the s
   const storage = { getItem: (name: string) => data.get(name) ?? null };
   const migrated = loadRoster(storage, key).roster!.slots[0].checkpoint;
   expect(migrated).toMatchObject({
-    character: { ...base.character, classId: 'rogue' }, world: checkpoint.world, initialWorld: checkpoint.initialWorld,
+    character: { ...base.character, classId: 'rogue' }, world: base.world, initialWorld: base.initialWorld,
     completedEncounterIds: checkpoint.completedEncounterIds, position: checkpoint.position,
     equipment: { weapon: 'weapon:melee:prowess-cunning:3', armor: 'armor:prowess-cunning:1' },
     hp: 9, currentResources: 9, gold: '0', inventory: {},
@@ -100,7 +100,7 @@ test('v19 migrates Canonical Common equipment, empty slots, exact gold and bag q
     gold: '9007199254740997', hp: 2, currentResources: 4,
     completedEncounterIds: ['slime-3'], position: { x: 5, y: 5 },
   };
-  const source = 'game.save.v19', target = 'game.save.v24';
+  const source = 'game.save.v19', target = 'game.save.v25';
   const envelope = (checkpoint: unknown) => JSON.stringify({ version: 19, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
   const before = envelope(legacy);
   const data = new Map([[source, before]]);
@@ -112,7 +112,7 @@ test('v19 migrates Canonical Common equipment, empty slots, exact gold and bag q
   const observation = store.read();
   expect(observation).toMatchObject({ status: 'ready', source: 19 });
   const checkpoint = observation.roster!.slots[0].checkpoint;
-  expect(checkpoint).toMatchObject({ version: 22, shops: [], earlyBlackMarketWave: null, equipment: legacy.equipment,
+  expect(checkpoint).toMatchObject({ version: 23, shops: [], earlyBlackMarketWave: null, equipment: legacy.equipment,
     gold: legacy.gold, inventory: { 'weapon:melee:prowess:1': 2, 'weapon:melee:prowess:3': 1 } });
   const update = { type: 'respecSkills', id, expectedRevision: 1, skills: base.character.skills } as const;
   expect((await store.transact(update)).kind).toBe('write-failed');

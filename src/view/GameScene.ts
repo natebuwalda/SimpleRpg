@@ -3,7 +3,9 @@ import { CLASS_DEFINITIONS } from '../game/combat-actions';
 import { BIOME_IDS } from '../game/biomes';
 import { SHOP_LABELS, type ShopKind } from '../game/shops';
 import { BESTIARY } from '../game/monsters';
-import { ENCOUNTER_IDS, type GameState, type Position } from '../game/types';
+import type { GameState, Position } from '../game/types';
+import type { MonsterRarity } from '../game/monster-rarity';
+import { MAX_WAVE_MONSTERS } from '../game/waves';
 import { generateWorld } from '../game/world';
 import { VIEWPORT_TILES, TILE_SIZE, updateViewport, worldToScreen } from '../game/viewport';
 const PREVIEW_WORLD = generateWorld(() => 0);
@@ -16,6 +18,8 @@ const BATTLE_ENEMY_SIZE = 40;
 const BATTLE_ENEMY_CENTER_X = 104;
 const BATTLE_ENEMY_GROUND_Y = 105;
 const BATTLE_ENEMY_BASELINE = 37;
+const GLOW_COLORS = { rare: 0x5db4ff, epic: 0xc979ff } as const;
+const GLOW_PADDING = 2;
 
 function drawFallbackShop(g: Phaser.GameObjects.Graphics, kind: ShopKind, x: number, y: number) {
   g.fillStyle(0x292035).fillRect(x + 2, y + 4, 12, 10);
@@ -71,7 +75,7 @@ export class GameScene extends Phaser.Scene {
     this.drawing = this.add.graphics();
     this.merchantSprites = Object.keys(SHOP_LABELS).map(() => this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false));
     this.heroSprite = this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false);
-    this.monsterSprites = ENCOUNTER_IDS.map(() => this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false));
+    this.monsterSprites = Array.from({ length: MAX_WAVE_MONSTERS }, () => this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false));
     this.renderState(this.current);
   }
 
@@ -79,6 +83,34 @@ export class GameScene extends Phaser.Scene {
     if (!sprite || !this.textures.exists(texture)) return false;
     sprite.setTexture(texture, frame).setPosition(x, y).setVisible(true);
     return true;
+  }
+
+  private showMonster(index: number, key: string, rarity: MonsterRarity, x: number, y: number): boolean {
+    if (rarity === 'common' || !this.textures.exists(key)) return this.showSprite(this.monsterSprites[index], key, x, y);
+    const glowKey = `${key}-${rarity}`;
+    if (!this.textures.exists(glowKey)) {
+      const frame = this.textures.getFrame(key);
+      const source = frame.source.image as HTMLImageElement;
+      const pad = GLOW_PADDING;
+      const texture = this.textures.createCanvas(glowKey, frame.width + pad * 2, frame.height + pad * 2);
+      if (!texture) return this.showSprite(this.monsterSprites[index], key, x, y);
+      const { context } = texture;
+      for (let dy = -pad; dy <= pad; dy++) for (let dx = -pad; dx <= pad; dx++) {
+        const distance = Math.abs(dx) + Math.abs(dy);
+        if (distance === 0 || distance > pad) continue;
+        context.globalAlpha = distance === 1 ? 1 : .32;
+        context.drawImage(source, dx + pad, dy + pad);
+      }
+      context.globalAlpha = 1;
+      context.globalCompositeOperation = 'source-in';
+      context.fillStyle = `#${GLOW_COLORS[rarity].toString(16)}`;
+      context.fillRect(0, 0, texture.width, texture.height);
+      context.globalCompositeOperation = 'source-over';
+      context.drawImage(source, pad, pad);
+      texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+      texture.refresh();
+    }
+    return this.showSprite(this.monsterSprites[index], glowKey, x - GLOW_PADDING, y - GLOW_PADDING);
   }
 
   private updateWalkFrame(position: Position): void {
@@ -113,11 +145,14 @@ export class GameScene extends Phaser.Scene {
       g.fillStyle(0x365344).fillRect(0, 100, 160, 60);
       g.lineStyle(1, 0x648268).lineBetween(0, 100, 160, 100);
       for (let i = 0; i < 8; i++) g.fillStyle(0x789371, .3).fillRect(i * 23, 112 + i % 3 * 10, 10, 1);
-      const species = state.kind === 'battle' ? state.battle.enemy.species : state.kind === 'defeat' ? state.enemySpecies : undefined;
+      const variant = state.kind === 'battle' ? state.battle.enemy : state.kind === 'defeat' ? state.enemyVariant : undefined;
+      const species = variant?.species ?? (state.kind === 'defeat' ? state.enemySpecies : undefined);
+      const rarity = variant?.rarity ?? 'common';
       if (species) {
         g.fillStyle(0x152c29).fillEllipse(BATTLE_ENEMY_CENTER_X, BATTLE_ENEMY_GROUND_Y, 44, 10);
-        if (!this.showSprite(this.monsterSprites[0], `monster-battle-${species}`,
+        if (!this.showMonster(0, `monster-battle-${species}`, rarity,
           BATTLE_ENEMY_CENTER_X - BATTLE_ENEMY_SIZE / 2, BATTLE_ENEMY_GROUND_Y - BATTLE_ENEMY_BASELINE)) {
+          if (rarity !== 'common') g.lineStyle(2, GLOW_COLORS[rarity]).strokeRoundedRect(83, 75, 42, 29, 9);
           g.fillStyle(0xa6c777).fillRoundedRect(84, 76, 40, 27, 9);
           g.fillStyle(0xc9dfa1).fillRect(91, 81, 9, 4);
           g.fillStyle(0x243f33).fillRect(95, 89, 3, 4).fillRect(111, 89, 3, 4);
@@ -199,7 +234,8 @@ export class GameScene extends Phaser.Scene {
       const tile = worldToScreen(placement.position, view);
       if (!inView(tile)) continue;
       const px = tile.x * TILE_SIZE, py = tile.y * TILE_SIZE;
-      if (!this.showSprite(this.monsterSprites[index], `monster-map-${placement.species}`, px, py)) {
+      if (!this.showMonster(index, `monster-map-${placement.species}`, placement.rarity, px, py)) {
+        if (placement.rarity !== 'common') g.lineStyle(1, GLOW_COLORS[placement.rarity]).strokeRoundedRect(px + 1, py + 3, 15, 11, 4);
         g.fillStyle(0x9dc67c).fillRoundedRect(px + 2, py + 4, 13, 9, 4);
         g.fillStyle(0x203b32).fillRect(px + 5, py + 7, 2, 2).fillRect(px + 10, py + 7, 2, 2);
       }

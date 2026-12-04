@@ -12,8 +12,13 @@ export function sampleSkills(melee = 2, detection = 2, lore = 1) {
 }
 
 
+export function legacyWorld(world: import('../src/game/types').WorldDefinition) {
+  return { ...world, version: 4, encounters: world.encounters.map(({ id, species, position }) => ({ id, species, position })) };
+}
+
 export function legacyIdentity(checkpoint: import('../src/game/types').Checkpoint) {
   return {
+    world: legacyWorld(checkpoint.world), initialWorld: legacyWorld(checkpoint.initialWorld),
     character: { ...checkpoint.character, skills: { combat: 2, subterfuge: 2, lore: 1 } },
     progression: { ...checkpoint.progression, investments: { ...checkpoint.progression.investments,
       skills: { combat: 0, subterfuge: 0, lore: 0 } } },

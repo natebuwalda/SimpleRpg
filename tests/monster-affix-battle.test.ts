@@ -1,0 +1,99 @@
+import { expect, test } from 'vitest';
+import { createBattle, resolveTurn } from '../src/game/battle';
+import { createStarterCharacter } from '../src/game/character';
+import { transition } from '../src/game/session';
+import { makeCheckpoint } from './fixtures';
+import type { MonsterAffix } from '../src/game/monster-rarity';
+
+const hero = createStarterCharacter();
+const miss = () => 0;
+const enemy = { species: 'slime' as const, stats: { maxHp: 6, attack: 3, defense: 3, initiative: 3, xp: 4 } };
+const start = (affixes: MonsterAffix[], initiative = 3, classId = hero.classId) =>
+  createBattle(5, { ...hero, classId }, { ...enemy, rarity: affixes.length === 2 ? 'epic' : 'rare', affixes,
+    affixTier: 1, stats: { ...enemy.stats, initiative } }, miss);
+
+function melee(state: ReturnType<typeof start>, successes: number) {
+  let draw = 0;
+  return resolveTurn(state, 'melee', () => draw++ < successes ? .8 : 0);
+}
+
+test('Swift adds two opening dice without changing the raw tie breaker', () => {
+  const draws: number[] = [];
+  const battle = createBattle(5, hero, { ...enemy, rarity: 'rare', affixes: ['swift'], affixTier: 1,
+    stats: { ...enemy.stats, initiative: 6 },
+  }, () => { draws.push(1); return 0; });
+  expect(draws).toHaveLength(14);
+  expect(battle.initiative.enemy.rawInitiative).toBe(6);
+  expect(battle.turnOrder[0].combatant).toBe('hero');
+});
+
+test('Guarded absorbs a real hit before a surviving injury arms Regenerating', () => {
+  const battle = start(['guarded', 'regenerating']);
+  const missed = melee(battle, 0);
+  expect(missed.lastTurn?.some(entry => entry.kind === 'monsterGuarded')).toBe(false);
+  const blocked = melee(missed, 2);
+  expect(blocked.enemyHp).toBe(6);
+  expect(blocked.lastTurn).toContainEqual({ kind: 'monsterGuarded', absorbed: 2 });
+  expect(blocked.lastTurn?.some(entry => entry.kind === 'monsterRegenerating')).toBe(false);
+  const hurt = melee(blocked, 3);
+  expect(hurt.enemyHp).toBe(4);
+  expect(hurt.lastTurn).toContainEqual({ kind: 'monsterRegenerating', healed: 1, remaining: 1 });
+});
+
+test('Frenzy remains active after healing above half and does not stack when crossed again', () => {
+  const first = melee(start(['regenerating', 'frenzied']), 3);
+  expect(first.enemyHp).toBe(4);
+  expect(first.lastTurn).toContainEqual({ kind: 'monsterFrenzied', bonus: 2 });
+  expect(first.lastTurn?.find(entry => entry.kind === 'attack' && entry.attacker === 'enemy')).toMatchObject({
+    roll: { attack: { original: Array(5).fill(1) } },
+  });
+  const second = melee(first, 2);
+  expect(second.enemyHp).toBe(3);
+  expect(second.lastTurn?.some(entry => entry.kind === 'monsterFrenzied')).toBe(false);
+  expect(second.lastTurn).toContainEqual({ kind: 'monsterRegenerating', healed: 1, remaining: 0 });
+  expect(second.lastTurn?.find(entry => entry.kind === 'attack' && entry.attacker === 'enemy')).toMatchObject({
+    roll: { attack: { original: Array(5).fill(1) } },
+  });
+});
+
+test('Guarded reduces direct damage and the Execute shortcut bypasses it', () => {
+  const wizard = start(['guarded'], 3, 'wizard');
+  const round = resolveTurn(wizard, 'nuke', miss);
+  expect(round.enemyHp).toBe(4);
+  expect(round.lastTurn).toContainEqual({ kind: 'monsterGuarded', absorbed: 2 });
+  const warrior = start(['guarded']);
+  if (warrior.classAction.kind !== 'momentum') throw Error('Expected Warrior');
+  expect(resolveTurn({ ...warrior, enemyHp: 1, classAction: { ...warrior.classAction, currentResources: 2 } }, 'execute', miss).result).toBe('victory');
+});
+
+
+
+test('Harm resolves after regeneration and uses full damage against Guarded before clamping to Health', () => {
+  const guarded = start(['guarded', 'regenerating']);
+  const lethal = { ...guarded, enemyHp: 1, effects: { harm: { tier: 4, remaining: 2 } } };
+  expect(resolveTurn(lethal, 'melee', miss)).toMatchObject({ result: 'victory', enemyHp: 0, lastTurn: expect.arrayContaining([
+    { kind: 'monsterGuarded', absorbed: 2 }, { kind: 'affixTick', affix: 'harm', amount: 1, remaining: 1 },
+  ]) });
+  const regenerating = start(['regenerating', 'frenzied']);
+  const ticking = resolveTurn({ ...regenerating, effects: { harm: { tier: 2, remaining: 2 } } }, 'melee', miss);
+  expect(ticking.enemyHp).toBe(4);
+  expect(ticking.monsterEffects.regeneration).toBe(2);
+  const next = resolveTurn(ticking, 'melee', miss);
+  expect(next.enemyHp).toBe(3);
+  expect(next.lastTurn?.map(entry => entry.kind)).toEqual(['attack', 'monsterRegenerating', 'monsterFrenzied', 'affixTick', 'attack']);
+});
+
+
+
+test('an enemy heal stays in the combat log when the player runs', () => {
+  const checkpoint = makeCheckpoint();
+  const battle = start(['regenerating'], 20);
+  let draw = 0;
+  const wounded = resolveTurn(battle, 'melee', () => draw++ === 7 ? .8 : 0);
+  expect(wounded.enemyHp).toBe(5);
+  const escaped = transition({ kind: 'battle', battle: wounded, checkpoint, returnPosition: checkpoint.position,
+    encounterId: 'slime-1' }, { type: 'run' }, miss);
+  expect(escaped).toMatchObject({ kind: 'exploring', lastTurn: expect.arrayContaining([
+    { kind: 'monsterRegenerating', healed: 1, remaining: 1 },
+  ]) });
+});

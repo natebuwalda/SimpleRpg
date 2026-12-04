@@ -12,6 +12,7 @@ import { CLASS_ACTION_DEFINITIONS, CLASS_DEFINITIONS, OFFENSIVE_ACTIONS, getCapp
 import type { PoolRoll } from '../game/dice';
 import { combatCommandUnavailableReason, getBattlePools, itemUnavailableReason, previewOpeningPrepare, projectHeroStart } from '../game/battle';
 import { BESTIARY, type MonsterId } from '../game/monsters';
+import { MONSTER_AFFIX_LABELS, MONSTER_RARITY_LABELS, monsterAffixTier, type MonsterAffix } from '../game/monster-rarity';
 import { attackForLoadout, parseGearLoadout, swapGear, type GearLoadout } from '../game/gear';
 import { bindPreviewText, gearActionsPanel } from './gear-actions';
 import { equipmentPicker, equipmentPreview, equipmentSummary, gearLabel, initiativeText } from './equipment';
@@ -67,11 +68,11 @@ function resourceActionSummary(kind: 'heal' | 'smite', amount: number, current: 
   return `${effect} 1 Resource. ${current} remaining.`;
 }
 
-function attackEffects({ resourceGain, stacksAdded, absorbed }: Extract<TurnRolls[number], { kind: 'attack' }>): string {
+function attackEffects({ attacker, resourceGain, stacksAdded, absorbed }: Extract<TurnRolls[number], { kind: 'attack' }>): string {
   return [
     resourceGain ? `Gained ${resourceGain} Resource.` : '',
     stacksAdded ? `Added ${stacksAdded} Exploit stack.` : '',
-    absorbed ? `Shield absorbed ${absorbed} damage.` : '',
+    attacker === 'enemy' && absorbed ? `Shield absorbed ${absorbed} damage.` : '',
   ].filter(Boolean).join(' ');
 }
 
@@ -79,7 +80,10 @@ function describeTurnEntry(entry: TurnRolls[number], enemyName: string): string 
   switch (entry.kind) {
     case 'exploit': return `Exploit: ${entry.damage} direct damage. Converted ${entry.stacks} stacks and gained ${entry.resourceGain} Resources. ${entry.currentResources} remaining.`;
     case 'momentum': return `Momentum: 1 stack gained (${entry.stacks} total). Spent ${entry.cost} Resources. ${entry.currentResources} remaining.`;
-    case 'nuke': return `Nuke: ${entry.damage} damage. ${enemyName} blocked ${entry.baseDamage - entry.damage} of ${entry.baseDamage}. Spent 1 Resource. ${entry.currentResources} remaining.`;
+    case 'nuke': return `Nuke: ${entry.damage} damage. ${enemyName} blocked ${Math.min(entry.baseDamage, entry.defense.successes)} of ${entry.baseDamage} with Defense. Spent 1 Resource. ${entry.currentResources} remaining.`;
+    case 'monsterGuarded': return `${enemyName} used Guarded to absorb ${entry.absorbed} damage.`;
+    case 'monsterRegenerating': return `${enemyName} regenerated ${entry.healed} Health. ${entry.remaining} ${entry.remaining === 1 ? 'heal' : 'heals'} left.`;
+    case 'monsterFrenzied': return `${enemyName} became Frenzied and gained ${entry.bonus} attack dice.`;
     case 'execute': return 'Execute: Target defeated.';
     case 'openingPrepare': return `Opening Prepare: ${entry.successes} initiative successes for round one. Stealth active. Spent 1 Resource. ${entry.currentResources} remaining.`;
     case 'prepare': return `Prepare: ${entry.successes} initiative successes next round. Stealth active. Spent 1 Resource. ${entry.currentResources} remaining.`;
@@ -155,12 +159,24 @@ function monsterDifficulty(species: MonsterId): string {
   return tier[0].toUpperCase() + tier.slice(1);
 }
 
+function monsterAffixDescription(affix: MonsterAffix, tier: number): string {
+  const bonus = tier + 1;
+  switch (affix) {
+    case 'swift': return `+${bonus} opening initiative dice`;
+    case 'guarded': return `Absorbs up to ${bonus} damage from the first damaging hit`;
+    case 'regenerating': return `After its first wound, heals ${tier} Health on each of its next two turns`;
+    case 'frenzied': return `Gains +${bonus} attack dice for the fight at half Health or lower`;
+  }
+}
+
 function waveMonsters(checkpoint: Checkpoint, open: boolean): string {
-  const monsters = checkpoint.world.encounters.map(({ id, species, position }) => {
+  const monsters = checkpoint.world.encounters.map(({ id, species, position, rarity, affixes }) => {
     const { name } = BESTIARY[species];
     const difficulty = monsterDifficulty(species);
     const status = checkpoint.completedEncounterIds.includes(id) ? ' · Defeated' : '';
-    return `<li><strong>${name}</strong> · ${difficulty} · (${position.x}, ${position.y})${status}</li>`;
+    const tier = monsterAffixTier(checkpoint.wave);
+    const traits = affixes.length ? `<ul>${affixes.map(affix => `<li><strong>${MONSTER_AFFIX_LABELS[affix]}</strong> · ${monsterAffixDescription(affix, tier)}</li>`).join('')}</ul>` : '';
+    return `<li><strong>${name}</strong> · ${difficulty} · ${MONSTER_RARITY_LABELS[rarity]} · (${position.x}, ${position.y})${status}${traits}</li>`;
   });
   return `<details class="game-details" data-wave-monsters ${open ? 'open' : ''}><summary>Monsters</summary>
     <div class="detail-content"><ul>${monsters.join('')}</ul></div></details>`;
@@ -187,7 +203,7 @@ function classBattleDetails(battle: BattleState): string {
 export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   root.innerHTML = `
     <main class="game-shell">
-      <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 27</span></header>
+      <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 28</span></header>
       <p id="combat-announcement" class="sr-only" role="status" aria-label="Combat result" aria-atomic="true"></p>
       <section class="play-area">
         <div class="world-frame"><div id="canvas" role="img" aria-label="Forest overworld"></div></div>
@@ -204,7 +220,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       <footer><span>A WORLD IN YOUR POCKET</span><span>TOUCH · KEYBOARD</span></footer>
     </main>`;
   let handler: (action: UiAction) => void = () => {};
-  let observation:RosterObservation={status:'empty',raw:null,roster:{version:24,slots:[]}},canMutate=false;
+  let observation:RosterObservation={status:'empty',raw:null,roster:{version:25,slots:[]}},canMutate=false;
   let roster:ReturnType<typeof mountRoster>|null=null;
   let discard:ReturnType<typeof mountConfirmation>|null=null;
   let shopView: ReturnType<typeof mountShop> | null = null;
@@ -483,7 +499,8 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         ).join('');
         const pools = getBattlePools(battle);
         root.querySelector('#screen')!.innerHTML = `
-        <div class="eyebrow" aria-label="Monster difficulty">${monsterDifficulty(battle.enemy.species)}</div><h1>${enemyName}</h1>
+        <div class="eyebrow"><span aria-label="Monster difficulty">${monsterDifficulty(battle.enemy.species)}</span> · <span class="rarity-${battle.enemy.rarity}" aria-label="Monster rarity">${MONSTER_RARITY_LABELS[battle.enemy.rarity]}</span></div><h1>${enemyName}</h1>
+        ${battle.enemy.affixes.length ? `<ul class="monster-affixes" aria-label="Monster affixes">${battle.enemy.affixes.map(affix => `<li><strong>${MONSTER_AFFIX_LABELS[affix]}</strong> · ${monsterAffixDescription(affix, battle.enemy.affixTier)}</li>`).join('')}</ul>` : ''}
         <div class="stats"><span>HERO <strong aria-label="Hero health">${battle.heroHp} / ${battle.maxHeroHp} HP</strong></span><span>ENEMY <strong aria-label="Enemy health">${battle.enemyHp} / ${battle.enemy.stats.maxHp} HP</strong></span></div>
         ${turnOrderDetails(battle, enemyName)}
         <p class="description combat-result">${battle.lastTurn ? turnSummary(battle.lastTurn, enemyName) : `${OFFENSIVE_ACTIONS[battle.offense].label} ${pools.attack}d10 vs ${battle.enemy.stats.defense}d10 defense.`}</p>

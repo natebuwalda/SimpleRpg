@@ -53,3 +53,26 @@ export async function spritePixelMismatches(page: Page, file: string, origin: Po
     return differences;
   }, { file, frame, origin, shot: screenshot.toString('base64') });
 }
+
+
+
+export async function glowPixels(page: Page, origin: Position, size: number, color: 'blue' | 'purple') {
+  const screenshot = await page.locator('#canvas canvas').screenshot(nativeScreenshot);
+  return page.evaluate(async ({ shot, origin, size, color }) => {
+    const image = new Image();
+    image.src = 'data:image/png;base64,' + shot;
+    await image.decode();
+    const area = document.createElement('canvas');
+    area.width = image.naturalWidth;
+    area.height = image.naturalHeight;
+    const ctx = area.getContext('2d')!;
+    ctx.drawImage(image, 0, 0);
+    const pixels = ctx.getImageData(origin.x, origin.y, size, size).data;
+    const expected = color === 'blue' ? [93, 180, 255] : [201, 121, 255];
+    let matches = 0;
+    for (let index = 0; index < pixels.length; index += 4) {
+      if (expected.every((channel, offset) => Math.abs(pixels[index + offset] - channel) <= 2)) matches++;
+    }
+    return matches;
+  }, { shot: screenshot.toString('base64'), origin, size, color });
+}
