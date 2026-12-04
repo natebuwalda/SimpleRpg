@@ -140,7 +140,19 @@ for (const biome of BIOME_IDS) {
     expect(await spritePixelMismatches(page, `./sprites/bosses/${bossId}-map.png`, sprite)).toBeLessThanOrEqual(1);
     await steps(page, 'right', 3);
     await expect(page.getByRole('heading', { name: BOSSES[bossId].name })).toBeVisible();
-    expect(await spritePixelMismatches(page, `./sprites/bosses/${bossId}-battle.png`, { x: 84, y: 68 })).toBeLessThanOrEqual(1);
+    const battleSprite = `./sprites/bosses/${bossId}-battle.png`;
+    const usesLargeSprite = bossId === 'black-dragon' || bossId === 'flesh-golem';
+    if (usesLargeSprite) {
+      const dimensions = await page.evaluate(async src => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        return [image.naturalWidth, image.naturalHeight];
+      }, battleSprite);
+      expect(dimensions).toEqual([64, 64]);
+    }
+    const battleOrigin = usesLargeSprite ? { x: 72, y: 44 } : { x: 84, y: 68 };
+    expect(await spritePixelMismatches(page, battleSprite, battleOrigin)).toBeLessThanOrEqual(1);
     const cue = page.getByLabel('Next boss action');
     const mechanics = page.getByLabel('Boss mechanics');
     await expect(page.locator('#screen')).toContainText(openings[biome]);

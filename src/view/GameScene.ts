@@ -20,6 +20,7 @@ const BATTLE_ENEMY_SIZE = 40;
 const BATTLE_ENEMY_CENTER_X = 104;
 const BATTLE_ENEMY_GROUND_Y = 105;
 const BATTLE_ENEMY_BASELINE = 37;
+const BATTLE_ENEMY_BOTTOM = BATTLE_ENEMY_GROUND_Y - BATTLE_ENEMY_BASELINE + BATTLE_ENEMY_SIZE;
 const GLOW_COLORS = { rare: 0x5db4ff, epic: 0xc979ff } as const;
 const GLOW_PADDING = 2;
 
@@ -163,9 +164,14 @@ export class GameScene extends Phaser.Scene {
       const rarity = variant?.rarity ?? 'common';
       if (bossId) {
         canvas?.setAttribute('aria-description', `Battle scene. Boss: ${BOSSES[bossId].name}.`);
-        g.fillStyle(0x152c29).fillEllipse(BATTLE_ENEMY_CENTER_X, BATTLE_ENEMY_GROUND_Y, 44, 10);
-        if (!this.showSprite(this.bossSprite, `boss-battle-${bossId}`,
-          BATTLE_ENEMY_CENTER_X - BATTLE_ENEMY_SIZE / 2, BATTLE_ENEMY_GROUND_Y - BATTLE_ENEMY_BASELINE)) {
+        const texture = `boss-battle-${bossId}`;
+        const frame = this.textures.exists(texture) ? this.textures.getFrame(texture) : undefined;
+        const width = frame?.realWidth ?? BATTLE_ENEMY_SIZE;
+        const height = frame?.realHeight ?? BATTLE_ENEMY_SIZE;
+        const shadowWidth = 44 + Math.round((width - BATTLE_ENEMY_SIZE) / 3);
+        g.fillStyle(0x152c29).fillEllipse(BATTLE_ENEMY_CENTER_X, BATTLE_ENEMY_GROUND_Y, shadowWidth, 10);
+        if (!this.showSprite(this.bossSprite, texture,
+          BATTLE_ENEMY_CENTER_X - Math.floor(width / 2), BATTLE_ENEMY_BOTTOM - height)) {
           g.fillStyle(0x94623c).fillRoundedRect(84, 77, 39, 26, 5);
           g.fillStyle(0xffdf9d).fillRect(84, 91, 8, 3);
         }
