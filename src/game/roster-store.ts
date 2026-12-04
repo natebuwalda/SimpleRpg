@@ -11,7 +11,7 @@ import {MAX_CHARACTERS,type RosterObservation,type RosterSave,type RosterSlot} f
 import type {Character,Checkpoint,WorldDefinition} from './types';
 import {isValidCharacter} from './character';
 import { isStartingAllocation, type SkillRatings } from './skills';
-import {createCheckpoint,findMoreMonsters,generateWorld,restartCheckpoint} from './world';
+import {createCheckpoint,findAndSpawnBoss,findMoreMonsters,generateWorld,restartCheckpoint} from './world';
 import {awardXp,effectiveCharacter,hasSupportedCombatPools,spendPoint,type Rating} from './progression';
 import {monsterStats} from './waves';
 import { monsterThreat } from './monster-rarity';
@@ -28,6 +28,7 @@ export type RosterCommand=
  |{type:'respecSkills';id:string;expectedRevision:number;skills:SkillRatings}
  |{type:'delete';id:string;expectedRevision:number}
  |{type:'findMoreMonsters';id:string;expectedRevision:number;early?:boolean}
+ |{type:'findAndSpawnBoss';id:string;expectedRevision:number}
  |{type:'spendPoint';id:string;expectedRevision:number;rating:Rating}
  |{type:'equip';id:string;expectedRevision:number;loadout:GearLoadout}
  |(ShopTrade & {id:string;expectedRevision:number})
@@ -77,9 +78,12 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
        status='active';
       }else{
        if(previous.status==='defeated')return fail('invalid');
-       if(command.type==='findMoreMonsters'){
-        if(command.early&&(!dependencies.allowEarlyBiome||previous.checkpoint.wave<2))return fail('invalid');
-        checkpoint=findMoreMonsters(previous.checkpoint,dependencies.newWaveRandom,command.early);
+       if(command.type==='findMoreMonsters'||command.type==='findAndSpawnBoss'){
+        if(command.type==='findAndSpawnBoss'&&!dependencies.allowEarlyBiome)return fail('invalid');
+        if(command.type==='findMoreMonsters'&&command.early&&(!dependencies.allowEarlyBiome||previous.checkpoint.wave<2))return fail('invalid');
+        checkpoint=command.type==='findAndSpawnBoss'
+         ? findAndSpawnBoss(previous.checkpoint,dependencies.newWaveRandom)
+         : findMoreMonsters(previous.checkpoint,dependencies.newWaveRandom,command.early);
         if(checkpoint===previous.checkpoint)return fail('invalid');
        }else if(command.type==='useItem'){
         const used=applyExplorationItem(previous.checkpoint,command.item);
@@ -125,7 +129,7 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
 
 function validUpdate(previous: Checkpoint, next: Checkpoint, awards: readonly VictoryAward[], status: 'active' | 'defeated', settlements?: readonly EncounterSettlement[]): boolean {
  const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
- if (previous.wave !== next.wave || previous.waveRules !== next.waveRules
+ if (previous.wave !== next.wave || previous.waveRules !== next.waveRules || previous.bossShortcutFromWave !== next.bossShortcutFromWave
    || !same(previous.character, next.character) || !same(previous.world, next.world)
    || !same(previous.initialWorld, next.initialWorld) || !same(previous.biomeRotation, next.biomeRotation)
    || !same(previous.equipment, next.equipment) || !same(previous.shops, next.shops)

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { BIOME_IDS } from '../src/game/biomes';
 import { getBossRoomState } from '../src/game/boss-room';
-import { findMoreMonsters, restartCheckpoint } from '../src/game/world';
+import { canFindAndSpawnBoss, findAndSpawnBoss, findMoreMonsters, restartCheckpoint } from '../src/game/world';
 import { loadRoster, parseCheckpoint } from '../src/game/save';
 import { createRosterStore } from '../src/game/roster-store';
 import { applyVictoryLoot, rollBossVictoryLoot } from '../src/game/loot';
@@ -22,7 +22,7 @@ function historic(checkpoint: Checkpoint) {
   const { bossRoom, ...world } = checkpoint.world;
   return { ...checkpoint, version: 23, world: { ...world, version: 5 }, initialWorld: { ...checkpoint.initialWorld, version: 5 } };
 }
-function storeWith(checkpoint: Checkpoint) {
+function storeWith(checkpoint: Checkpoint, allowEarlyBiome = false) {
   let raw = JSON.stringify({ version: 26, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
   let failing = false;
   let queue = Promise.resolve();
@@ -33,9 +33,50 @@ function storeWith(checkpoint: Checkpoint) {
     const next = queue.then(run);
     queue = next.then(() => undefined);
     return next;
-  } }, rosterKey);
+  } }, rosterKey, { allowEarlyBiome, newWaveRandom: () => 0 });
   return { store, snapshot: () => raw, block: (value: boolean) => { failing = value; } };
 }
+
+test('the Acceptance shortcut opens a durable boss-only map and resumes the rotation', async () => {
+  const cap = capstone();
+  const cleared = { ...cap, completedEncounterIds: [...cap.world.encounters.map(entry => entry.id), 'boss' as const] };
+  const command = { type: 'findAndSpawnBoss', id, expectedRevision: 1 } as const;
+  expect(canFindAndSpawnBoss(cap)).toBe(false);
+  expect(canFindAndSpawnBoss(cleared)).toBe(true);
+  expect((await storeWith(cleared).store.transact(command)).kind).toBe('invalid');
+  const { store, snapshot, block } = storeWith(cleared, true);
+  expect((await store.transact(command)).kind).toBe('saved');
+  expect((await store.transact(command)).kind).toBe('stale');
+  const open = store.read().roster!.slots[0].checkpoint;
+  expect(open).toMatchObject({ wave: 8, bossShortcutFromWave: 7, world: { tileset: 'forest', encounters: [] }, gold: cleared.gold, progression: cleared.progression });
+  expect(open.position).toEqual(open.world.spawn);
+  expect(getBossRoomState(open)).toBe('open');
+  const parse = (value: Checkpoint) => parseCheckpoint(JSON.stringify(value));
+  expect(parse(open)).toEqual(open);
+  expect(parse({ ...open, bossShortcutFromWave: 8 })).toBeNull();
+  expect(parse({ ...open, world: { ...open.world, bossRoom: undefined } })).toBeNull();
+  expect(parse({ ...open, world: { ...open.world, encounters: cap.world.encounters } })).toBeNull();
+  expect(restartCheckpoint(open).bossShortcutFromWave).toBeUndefined();
+
+  const loot = rollBossVictoryLoot(8, 13, () => .999);
+  const victory: Checkpoint = { ...applyVictoryLoot(open, loot), progression: awardXp(open.progression, 13), completedEncounterIds: ['boss'] };
+  const finish = { type: 'update', id, expectedRevision: 2, status: 'active', checkpoint: victory, awards: [{ encounterId: 'boss', loot }] } as const;
+  const before = snapshot();
+  block(true);
+  expect((await store.transact(finish)).kind).toBe('write-failed');
+  expect(snapshot()).toBe(before);
+  block(false);
+  expect((await store.transact(finish)).kind).toBe('saved');
+  expect((await store.transact(finish)).kind).toBe('stale');
+  const defeated = store.read().roster!.slots[0].checkpoint;
+  expect(defeated.inventory[loot.gear!]).toBe(1);
+  const repeated = findAndSpawnBoss(defeated, () => 0);
+  expect(parse(repeated)).toEqual(repeated);
+  const regular = findMoreMonsters({ ...repeated, completedEncounterIds: ['boss'] }, () => 0);
+  expect(regular).toMatchObject({ wave: 10, world: { tileset: order[0] }, biomeRotation: { index: 0, blockStartWave: 10 } });
+  expect(regular.bossShortcutFromWave).toBeUndefined();
+  expect(parse(regular)).toEqual(regular);
+});
 
 test('a v25 Forest capstone keeps its existing map and pending respec flag', () => {
   const checkpoint = historic(capstone());

@@ -152,8 +152,8 @@ async function process(action:UiAction){
    enter(slot);
   }else{saveStatus='This character is no longer available.';ui.showRosterMessage(saveStatus);}return;
  }
- if(action.type==='findMoreMonsters'||action.type==='findInNextBiome'||action.type==='spendPoint'||action.type==='equip'||(action.type==='useItem'&&state.kind==='exploring')){
-  if(action.type==='findInNextBiome'&&!allowEarlyBiome)return;
+ if(action.type==='findMoreMonsters'||action.type==='findInNextBiome'||action.type==='findAndSpawnBoss'||action.type==='spendPoint'||action.type==='equip'||(action.type==='useItem'&&state.kind==='exploring')){
+  if((action.type==='findInNextBiome'||action.type==='findAndSpawnBoss')&&!allowEarlyBiome)return;
   if(!selected||state.kind!=='exploring'||dirty||stale||!canMutate)return;
   const id=selected.id,expectedRevision=selected.revision;
   const result=await store.transact(action.type==='findMoreMonsters'||action.type==='findInNextBiome'
@@ -163,8 +163,9 @@ async function process(action:UiAction){
    const discovered = !state.checkpoint.mapFeatures?.trapDetected && result.slot.checkpoint.mapFeatures?.trapDetected;
    selected=result.slot;
    state={kind:'exploring',checkpoint:result.slot.checkpoint};
-   if(action.type==='findMoreMonsters'||action.type==='findInNextBiome')scene.resetViewport();
-   saveStatus=action.type==='equip'?'Equipment saved.':action.type==='useItem'?'Potion or elixir used.':'More monsters appeared.';
+   if(action.type==='findMoreMonsters'||action.type==='findInNextBiome'||action.type==='findAndSpawnBoss')scene.resetViewport();
+   saveStatus=action.type==='equip'?'Equipment saved.':action.type==='useItem'?'Potion or elixir used.':
+    action.type==='findAndSpawnBoss'?'Boss room unlocked.':'More monsters appeared.';
    if(action.type==='spendPoint'){
     const {group,key}=action.rating;
     const hero=effectiveCharacter(state.checkpoint.character,state.checkpoint.progression);

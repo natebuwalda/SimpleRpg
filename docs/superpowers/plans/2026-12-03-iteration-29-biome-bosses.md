@@ -17,6 +17,7 @@
 - Derive the gate unlock from ordinary encounter progress. Find requires the boss win when a room is present. Permit preparation, equipment changes, consumables, and reachable shops between the ordinary clear and the boss fight.
 - Award the boss an additional full wave budget in XP, random gold from 1 through boss threat × wave, and one guaranteed Epic item with ordinary tier and upgrade rolls. Preserve existing XP thresholds, classes, shop stock, trap rules, and ordinary rewards.
 - Use the approved boss stat table, fixed mechanics, and wave scaling. Run all normal combat and save checks on both release configurations.
+- Offer **Find and Spawn Boss** only on Acceptance, next to an available Find when the current biome has a playable boss. Keep the regular third-map unlock in the production and Acceptance test suites.
 
 ## Review focus
 
@@ -25,6 +26,7 @@
 - On reload, preserve both room progress and the existing safe checkpoint rules. Older capstone maps must finish as generated, including when only some characters have completed the earlier Skill respec.
 - An enemy-first round followed by a canceled or unavailable action must never repeat a charge, counter, regeneration tick, or Venom tick.
 - Rarity, boss status, and the announced action must remain legible on a phone. The room entrance and combat announcements need meaningful text alongside art.
+- A shortcut used at the capstone boundary or repeatedly can lose the current position in the biome rotation. Test the next regular Find after both cases and after reloading the shortcut map.
 
 ## Phase 1 — Dire Boar pilot
 
@@ -98,7 +100,19 @@
 - [ ] Run the focused suites before implementation. Reuse the boss room and saved award flows and give Slymok its fixed reward and optional gate rules. Use the original tutorial world to restore the boss on Restart when present. Add the twig-crowned Slime art and phone cues.
 - [ ] Rerun the focused suites and type checking, then commit.
 
-### Task 7 — Verify the full release
+### Task 7 — Add Find and Spawn Boss on Acceptance
+
+**Files** — Update `src/game/world.ts`, `biome-rotation.ts`, `types.ts`, `save.ts`, `save-validation.ts`, `roster-store.ts`, `src/main.ts`, and `src/view/ui.ts`. Extend `tests/boss-room.test.ts`, `tests/boss-save.test.ts`, `tests/roster-store.test.ts`, and `e2e/boss-room.spec.ts`.
+
+**Interfaces** — Add `canFindAndSpawnBoss(checkpoint: Checkpoint): boolean` and `findAndSpawnBoss(checkpoint: Checkpoint, random?: () => number): Checkpoint` in `world.ts`. Add `findAndSpawnBoss` to the existing UI actions and revision-checked roster commands. Store `bossShortcutFromWave?: number` on `Checkpoint` as the last regular map's wave while the shortcut is active. Reuse the Acceptance build flag and save namespace.
+
+- [x] Add failing generation and rotation tests. A cleared Wave 2 map can spawn a Wave 3 boss in the same biome. Start at the usual spawn with zero ordinary encounters, an open and reachable boss room, unchanged character state and rewards, and the correct Wave 3 boss stats. Verify no shortcut while Find is unavailable, at the wave cap, or without an enabled biome boss. Verify Find after a shortcut from the first, second, and third regular maps, including two consecutive shortcuts and the transition from the tutorial to the first shuffled biome.
+- [x] Add failing save and store tests. Reload the same room, position and rotation before and after the boss. Reject a shortcut checkpoint with a missing or mismatched boss, an ordinary roster, or an invalid source wave. Verify the command is rejected on production and on a stale revision. Simulate a failed boss victory save, then assert Retry settles exactly one normal boss reward for the shortcut wave. Verify Restart clears the marker and restores the original tutorial.
+- [x] Run `npm test -- tests/boss-room.test.ts tests/boss-save.test.ts tests/roster-store.test.ts` and confirm the new cases fail for the missing shortcut. Generate a fresh map using the existing room placement, omitting the ordinary roster and map features. Use room state and the current biome's enabled boss lookup for eligibility. Give the boss its ordinary scaling and reward based on the actual wave. Keep the saved rotation anchored to the source wave across repeated shortcuts. For regular Find, compute the next biome and block slot from that source and shift the block start by the skipped wave count before saving the next regular map. Clear the shortcut marker on regular Find and Restart. Validate the shortcut's boss-only map with its persisted source wave and continue to validate ordinary maps with their existing rules.
+- [x] Add the button alongside Find on Acceptance and wire it through the roster command and normal viewport and focus reset. While on a shortcut map, use regular Find or another boss shortcut when eligible. Hide the early-biome testing button there so regular Find handles resuming the saved rotation. In the browser, verify the button is absent on production, use it to reach an open boss room on Acceptance, reload before the fight, win, reload again, and advance using regular Find. Keep the normal sealed-room playthrough in the same browser suite.
+- [x] Rerun the focused unit suites, `npm run typecheck`, and `npm run test:e2e -- e2e/boss-room.spec.ts`, then commit.
+
+### Task 8 — Verify the full release
 
 **Files** — Update `README.md`, `scripts/verify-deployment.mjs`, and the final acceptance fixtures.
 

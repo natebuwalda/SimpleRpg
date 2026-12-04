@@ -27,7 +27,7 @@ export type EncounterId = typeof ENCOUNTER_IDS[number] | typeof RARITY_ENCOUNTER
 export type EncounterPlacement = MonsterVariant & { id: EncounterId; position: Position };
 export type WorldGeometry = { tileset: BiomeId; width: number; height: number; spawn: Position; tiles: string[] };
 export type WorldDefinition = WorldGeometry & { version: 6; encounters: EncounterPlacement[]; features?: MapFeatureLayout; bossRoom?: BossRoom };
-export type Checkpoint = ConsumableState & { version: 24; shops: Shop[]; earlyBlackMarketWave: number | null; biomeRotation: BiomeRotation | null; equipment: GearLoadout; inventory: GearInventory; gold: string; character: Character; world: WorldDefinition; position: Position; hp: number; currentResources?: number; completedEncounterIds: EncounterId[]; progression: Progression; initialWorld: WorldDefinition; wave: number; waveRules: WaveRules; mapFeatures?: MapFeatureProgress; initialChestOpened?: boolean };
+export type Checkpoint = ConsumableState & { version: 24; shops: Shop[]; earlyBlackMarketWave: number | null; biomeRotation: BiomeRotation | null; equipment: GearLoadout; inventory: GearInventory; gold: string; character: Character; world: WorldDefinition; position: Position; hp: number; currentResources?: number; completedEncounterIds: EncounterId[]; progression: Progression; initialWorld: WorldDefinition; wave: number; waveRules: WaveRules; mapFeatures?: MapFeatureProgress; initialChestOpened?: boolean; bossShortcutFromWave?: number };
 export type Combatant = 'hero' | 'enemy';
 export type InitiativeResult = { combatant: Combatant; rawInitiative: number; successes: number };
 export type TurnOrder = readonly [InitiativeResult, InitiativeResult];
@@ -89,5 +89,5 @@ export type UiAction = Exclude<Action, { type: 'newGame' }> | { type: 'newGame';
  |{type:'resumeSlot';id:string}|{type:'restartSlot'|'deleteSlot';id:string;revision:number}
  |{type:'resetRoster';raw:string;source?:PreviousRosterVersion}|{type:'discardProgress'|'retrySave'}
  |{type:'openShop';shop:ShopKind}|{type:'closeShop'}|ShopTrade
- |{type:'findMoreMonsters'}|{type:'findInNextBiome'}|{type:'spendPoint';rating:Rating}|{type:'equip';loadout:GearLoadout};
+ |{type:'findMoreMonsters'}|{type:'findInNextBiome'}|{type:'findAndSpawnBoss'}|{type:'spendPoint';rating:Rating}|{type:'equip';loadout:GearLoadout};
 import type { MapFeatureLayout, MapFeatureProgress } from './map-features';

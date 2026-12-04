@@ -10,6 +10,12 @@ Generate the room and its entrance with the third map. Put the entrance on a sho
 
 Find becomes available after the boss is defeated and advances to the next biome when another wave is available. On the third map, show the ordinary monsters remaining and the boss room status separately. The acceptance-only early biome control can still help test tilesets on ordinary maps. After clearing a block's second map, hide that shortcut so the third map and its boss room remain in the sequence. After the boss, the normal Find button switches biomes. The maximum supported wave can fall partway through a biome block. In acceptance, an early transition from a block's first map deliberately starts a new block for testing.
 
+## Acceptance boss shortcut
+
+Show **Find and Spawn Boss** alongside **Find** on Acceptance when Find is available and the current biome has a playable boss. The shortcut advances the wave number by one, generates a new map in the current biome, and starts the character at the map's usual starting point. The map has an already-open boss room with the current biome's boss as its only encounter. Show the room entrance so the player can adjust gear or use supplies before entering. Use the new wave's boss scaling and normal boss rewards. Entering the map awards no XP, gold, or gear.
+
+The shortcut map uses the normal checkpoint and boss reward rules. After defeating its boss, normal Find resumes the biome rotation from the previous regular map's place in the block. The tutorial remains the route to Slymok. The shortcut is available only in Acceptance. Test the normal third-map unlock and reload separately, and verify that reloading a shortcut map preserves the same open room and boss and that the reward can be collected once.
+
 ## Slymok, the optional tutorial boss
 
 New Wave 1 Forest maps have a small sealed room for **Slymok**, an oversized Slime with a twig crown. The three Common Slimes are the ordinary tutorial roster. Their defeat opens the room and makes Find available at the same time. The player can fight Slymok or advance to Wave 2. Show that choice beside the entrance coordinates.

@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test';
+import { createServer } from 'vite';
 import { BIOME_IDS } from '../src/game/biomes';
 import { selectWaveMonsters } from '../src/game/waves';
 import { RARITY_ENCOUNTER_IDS } from '../src/game/types';
-import { attack, checkpoint, fixtureGeometry, readCheckpoint, seed, steps } from './helpers';
+import { isWalkable, STEP_OFFSETS } from '../src/game/terrain';
+import { attack, checkpoint, fixtureGeometry, readCheckpoint, seed, steps, wrapCheckpoint } from './helpers';
 import { mapSpriteOrigin, spritePixelMismatches } from './sprite-pixels';
 
 const potion = 'health-potion:common:1';
@@ -19,6 +21,78 @@ const tiles = geometry.tiles.map((row, y) => [...row].map((tile, x) => {
   return '4';
 }).join(''));
 const positions = [{ x: 9, y: 11 }, { x: 5, y: 4 }, { x: 6, y: 4 }];
+
+test('Find and Spawn Boss is Acceptance-only and the saved boss map can be cleared', async ({ page }) => {
+  const cleared = { ...checkpoint, completedEncounterIds: checkpoint.world.encounters.map(entry => entry.id),
+    character: { ...checkpoint.character, attributes: { prowess: 5, cunning: 1, resistance: 2 },
+      skills: { ...checkpoint.character.skills, melee: 5, evasion: 0 } },
+    equipment: { ...checkpoint.equipment, weapon: 'weapon:melee:prowess:3' as const },
+  };
+  const shortcut = page.getByRole('button', { name: 'Find and Spawn Boss', exact: true });
+  const find = page.getByRole('button', { name: 'Find more monsters', exact: true });
+  await seed(page, cleared);
+  await expect(find).toBeEnabled();
+  await expect(shortcut).toHaveCount(0);
+
+  const server = await createServer({ base: '/SimpleRpg/acceptance/', server: { host: '127.0.0.1', port: 0 } });
+  try {
+    await server.listen();
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.goto(server.resolvedUrls!.local[0]);
+    const key = 'simple-rpg.acceptance.save.v26';
+    await page.evaluate(({ key, save }) => localStorage.setItem(key, JSON.stringify(save)), { key, save: wrapCheckpoint(cleared) });
+    const resume = () => page.getByRole('button', { name: 'Resume', exact: true }).click();
+    await page.reload();
+    await resume();
+    await shortcut.click();
+    const status = page.getByLabel('Boss room status');
+    await expect(status).toContainText('Boss room unlocked');
+    const open = await readCheckpoint(page, key);
+    expect(open).toMatchObject({ wave: 2, world: { tileset: 'forest', encounters: [] }, progression: cleared.progression });
+    expect(open.position).toEqual(open.world.spawn);
+    await page.reload();
+    await resume();
+    await expect(status).toContainText('Boss room unlocked');
+    expect(await readCheckpoint(page, key)).toEqual(open);
+
+    const goal = open.world.bossRoom!.bossPosition;
+    const queue = [{ ...open.position, path: [] as string[] }];
+    const seen = new Set([JSON.stringify(open.position)]);
+    let path: string[] | undefined;
+    for (const { x, y, path: route } of queue) {
+      if (x === goal.x && y === goal.y) { path = route; break; }
+      for (const [direction, offset] of Object.entries(STEP_OFFSETS)) {
+        const point = { x: x + offset.x, y: y + offset.y };
+        const id = JSON.stringify(point);
+        if (!seen.has(id) && isWalkable(open.world, point)) {
+          seen.add(id);
+          queue.push({ ...point, path: [...route, direction] });
+        }
+      }
+    }
+    expect(path).toBeDefined();
+    for (const direction of path!) await steps(page, direction);
+    await expect(page.getByRole('heading', { name: 'Dire Boar' })).toBeVisible();
+    await attack(page, [...Array(16).fill(8), ...Array(30).fill(1)]);
+    await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
+    await expect(shortcut).toHaveCount(0);
+    await expect(page.locator('#screen')).toHaveAttribute('aria-busy', 'false');
+    await page.reload();
+    await resume();
+    await expect(status).toContainText('Dire Boar defeated');
+    const defeated = await readCheckpoint(page, key);
+    expect(defeated.progression.xp).toBe(4);
+    expect(Object.entries(defeated.inventory)).toEqual([[expect.stringContaining(':epic:'), 1]]);
+    await find.click();
+    await expect.poll(async () => (await readCheckpoint(page, key)).wave).toBe(3);
+    const next = await readCheckpoint(page, key);
+    expect(next.world.tileset).not.toBe('forest');
+    expect(next.biomeRotation?.blockStartWave).toBe(3);
+  } finally {
+    await page.close();
+    await server.close();
+  }
+});
 
 test('a phone player unlocks the boss room durably, reads Charge, and retries one Epic award', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });

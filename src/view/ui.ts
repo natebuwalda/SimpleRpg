@@ -19,7 +19,7 @@ import { equipmentPicker, equipmentPreview, equipmentSummary, gearLabel, initiat
 import { BOSSES } from '../game/bosses';
 import { getBossRoomState } from '../game/boss-room';
 import { BOAR_CHARGE_DICE, nextBossAction } from '../game/boss-combat';
-import { canFindInNextBiome, canFindMoreMonsters, getRemainingMonsterCount } from '../game/world';
+import { canFindAndSpawnBoss, canFindInNextBiome, canFindMoreMonsters, getRemainingMonsterCount } from '../game/world';
 import { mountCharacterCreation } from './character-creation';
 import { classActionDetails, resourceText } from './class-action';
 import {mountRoster} from './roster';
@@ -580,6 +580,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         }
         if (state.kind !== 'battle' && turn) screen.insertAdjacentHTML('beforeend', `<p class="description combat-result">${turnSummary(turn, enemyName)}</p>`);
         if(canFind)screen.insertAdjacentHTML('beforeend',`<button class="roster-wide" data-find-command data-action="findMoreMonsters" ${canChange?'':'disabled data-unavailable'}>Find more monsters</button>`);
+        if(canFind&&allowEarlyBiome&&canFindAndSpawnBoss(state.checkpoint))screen.insertAdjacentHTML('beforeend',`<button class="roster-wide" data-find-command data-action="findAndSpawnBoss" ${canChange?'':'disabled data-unavailable'}>Find and Spawn Boss</button>`);
         if(canFind&&allowEarlyBiome&&canFindInNextBiome(state.checkpoint))screen.insertAdjacentHTML('beforeend',`<button class="roster-wide" data-find-command data-action="findInNextBiome" ${canChange?'':'disabled data-unavailable'}>Find in next biome</button>`);
         if (state.kind === 'exploring') {
           const nearby = state.checkpoint.shops.filter(shop => canReachShop(state.checkpoint.position, shop));
@@ -627,7 +628,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         }
         else if(focused.action==='openChest'&&featurePending)root.querySelector<HTMLButtonElement>('[data-action="retrySave"]')?.focus();
         else if(focused.rating)root.querySelector<HTMLElement>('[data-character-sheet] summary')?.focus();
-        else if(focused.action==='findMoreMonsters'||focused.action==='findInNextBiome')root.querySelector<HTMLButtonElement>('[data-direction="up"]')?.focus();
+        else if(focused.action==='findMoreMonsters'||focused.action==='findInNextBiome'||focused.action==='findAndSpawnBoss')root.querySelector<HTMLButtonElement>('[data-direction="up"]')?.focus();
         else root.querySelector<HTMLButtonElement>('#screen button')?.focus({ preventScroll: true });
       }
       if (newMapNotice) {

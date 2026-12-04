@@ -3,8 +3,9 @@ import { BIOME_IDS } from '../src/game/biomes';
 import { BOSS_IDS_BY_BIOME, bossStats } from '../src/game/bosses';
 import { canEnterBossRoom, getBossRoomState, validateBossRoom } from '../src/game/boss-room';
 import { generateTerrainWithFeatures } from '../src/game/forest';
-import { canFindInNextBiome, canFindMoreMonsters, findMoreMonsters } from '../src/game/world';
+import { canFindAndSpawnBoss, canFindInNextBiome, canFindMoreMonsters, findAndSpawnBoss, findMoreMonsters } from '../src/game/world';
 import type { BiomeRotation } from '../src/game/biome-rotation';
+import { MAX_WAVE } from '../src/game/waves';
 import { makeCheckpoint } from './fixtures';
 
 test('Dire Boar gains three base stats by Wave 13 and six by Wave 16', () => {
@@ -65,4 +66,23 @@ test('a crowded Forest capstone falls back to room-capable terrain instead of bl
   expect(result.bossRoom?.bossId).toBe('dire-boar');
   expect(validateBossRoom(result.world, result.bossRoom!, [result.chest])).toBe(true);
   expect(result.world).not.toEqual(previous);
+});
+
+test.each([8, 9])('the shortcut preserves the Forest block slot after regular Wave %i', wave => {
+  const order = [...BIOME_IDS.filter(biome => biome !== 'forest'), 'forest'] as BiomeRotation['order'];
+  const base = makeCheckpoint();
+  const regular = { ...base, wave, biomeRotation: { order, index: 7, blockStartWave: 8 },
+    completedEncounterIds: base.world.encounters.map(entry => entry.id),
+  };
+  const shortcut = findAndSpawnBoss(regular, () => 0);
+  expect(getBossRoomState(shortcut)).toBe('open');
+  expect(canFindAndSpawnBoss(shortcut)).toBe(false);
+  const defeated = { ...shortcut, completedEncounterIds: ['boss' as const] };
+  expect(canFindInNextBiome(defeated)).toBe(false);
+  const resumed = findMoreMonsters(defeated, () => 0);
+  expect(resumed.wave).toBe(wave + 2);
+  expect(resumed.world.tileset).toBe('forest');
+  expect(resumed.biomeRotation?.blockStartWave).toBe(9);
+  expect(resumed.world.bossRoom?.bossId).toBe(wave === 9 ? 'dire-boar' : undefined);
+  expect(canFindAndSpawnBoss({ ...regular, wave: MAX_WAVE })).toBe(false);
 });

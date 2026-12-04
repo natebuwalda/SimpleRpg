@@ -18,13 +18,15 @@ export function validProgress(value: Record<string, unknown>, allowedIds: readon
     && Array.isArray(value.completedEncounterIds) && value.completedEncounterIds.every(id => allowedIds.includes(id))
     && new Set(value.completedEncounterIds).size === value.completedEncounterIds.length;
 }
-function parseWorld(value: unknown, sourceWorldVersion: 4 | 5 | 6, varied: boolean): WorldDefinition | null {
+function parseWorld(value: unknown, sourceWorldVersion: 4 | 5 | 6, varied: boolean, bossOnly = false): WorldDefinition | null {
   if (!value || typeof value !== 'object') return null;
   const world = value as Omit<WorldDefinition, 'version'> & { version: number };
   const allowed: readonly string[] = varied ? RARITY_ENCOUNTER_IDS : ENCOUNTER_IDS;
   if (world.version !== sourceWorldVersion || !isBiomeId(world.tileset) || !Array.isArray(world.tiles)
     || !world.spawn || typeof world.spawn !== 'object'
-    || !Array.isArray(world.encounters) || (varied ? world.encounters.length < 2 || world.encounters.length > allowed.length : world.encounters.length !== allowed.length)) return null;
+    || !Array.isArray(world.encounters)) return null;
+  const count = world.encounters.length;
+  if (bossOnly ? count !== 0 : varied ? count < 2 || count > allowed.length : count !== allowed.length) return null;
   const spawn = { x: world.spawn.x, y: world.spawn.y };
   const ids = new Set<string>(), tiles = new Set<string>();
   const encounters: EncounterPlacement[] = [];
@@ -58,8 +60,8 @@ export function parseInitialWorld(value: unknown, sourceWorldVersion: 4 | 5 | 6)
 
 type PlacedProgress = Pick<Checkpoint, 'world' | 'position' | 'hp' | 'completedEncounterIds'>;
 
-export function parsePlacedProgress(v: Record<string, unknown>, maxHp: number, sourceWorldVersion: 4 | 5 | 6, varied: boolean): PlacedProgress | null {
-  const world = parseWorld(v.world, sourceWorldVersion, varied);
+export function parsePlacedProgress(v: Record<string, unknown>, maxHp: number, sourceWorldVersion: 4 | 5 | 6, varied: boolean, bossOnly = false): PlacedProgress | null {
+  const world = parseWorld(v.world, sourceWorldVersion, varied, bossOnly);
   if (!world) return null;
   const ids = world.encounters.map(entry => entry.id);
   if (world.bossRoom) ids.push('boss');
