@@ -67,8 +67,10 @@ export class GameScene extends Phaser.Scene {
       this.load.image(`battle-${classId}`, `${path}classes/${classId}-battle.png`);
     }
     for (const kind of Object.keys(SHOP_LABELS)) this.load.image(`shop-${kind}`, `${path}shops/${kind}.png`);
-    this.load.image('boss-map-dire-boar', `${path}bosses/dire-boar-map.png`);
-    this.load.image('boss-battle-dire-boar', `${path}bosses/dire-boar-battle.png`);
+    for (const boss of Object.keys(BOSSES)) {
+      this.load.image(`boss-map-${boss}`, `${path}bosses/${boss}-map.png`);
+      this.load.image(`boss-battle-${boss}`, `${path}bosses/${boss}-battle.png`);
+    }
     for (const species of Object.keys(BESTIARY)) {
       this.load.image(`monster-map-${species}`, `${path}monsters/${species}-map.png`);
       this.load.image(`monster-battle-${species}`, `${path}monsters/${species}-battle.png`);

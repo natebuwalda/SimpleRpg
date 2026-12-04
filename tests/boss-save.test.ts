@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { BIOME_IDS } from '../src/game/biomes';
 import { getBossRoomState } from '../src/game/boss-room';
-import { canFindAndSpawnBoss, findAndSpawnBoss, findMoreMonsters, restartCheckpoint } from '../src/game/world';
+import { findAndSpawnBoss, findMoreMonsters, restartCheckpoint } from '../src/game/world';
 import { loadRoster, parseCheckpoint } from '../src/game/save';
 import { createRosterStore } from '../src/game/roster-store';
 import { applyVictoryLoot, rollBossVictoryLoot } from '../src/game/loot';
@@ -41,8 +41,7 @@ test('the Acceptance shortcut opens a durable boss-only map and resumes the rota
   const cap = capstone();
   const cleared = { ...cap, completedEncounterIds: [...cap.world.encounters.map(entry => entry.id), 'boss' as const] };
   const command = { type: 'findAndSpawnBoss', id, expectedRevision: 1 } as const;
-  expect(canFindAndSpawnBoss(cap)).toBe(false);
-  expect(canFindAndSpawnBoss(cleared)).toBe(true);
+  expect(findAndSpawnBoss(cap, () => 0)).toBe(cap);
   expect((await storeWith(cleared).store.transact(command)).kind).toBe('invalid');
   const { store, snapshot, block } = storeWith(cleared, true);
   expect((await store.transact(command)).kind).toBe('saved');

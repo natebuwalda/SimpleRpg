@@ -21,11 +21,6 @@ export const BOSSES = {
   'ogre-hulk': { name: 'Ogre Hulk', maxHp: 18, attack: 6, defense: 5, initiative: 4 },
 } as const satisfies Record<BossId, BossDefinition>;
 
-export function enabledBoss(tileset: BiomeId): BossId | undefined {
-  const boss = BOSS_IDS_BY_BIOME[tileset];
-  return boss === 'dire-boar' ? boss : undefined;
-}
-
 export function isBossId(value: unknown): value is BossId {
   return typeof value === 'string' && Object.hasOwn(BOSSES, value);
 }

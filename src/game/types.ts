@@ -14,6 +14,7 @@ import type { MonsterId, MonsterStats } from './monsters';
 import type { MonsterVariant } from './monster-rarity';
 import type { PreviousRosterVersion } from './save-keys';
 import type { BossId } from './bosses';
+import type { freshBossEffects } from './boss-combat';
 import type { BossRoom } from './boss-room';
 import type { BiomeRotation } from './biome-rotation';
 import type { BiomeId } from './biomes';
@@ -44,6 +45,10 @@ export type TurnRolls = readonly (
   | { kind: 'monsterFrenzied'; bonus: number }
   | { kind: 'bossWindUp' }
   | { kind: 'bossCharge'; bonus: number }
+  | { kind: 'bossMurk' | 'bossFogCleared' | 'bossParry' | 'bossCounter' | 'bossMaul' | 'bossRecover'
+      | 'bossVenomApplied' | 'bossGazeWarning' | 'bossGaze' | 'bossGazeExpired' | 'bossStitchPrep' | 'bossStitchInterrupted' | 'bossBreakChains' }
+  | { kind: 'bossVenomTick'; damage: number; absorbed: number; remaining: number; resourceGain: number }
+  | { kind: 'bossStitchHeal'; healed: number }
   | { kind: 'execute' }
   | { kind: 'affixCast'; affix: GearAffix; cost: number; duration: number }
   | { kind: 'affixTick'; affix: TimedAffix; amount: number; remaining: number }
@@ -65,7 +70,7 @@ export type BattleMonster = MonsterVariant & { kind?: 'monster'; stats: MonsterS
 export type BattleBoss = { kind: 'boss'; bossId: BossId; stats: MonsterStats };
 export type BattleEnemy = BattleMonster | BattleBoss;
 export type MonsterBattleEffects = { guarded: boolean; frenzied: boolean; regeneration: 'waiting' | 0 | 1 | 2 };
-export type BattleState = { baseCharacter: Character; items: ConsumableState; consumed: ConsumableId[]; heroPending: boolean; offense: OffensiveAction; meleeWeapon: boolean; heroHp: number; enemyHp: number; enemy: BattleEnemy; bossTurns: number; monsterEffects: MonsterBattleEffects; heroPools: { attack: number; defense: number }; turnOrder: TurnOrder; initiative: { hero: InitiativeResult; enemy: InitiativeResult }; activeBind: number; maxHeroHp: number; gearActions: GearActionTiers; effects: BattleEffects; classAction: BattleClassAction; lastTurn: TurnRolls | null; result: 'active' | 'victory' | 'defeat' | 'escaped' };
+export type BattleState = { baseCharacter: Character; items: ConsumableState; consumed: ConsumableId[]; heroPending: boolean; offense: OffensiveAction; meleeWeapon: boolean; heroHp: number; enemyHp: number; enemy: BattleEnemy; bossTurns: number; bossEffects: ReturnType<typeof freshBossEffects>; monsterEffects: MonsterBattleEffects; heroPools: { attack: number; defense: number }; turnOrder: TurnOrder; initiative: { hero: InitiativeResult; enemy: InitiativeResult }; activeBind: number; maxHeroHp: number; gearActions: GearActionTiers; effects: BattleEffects; classAction: BattleClassAction; lastTurn: TurnRolls | null; result: 'active' | 'victory' | 'defeat' | 'escaped' };
 export type GameState =
   | { kind: 'title' }
   | { kind: 'exploring'; checkpoint: Checkpoint; mapNotice?: string; settlement?: EncounterSettlement; enemySpecies?: MonsterId; enemyVariant?: MonsterVariant; enemyBossId?: BossId; lastTurn?: TurnRolls | null }

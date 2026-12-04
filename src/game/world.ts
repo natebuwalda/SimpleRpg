@@ -6,7 +6,7 @@ import { createStarterCharacter, deriveStats, type Character } from './character
 import { startingResources } from './combat-actions';
 import { equippedCharacter, starterGear, withGear } from './gear';
 import { canEnterBossRoom, getBossRoomState, type BossRoom } from './boss-room';
-import { enabledBoss, type BossId } from './bosses';
+import { BOSS_IDS_BY_BIOME, type BossId } from './bosses';
 import { generateTerrainWithFeatures } from './forest';
 import { initializeMapFeatures } from './map-features';
 import { chooseEarlyBlackMarketWave, shopsForWave, stockShop, type Shop, type ShopKind } from './shops';
@@ -85,13 +85,9 @@ export function canFindInNextBiome(checkpoint: Checkpoint): boolean {
   return checkpoint.bossShortcutFromWave === undefined && canFindMoreMonsters(checkpoint) && canAdvanceBiomeEarly(checkpoint.wave, checkpoint.biomeRotation);
 }
 
-export function canFindAndSpawnBoss(checkpoint: Checkpoint): boolean {
-  return canFindMoreMonsters(checkpoint) && enabledBoss(checkpoint.world.tileset) !== undefined;
-}
-
 export function findAndSpawnBoss(checkpoint: Checkpoint, random = Math.random): Checkpoint {
-  const boss = enabledBoss(checkpoint.world.tileset);
-  if (!boss || !canFindMoreMonsters(checkpoint)) return checkpoint;
+  if (!canFindMoreMonsters(checkpoint)) return checkpoint;
+  const boss = BOSS_IDS_BY_BIOME[checkpoint.world.tileset];
   const { world: geometry, bossRoom } = generateTerrainWithFeatures(
     checkpoint.world.tileset, random, [], { floorTrap: false, boss }, checkpoint.world,
   );
@@ -112,7 +108,7 @@ export function findMoreMonsters(checkpoint: Checkpoint, random = Math.random, e
   const earlyBlackMarketWave = checkpoint.earlyBlackMarketWave ?? chooseEarlyBlackMarketWave(checkpoint.wave, random);
   const kinds = shopsForWave(wave, biomeRotation?.blockStartWave === wave, earlyBlackMarketWave, random);
   const { world, shops } = worldForWave(wave, tileset, random, checkpoint.world, kinds,
-    isBiomeCapstone(wave, biomeRotation) ? enabledBoss(tileset) : undefined);
+    isBiomeCapstone(wave, biomeRotation) ? BOSS_IDS_BY_BIOME[tileset] : undefined);
   return initializeMapFeatures({ ...progress, world, shops, earlyBlackMarketWave, biomeRotation, position: { ...world.spawn }, completedEncounterIds: [], wave, waveRules: 'rarity' });
 }
 

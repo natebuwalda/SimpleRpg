@@ -51,8 +51,8 @@ export function transition(state: GameState, action: Action, rng: RandomSource =
     const resources = battle.classAction.kind === 'cleric' || battle.classAction.kind === 'exploit'
       ? { currentResources: battle.classAction.currentResources } : {};
     if (battle.result === 'escaped') {
-      const lastTurn = battle.lastTurn?.some(entry => entry.kind === 'stealth' || entry.kind === 'affixTick' || entry.kind === 'monsterRegenerating'
-        || entry.kind === 'monsterGuarded' || entry.kind === 'monsterFrenzied' || entry.kind === 'bossWindUp' || entry.kind === 'bossCharge') ? battle.lastTurn : null;
+      const lastTurn = enemy.kind === 'boss' || battle.lastTurn?.some(entry => entry.kind === 'stealth' || entry.kind === 'affixTick' || entry.kind === 'monsterRegenerating'
+        || entry.kind === 'monsterGuarded' || entry.kind === 'monsterFrenzied') ? battle.lastTurn : null;
       return {
         kind: 'exploring', checkpoint: clampConsumableCaps({ ...state.checkpoint, ...items, ...resources, position: state.returnPosition, hp: battle.heroHp }),
         ...(changedItems ? { settlement } : {}),

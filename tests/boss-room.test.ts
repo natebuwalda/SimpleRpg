@@ -3,7 +3,7 @@ import { BIOME_IDS } from '../src/game/biomes';
 import { BOSS_IDS_BY_BIOME, bossStats } from '../src/game/bosses';
 import { canEnterBossRoom, getBossRoomState, validateBossRoom } from '../src/game/boss-room';
 import { generateTerrainWithFeatures } from '../src/game/forest';
-import { canFindAndSpawnBoss, canFindInNextBiome, canFindMoreMonsters, findAndSpawnBoss, findMoreMonsters } from '../src/game/world';
+import { canFindInNextBiome, canFindMoreMonsters, findAndSpawnBoss, findMoreMonsters } from '../src/game/world';
 import type { BiomeRotation } from '../src/game/biome-rotation';
 import { MAX_WAVE } from '../src/game/waves';
 import { makeCheckpoint } from './fixtures';
@@ -24,6 +24,19 @@ test('all biome terrain can reserve a singly gated 3x3 room without blocking exi
     expect(validateBossRoom(result.world, result.bossRoom!, reserved)).toBe(true);
     expect(validateBossRoom(result.world, result.bossRoom!, [...reserved, result.bossRoom!.bossPosition])).toBe(false);
   }
+});
+
+test.each(BIOME_IDS)('%s hosts its own boss on the third regular map', biome => {
+  const order = ['swamp' as const, ...BIOME_IDS.filter(value => value !== 'swamp')];
+  const base = makeCheckpoint();
+  const second = { ...base, wave: 3, biomeRotation: { order, index: order.indexOf(biome), blockStartWave: 2 },
+    completedEncounterIds: base.world.encounters.map(entry => entry.id) };
+  const capstone = findMoreMonsters(second, () => .3);
+  expect(capstone.world.tileset).toBe(biome);
+  expect(capstone.world.bossRoom?.bossId).toBe(BOSS_IDS_BY_BIOME[biome]);
+  expect(getBossRoomState(capstone)).toBe('sealed');
+  const cleared = { ...capstone, completedEncounterIds: [...capstone.world.encounters.map(entry => entry.id), 'boss' as const] };
+  expect(findAndSpawnBoss(cleared, () => .3).world.bossRoom?.bossId).toBe(BOSS_IDS_BY_BIOME[biome]);
 });
 
 test('the pilot room appears on the third Forest map and gates Find after the ordinary clear', () => {
@@ -76,7 +89,7 @@ test.each([8, 9])('the shortcut preserves the Forest block slot after regular Wa
   };
   const shortcut = findAndSpawnBoss(regular, () => 0);
   expect(getBossRoomState(shortcut)).toBe('open');
-  expect(canFindAndSpawnBoss(shortcut)).toBe(false);
+  expect(findAndSpawnBoss(shortcut, () => 0)).toBe(shortcut);
   const defeated = { ...shortcut, completedEncounterIds: ['boss' as const] };
   expect(canFindInNextBiome(defeated)).toBe(false);
   const resumed = findMoreMonsters(defeated, () => 0);
@@ -84,5 +97,6 @@ test.each([8, 9])('the shortcut preserves the Forest block slot after regular Wa
   expect(resumed.world.tileset).toBe('forest');
   expect(resumed.biomeRotation?.blockStartWave).toBe(9);
   expect(resumed.world.bossRoom?.bossId).toBe(wave === 9 ? 'dire-boar' : undefined);
-  expect(canFindAndSpawnBoss({ ...regular, wave: MAX_WAVE })).toBe(false);
+  const capped = { ...regular, wave: MAX_WAVE };
+  expect(findAndSpawnBoss(capped, () => 0)).toBe(capped);
 });

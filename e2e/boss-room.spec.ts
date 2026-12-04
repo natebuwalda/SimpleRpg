@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { createServer } from 'vite';
 import { BIOME_IDS } from '../src/game/biomes';
+import { BOSSES, BOSS_IDS_BY_BIOME } from '../src/game/bosses';
 import { selectWaveMonsters } from '../src/game/waves';
 import { RARITY_ENCOUNTER_IDS } from '../src/game/types';
 import { isWalkable, STEP_OFFSETS } from '../src/game/terrain';
@@ -21,6 +22,57 @@ const tiles = geometry.tiles.map((row, y) => [...row].map((tile, x) => {
   return '4';
 }).join(''));
 const positions = [{ x: 9, y: 11 }, { x: 5, y: 4 }, { x: 6, y: 4 }];
+
+const openings = {
+  swamp: 'Attack',
+  grass: 'Attack',
+  cave: 'Maul',
+  desert: 'Venom',
+  badlands: 'Attack',
+  crypt: 'Stitch Flesh',
+  dungeon: 'Break Chains',
+} as const;
+
+for (const biome of BIOME_IDS) {
+  if (biome === 'forest') continue;
+  const bossId = BOSS_IDS_BY_BIOME[biome];
+  test(`${BOSSES[bossId].name} shows its map sprite, battle sprite, and opening mechanics`, async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 568 });
+    const order = [biome, ...BIOME_IDS.filter(value => value !== biome)];
+    const encounters = selectWaveMonsters(4, () => 0).map((entry, index) =>
+      ({ ...entry, id: RARITY_ENCOUNTER_IDS[index], position: positions[index] }));
+    await seed(page, { ...checkpoint, wave: 4, waveRules: 'rarity', position: origin,
+      biomeRotation: { order, index: 0, blockStartWave: 2 },
+      world: { ...geometry, tileset: biome, tiles, encounters, bossRoom: { ...room, bossId } },
+      completedEncounterIds: encounters.map(entry => entry.id),
+      character: { ...checkpoint.character, attributes: { prowess: 5, cunning: 1, resistance: 2 },
+        skills: { ...checkpoint.character.skills, melee: 5, evasion: 0 } },
+      equipment: { weapon: 'weapon:melee:prowess:3', armor: null },
+    });
+    const sprite = await mapSpriteOrigin(page, bossPosition);
+    expect(await spritePixelMismatches(page, `./sprites/bosses/${bossId}-map.png`, sprite)).toBeLessThanOrEqual(1);
+    await steps(page, 'right', 3);
+    await expect(page.getByRole('heading', { name: BOSSES[bossId].name })).toBeVisible();
+    expect(await spritePixelMismatches(page, `./sprites/bosses/${bossId}-battle.png`, { x: 84, y: 68 })).toBeLessThanOrEqual(1);
+    const cue = page.getByLabel('Next boss action');
+    const mechanics = page.getByLabel('Boss mechanics');
+    await expect(page.locator('#screen')).toContainText(openings[biome]);
+    if (biome === 'swamp' || biome === 'grass' || biome === 'badlands') {
+      await attack(page, Array(50).fill(1));
+      await expect(cue).toContainText(biome === 'swamp' ? 'Murk' : biome === 'grass' ? 'Parry stance' : 'Warning');
+    }
+    if (biome === 'crypt') {
+      await attack(page, [...Array(9).fill(8), ...Array(45).fill(1)]);
+      await expect(cue).toContainText('Heals up to 5 HP');
+      await expect(mechanics).toContainText('0/3 Health damage');
+      await attack(page, [...Array(3).fill(8), ...Array(45).fill(1)]);
+      await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Stitch Flesh interrupted');
+      await expect(page.getByLabel('Enemy health')).toHaveText('5 / 17 HP');
+      await expect(cue).toContainText('Attack');
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  });
+}
 
 test('Find and Spawn Boss is Acceptance-only and the saved boss map can be cleared', async ({ page }) => {
   const cleared = { ...checkpoint, completedEncounterIds: checkpoint.world.encounters.map(entry => entry.id),

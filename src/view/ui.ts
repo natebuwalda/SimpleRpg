@@ -18,8 +18,9 @@ import { bindPreviewText, gearActionsPanel } from './gear-actions';
 import { equipmentPicker, equipmentPreview, equipmentSummary, gearLabel, initiativeText } from './equipment';
 import { BOSSES } from '../game/bosses';
 import { getBossRoomState } from '../game/boss-room';
-import { BOAR_CHARGE_DICE, nextBossAction } from '../game/boss-combat';
-import { canFindAndSpawnBoss, canFindInNextBiome, canFindMoreMonsters, getRemainingMonsterCount } from '../game/world';
+import { BOAR_CHARGE_DICE, GAZE_PENALTY, MAUL_DICE, MURK_PENALTY, OGRE_ATTACK_BONUS, OGRE_DEFENSE_PENALTY,
+  STITCH_HEAL, STITCH_INTERRUPT, bossCombatPools, nextBossAction, type BossAction } from '../game/boss-combat';
+import { canFindInNextBiome, canFindMoreMonsters, getRemainingMonsterCount } from '../game/world';
 import { mountCharacterCreation } from './character-creation';
 import { classActionDetails, resourceText } from './class-action';
 import {mountRoster} from './roster';
@@ -89,6 +90,21 @@ function describeTurnEntry(entry: TurnRolls[number], enemyName: string): string 
     case 'monsterFrenzied': return `${enemyName} became Frenzied and gained ${entry.bonus} attack dice.`;
     case 'bossWindUp': return `${enemyName} paws the ground. Charge is next.`;
     case 'bossCharge': return `${enemyName} Charges with +${entry.bonus} attack dice.`;
+    case 'bossMurk': return `${enemyName} creates fog. Your next basic attack loses ${MURK_PENALTY} dice.`;
+    case 'bossFogCleared': return 'Murk cleared.';
+    case 'bossParry': return `${enemyName} takes a Parry stance.`;
+    case 'bossCounter': return `${enemyName} counters your basic attack.`;
+    case 'bossMaul': return `${enemyName} uses Maul with +${MAUL_DICE} attack dice.`;
+    case 'bossRecover': return `${enemyName} recovers and skips its attack.`;
+    case 'bossVenomApplied': return `${enemyName} applies Venom for your next two turns.`;
+    case 'bossVenomTick': return `Venom: ${entry.damage} damage. ${entry.remaining} ticks left.${entry.absorbed ? ' Shield absorbed the tick.' : ''}${entry.resourceGain ? ' Gained 1 Resource.' : ''}`;
+    case 'bossGazeWarning': return `${enemyName} fixes its gaze on you. Petrifying Gaze is next.`;
+    case 'bossGaze': return `Petrifying Gaze lowers your initiative successes by ${GAZE_PENALTY} next round.`;
+    case 'bossGazeExpired': return 'Petrifying Gaze expired.';
+    case 'bossStitchPrep': return `${enemyName} prepares Stitch Flesh. Deal ${STITCH_INTERRUPT} Health damage to interrupt it.`;
+    case 'bossStitchHeal': return `Stitch Flesh restores ${entry.healed} Health.`;
+    case 'bossStitchInterrupted': return 'Stitch Flesh interrupted. The Flesh Golem attacks instead.';
+    case 'bossBreakChains': return `Break Chains: +${OGRE_ATTACK_BONUS} attack and −${OGRE_DEFENSE_PENALTY} Defense dice for the encounter.`;
     case 'execute': return 'Execute: Target defeated.';
     case 'openingPrepare': return `Opening Prepare: ${entry.successes} initiative successes for round one. Stealth active. Spent 1 Resource. ${entry.currentResources} remaining.`;
     case 'prepare': return `Prepare: ${entry.successes} initiative successes next round. Stealth active. Spent 1 Resource. ${entry.currentResources} remaining.`;
@@ -191,13 +207,41 @@ function battleEnemyName({ enemy }: BattleState): string {
   return enemy.kind === 'boss' ? BOSSES[enemy.bossId].name : BESTIARY[enemy.species].name;
 }
 
+const bossCues: Record<BossAction, string> = {
+  attack: 'Attack',
+  windUp: 'Wind-up · The boar announces Charge and spends its turn.',
+  charge: `Charge · A heavy attack with +${BOAR_CHARGE_DICE} dice.`,
+  murk: 'Murk · Spends its turn creating fog.',
+  parry: 'Parry stance · Prepares to counter a basic attack.',
+  maul: `Maul · +${MAUL_DICE} attack dice.`,
+  recover: 'Recover · Spends its turn without attacking.',
+  gazeWarning: 'Warning · Signals Petrifying Gaze.',
+  gaze: `Petrifying Gaze · −${GAZE_PENALTY} initiative successes next round.`,
+  stitchPrep: 'Stitch Flesh · Prepares to heal on its following turn.',
+  stitchHeal: `Stitch Flesh · Heals up to ${STITCH_HEAL} HP.`,
+  stitchInterrupted: 'Attack · Stitch Flesh has been interrupted.',
+};
+
 function enemyDetails(battle: BattleState, name: string): string {
   const { enemy } = battle;
   if (enemy.kind === 'boss') {
-    const action = nextBossAction(battle);
-    const cue = action === 'windUp' ? 'Wind-up · The boar announces Charge and spends its turn.'
-      : action === 'charge' ? `Charge · A heavy attack with +${BOAR_CHARGE_DICE} dice.` : 'Attack';
-    return `<div class="eyebrow">BOSS</div><h1>${name}</h1><p class="boss-notice" aria-label="Next boss action"><strong>Next boss action</strong> · ${cue}</p>`;
+    const { fog, parry, venomApplied, venomTicks, gazeActive, gazeQueued, stitchDamage, stitchUsed, chainsBroken } = battle.bossEffects;
+    const pools = bossCombatPools(battle);
+    const conditions = [
+      fog && `Murk · −${MURK_PENALTY} basic attack dice on your next action.`,
+      parry && 'Parry · A basic attack triggers a counter if the Bandit Lord survives.',
+      enemy.bossId === 'toxic-scorpion' && !venomApplied && 'Venom · The first hit that deals Health damage poisons you for two turns.',
+      venomTicks > 0 && (battle.heroPending ? `Venom · ${venomTicks} ticks left.`
+        : `Venom · ${venomTicks} ticks left. ${projectHeroStart(battle).hp} HP after Aid, Shield, and your next tick.`),
+      gazeActive && `Petrifying Gaze · −${GAZE_PENALTY} initiative successes this round.`,
+      gazeQueued && `Petrifying Gaze · −${GAZE_PENALTY} initiative successes next round.`,
+      enemy.bossId === 'flesh-golem' && !stitchUsed && 'Stitch Flesh · Triggers at half Health.',
+      stitchDamage !== null && `Stitch Flesh interrupt · ${stitchDamage}/${STITCH_INTERRUPT} Health damage.`,
+      enemy.bossId === 'ogre-hulk' && !chainsBroken && `Break Chains at half Health · +${OGRE_ATTACK_BONUS} Attack / −${OGRE_DEFENSE_PENALTY} Defense.`,
+      chainsBroken && `Break Chains active · ${pools.attack}d10 Attack / ${pools.defense}d10 Defense.`,
+    ].filter(Boolean);
+    return `<div class="eyebrow">BOSS</div><h1>${name}</h1><p class="boss-notice" aria-label="Next boss action"><strong>Next boss action</strong> · ${bossCues[nextBossAction(battle) ?? 'attack']}</p>
+      ${conditions.length ? `<ul class="monster-affixes" aria-label="Boss mechanics">${conditions.map(condition => `<li>${condition}</li>`).join('')}</ul>` : ''}`;
   }
   return `<div class="eyebrow"><span aria-label="Monster difficulty">${monsterDifficulty(enemy.species)}</span> · <span class="rarity-${enemy.rarity}" aria-label="Monster rarity">${MONSTER_RARITY_LABELS[enemy.rarity]}</span></div><h1>${name}</h1>
   ${enemy.affixes.length ? `<ul class="monster-affixes" aria-label="Monster affixes">${enemy.affixes.map(affix => `<li><strong>${MONSTER_AFFIX_LABELS[affix]}</strong> · ${monsterAffixDescription(affix, enemy.affixTier)}</li>`).join('')}</ul>` : ''}`;
@@ -536,7 +580,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         ${enemyDetails(battle, enemyName)}
         <div class="stats"><span>HERO <strong aria-label="Hero health">${battle.heroHp} / ${battle.maxHeroHp} HP</strong></span><span>ENEMY <strong aria-label="Enemy health">${battle.enemyHp} / ${battle.enemy.stats.maxHp} HP</strong></span></div>
         ${turnOrderDetails(battle, enemyName)}
-        <p class="description combat-result">${battle.lastTurn ? turnSummary(battle.lastTurn, enemyName) : `${OFFENSIVE_ACTIONS[battle.offense].label} ${pools.attack}d10 vs ${battle.enemy.stats.defense}d10 defense.`}</p>
+        <p class="description combat-result">${battle.lastTurn ? turnSummary(battle.lastTurn, enemyName) : `${OFFENSIVE_ACTIONS[battle.offense].label} ${pools.attack}d10 vs ${bossCombatPools(battle).defense}d10 defense.`}</p>
         <div class="actions four-combat-actions"><button class="primary" data-combat-command data-action="${battle.offense}">${OFFENSIVE_ACTIONS[battle.offense].label}</button>
           ${actionButtons}<button data-combat-command data-action="run">Run</button></div>
         ${classBattleDetails(battle)}
@@ -580,7 +624,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         }
         if (state.kind !== 'battle' && turn) screen.insertAdjacentHTML('beforeend', `<p class="description combat-result">${turnSummary(turn, enemyName)}</p>`);
         if(canFind)screen.insertAdjacentHTML('beforeend',`<button class="roster-wide" data-find-command data-action="findMoreMonsters" ${canChange?'':'disabled data-unavailable'}>Find more monsters</button>`);
-        if(canFind&&allowEarlyBiome&&canFindAndSpawnBoss(state.checkpoint))screen.insertAdjacentHTML('beforeend',`<button class="roster-wide" data-find-command data-action="findAndSpawnBoss" ${canChange?'':'disabled data-unavailable'}>Find and Spawn Boss</button>`);
+        if(canFind&&allowEarlyBiome)screen.insertAdjacentHTML('beforeend',`<button class="roster-wide" data-find-command data-action="findAndSpawnBoss" ${canChange?'':'disabled data-unavailable'}>Find and Spawn Boss</button>`);
         if(canFind&&allowEarlyBiome&&canFindInNextBiome(state.checkpoint))screen.insertAdjacentHTML('beforeend',`<button class="roster-wide" data-find-command data-action="findInNextBiome" ${canChange?'':'disabled data-unavailable'}>Find in next biome</button>`);
         if (state.kind === 'exploring') {
           const nearby = state.checkpoint.shops.filter(shop => canReachShop(state.checkpoint.position, shop));
