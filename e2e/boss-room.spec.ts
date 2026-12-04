@@ -64,7 +64,7 @@ test('a phone player can fight Slymok after the three Slimes and earn one Tier 1
   await page.setViewportSize({ width: 320, height: 568 });
   await seed(page, slymokTutorial());
   const status = page.getByLabel('Boss room status');
-  const find = page.getByRole('button', { name: 'Find more monsters', exact: true });
+  const find = page.getByRole('button', { name: 'Find in next biome', exact: true });
   const resume = () => page.getByRole('button', { name: 'Resume', exact: true }).click();
   await expect(status).toContainText('Boss room sealed');
   await expect(find).toHaveCount(0);
@@ -78,7 +78,7 @@ test('a phone player can fight Slymok after the three Slimes and earn one Tier 1
   await expect(find).toHaveCount(0);
   await page.getByRole('button', { name: 'Retry save' }).click();
   await expect(status).toContainText('Entrance at 10, 12');
-  await expect(status).toContainText('Fight Slymok or choose Find more monsters');
+  await expect(status).toContainText('Fight Slymok or choose Find in next biome');
   await expect(find).toBeEnabled();
   await page.reload();
   await resume();
@@ -117,8 +117,8 @@ test('Find can leave the tutorial with Slymok undefeated', async ({ page }) => {
   await seed(page, { ...tutorial, completedEncounterIds: tutorial.world.encounters.map(entry => entry.id),
     progression: { ...tutorial.progression, xp: 3 } });
   const status = page.getByLabel('Boss room status');
-  await expect(status).toContainText('Fight Slymok or choose Find more monsters');
-  await page.getByRole('button', { name: 'Find more monsters', exact: true }).click();
+  await expect(status).toContainText('Fight Slymok or choose Find in next biome');
+  await page.getByRole('button', { name: 'Find in next biome', exact: true }).click();
   await expect.poll(async () => (await readCheckpoint(page)).wave).toBe(2);
   expect(await readCheckpoint(page)).toMatchObject({ progression: { xp: 3 }, initialWorld: { bossRoom: { bossId: 'slymok' } } });
 });
@@ -157,7 +157,7 @@ for (const biome of BIOME_IDS) {
     await expect(page.getByRole('heading', { name: BOSSES[bossId].name })).toBeVisible();
     await expectBattleSprite(page, bossId, battleSizes[biome]);
     const cue = page.getByLabel('Next boss action');
-    const mechanics = page.getByLabel('Boss mechanics');
+
     await expect(page.locator('#screen')).toContainText(openings[biome]);
     if (biome === 'swamp' || biome === 'grass' || biome === 'badlands') {
       await attack(page, Array(50).fill(1));
@@ -166,7 +166,8 @@ for (const biome of BIOME_IDS) {
     if (biome === 'crypt') {
       await attack(page, [...Array(9).fill(8), ...Array(45).fill(1)]);
       await expect(cue).toContainText('Heals up to 5 HP');
-      await expect(mechanics).toContainText('0/3 Health damage');
+      await expect(page.getByLabel('Boss mechanics')).toContainText('0/3 Health damage');
+      await expect(page.getByRole('group', { name: 'Enemy effects' }).getByRole('button', { name: 'Stitch Flesh · 0/3' })).toBeVisible();
       await attack(page, [...Array(3).fill(8), ...Array(45).fill(1)]);
       await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Stitch Flesh interrupted');
       await expect(page.getByLabel('Enemy health')).toHaveText('5 / 17 HP');
@@ -183,10 +184,12 @@ test('Find and Spawn Boss is Acceptance-only and the saved boss map can be clear
     equipment: { ...checkpoint.equipment, weapon: 'weapon:melee:prowess:3' as const },
   };
   const shortcut = page.getByRole('button', { name: 'Find and Spawn Boss', exact: true });
-  const find = page.getByRole('button', { name: 'Find more monsters', exact: true });
+  const find = page.getByRole('button', { name: /^Find (more monsters|in next biome)$/, exact: true });
+  const early = page.getByRole('button', { name: 'Skip to next biome', exact: true });
   await seed(page, cleared);
-  await expect(find).toBeEnabled();
+  await expect(find).toHaveText('Find in next biome');
   await expect(shortcut).toHaveCount(0);
+  await expect(early).toHaveCount(0);
 
   const server = await createServer({ base: '/SimpleRpg/acceptance/', server: { host: '127.0.0.1', port: 0 } });
   try {
@@ -237,11 +240,22 @@ test('Find and Spawn Boss is Acceptance-only and the saved boss map can be clear
     const defeated = await readCheckpoint(page, key);
     expect(defeated.progression.xp).toBe(4);
     expect(Object.entries(defeated.inventory)).toEqual([[expect.stringContaining(':epic:'), 1]]);
+    await expect(find).toHaveText('Find in next biome');
     await find.click();
     await expect.poll(async () => (await readCheckpoint(page, key)).wave).toBe(3);
     const next = await readCheckpoint(page, key);
     expect(next.world.tileset).not.toBe('forest');
     expect(next.biomeRotation?.blockStartWave).toBe(3);
+    await page.evaluate(key => {
+      const roster = JSON.parse(localStorage.getItem(key)!);
+      const cp = roster.slots[0].checkpoint;
+      cp.completedEncounterIds = cp.world.encounters.map(({ id }: { id: string }) => id);
+      localStorage.setItem(key, JSON.stringify(roster));
+    }, key);
+    await page.reload();
+    await resume();
+    await expect(find).toHaveText('Find more monsters');
+    await expect(early).toBeEnabled();
   } finally {
     await page.close();
     await server.close();
@@ -263,7 +277,7 @@ test('a phone player unlocks the boss room durably, reads Charge, and retries on
     completedEncounterIds: encounters.slice(1).map(entry => entry.id),
   });
   const status = page.getByLabel('Boss room status');
-  const find = page.getByRole('button', { name: 'Find more monsters', exact: true });
+  const find = page.getByRole('button', { name: /^Find (more monsters|in next biome)$/, exact: true });
   const retry = page.getByRole('button', { name: 'Retry save' });
   const resume = () => page.getByRole('button', { name: 'Resume', exact: true }).click();
   await expect(status).toContainText('Boss room sealed');

@@ -24,7 +24,7 @@ test('five wins across two waves unlock a spend and save the effective build', a
   await win('right');
   await page.reload();
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
-  const find = page.getByRole('button', { name: 'Find more monsters' });
+  const find = page.getByRole('button', { name: /^Find (more monsters|in next biome)$/ });
   await expect(find).toBeVisible();
   await page.evaluate(() => { Math.random = () => 0; });
   await find.click();
@@ -59,7 +59,7 @@ test('failed wave generation and spending preserve the durable checkpoint', asyn
       original.call(this, key, value);
     };
   });
-  const find = page.getByRole('button', { name: 'Find more monsters' });
+  const find = page.getByRole('button', { name: /^Find (more monsters|in next biome)$/ });
   await find.click();
   await expect(page.getByRole('status', { name: 'Save status' })).toContainText('cannot be saved');
   await expect(find).toBeEnabled();
@@ -115,13 +115,13 @@ test('Retry save commits two pending victories and their loot exactly once', asy
   await steps(page,'right',2);
   await attack(page,[8,8,8,8,8,1,1,1,1]);
   await page.getByRole('button',{name:'Back to clearing'}).click();
-  await expect(page.getByRole('button',{name:'Find more monsters'})).toBeDisabled();
+  await expect(page.getByRole('button',{name:/^Find (more monsters|in next biome)$/})).toBeDisabled();
   await page.getByText('Character',{exact:true}).click();
   await expect(page.getByLabel('Character progression')).toContainText('Level 2 · 6 / 15 total XP');
   await expect(page.getByRole('button',{name:'Raise Melee'})).toHaveCount(0);
   await page.evaluate(() => window.restoreProgressionTestWrites!());
   await page.getByRole('button',{name:'Retry save'}).click();
-  await expect(page.getByRole('button',{name:'Find more monsters'})).toBeEnabled();
+  await expect(page.getByRole('button',{name:/^Find (more monsters|in next biome)$/})).toBeEnabled();
   await page.reload();
   await page.getByRole('button',{name:'Resume',exact:true}).click();
   await page.getByText('Character',{exact:true}).click();
@@ -147,7 +147,7 @@ for (const viewport of [{width:320,height:568},{width:390,height:844},{width:844
     await page.keyboard.press('Enter');
     await expect(sheet).toBeFocused();
     await expect(page.getByLabel('Character skills')).toContainText('Melee 4');
-    const find=page.getByRole('button',{name:'Find more monsters'});
+    const find=page.getByRole('button',{name:/^Find (more monsters|in next biome)$/});
     await find.focus();
     await page.keyboard.press('Enter');
     await expect(find).toHaveCount(0);

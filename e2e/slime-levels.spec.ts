@@ -3,7 +3,7 @@ import { attack, checkpoint, seed, steps, walkToEncounter, worldWithSpecies, rea
 
 const cleared = { ...checkpoint, completedEncounterIds: checkpoint.world.encounters.map(slime => slime.id) };
 const waveLabel = (page: Page) => page.getByLabel('Current wave', { exact: true });
-const find = (page: Page) => page.getByRole('button', { name: 'Find more monsters', exact: true });
+const find = (page: Page) => page.getByRole('button', { name: /^Find (more monsters|in next biome)$/, exact: true });
 const resume = (page: Page) => page.getByRole('button', { name: 'Resume', exact: true }).click();
 
 test('Find saves named monsters and pays their individual threat as XP', async ({ page }) => {

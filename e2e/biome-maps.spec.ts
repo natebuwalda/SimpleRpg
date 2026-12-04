@@ -39,7 +39,7 @@ test('production does not offer or dispatch an early biome switch', async ({ pag
     biomeRotation: { order: biomes, index: 0, blockStartWave: 2 },
   };
   await seed(page, cleared);
-  await expect(page.getByRole('button', { name: 'Find in next biome' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Skip to next biome' })).toHaveCount(0);
   await page.locator('#screen').evaluate(screen => {
     const button = document.createElement('button');
     button.dataset.action = 'findInNextBiome';

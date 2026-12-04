@@ -19,7 +19,7 @@ test('a new Rogue enters combat with one Resource, then builds stacks and Exploi
   await expect(exploit).toHaveAccessibleDescription('Exploit requires at least one stack.');
   for (const total of [1, 2, 3]) {
     await attack(page, Array(18).fill(1));
-    await expect(page.getByLabel('Exploit stacks')).toHaveText(`Exploit stacks · ${total}`);
+    await expect(page.getByRole('button', { name: `Exploit ×${total}` })).toBeVisible();
   }
   await expect(page.getByLabel('Enemy health')).toHaveText('4 / 4 HP');
   await exploit.tap();

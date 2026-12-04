@@ -22,7 +22,7 @@ test('victory retains damage and shop and map item changes survive reload', asyn
   await steps(page, 'left');
   expect((await readCheckpoint(page)).position).toEqual({ x: 14, y: 14 });
   await page.evaluate(() => { Math.random = () => 0; });
-  await page.getByRole('button', { name: 'Find more monsters' }).click();
+  await page.getByRole('button', { name: /^Find (more monsters|in next biome)$/ }).click();
   await page.getByRole('button', { name: 'Visit General Store' }).click();
   const offer = page.getByRole('combobox', { name: 'Offer' });
   await offer.selectOption('item:0');
@@ -87,8 +87,9 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
       equipment: { ...checkpoint.equipment, armor: 'armor:cunning:1:rare:growth' } });
     await steps(page, 'down');
     await page.getByText('Items', { exact: true }).tap();
-    await expect(page.getByText('Tier 1 Common Resistance Elixir active · 1 victory remaining')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Resistance Elixir · 1 victory' })).toBeVisible();
     await expect(page.getByText('+2 Cunning for 3 victories. Replaces any active elixir.')).toBeVisible();
+    await expect(page.getByLabel('Selected item').locator('.rarity-rare')).toHaveText('Rare');
     await expect(page.getByRole('option', { name: 'Tier 2 Rare Cunning Elixir ×1' })).toBeAttached();
     const use = page.getByRole('button', { name: 'Use item' });
     await setCombatFaces(page, Array(8).fill(1));
@@ -96,7 +97,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
     await page.keyboard.press('Enter');
     const items = page.getByText('Items', { exact: true });
     await expect(items).toBeFocused();
-    await expect(page.getByText('Tier 2 Rare Cunning Elixir active · 3 victories remaining')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Cunning Elixir · 3 victories' })).toBeVisible();
     await expect(page.getByLabel('Hero health')).toHaveText('4 / 5 HP');
     await expect(page.getByRole('button', { name: 'Melee', exact: true })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Growth', exact: true })).toBeEnabled();

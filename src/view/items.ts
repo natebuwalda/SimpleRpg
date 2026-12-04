@@ -2,6 +2,7 @@ import { readConsumable, type ConsumableId } from '../game/consumables';
 
 import type { ConsumableInventory } from '../game/consumables';
 import type { ConsumableState } from '../game/consumable-effects';
+import { rarityTextMarkup } from './rarity';
 
 export function ownedConsumables(bag: ConsumableInventory): ConsumableId[] {
   return Object.keys(bag).map(readConsumable).flatMap(item => item && bag[item.id] ? [item.id] : []);
@@ -16,6 +17,10 @@ export function consumableLabel(id: ConsumableId): string {
   return `Tier ${item.tier} ${capitalize(item.rarity)} ${name}`;
 }
 
+export function consumableDetail(id: ConsumableId): string {
+  return rarityTextMarkup(consumableLabel(id), readConsumable(id)!.rarity);
+}
+
 export function consumableDescription(id: ConsumableId): string {
   const item = readConsumable(id)!;
   if (item.kind === 'health-potion') return `Restores up to ${item.amount} Health.`;
@@ -24,15 +29,12 @@ export function consumableDescription(id: ConsumableId): string {
 }
 
 export function itemPanel(state: ConsumableState, list: ConsumableId[], selected: ConsumableId | undefined, open: boolean, inCombat: boolean): string {
-  const remaining = (turns: number) => `${turns} ${turns === 1 ? 'victory' : 'victories'} remaining`;
   return `<details class="game-details" data-items-panel ${open ? 'open' : ''}><summary>Items</summary>
     <div class="detail-content">
-      ${state.activeElixir ? `<p>${consumableLabel(state.activeElixir.item)} active · ${remaining(state.activeElixir.remaining)}</p>` : ''}
-      ${state.overextended ? `<p>Overextended · ${remaining(state.overextended)}</p>` : ''}
       ${state.warriorCharge ? `<p>${state.warriorCharge} Resources banked for the next encounter.</p>` : ''}
       ${list.length ? `<label class="shop-selection">Item<select data-item-choice>${list.map(id =>
         `<option value="${id}" ${id === selected ? 'selected' : ''}>${consumableLabel(id)} ×${state.consumables[id]}</option>`).join('')}</select></label>
-        <p data-item-preview aria-live="polite"></p>
+        <div data-item-preview aria-label="Selected item" aria-live="polite"></div>
         <p class="action-reason" id="item-reason" aria-live="polite" hidden></p>
         <button type="button" class="roster-wide" data-action="useItem" ${inCombat ? 'data-combat-command' : ''} aria-describedby="item-reason">Use item</button>`
         : '<p>No consumables in your bag.</p>'}

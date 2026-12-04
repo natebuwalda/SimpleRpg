@@ -18,21 +18,27 @@ function shuffledOrder(rng: RandomSource): BiomeId[] {
   return order;
 }
 
-export function nextBiome(
-  wave: number, rotation: BiomeRotation | null, rng: RandomSource, early = false,
-): { tileset: BiomeId; rotation: BiomeRotation | null } {
+type BiomeStep = { tileset: BiomeId; rotation: BiomeRotation | null };
+
+export function previewBiomeStep(wave: number, rotation: BiomeRotation | null, early = false): BiomeStep | null {
   const nextWave = wave + 1;
   if (!rotation) {
     if (!early && (nextWave - FIRST_BIOME_WAVE) % WAVES_PER_BIOME !== 0) {
       return { tileset: 'forest', rotation: null };
     }
-    const initial = { order: shuffledOrder(rng), index: 0, blockStartWave: nextWave };
-    return { tileset: initial.order[0], rotation: initial };
+    return null;
   }
   const next = early || nextWave >= rotation.blockStartWave + WAVES_PER_BIOME
     ? { ...rotation, index: (rotation.index + 1) % rotation.order.length, blockStartWave: nextWave }
     : rotation;
   return { tileset: next.order[next.index], rotation: next };
+}
+
+export function nextBiome(wave: number, rotation: BiomeRotation | null, rng: RandomSource, early = false): BiomeStep {
+  const step = previewBiomeStep(wave, rotation, early);
+  if (step) return step;
+  const initial = { order: shuffledOrder(rng), index: 0, blockStartWave: wave + 1 };
+  return { tileset: initial.order[0], rotation: initial };
 }
 
 export function isBiomeCapstone(wave: number, rotation: BiomeRotation | null): boolean {

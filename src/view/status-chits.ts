@@ -1,0 +1,76 @@
+import { GAZE_PENALTY, MURK_PENALTY, OGRE_ATTACK_BONUS, OGRE_DEFENSE_PENALTY, STITCH_INTERRUPT, bossCombatPools } from '../game/boss-combat';
+import { readConsumable } from '../game/consumables';
+import type { ConsumableState } from '../game/consumable-effects';
+import type { BattleState, Checkpoint } from '../game/types';
+
+export type StatusChit = { id: string; label: string; detail: string; tone: 'positive' | 'negative' | 'neutral' };
+export type StatusSide = 'hero' | 'enemy';
+
+const victories = (count: number) => `${count} ${count === 1 ? 'victory' : 'victories'}`;
+const ticks = (count: number) => `${count} ${count === 1 ? 'tick' : 'ticks'}`;
+
+function consumableChits(state: ConsumableState): StatusChit[] {
+  const result: StatusChit[] = [];
+  const active = state.activeElixir;
+  const item = active && readConsumable(active.item);
+  if (active && item?.kind === 'elixir') {
+    const attribute = item.attribute[0].toUpperCase() + item.attribute.slice(1);
+    result.push({ id: 'elixir', label: `${attribute} Elixir · ${victories(active.remaining)}`,
+      detail: `+${item.amount} ${attribute}. Each victory counts toward expiry.`, tone: 'positive' });
+  }
+  if (state.overextended) result.push({ id: 'overextended', label: `Overextended · ${victories(state.overextended)}`,
+    detail: 'Blocks Resource Potions. Each victory counts toward expiry. Defeat or Restart clears it.', tone: 'negative' });
+  return result;
+}
+
+export function mapStatusChits(checkpoint: Checkpoint): StatusChit[] {
+  return consumableChits(checkpoint);
+}
+
+export function combatStatusChits(battle: BattleState): Record<StatusSide, StatusChit[]> {
+  const hero: StatusChit[] = [], enemy: StatusChit[] = [];
+  const add = (group: StatusChit[], id: string, label: string, detail: string, tone: StatusChit['tone']) =>
+    group.push({ id, label, detail, tone });
+  const { classAction: action, effects, bossEffects: boss, monsterEffects: monster } = battle;
+  if (action.kind === 'momentum' && action.stacks > 0n) add(hero, 'momentum', `Momentum ×${action.stacks}`,
+    'Each stack adds one die to Melee and Defense. Momentum clears when the fight ends.', 'positive');
+  if (action.kind === 'exploit') {
+    if (action.stealthed) add(hero, 'stealth', 'Stealth', 'An enemy that fails detection skips its action. Attacking or using Exploit breaks Stealth.', 'neutral');
+    if (action.stacks > 0n) add(enemy, 'exploit', `Exploit ×${action.stacks}`,
+      'Exploit converts these stacks to Resources and deals damage. You must go first to use it.', 'negative');
+  }
+  if (action.kind === 'nuke' && action.reservedResources) add(hero, 'shield', `Shield · ${action.reservedResources} block`,
+    `Blocks up to ${action.reservedResources} damage per hit. Release Shield returns the reserved Resources.`, 'positive');
+  if (effects.aid) add(hero, 'aid', `Aid · ${ticks(effects.aid.remaining)}`, `Restores up to ${effects.aid.tier} HP at the start of your turn.`, 'positive');
+  if (effects.growth) add(hero, 'growth', `Growth · ${ticks(effects.growth.remaining)}`, 'Gives 1 Resource at the start of your turn, up to your available capacity.', 'positive');
+  if (effects.harm) add(enemy, 'harm', `Harm · ${ticks(effects.harm.remaining)}`, `Deals ${effects.harm.tier} damage at the start of the enemy's turn.`, 'negative');
+  if (battle.activeBind) add(enemy, 'bind', 'Bind · this round', `The enemy has ${battle.activeBind} fewer initiative successes this round.`, 'negative');
+  if (battle.enemy.kind !== 'boss') {
+    const { affixTier } = battle.enemy;
+    if (monster.guarded) add(enemy, 'guarded', 'Guarded', `Absorbs up to ${affixTier + 1} damage from the first damaging hit.`, 'positive');
+    if (typeof monster.regeneration === 'number' && monster.regeneration > 0) add(enemy, 'regenerating',
+      `Regenerating · ${monster.regeneration} ${monster.regeneration === 1 ? 'heal' : 'heals'}`, `Restores up to ${affixTier} HP at the start of the enemy's turn.`, 'positive');
+    if (monster.frenzied) add(enemy, 'frenzied', 'Frenzied', `Adds ${affixTier + 1} Attack dice for the rest of the fight.`, 'positive');
+  }
+  if (boss.venomTicks) add(hero, 'venom', `Venom · ${ticks(boss.venomTicks)}`, 'Deals 1 damage at the start of your turn after Aid. Shield can block it.', 'negative');
+  if (boss.fog) add(hero, 'murk', 'Murk · next action', `Reduces your next basic attack pool by ${MURK_PENALTY} dice. Clears after your next action.`, 'negative');
+  if (boss.gazeActive) add(hero, 'gaze', 'Gaze · this round', `Petrifying Gaze reduces your initiative successes by ${GAZE_PENALTY} this round.`, 'negative');
+  if (boss.parry) add(enemy, 'parry', 'Parry', 'A basic attack triggers a counter if the Bandit Lord survives.', 'positive');
+  if (boss.stitchDamage !== null) add(enemy, 'stitch-flesh', `Stitch Flesh · ${boss.stitchDamage}/${STITCH_INTERRUPT}`,
+    `Deal ${STITCH_INTERRUPT} total Health damage to interrupt the heal.`, 'neutral');
+  if (boss.chainsBroken) add(enemy, 'break-chains', 'Break Chains', `+${OGRE_ATTACK_BONUS} Attack and −${OGRE_DEFENSE_PENALTY} Defense dice for the fight.`, 'neutral');
+  if (boss.slymokDefense) {
+    const puffed = boss.slymokDefense > 0;
+    add(enemy, 'slymok-defense', `${puffed ? 'Puff Up · +' : 'Deflate · −'}${Math.abs(boss.slymokDefense)} Defense`,
+      `Slymok currently rolls ${bossCombatPools(battle).defense} Defense dice. This effect can change again before you act.`, puffed ? 'positive' : 'negative');
+  }
+  return { hero: [...hero, ...consumableChits(battle.items)], enemy };
+}
+
+export function statusChitMarkup(side: StatusSide, chits: StatusChit[], selected?: string): string {
+  if (!chits.length) return '';
+  const symbol = { positive: '+', negative: '−', neutral: '•' } as const;
+  return `<div class="status-chits" role="group" aria-label="${side === 'hero' ? 'Hero' : 'Enemy'} effects">
+    ${chits.map(({ id, label, tone }) => `<button type="button" class="status-chit status-${tone}" data-status-side="${side}" data-status-id="${id}" aria-expanded="${selected === id}" aria-controls="${side}-effect-detail"><span aria-hidden="true">${symbol[tone]}</span> ${label}</button>`).join('')}
+  </div>`;
+}

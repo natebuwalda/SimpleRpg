@@ -630,17 +630,25 @@ try{
   await attack(page, [...Array(16).fill(8), ...Array(4).fill(1)]);
   await page.getByRole('button', { name: 'Back to clearing' }).click();
   await expect(status).toContainText('Boss room unlocked');
-  await expect(page.getByRole('button', { name: 'Find more monsters' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: /^Find (more monsters|in next biome)$/ })).toHaveCount(0);
   await steps(page, 'right', 3);
   await expect(page.getByRole('heading', { name: 'Dire Boar' })).toBeVisible();
+  const polishedCombat = await page.locator('.combat-stats').count() > 0;
   await attack(page, Array(34).fill(1));
   await expect(page.getByLabel('Next boss action')).toContainText('Wind-up');
-  await attack(page, Array(22).fill(1));
+  if (polishedCombat) {
+   await setCombatFaces(page, Array(22).fill(1));
+   await page.getByRole('button', { name: 'Momentum', exact: true }).tap();
+   const momentum = page.getByRole('group', { name: 'Hero effects' }).getByRole('button', { name: 'Momentum ×1' });
+   await momentum.tap();
+   await expect(momentum).toHaveAttribute('aria-expanded', 'true');
+  } else await attack(page, Array(22).fill(1));
   await expect(page.getByLabel('Next boss action')).toContainText('Charge');
   const before = await readCheckpoint(page, key);
-  await attack(page, [...Array(16).fill(8), ...Array(22).fill(1)]);
-  await attack(page, [...Array(16).fill(8), ...Array(6).fill(1)]);
+  await attack(page, [...Array(16).fill(8), ...Array(40).fill(1)]);
+  await attack(page, [...Array(16).fill(8), ...Array(20).fill(1)]);
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
+  if (polishedCombat) await expect(page.locator('#screen .description .rarity-epic')).toHaveText('Epic');
   await expect(page.getByRole('status', { name: 'Save status' })).toContainText('Adventure saved');
   const after = await readCheckpoint(page, key);
   assert.equal(after.completedEncounterIds.at(-1), 'boss');
@@ -651,8 +659,11 @@ try{
   await page.reload();
   await resume('Smoke two');
   await expect(status).toContainText('Dire Boar defeated');
-  await expect(page.getByRole('button', { name: 'Find more monsters' })).toBeEnabled();
-  return { roster: true, verifiedBossRoom: true, verifiedBossCharge: true, verifiedEpicBossAward: true, expectedHealth: '9 / 13 HP' };
+  const find = page.getByRole('button', { name: /^Find (more monsters|in next biome)$/ });
+  await expect(find).toBeEnabled();
+  if (polishedCombat) await expect(find).toHaveText('Find in next biome');
+  return { roster: true, verifiedBossRoom: true, verifiedBossCharge: true, verifiedEpicBossAward: true,
+   ...(polishedCombat ? { verifiedStatusChit: true, verifiedRewardRarity: true, verifiedNextBiomeLabel: true } : {}), expectedHealth: '9 / 13 HP' };
  }
  async function exercise(){
   const currentEdition = await page.locator('.edition').textContent();

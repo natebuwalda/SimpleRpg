@@ -1,12 +1,24 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { nextBiome } from '../src/game/biome-rotation';
-import { featureRandom, resolveTrapAttack, type MapFeatureLayout } from '../src/game/map-features';
+import { featureRandom, resolveTrapAttack, rollChestLoot, type MapFeatureLayout } from '../src/game/map-features';
+import { readConsumable } from '../src/game/consumables';
 import { checkpoint, readCheckpoint, seed, steps, worldWithSpecies } from './helpers';
 
 const chest = { position: { x: 5, y: 3 }, seed: 0 };
 const initialProgress = { chestOpened: false, trapSpent: false, trapDetected: false, checkedPairs: [] };
 const tutorial = { ...checkpoint, world: { ...checkpoint.world, features: { chest, trap: null } },
   initialChestOpened: false, mapFeatures: initialProgress };
+
+function failNextSave(page: Page) {
+  return page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      Storage.prototype.setItem = write;
+      if (key.endsWith('.save.v26')) throw Error('quota');
+      write.call(this, key, value);
+    };
+  });
+}
 
 function later(kind: 'chest' | 'floor', detected: boolean, hp = 5) {
   const biome = nextBiome(1, null, () => 0);
@@ -27,14 +39,7 @@ test('a tutorial chest claim saves once and a failed write can be retried', asyn
   await expect(open).toHaveCount(0);
   await steps(page, 'right');
   await expect(open).toBeVisible();
-  await page.evaluate(() => {
-    const write = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (key, value) {
-      Storage.prototype.setItem = write;
-      if (key.endsWith('.save.v26')) throw Error('quota');
-      write.call(this, key, value);
-    };
-  });
+  await failNextSave(page);
   await open.focus();
   await page.keyboard.press('Enter');
   const retry = page.getByRole('button', { name: 'Retry save' });
@@ -68,13 +73,27 @@ test('a hidden floor trap leaves no warning, deals damage on entry and cannot fi
 for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
   test(`a detected trapped chest warns before opening at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await seed(page, later('chest', true));
+    const saved = later('chest', true);
+    let seedNumber = 0;
+    while (seedNumber < 500) {
+      const reward = rollChestLoot(2, featureRandom(seedNumber));
+      if (reward.kind === 'consumable' && readConsumable(reward.item)?.rarity === 'rare') break;
+      seedNumber++;
+    }
+    expect(seedNumber).toBeLessThan(500);
+    await seed(page, { ...saved, world: { ...saved.world, features: { ...saved.world.features, chest: { ...chest, seed: seedNumber } } } });
     const open = page.getByRole('button', { name: 'Open chest' });
     await expect(open).toHaveAccessibleDescription('Trap (Tier 1) detected.');
     await expect(page.locator('#canvas')).toHaveAttribute('aria-description', /Trapped chest/);
+    await failNextSave(page);
     await open.tap();
     const result = page.getByRole('status', { name: 'Map result' });
+    await expect(page.getByRole('button', { name: 'Retry save' })).toBeVisible();
+    await expect(result).toHaveCount(0);
+    expect(await readCheckpoint(page)).toMatchObject({ hp: saved.hp, consumables: saved.consumables, mapFeatures: { chestOpened: false } });
+    await page.getByRole('button', { name: 'Retry save' }).tap();
     await expect(result).toContainText(/Trap \(Tier 1\).*Found/);
+    await expect(result.locator('.rarity-rare')).toHaveText('Rare');
     await expect(result).toBeInViewport({ ratio: 1 });
     await expect.poll(() => result.evaluate(card => {
       const { top, bottom } = card.getBoundingClientRect();
@@ -82,6 +101,8 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
     })).toBeGreaterThanOrEqual(4);
     expect(await page.locator('.nearby-chest').getByRole('status', { name: 'Map result' }).count()).toBe(1);
     await expect(open).toHaveCount(0);
+    const reward = rollChestLoot(2, featureRandom(seedNumber));
+    expect(await readCheckpoint(page)).toMatchObject({ consumables: { [reward.item]: 1 }, mapFeatures: { chestOpened: true, trapSpent: true } });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
   });
 }

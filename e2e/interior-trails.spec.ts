@@ -8,7 +8,7 @@ test('Find connects a saved perimeter adventure to a route through the middle', 
   await seed(page, old);
   expect(await readCheckpoint(page)).toEqual(old);
   await page.evaluate(() => { Math.random = () => 0; });
-  await page.getByRole('button', { name: 'Find more monsters', exact: true }).click();
+  await page.getByRole('button', { name: /^Find (more monsters|in next biome)$/, exact: true }).click();
   await expect(page.getByLabel('Current wave')).toHaveText('Wave 2');
   const found = await readCheckpoint(page);
   const { position: { x, y }, world } = found;

@@ -69,5 +69,5 @@ test('a Rogue can swap equal-pool weapons and build an Exploit stack from a bloc
   await page.evaluate(() => { Math.random = () => 0; });
   await page.getByRole('button', { name: 'Ranged', exact: true }).click();
   await expect(page.getByLabel('Enemy health')).toHaveText('4 / 4 HP');
-  await expect(page.getByLabel('Exploit stacks')).toHaveText('Exploit stacks · 1');
+  await expect(page.getByRole('button', { name: 'Exploit ×1' })).toBeVisible();
 });

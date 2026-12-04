@@ -21,7 +21,7 @@ test('shows initiative before combat and keeps the same order across rounds', as
   await expect(summary).toHaveText(/^Slime:.*You:/);
   await expect(order).toHaveText(['Slime · 1 success', 'You · 0 successes']);
   await page.getByText('Roll details', { exact: true }).click();
-  const rollLabels = await page.locator('.detail-content > [aria-label]').filter({ visible: true }).evaluateAll(
+  const rollLabels = await page.locator('[data-roll-details] [aria-label$=" dice"]').filter({ visible: true }).evaluateAll(
     nodes => nodes.map(node => node.getAttribute('aria-label')),
   );
   expect(rollLabels).toEqual(['Slime attack dice', 'Your defense dice', 'Your attack dice', 'Slime defense dice']);

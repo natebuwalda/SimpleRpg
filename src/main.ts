@@ -19,8 +19,6 @@ import type { VictoryAward } from './game/loot';
 import { isUnspentFloorTrapAt, type MapFeatureAction } from './game/map-features';
 import { moveAdventure } from './game/world';
 import { getBossRoomState, isBossRoomTile } from './game/boss-room';
-import { consumableLabel } from './view/items';
-import { gearLabel } from './view/equipment';
 
 const lootRandom = Math.random;
 let pendingSettlements: EncounterSettlement[] = [];
@@ -77,10 +75,8 @@ async function useMapFeature(command: NonNullable<typeof pendingFeature>){
   selected=result.slot;
   const { trapRoll, reward }=result.featureOutcome;
   const { checkpoint }=result.slot;
-  const parts:string[]=[];
-  if(trapRoll)parts.push(`Trap (Tier ${checkpoint.world.features!.trap!.tier}) dealt ${trapRoll.damage} damage.`);
-  if(reward)parts.push(`Found ${reward.kind==='gear'?gearLabel(reward.item):consumableLabel(reward.item)}.`);
-  state={kind:result.slot.status==='defeated'?'defeat':'exploring',checkpoint,mapNotice:parts.join(' ')};
+  const trap = trapRoll ? `Trap (Tier ${checkpoint.world.features!.trap!.tier}) dealt ${trapRoll.damage} damage.` : undefined;
+  state={kind:result.slot.status==='defeated'?'defeat':'exploring',checkpoint,mapNotice:{trap,reward:reward ?? undefined}};
   saveStatus='Adventure saved on this device.';
  }else if(result.kind!=='saved'){
   failed(result);
