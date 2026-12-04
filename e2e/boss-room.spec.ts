@@ -36,6 +36,19 @@ function blockOneWrite(page: Page) {
   });
 }
 
+async function expectBattleSprite(page: Page, bossId: string, size: number) {
+  const sprite = `./sprites/bosses/${bossId}-battle.png`;
+  const dimensions = await page.evaluate(async src => {
+    const image = new Image();
+    image.src = src;
+    await image.decode();
+    return [image.naturalWidth, image.naturalHeight];
+  }, sprite);
+  expect(dimensions).toEqual([size, size]);
+  const origin = { x: 104 - size / 2, y: 108 - size };
+  expect(await spritePixelMismatches(page, sprite, origin)).toBeLessThanOrEqual(1);
+}
+
 function slymokTutorial() {
   const encounters = checkpoint.world.encounters.map((entry, index) => ({ ...entry, position: positions[index] }));
   return { ...checkpoint, waveRules: 'rarity' as const, position: origin, completedEncounterIds: encounters.slice(1).map(entry => entry.id),
@@ -74,7 +87,7 @@ test('a phone player can fight Slymok after the three Slimes and earn one Tier 1
   expect(await spritePixelMismatches(page, './sprites/bosses/slymok-map.png', sprite)).toBeLessThanOrEqual(1);
   await steps(page, 'right', 3);
   await expect(page.getByRole('heading', { name: 'Slymok' })).toBeVisible();
-  expect(await spritePixelMismatches(page, './sprites/bosses/slymok-battle.png', { x: 84, y: 68 })).toBeLessThanOrEqual(1);
+  await expectBattleSprite(page, 'slymok', 40);
   const cue = page.getByLabel('Next boss action');
   await expect(cue).toContainText('Attack');
   await attack(page, Array(40).fill(1));
@@ -120,6 +133,8 @@ const openings = {
   dungeon: 'Break Chains',
 } as const;
 
+const battleSizes = { swamp: 64, grass: 56, cave: 64, desert: 56, badlands: 64, crypt: 64, dungeon: 64 } as const;
+
 for (const biome of BIOME_IDS) {
   if (biome === 'forest') continue;
   const bossId = BOSS_IDS_BY_BIOME[biome];
@@ -140,19 +155,7 @@ for (const biome of BIOME_IDS) {
     expect(await spritePixelMismatches(page, `./sprites/bosses/${bossId}-map.png`, sprite)).toBeLessThanOrEqual(1);
     await steps(page, 'right', 3);
     await expect(page.getByRole('heading', { name: BOSSES[bossId].name })).toBeVisible();
-    const battleSprite = `./sprites/bosses/${bossId}-battle.png`;
-    const usesLargeSprite = bossId === 'black-dragon' || bossId === 'flesh-golem' || bossId === 'ogre-hulk';
-    if (usesLargeSprite) {
-      const dimensions = await page.evaluate(async src => {
-        const image = new Image();
-        image.src = src;
-        await image.decode();
-        return [image.naturalWidth, image.naturalHeight];
-      }, battleSprite);
-      expect(dimensions).toEqual([64, 64]);
-    }
-    const battleOrigin = usesLargeSprite ? { x: 72, y: 44 } : { x: 84, y: 68 };
-    expect(await spritePixelMismatches(page, battleSprite, battleOrigin)).toBeLessThanOrEqual(1);
+    await expectBattleSprite(page, bossId, battleSizes[biome]);
     const cue = page.getByLabel('Next boss action');
     const mechanics = page.getByLabel('Boss mechanics');
     await expect(page.locator('#screen')).toContainText(openings[biome]);
@@ -294,7 +297,7 @@ test('a phone player unlocks the boss room durably, reads Charge, and retries on
   await expect(page.getByLabel('Position')).toHaveText('9, 12');
   await steps(page, 'right', 3);
   await expect(page.getByRole('heading', { name: 'Dire Boar' })).toBeVisible();
-  expect(await spritePixelMismatches(page, './sprites/bosses/dire-boar-battle.png', { x: 84, y: 68 })).toBeLessThanOrEqual(1);
+  await expectBattleSprite(page, 'dire-boar', 56);
   const cue = page.getByLabel('Next boss action');
   await expect(cue).toContainText('Attack');
   await attack(page, Array(34).fill(1));
