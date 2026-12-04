@@ -1,0 +1,57 @@
+# Iteration 29 Biome bosses
+
+Give each biome a boss that feels like the end of a chapter. The first visit should teach the player how that boss fights, and later visits can offer a different boss once the roster grows. The opening release has one boss per biome. Use the Dire Boar to prove the room, combat cues, and rewards in acceptance before building the other seven encounters.
+
+## Where bosses appear
+
+Wave 1 remains the Forest tutorial with three Common Slimes. Beginning with Wave 2, each three-map biome block contains two ordinary maps followed by a boss map. The normal rotation produces bosses on Waves 4, 7, 10, 13, and every third wave after that. Select the boss by the active biome. Any biome that can open the shuffled rotation should have a boss a fresh Wave 4 character can defeat. The current rotation places Forest later in the run, so use a test fixture to exercise the Dire Boar at both Wave 4 strength and its natural slot.
+
+The proposed boss map contains one boss encounter in a dedicated room reached by a short path off the main trail. It replaces the ordinary monster roster for that wave. We considered adding a boss alongside smaller fights. A single encounter gives the boss the full map's attention and makes its survival and reward easier to tune. Ordinary maps continue to use Iteration 28's varied roster, including the four Hard Epics after the cap. The existing chest, shop, and trap rules still apply. Keep reserved locations distinct and reachable, and keep the boss room reachable even when the rest of the map uses branches or loops.
+
+Defeating the boss clears the monster objective. Find advances to the next biome and opens a new block when another wave is available. The acceptance-only early biome control can still help test tilesets on ordinary maps. After clearing a block's second map, hide that shortcut so the boss is the next map. When leaving a cleared boss map, the normal Find button already switches biomes. The maximum supported wave can fall partway through a biome block. In acceptance, an early transition from a block's first map deliberately starts a new block for testing.
+
+## Boss roster and proposed opening stats
+
+The table gives each boss its Wave 4 Health, Attack dice, Defense dice, and raw Initiative. These are starting playtest values. Scale those four base stats by one for every complete three waves after Wave 4 through Wave 13, then by one per wave above Wave 13. Clamp dice rolls to the existing pool cap. Each boss uses its own listed mechanic, with no randomly assigned monster affixes. The mechanic's bonus or threshold stays fixed for the first pass.
+
+| Biome | Boss | Health | Attack | Defense | Initiative | Signature |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| Forest | Dire Boar | 16 | 7 | 5 | 5 | Charge |
+| Swamp | Black Dragon | 17 | 6 | 5 | 6 | Murk |
+| Grassland | Bandit Lord | 14 | 6 | 6 | 6 | Parry |
+| Cave | Cave Bear | 17 | 6 | 4 | 4 | Maul |
+| Desert | Toxic Scorpion | 14 | 6 | 5 | 7 | Venom |
+| Badlands | Stone Basilisk | 15 | 6 | 6 | 5 | Petrifying Gaze |
+| Crypt | Flesh Golem | 17 | 6 | 4 | 3 | Stitch Flesh |
+| Dungeon | Ogre Hulk | 18 | 6 | 5 | 4 | Break Chains |
+
+Grassland uses the existing Grass tileset. Give every boss a unique name, an overworld sprite, and a left-facing battle sprite in the game's current pixel-art style. Mark the room encounter with a boss indicator that reads separately from the blue Rare and purple Epic glows. Keep the written boss name and next action visible before the first player decision, including on a phone.
+
+## Boss turns
+
+Bosses use the existing initiative roll, turn order, dice, Defense, Stealth, and class action rules. Advance a boss's numbered action pattern on turns it actually takes. Display its next action before the player chooses, and log the effect when it resolves. A skipped boss action leaves its announced action queued for its next turn. Start the cycle and any phase effects fresh when reentering after Run, as with normal monsters. Existing gear ticks still resolve at the start of the owner's turn.
+
+| Boss | Proposed timing and effect |
+| --- | --- |
+| Dire Boar | Repeats normal attack, wind-up, Charge. The wind-up spends its turn pawing the ground and announces the Charge. Charge is one normal opposed attack with +4 attack dice. |
+| Black Dragon | Repeats normal attack, Murk, normal attack. Murk spends its turn creating fog. The fog lowers the player's basic attack pool by 2 for the next player action, to a minimum of zero. Direct damage and class abilities use their usual rules. |
+| Bandit Lord | Repeats normal attack, Parry stance, normal attack. The stance replaces its attack and lasts through the player's next action. If the player chooses a basic weapon attack during it, resolve the attack, then counter with the Bandit Lord's normal attack pool if it survives. A class action or consumable spends the window without a counter. |
+| Cave Bear | Alternates Maul and Recover, starting with Maul. Maul gets +3 attack dice. Recover spends its turn without attacking. The upcoming action is visible from the opening roll. |
+| Toxic Scorpion | Its first attack that deals positive Health damage also applies Venom. Venom deals 1 damage at the start of each of the player's next two turns. It applies once per encounter. |
+| Stone Basilisk | Repeats normal attack, warning, Petrifying Gaze. The warning spends its turn. The Gaze spends its turn and lowers the hero's effective initiative successes by 2 for the following round, to a minimum of zero. Existing raw Initiative and tie rules decide tied order. |
+| Flesh Golem | On its next turn after first reaching half Health or lower, it spends that turn preparing Stitch Flesh. It restores up to 5 Health on its following turn. Deal at least 3 total Health damage from any source between those turns to interrupt the heal and make that turn a normal attack. It attempts this once per encounter. |
+| Ogre Hulk | Break Chains triggers once when it first reaches half Health or lower. It gains +3 attack dice and loses 2 Defense dice for the rest of the encounter. Log the change as soon as damage triggers it. |
+
+For timed effects on the player, count actual player actions. A turn where the player is prompted to choose again after an unavailable action only applies start-of-turn effects once. Stop resolving effects and actions as soon as a combatant is defeated. Resolve normal player start-of-turn effects such as Aid before Venom. Shield can absorb the Venom damage. A Warrior gains a Resource if the tick deals Health damage, subject to the usual cap. A lethal Venom tick defeats the character before their selected action and leaves any selected consumable in the bag. The combat preview forecasts the tick after Aid and Shield so the player can see whether they will survive to act. The Bandit Lord's counter uses the normal incoming damage and Resource rules, even if the monster also takes its ordinary turn that round. The Basilisk's modifier applies for one round alongside effects such as Bind, with the existing initiative results intact when the modifier expires.
+
+## Rewards and progression
+
+Spend the wave's full monster threat budget on its boss. Award that amount of XP for the win, so a full clear still earns the same XP as an ordinary full-clear wave. Gold uses the existing inclusive range of 1 through threat multiplied by wave. The boss guarantees one Epic weapon or armor using the existing wave tier and tier upgrade rolls. Gear can roll any legal weapon or armor profile.
+
+The transaction that records the boss defeat also records XP, gold, and gear. A failed write can be retried with the same award. After a successful write, revisiting the empty room or reloading cannot grant the reward again. Class rules, XP thresholds, item balance, and the ordinary wave rewards stay as they are.
+
+## Saves, rollout, and acceptance
+
+Existing characters keep their current map, monsters, progress, and any pending Skill respec. An existing save on a biome's third map finishes that map as generated. Find generates future maps under the boss rules. Restart uses the original tutorial map and placements and returns to the beginning of the saved rotation. A boss map saves its room, boss identity, and defeated state. Mid-fight combat remains temporary, so reloading during battle resumes the last safe checkpoint.
+
+Start with the Dire Boar in acceptance. During the pilot, use ordinary encounters at capstones without a finished boss. Evaluate whether players saw the wind-up, understood what could happen next, and had a meaningful choice before Charge. Use the same room and turn cues for the full roster. Before releasing all eight, test each at opening strength and at a scaled wave. Verify the room can be found on phone-sized maps, the boss reward saves once through retry, and old saves can finish their existing maps. Track first defeats and reward usefulness separately from any broader balance pass.
