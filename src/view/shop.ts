@@ -1,10 +1,10 @@
 import { consumableBuyPrice, consumableSellPrice, readConsumable, type ConsumableId } from '../game/consumables';
-import { consumableDescription, consumableLabel, ownedConsumables } from './items';
+import { consumableDescription, consumableDetail, consumableLabel, ownedConsumables } from './items';
 import { AFFIX_LABELS } from '../game/affixes';
 import { readGear, type GearId } from '../game/gear';
 import { SHOP_LABELS, buyPrice, sellPrice, type Shop } from '../game/shops';
 import type { Checkpoint, UiAction } from '../game/types';
-import { gearLabel } from './equipment';
+import { gearDetail, gearLabel } from './equipment';
 import { affixDescription } from './gear-actions';
 
 export function mountShop(root: HTMLElement, dispatch: (action: UiAction) => void, claimClick: (event: MouseEvent) => boolean) {
@@ -39,7 +39,7 @@ export function mountShop(root: HTMLElement, dispatch: (action: UiAction) => voi
       : mode === 'buy' ? buyPrice(shop, offerIndex) : sellPrice(gear!.id);
     const sold = mode === 'buy' && purchase().sold;
     const affordable = mode === 'sell' || BigInt(checkpoint.gold) >= BigInt(price);
-    preview.innerHTML = `<p><strong>${consumable ? consumableLabel(consumable.id) : gearLabel(gear!.id)}</strong></p>
+    preview.innerHTML = `<p><strong>${consumable ? consumableDetail(consumable.id) : gearDetail(gear!.id)}</strong></p>
       ${mode === 'buy' && !consumableOffer && shop.discountIndex === offerIndex ? '<p class="shop-deal">25% off</p>' : ''}
       ${mode === 'sell' ? `<p>In your bag · ${consumable ? checkpoint.consumables[consumable.id] : checkpoint.inventory[gear!.id]}</p>` : ''}
       ${consumable ? `<p>${consumableDescription(consumable.id)}</p>` : gear!.affixes.map(affix => `<p><strong>${AFFIX_LABELS[affix]}</strong> · ${affixDescription(affix, gear!.tier)}</p>`).join('')}`;

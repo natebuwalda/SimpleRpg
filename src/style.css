@@ -37,9 +37,29 @@ p { line-height: 1.5; }
 .gear-action-grid button { width: 100%; padding-inline: 8px; }
 .turn-order h2 { font: inherit; font-size: 14px; font-weight: 700; letter-spacing: normal; margin: 0; }
 .turn-order ol { color: #b2c1b4; font-size: 14px; line-height: 1.4; margin: 0; padding-left: 22px; }
-.turn-order + .combat-result { margin: 8px 0 8px; }
+.four-combat-actions + .combat-result { margin: 8px 0; overflow-wrap: anywhere; }
+.turn-result { list-style: none; padding: 0; line-height: 1.4; overflow-wrap: anywhere; }
+.turn-result li { padding: 5px 0 5px 8px; border-inline-start: 2px solid #40564d; }
+.turn-result li + li { margin-top: 3px; }
+.turn-result .player-damage { color: #ffc18a; }
+.turn-result .player-healing { color: #b8e89d; }
+.turn-result .monster-damage { color: #ffa5ad; }
+.turn-result .monster-healing { color: #a6ceff; }
 .actions { display: flex; gap: 10px; }
 .actions button { flex: 1; }
+.four-combat-actions button { min-width: 0; padding-inline: 8px; overflow-wrap: anywhere; }
+.stats.combat-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.status-chits { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; letter-spacing: 0; }
+.status-chit { min-width: 0; min-height: 34px; max-width: 100%; padding: 5px 8px; font-size: 12px; text-align: start; overflow-wrap: anywhere; }
+.status-chit span { font-weight: 700; }
+.status-chit[aria-expanded="true"] { box-shadow: inset 0 0 0 1px currentColor; }
+.status-positive { color: #c6edb1; border-color: #68865d; }
+.status-negative { color: #ffc4ba; border-color: #967168; }
+.status-neutral { color: #d6dfed; border-color: #75808f; }
+.status-detail { margin: 6px 0; color: #dce6d5; font-size: 13px; overflow-wrap: anywhere; }
+.find-controls { display: grid; gap: 6px; margin-top: 8px; }
+.selected-equipment { color: #dce6d5; overflow-wrap: anywhere; }
+.selected-equipment p { margin: 4px 0; }
 @media (max-width: 420px) {
   .four-combat-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

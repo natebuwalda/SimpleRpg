@@ -33,13 +33,13 @@ test('Opening Prepare spends once and Stealth can protect a Rogue who still acts
   await expect(result(page)).toHaveText(/^Opening Prepare:/);
   await expect(order(page)).toHaveText(['Slime · 3 successes', 'You · 2 successes']);
   await expect(resources(page)).toHaveText('0 / 5 Resources');
-  await expect(page.getByLabel('Stealth', { exact: true })).toHaveText('Stealth active');
+  await expect(page.getByRole('button', { name: 'Stealth', exact: true })).toBeVisible();
   await expect(opening(page)).toHaveCount(0);
   await attack(page, [...hidden, ...misses(9)]);
   await expect(result(page)).toHaveText(/^Turn 1\. Stealth:.*slime skips its action/i);
   await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
-  await expect(page.getByLabel('Stealth', { exact: true })).toHaveCount(0);
-  await expect(page.getByLabel('Exploit stacks')).toHaveText('Exploit stacks · 1');
+  await expect(page.getByRole('button', { name: 'Stealth', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Exploit ×1' })).toBeVisible();
   await page.getByText('Roll details', { exact: true }).click();
   await expect(page.getByLabel('Your Stealth dice')).toContainText('Successes: 1');
   await expect(page.getByLabel('Slime detection dice')).toContainText('Successes: 0');
@@ -94,6 +94,6 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     await page.keyboard.up('Enter');
     await expect(resources(page)).toHaveText('2 / 5 Resources');
     await expect(result(page)).toHaveText(/^Opening Prepare:/);
-    await expect(page.getByLabel('Exploit stacks')).toHaveText('Exploit stacks · 0');
+    await expect(page.getByRole('button', { name: /^Exploit ×/ })).toHaveCount(0);
   });
 }

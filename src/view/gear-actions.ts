@@ -24,7 +24,7 @@ export function bindPreviewText(battle: BattleState, amount: number, enemyName: 
 }
 
 export function gearActionsPanel(battle: BattleState, bindDraft: string, enemyName: string): string {
-  const { gearActions, effects, activeBind } = battle;
+  const { gearActions } = battle;
   const actions = GEAR_AFFIXES.filter(affix => gearActions[affix] !== undefined);
   if (actions.length === 0) return '';
   const { currentResources } = projectHeroStart(battle);
@@ -37,18 +37,13 @@ export function gearActionsPanel(battle: BattleState, bindDraft: string, enemyNa
       <p id="${affix}-effect">${affixDescription(affix, gearActions[affix]!)}</p>
       <p id="${affix}-reason" class="action-reason" ${reason ? '' : 'hidden'}>${reason ?? ''}</p></div>`;
   });
-  const active = GEAR_AFFIXES.flatMap(affix => {
-    if (affix === 'bind') return activeBind ? ['Bind · 1 round'] : [];
-    const effect = effects[affix];
-    return effect ? [`${AFFIX_LABELS[affix]} · ${effect.remaining} ${effect.remaining === 1 ? 'turn' : 'turns'}`] : [];
-  });
   const projectedBalance = `${currentResources} ${currentResources === 1 ? 'Resource' : 'Resources'}`;
   const forecast = battle.bossEffects.venomTicks ? `Projected balance at turn start: ${projectedBalance}.`
     : `Growth brings you to ${projectedBalance} at turn start.`;
   const projection = currentResources > battle.classAction.currentResources
     ? `<p aria-label="Resources at turn start">${forecast}</p>` : '';
   return `<fieldset class="gear-actions"><legend>Gear actions</legend>
-    ${active.length ? `<p aria-label="Active gear effects">${active.join(' · ')}</p>` : ''}${projection}
+    ${projection}
     <div class="gear-action-grid">${entries.join('')}</div>
     ${maxBind > 0 ? `<label class="study-amount">Resources to spend <input id="bind-amount" type="number" inputmode="numeric" min="1" max="${maxBind}" step="1" aria-invalid="${!!bindReason}" aria-describedby="bind-preview"></label>
       <div aria-label="Bind preview" role="status"><p id="bind-preview">${bindReason ?? bindPreviewText(battle, amount, enemyName)}</p></div>` : ''}

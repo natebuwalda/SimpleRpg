@@ -2,7 +2,7 @@ import type { UiAction, Character, Checkpoint, Direction, GameState, BattleState
 import { SHOP_LABELS, type ShopKind } from '../game/shops';
 import { canReachShop } from '../game/shop-placement';
 import { canOpenChest } from '../game/map-features';
-import { consumableDescription, describeConsumableUse, itemPanel, ownedConsumables } from './items';
+import { consumableDescription, consumableDetail, consumableLabel, describeConsumableUse, itemPanel, ownedConsumables } from './items';
 import { readConsumable, type ConsumableId } from '../game/consumables';
 import { adventureCharacter, explorationItemReason, withElixir } from '../game/consumable-effects';
 import { mountShop } from './shop';
@@ -15,12 +15,13 @@ import { BESTIARY, type MonsterId } from '../game/monsters';
 import { MONSTER_AFFIX_LABELS, MONSTER_RARITY_LABELS, monsterAffixTier, type MonsterAffix } from '../game/monster-rarity';
 import { attackForLoadout, parseGearLoadout, swapGear, type GearLoadout } from '../game/gear';
 import { bindPreviewText, gearActionsPanel } from './gear-actions';
-import { equipmentPicker, equipmentPreview, equipmentSummary, gearLabel, initiativeText } from './equipment';
+import { equipmentPicker, equipmentPreview, equipmentSummary, gearDetail, gearLabel, initiativeText, selectedEquipment } from './equipment';
 import { BOSSES, TUTORIAL_BOSS_ID } from '../game/bosses';
 import { getBossRoomState } from '../game/boss-room';
 import { BOAR_CHARGE_DICE, GAZE_PENALTY, MAUL_DICE, MURK_PENALTY, OGRE_ATTACK_BONUS, OGRE_DEFENSE_PENALTY,
   SLYMOK_DEFENSE_SWING, STITCH_HEAL, STITCH_INTERRUPT, bossCombatPools, nextBossAction, type BossAction } from '../game/boss-combat';
-import { canFindInNextBiome, canFindMoreMonsters, getRemainingMonsterCount } from '../game/world';
+import { canFindInNextBiome, canFindMoreMonsters, getRemainingMonsterCount, willFindChangeBiome } from '../game/world';
+import { combatStatusChits, mapStatusChits, statusChitMarkup, type StatusChit, type StatusSide } from './status-chits';
 import { mountCharacterCreation } from './character-creation';
 import { classActionDetails, resourceText } from './class-action';
 import {mountRoster} from './roster';
@@ -67,11 +68,6 @@ function characterDetails(checkpoint: Checkpoint, canSpend: boolean, open: boole
 function diceText(label: string, roll: PoolRoll): string {
   return `<p aria-label="${label}"><strong>${label}</strong><br>Original: ${roll.original.join(', ')}. Bonus: ${roll.bonus.join(', ') || 'none'}. Successes: ${roll.successes}.</p>`;
 }
-function resourceActionSummary(kind: 'heal' | 'smite', amount: number, current: number): string {
-  const effect = kind === 'heal' ? `Heal: ${amount} HP restored. Spent` : `Smite: ${amount} direct damage. Gained`;
-  return `${effect} 1 Resource. ${current} remaining.`;
-}
-
 function attackEffects({ attacker, resourceGain, stacksAdded, absorbed }: Extract<TurnRolls[number], { kind: 'attack' }>): string {
   return [
     resourceGain ? `Gained ${resourceGain} Resource.` : '',
@@ -80,13 +76,17 @@ function attackEffects({ attacker, resourceGain, stacksAdded, absorbed }: Extrac
   ].filter(Boolean).join(' ');
 }
 
-function describeTurnEntry(entry: TurnRolls[number], enemyName: string): string {
+type HealthOutcome = 'player-damage' | 'player-healing' | 'monster-damage' | 'monster-healing';
+
+function describeTurnEntry(entry: TurnRolls[number], enemyName: string, compact = false): string {
+  const health = (kind: HealthOutcome, amount: number, text: string) =>
+    compact && amount > 0 ? `<strong class="${kind}">${text}</strong>` : text;
   switch (entry.kind) {
-    case 'exploit': return `Exploit: ${entry.damage} direct damage. Converted ${entry.stacks} stacks and gained ${entry.resourceGain} Resources. ${entry.currentResources} remaining.`;
+    case 'exploit': return `Exploit: ${health('player-damage', entry.damage, `${entry.damage} direct damage`)}. Converted ${entry.stacks} stacks and gained ${entry.resourceGain} Resources. ${entry.currentResources} remaining.`;
     case 'momentum': return `Momentum: 1 stack gained (${entry.stacks} total). Spent ${entry.cost} Resources. ${entry.currentResources} remaining.`;
-    case 'nuke': return `Nuke: ${entry.damage} damage. ${enemyName} blocked ${Math.min(entry.baseDamage, entry.defense.successes)} of ${entry.baseDamage} with Defense. Spent 1 Resource. ${entry.currentResources} remaining.`;
+    case 'nuke': return `Nuke: ${health('player-damage', entry.damage, `${entry.damage} damage`)}. ${enemyName} blocked ${Math.min(entry.baseDamage, entry.defense.successes)} of ${entry.baseDamage} with Defense. Spent 1 Resource. ${entry.currentResources} remaining.`;
     case 'monsterGuarded': return `${enemyName} used Guarded to absorb ${entry.absorbed} damage.`;
-    case 'monsterRegenerating': return `${enemyName} regenerated ${entry.healed} Health. ${entry.remaining} ${entry.remaining === 1 ? 'heal' : 'heals'} left.`;
+    case 'monsterRegenerating': return `${enemyName} regenerated ${health('monster-healing', entry.healed, `${entry.healed} Health`)}. ${entry.remaining} ${entry.remaining === 1 ? 'heal' : 'heals'} left.`;
     case 'monsterFrenzied': return `${enemyName} became Frenzied and gained ${entry.bonus} attack dice.`;
     case 'bossWindUp': return `${enemyName} paws the ground. Charge is next.`;
     case 'bossCharge': return `${enemyName} Charges with +${entry.bonus} attack dice.`;
@@ -97,12 +97,14 @@ function describeTurnEntry(entry: TurnRolls[number], enemyName: string): string 
     case 'bossMaul': return `${enemyName} uses Maul with +${MAUL_DICE} attack dice.`;
     case 'bossRecover': return `${enemyName} recovers and skips its attack.`;
     case 'bossVenomApplied': return `${enemyName} applies Venom for your next two turns.`;
-    case 'bossVenomTick': return `Venom: ${entry.damage} damage. ${entry.remaining} ticks left.${entry.absorbed ? ' Shield absorbed the tick.' : ''}${entry.resourceGain ? ' Gained 1 Resource.' : ''}`;
+    case 'bossVenomTick': return `Venom: ${health('monster-damage', entry.damage, `${entry.damage} damage`)}. ${entry.remaining} ticks left.${entry.absorbed ? ' Shield absorbed the tick.' : ''}${entry.resourceGain ? ' Gained 1 Resource.' : ''}`;
     case 'bossGazeWarning': return `${enemyName} fixes its gaze on you. Petrifying Gaze is next.`;
     case 'bossGaze': return `Petrifying Gaze lowers your initiative successes by ${GAZE_PENALTY} next round.`;
     case 'bossGazeExpired': return 'Petrifying Gaze expired.';
     case 'bossStitchPrep': return `${enemyName} prepares Stitch Flesh. Deal ${STITCH_INTERRUPT} Health damage to interrupt it.`;
-    case 'bossStitchHeal': return `Stitch Flesh restores ${entry.healed} Health.`;
+    case 'bossStitchHeal': return compact
+      ? `Stitch Flesh: ${health('monster-healing', entry.healed, `${entry.healed} Health restored`)}.`
+      : `Stitch Flesh restores ${entry.healed} Health.`;
     case 'bossStitchInterrupted': return 'Stitch Flesh interrupted. The Flesh Golem attacks instead.';
     case 'bossBreakChains': return `Break Chains: +${OGRE_ATTACK_BONUS} attack and −${OGRE_DEFENSE_PENALTY} Defense dice for the encounter.`;
     case 'bossPuffUp': return `Slymok puffs up. +${SLYMOK_DEFENSE_SWING} Defense dice for your next action.`;
@@ -118,24 +120,31 @@ function describeTurnEntry(entry: TurnRolls[number], enemyName: string): string 
     case 'study': return entry.released
       ? `Study: Released ${entry.released} reserved Resources. ${entry.currentResources} available.`
       : `Study: Reserved ${entry.reservedResources} Resources for Shield. ${entry.currentResources} available.`;
-    case 'heal':
-    case 'smite': return resourceActionSummary(entry.kind, entry.amount, entry.currentResources);
+    case 'heal': return `Heal: ${health('player-healing', entry.amount, `${entry.amount} HP restored`)}. Spent 1 Resource. ${entry.currentResources} remaining.`;
+    case 'smite': return `Smite: ${health('player-damage', entry.amount, `${entry.amount} direct damage`)}. Gained 1 Resource. ${entry.currentResources} remaining.`;
     case 'affixCast': {
       if (entry.affix === 'bind') return `Bind: Spent ${entry.cost} to reduce ${enemyName}'s initiative successes next round.`;
       const spent = entry.cost ? ` Spent ${entry.cost} ${entry.cost === 1 ? 'Resource' : 'Resources'}.` : '';
       return `${AFFIX_LABELS[entry.affix]}: Active for ${entry.duration} ${entry.duration === 1 ? 'turn' : 'turns'}.${spent}`;
     }
     case 'affixTick': {
-      const effect = entry.affix === 'aid' ? `${entry.amount} HP restored`
-        : entry.affix === 'harm' ? `${entry.amount} direct damage to ${enemyName}` : `${entry.amount} Resource gained`;
+      const effect = entry.affix === 'aid' ? health('player-healing', entry.amount, `${entry.amount} HP restored`)
+        : entry.affix === 'harm' ? `${health('player-damage', entry.amount, `${entry.amount} direct damage`)} to ${enemyName}` : `${entry.amount} Resource gained`;
       return `${AFFIX_LABELS[entry.affix]}: ${effect}.${entry.remaining ? '' : ' Effect expired.'}`;
     }
     case 'bindExpired': return 'Bind expired.';
-    case 'itemUsed': return describeConsumableUse(entry.item, entry.amount);
+    case 'itemUsed': return compact && readConsumable(entry.item)?.kind === 'health-potion'
+      ? `${consumableLabel(entry.item)}: ${health('player-healing', entry.amount, `${entry.amount} Health restored`)}.`
+      : describeConsumableUse(entry.item, entry.amount);
     case 'attack': {
       const { attacker, roll, absorbed = 0 } = entry;
       const effects = attackEffects(entry);
-      return `${attacker === 'hero' ? 'You' : enemyName}: ${roll.attack.successes} vs ${roll.defense.successes} → ${roll.damage - absorbed} damage.${effects ? ' ' + effects : ''}`;
+      const name = attacker === 'hero' ? 'You' : enemyName;
+      const damage = roll.damage - absorbed;
+      const outcome = compact
+        ? health(attacker === 'hero' ? 'player-damage' : 'monster-damage', damage, damage ? `${damage} damage` : 'no damage')
+        : `${roll.attack.successes} vs ${roll.defense.successes} → ${damage} damage`;
+      return `${name}: ${outcome}.${effects ? ' ' + effects : ''}`;
     }
   }
 }
@@ -158,12 +167,19 @@ function rollDetails(turn: TurnRolls | null | undefined, enemyName: string): str
       + (effects ? `<p>${effects}</p>` : '');
   }).join('');
   const noCounterattack = turn.length === 1 && turn[0].kind === 'attack' && turn[0].attacker === 'hero';
-  return `<details class="game-details"><summary>Roll details</summary><div class="detail-content">
-    ${exchanges}${noCounterattack ? '<p>No counterattack.</p>' : ''}
+  return `<details class="game-details" data-roll-details><summary>Roll details</summary><div class="detail-content">
+    <p aria-label="Full turn result">${turnSummary(turn, enemyName)}</p>${exchanges}${noCounterattack ? '<p>No counterattack.</p>' : ''}
     <p>8–10 succeeds. Each original 10 adds one bonus die. Bonus dice never add another. Ties favor the defender.</p>${turn.some(entry => entry.kind === 'stealth') ? `<p>${enemyName} detects Stealth on a tie.</p>` : ''}</div></details>`;
 }
 function turnSummary(turn: TurnRolls, enemyName: string, separator = '<br>'): string {
   return turn.map(entry => describeTurnEntry(entry, enemyName)).join(separator);
+}
+
+function turnResult(turn: TurnRolls, enemyName: string): string {
+  if (!turn.length) return '';
+  return `<ol class="description combat-result turn-result" role="list" aria-label="Last turn">${turn.map(entry =>
+    `<li>${describeTurnEntry(entry, enemyName, true)}</li>`,
+  ).join('')}</ol>`;
 }
 
 function turnOrderDetails(battle: BattleState, enemyName: string): string {
@@ -230,21 +246,17 @@ const bossCues: Record<BossAction, string> = {
 function enemyDetails(battle: BattleState, name: string): string {
   const { enemy } = battle;
   if (enemy.kind === 'boss') {
-    const { fog, parry, venomApplied, venomTicks, gazeActive, gazeQueued, stitchDamage, stitchUsed, chainsBroken, slymokDefense } = battle.bossEffects;
+    const { venomApplied, venomTicks, gazeQueued, stitchDamage, stitchUsed, chainsBroken } = battle.bossEffects;
     const pools = bossCombatPools(battle);
     const conditions = [
-      fog && `Murk · −${MURK_PENALTY} basic attack dice on your next action.`,
-      parry && 'Parry · A basic attack triggers a counter if the Bandit Lord survives.',
       enemy.bossId === 'toxic-scorpion' && !venomApplied && 'Venom · The first hit that deals Health damage poisons you for two turns.',
-      venomTicks > 0 && (battle.heroPending ? `Venom · ${venomTicks} ticks left.`
-        : `Venom · ${venomTicks} ticks left. ${projectHeroStart(battle).hp} HP after Aid, Shield, and your next tick.`),
-      gazeActive && `Petrifying Gaze · −${GAZE_PENALTY} initiative successes this round.`,
+      venomTicks > 0 && !battle.heroPending && `Forecast · ${projectHeroStart(battle).hp} HP after Aid, Shield, and the next Venom tick.`,
       gazeQueued && `Petrifying Gaze · −${GAZE_PENALTY} initiative successes next round.`,
       enemy.bossId === 'flesh-golem' && !stitchUsed && 'Stitch Flesh · Triggers at half Health.',
       stitchDamage !== null && `Stitch Flesh interrupt · ${stitchDamage}/${STITCH_INTERRUPT} Health damage.`,
       enemy.bossId === 'ogre-hulk' && !chainsBroken && `Break Chains at half Health · +${OGRE_ATTACK_BONUS} Attack / −${OGRE_DEFENSE_PENALTY} Defense.`,
-      chainsBroken && `Break Chains active · ${pools.attack}d10 Attack / ${pools.defense}d10 Defense.`,
-      enemy.bossId === TUTORIAL_BOSS_ID && `Slymok’s current Defense · ${pools.defense}d10${slymokDefense > 0 ? ' (Puff Up)' : slymokDefense < 0 ? ' (Deflate)' : ''}.`,
+      chainsBroken && `Current pools · ${pools.attack}d10 Attack / ${pools.defense}d10 Defense.`,
+      enemy.bossId === TUTORIAL_BOSS_ID && `Slymok’s current Defense · ${pools.defense}d10.`,
     ].filter(Boolean);
     return `<div class="eyebrow">BOSS</div><h1>${name}</h1><p class="boss-notice" aria-label="Next boss action"><strong>Next boss action</strong> · ${bossCues[nextBossAction(battle) ?? 'attack']}</p>
       ${conditions.length ? `<ul class="monster-affixes" aria-label="Boss mechanics">${conditions.map(condition => `<li>${condition}</li>`).join('')}</ul>` : ''}`;
@@ -258,15 +270,12 @@ function classBattleDetails(battle: BattleState): string {
   switch (action.kind) {
     case 'momentum': {
       const pools = getBattlePools(battle);
-      return `<div class="battle-class-values"><span aria-label="Momentum stacks">Momentum stacks · ${action.stacks}</span>
-        <span aria-label="Momentum cost">Momentum cost · ${action.stacks}</span>
+      return `<div class="battle-class-values"><span aria-label="Momentum cost">Momentum cost · ${action.stacks}</span>
         <span aria-label="Battle Melee and Defense">Melee ${pools.attack}d10 · Defense ${pools.defense}d10</span>
         <span aria-label="Execute threshold">Execute requires target HP below ${projectHeroStart(battle).currentResources}</span></div>`;
     }
-    case 'exploit': return `<div class="battle-class-values"><span aria-label="Exploit stacks">Exploit stacks · ${action.stacks}</span>
-      ${action.stealthed ? '<span aria-label="Stealth">Stealth active</span>' : ''}</div>`;
-    case 'nuke': return `<div class="battle-class-values"><span aria-label="Nuke damage">Nuke · ${action.damage} base damage</span>
-      ${action.reservedResources > 0 ? `<span aria-label="Shield reservation">Shield · ${action.reservedResources} reserved · blocks up to ${action.reservedResources} damage per hit</span>` : ''}</div>`;
+    case 'exploit': return '';
+    case 'nuke': return `<div class="battle-class-values"><span aria-label="Nuke damage">Nuke · ${action.damage} base damage</span></div>`;
     case 'cleric': return '';
   }
 }
@@ -312,6 +321,20 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   let bindDraft = '1';
   let equipmentDraft: GearLoadout | null = null;
   let pendingEquipmentFocus = false;
+  let visibleChits: Record<StatusSide, StatusChit[]> = { hero: [], enemy: [] };
+  const selectedChits: Partial<Record<StatusSide, string>> = {};
+  const sides = ['hero', 'enemy'] as const;
+  function refreshChitDisclosure(side: StatusSide) {
+    const selected = visibleChits[side].find(chit => chit.id === selectedChits[side]);
+    root.querySelectorAll<HTMLButtonElement>(`[data-status-side="${side}"]`).forEach(button => {
+      button.setAttribute('aria-expanded', String(button.dataset.statusId === selected?.id));
+    });
+    const detail = root.querySelector<HTMLElement>(`#${side}-effect-detail`);
+    if (detail) {
+      detail.hidden = !selected;
+      detail.textContent = selected ? `${selected.label}. ${selected.detail}` : '';
+    }
+  }
   const blockedKeys = new Set<string>();
   function closeCreation(){
     creation?.destroy();creation=null;root.querySelector('.game-shell')!.classList.remove('creating');
@@ -354,7 +377,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     const reason = currentState.kind === 'battle' ? itemUnavailableReason(currentState.battle, chosenItem)
       : currentState.kind === 'exploring' && currentCanSave && !currentDirty ? explorationItemReason(currentState.checkpoint, chosenItem)
       : 'Using an item here requires a current saved adventure.';
-    root.querySelector('[data-item-preview]')!.textContent = consumableDescription(chosenItem);
+    root.querySelector('[data-item-preview]')!.innerHTML = `<p>${consumableDetail(chosenItem)}</p><p>${consumableDescription(chosenItem)}</p>`;
     reasonText.textContent = reason ?? '';
     reasonText.hidden = !reason;
     select.disabled = busy;
@@ -417,6 +440,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     }
     const swapped = swapGear(checkpoint.equipment, checkpoint.inventory, proposed);
     equipmentDraft = swapped?.equipment ?? checkpoint.equipment;
+    picker.querySelector('[aria-label="Selected equipment"]')!.innerHTML = selectedEquipment(checkpoint, equipmentDraft);
     picker.querySelector('[aria-label="Equipment preview"]')!.textContent = equipmentPreview(checkpoint, equipmentDraft);
     picker.querySelector<HTMLButtonElement>('[data-action="equip"]')!.disabled = !swapped;
   });
@@ -424,6 +448,14 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     if(creation||roster||discard)return;
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
     if (!button || button.disabled || !claimClick(event)) return;
+    const side = button.dataset.statusSide;
+    const id = button.dataset.statusId;
+    if ((side === 'hero' || side === 'enemy') && id) {
+      if (selectedChits[side] === id) delete selectedChits[side];
+      else selectedChits[side] = id;
+      refreshChitDisclosure(side);
+      return;
+    }
     const rating = advancementRatings.find(rating => rating.key === button.dataset.rating);
     if (rating) handler({ type: 'spendPoint', rating });
     else if (button.dataset.direction) handler({ type: 'move', direction: button.dataset.direction as Direction });
@@ -487,6 +519,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
           const retryFeature = pendingFocus === 'openChest' ? root.querySelector<HTMLButtonElement>('[data-action="retrySave"]') : null;
           const next = target && !target.disabled ? target
             : retryFeature ?? itemFallback ?? root.querySelector<HTMLButtonElement>('[data-direction="up"]:not(:disabled)')
+              ?? root.querySelector<HTMLButtonElement>('.four-combat-actions .primary:not(:disabled)')
               ?? root.querySelector<HTMLButtonElement>('#screen button:not(:disabled)');
           next?.focus({ preventScroll: true });
         }
@@ -495,12 +528,17 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     },
     render(state, saveStatus, unsavedProgress=false, canSave=true, featurePending=false, gatePending=false) {
       const newMapNotice = state !== currentState && 'mapNotice' in state && !!state.mapNotice;
+      const keepRollsOpen = state.kind === 'battle' && currentState.kind === 'battle' && !!root.querySelector('[data-roll-details][open]');
       const returningFromShop = currentState.kind === 'shopping' && state.kind === 'exploring' ? currentState.shop : null;
       const remaining = state.kind === 'title' ? 3 : getRemainingMonsterCount(state.checkpoint);
       const remainingText = `${remaining} ${remaining === 1 ? 'monster remains' : 'monsters remain'}.`;
       if (state.kind === 'battle' && (currentState.kind !== 'battle' || (state.battle.classAction.kind === 'nuke' && state.battle.classAction.reservedResources > 0))) studyDraft = '1';
       if (state.kind === 'battle' && currentState.kind !== 'battle') bindDraft = '1';
-      if (state.kind === 'title' || focusNewAdventure) { equipmentDraft = null; chosenItem = undefined; }
+      if (state.kind === 'title' || focusNewAdventure) {
+        equipmentDraft = null;
+        chosenItem = undefined;
+        for (const side of sides) delete selectedChits[side];
+      }
       currentState = state;
       currentStatus = saveStatus;
       currentDirty=unsavedProgress;
@@ -514,7 +552,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       const keepItemsOpen = !!root.querySelector('[data-items-panel][open]');
       const focusedItem = document.activeElement === root.querySelector('[data-item-choice]');
       const keepSheetOpen=!!root.querySelector('[data-character-sheet][open]');
-      const focused = document.activeElement instanceof HTMLButtonElement && root.contains(document.activeElement) ? { action: document.activeElement.dataset.action, direction: document.activeElement.dataset.direction, rating: document.activeElement.dataset.rating } : null;
+      const focused = document.activeElement instanceof HTMLButtonElement && root.contains(document.activeElement) ? { action: document.activeElement.dataset.action, direction: document.activeElement.dataset.direction, rating: document.activeElement.dataset.rating, side: document.activeElement.dataset.statusSide, chit: document.activeElement.dataset.statusId } : null;
       const focusedEquipment = document.activeElement instanceof HTMLSelectElement && root.contains(document.activeElement)
         ? document.activeElement.dataset.equipmentSlot : undefined;
       const saveMessage = root.querySelector('[role="status"][aria-label="Save status"]')!;
@@ -536,12 +574,22 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         roster.update(observation,canMutate);return;
       }
       roster?.destroy();roster=null;root.querySelector('.game-shell')!.classList.remove('roster-visible');
+      const previousChits = visibleChits;
+      visibleChits = state.kind === 'battle' ? combatStatusChits(state.battle)
+        : { hero: state.kind === 'exploring' ? mapStatusChits(state.checkpoint) : [], enemy: [] };
+      for (const side of sides) {
+        if (!visibleChits[side].some(chit => chit.id === selectedChits[side])) delete selectedChits[side];
+      }
+      const chitsFor = (side: StatusSide) => statusChitMarkup(side, visibleChits[side], selectedChits[side]);
+      const chitDetails = sides.filter(side => visibleChits[side].length).map(side => `<p id="${side}-effect-detail" class="status-detail" hidden></p>`).join('');
       const { maxHp, resourceCapacity } = deriveStats(adventureCharacter(state.checkpoint));
       const { currentResources } = state.checkpoint;
       const checkpointResources = currentResources === undefined ? ''
         : `<p class="battle-pools" aria-label="Resources">${resourceText(currentResources, resourceCapacity)}</p>`;
       const loot = state.kind === 'victory' ? state.award?.loot : undefined;
-      const reward=state.kind==='victory'?`+${state.xpAwarded} XP.${loot ? ` +${loot.gold} gold.${loot.gear ? ` Found ${gearLabel(loot.gear)}.` : ''}` : ''}${state.levelGained?` Level ${state.checkpoint.progression.level} reached.`:''}`:'';
+      const rewardText = (format: typeof gearLabel) => state.kind === 'victory'
+        ? `+${state.xpAwarded} XP.${loot ? ` +${loot.gold} gold.${loot.gear ? ` Found ${format(loot.gear)}.` : ''}` : ''}${state.levelGained ? ` Level ${state.checkpoint.progression.level} reached.` : ''}` : '';
+      const reward = rewardText(gearLabel);
       const species = state.kind === 'battle'
         ? state.battle.enemy.kind === 'boss' ? undefined : state.battle.enemy.species : state.enemySpecies;
       const bossId = state.kind === 'battle'
@@ -550,20 +598,26 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       const roomStatus = getBossRoomState(state.checkpoint);
       const room = state.checkpoint.world.bossRoom;
       const optionalBoss = room?.bossId === TUTORIAL_BOSS_ID;
+      const findLabel = willFindChangeBiome(state.checkpoint) ? 'Find in next biome' : 'Find more monsters';
       const entranceLocation = room ? `Entrance at ${room.entrance.x}, ${room.entrance.y}.` : '';
       const roomNotice = !room ? '' : gatePending ? `Retry save to unlock the boss room. ${entranceLocation}`
         : roomStatus === 'sealed' ? `Boss room sealed. ${entranceLocation}`
-        : roomStatus === 'open' ? `Boss room unlocked. ${entranceLocation}${optionalBoss ? ' Fight Slymok or choose Find more monsters to move on.' : ''}`
+        : roomStatus === 'open' ? `Boss room unlocked. ${entranceLocation}${optionalBoss ? ` Fight Slymok or choose ${findLabel} to move on.` : ''}`
         : `${BOSSES[room.bossId].name} defeated.`;
       const bossNotice = roomNotice ? `<p class="boss-notice" role="status" aria-label="Boss room status">${roomNotice}</p>` : '';
       const canFind = state.kind === 'exploring' && !gatePending && canFindMoreMonsters(state.checkpoint);
+      const findControls = !canFind ? '' : `<div class="find-controls">
+        <button class="roster-wide" data-find-command data-action="findMoreMonsters" ${canChange ? '' : 'disabled data-unavailable'}>${findLabel}</button>
+        ${allowEarlyBiome ? `<button class="roster-wide" data-find-command data-action="findAndSpawnBoss" ${canChange ? '' : 'disabled data-unavailable'}>Find and Spawn Boss</button>` : ''}
+        ${allowEarlyBiome && canFindInNextBiome(state.checkpoint) ? `<button class="roster-wide" data-find-command data-action="findInNextBiome" ${canChange ? '' : 'disabled data-unavailable'}>Skip to next biome</button>` : ''}
+      </div>`;
       const mapNotice = 'mapNotice' in state ? state.mapNotice : undefined;
       const mapResult = mapNotice ? '<p class="map-result" role="status" aria-label="Map result" tabindex="-1"></p>' : '';
       if (state.kind === 'exploring') root.querySelector('#screen')!.innerHTML = `
         <h1>Find your way.</h1>
-        <div class="stats"><span>HERO <strong aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</strong></span><span>POSITION <strong aria-label="Position">${state.checkpoint.position.x}, ${state.checkpoint.position.y}</strong></span><span>WORLD <strong aria-label="World size">${state.checkpoint.world.width} × ${state.checkpoint.world.height} tiles</strong></span></div>
+        <div class="stats"><div>HERO <strong aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</strong>${chitsFor('hero')}</div><span>POSITION <strong aria-label="Position">${state.checkpoint.position.x}, ${state.checkpoint.position.y}</strong></span><span>WORLD <strong aria-label="World size">${state.checkpoint.world.width} × ${state.checkpoint.world.height} tiles</strong></span></div>
         ${checkpointResources}<p class="description"><span aria-label="Monsters remaining">${remainingText}</span><br>${remaining === 0 ? roomStatus === 'open' ? 'Ordinary monsters defeated.' : canFind ? 'The clearing is peaceful.' : 'There are no higher waves.' : 'Explore the clearing.'}</p>
-        <nav class="dpad" aria-label="Movement"><button data-direction="up" aria-label="Move up" ${featurePending ? 'disabled' : ''}>↑</button><button data-direction="left" aria-label="Move left" ${featurePending ? 'disabled' : ''}>←</button><button data-direction="down" aria-label="Move down" ${featurePending ? 'disabled' : ''}>↓</button><button data-direction="right" aria-label="Move right" ${featurePending ? 'disabled' : ''}>→</button></nav>${bossNotice}`;
+        <nav class="dpad" aria-label="Movement"><button data-direction="up" aria-label="Move up" ${featurePending ? 'disabled' : ''}>↑</button><button data-direction="left" aria-label="Move left" ${featurePending ? 'disabled' : ''}>←</button><button data-direction="down" aria-label="Move down" ${featurePending ? 'disabled' : ''}>↓</button><button data-direction="right" aria-label="Move right" ${featurePending ? 'disabled' : ''}>→</button></nav>${bossNotice}${chitDetails}`;
       if (state.kind === 'battle') {
         const { battle } = state;
         const actionState = battle.classAction;
@@ -585,11 +639,12 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         const pools = getBattlePools(battle);
         root.querySelector('#screen')!.innerHTML = `
         ${enemyDetails(battle, enemyName)}
-        <div class="stats"><span>HERO <strong aria-label="Hero health">${battle.heroHp} / ${battle.maxHeroHp} HP</strong></span><span>ENEMY <strong aria-label="Enemy health">${battle.enemyHp} / ${battle.enemy.stats.maxHp} HP</strong></span></div>
+        <div class="stats combat-stats"><div>HERO <strong aria-label="Hero health">${battle.heroHp} / ${battle.maxHeroHp} HP</strong>${chitsFor('hero')}</div><div>ENEMY <strong aria-label="Enemy health">${battle.enemyHp} / ${battle.enemy.stats.maxHp} HP</strong>${chitsFor('enemy')}</div></div>
         ${turnOrderDetails(battle, enemyName)}
-        <p class="description combat-result">${battle.lastTurn ? turnSummary(battle.lastTurn, enemyName) : `${OFFENSIVE_ACTIONS[battle.offense].label} ${pools.attack}d10 vs ${bossCombatPools(battle).defense}d10 defense.`}</p>
         <div class="actions four-combat-actions"><button class="primary" data-combat-command data-action="${battle.offense}">${OFFENSIVE_ACTIONS[battle.offense].label}</button>
           ${actionButtons}<button data-combat-command data-action="run">Run</button></div>
+        ${battle.lastTurn ? turnResult(battle.lastTurn, enemyName) : `<p class="description combat-result">${OFFENSIVE_ACTIONS[battle.offense].label} ${pools.attack}d10 vs ${bossCombatPools(battle).defense}d10 defense.</p>`}
+        ${chitDetails}
         ${classBattleDetails(battle)}
         ${battle.heroPending ? '<p class="action-reason">Choose another action to finish this turn.</p>' : ''}
         ${canSelectAmount ? `<label class="study-amount">Resources to reserve <input id="study-amount" type="number" inputmode="numeric" min="1" max="${projectedResources}" step="1"></label>` : ''}
@@ -601,7 +656,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       }
       if (state.kind === 'victory' || state.kind === 'defeat') {
         const won = state.kind === 'victory';
-        root.querySelector('#screen')!.innerHTML = `<div class="eyebrow">${won ? remaining === 0 && roomStatus !== 'open' ? 'CLEARING COMPLETE' : 'MONSTER DEFEATED' : 'ADVENTURE INTERRUPTED'}</div><h1>${won ? 'Victory!' : 'Defeated'}</h1><p class="description">${won ? `${enemyName} defeated.<br>${remainingText}<br>${reward}` : 'Even small adventures take practice.<br>Take a breath and begin again.'}</p><div class="actions"><button class="primary" data-action="${won ? 'acknowledgeVictory' : 'restart'}" ${!won&&!canChange?'disabled':''}>${won ? 'Back to clearing' : 'Restart'}</button></div>`;
+        root.querySelector('#screen')!.innerHTML = `<div class="eyebrow">${won ? remaining === 0 && roomStatus !== 'open' ? 'CLEARING COMPLETE' : 'MONSTER DEFEATED' : 'ADVENTURE INTERRUPTED'}</div><h1>${won ? 'Victory!' : 'Defeated'}</h1><p class="description">${won ? `${enemyName} defeated.<br>${remainingText}<br>${rewardText(gearDetail)}` : 'Even small adventures take practice.<br>Take a breath and begin again.'}</p><div class="actions"><button class="primary" data-action="${won ? 'acknowledgeVictory' : 'restart'}" ${!won&&!canChange?'disabled':''}>${won ? 'Back to clearing' : 'Restart'}</button></div>`;
       }
       {
         const turn = state.kind === 'battle' ? state.battle.lastTurn : state.lastTurn;
@@ -619,7 +674,11 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
           screen.querySelector('.actions')?.insertAdjacentHTML('beforebegin', mapResult);
         }
         const result = screen.querySelector<HTMLElement>('.map-result');
-        if (result && mapNotice) result.textContent = mapNotice;
+        if (result && mapNotice) {
+          const { trap, reward: found } = mapNotice;
+          result.textContent = trap ?? '';
+          if (found) result.insertAdjacentHTML('beforeend', `${trap ? ' ' : ''}Found ${found.kind === 'gear' ? gearDetail(found.item) : consumableDetail(found.item)}.`);
+        }
         if (state.kind === 'victory' && roomStatus === 'open') screen.insertAdjacentHTML('beforeend', bossNotice);
         if (state.kind === 'victory') screen.insertAdjacentHTML('beforeend', `<p aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</p>${checkpointResources}`);
         if (state.kind === 'battle' || state.kind === 'exploring') {
@@ -629,10 +688,11 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
           screen.insertAdjacentHTML('beforeend', itemPanel(items, list, chosenItem, keepItemsOpen, state.kind === 'battle'));
           updateItemControls();
         }
-        if (state.kind !== 'battle' && turn) screen.insertAdjacentHTML('beforeend', `<p class="description combat-result">${turnSummary(turn, enemyName)}</p>`);
-        if(canFind)screen.insertAdjacentHTML('beforeend',`<button class="roster-wide" data-find-command data-action="findMoreMonsters" ${canChange?'':'disabled data-unavailable'}>Find more monsters</button>`);
-        if(canFind&&allowEarlyBiome)screen.insertAdjacentHTML('beforeend',`<button class="roster-wide" data-find-command data-action="findAndSpawnBoss" ${canChange?'':'disabled data-unavailable'}>Find and Spawn Boss</button>`);
-        if(canFind&&allowEarlyBiome&&canFindInNextBiome(state.checkpoint))screen.insertAdjacentHTML('beforeend',`<button class="roster-wide" data-find-command data-action="findInNextBiome" ${canChange?'':'disabled data-unavailable'}>Find in next biome</button>`);
+        if (state.kind !== 'battle' && turn) screen.insertAdjacentHTML('beforeend', turnResult(turn, enemyName));
+        if (findControls) {
+          const anchor = screen.querySelector('.nearby-chest') ?? screen.querySelector('.boss-notice') ?? screen.querySelector('.dpad');
+          anchor?.insertAdjacentHTML('afterend', findControls);
+        }
         if (state.kind === 'exploring') {
           const nearby = state.checkpoint.shops.filter(shop => canReachShop(state.checkpoint.position, shop));
           if (nearby.length) screen.insertAdjacentHTML('beforeend', `<div class="nearby-shops" aria-label="Nearby shops">${nearby.map(shop =>
@@ -641,6 +701,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         }
         screen.insertAdjacentHTML('beforeend', rollDetails(turn, enemyName) + characterDetails(state.checkpoint,state.kind==='exploring'&&canChange,keepSheetOpen,
           state.kind==='exploring' ? equipmentDraft ?? state.checkpoint.equipment : null, state.kind === 'battle' ? state.battle : undefined));
+        if (keepRollsOpen) screen.querySelector('[data-roll-details]')?.setAttribute('open', '');
         if(state.kind!=='battle')screen.insertAdjacentHTML('beforeend','<button class="roster-wide return-roster" data-action="returnToRoster">Return to characters</button>');
         if(unsavedProgress&&saveStatus.includes('cannot be saved')&&state.kind!=='battle')screen.insertAdjacentHTML('beforeend','<button class="roster-wide" data-action="retrySave">Retry save</button>');
         screen.querySelector('[aria-label="Character name"]')!.textContent=state.checkpoint.character.name;
@@ -658,6 +719,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
           if (announcement.textContent) announcement.textContent = '';
         }
       }
+      for (const side of sides) refreshChitDisclosure(side);
       if (returningFromShop) {
         root.querySelector<HTMLElement>(`[data-action="openShop"][data-shop="${returningFromShop}"]`)?.focus();
       } else if(focusNewAdventure&&state.kind==='exploring'){
@@ -669,6 +731,16 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         const target = root.querySelector<HTMLSelectElement>(`[data-equipment-slot="${focusedEquipment}"]`);
         const fallback = root.querySelector<HTMLElement>('[data-character-sheet] summary');
         (target && !target.matches(':disabled') ? target : fallback)?.focus({ preventScroll: true });
+      } else if (focused?.chit && (focused.side === 'hero' || focused.side === 'enemy')) {
+        const side = focused.side;
+        const group = `[data-status-side="${side}"]`;
+        const former = previousChits[side];
+        const formerIndex = former.findIndex(chit => chit.id === focused.chit);
+        const nextId = former.slice(formerIndex + 1).find(chit => visibleChits[side].some(current => current.id === chit.id))?.id;
+        const target = root.querySelector<HTMLElement>(`${group}[data-status-id="${focused.chit}"]`)
+          ?? (nextId ? root.querySelector<HTMLElement>(`${group}[data-status-id="${nextId}"]`) : null)
+          ?? root.querySelector<HTMLElement>(group) ?? root.querySelector<HTMLElement>('.four-combat-actions .primary, [data-direction="up"], #screen .primary');
+        target?.focus({ preventScroll: true });
       } else if (focused && !(focused.action === 'useItem' && pendingFocus === 'useItem')) {
         const selector = focused.rating ? `[data-rating="${focused.rating}"]` : focused.direction ? `[data-direction="${focused.direction}"]` : `[data-action="${focused.action}"]`;
         const target = root.querySelector<HTMLButtonElement>(selector);
@@ -680,7 +752,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         else if(focused.action==='openChest'&&featurePending)root.querySelector<HTMLButtonElement>('[data-action="retrySave"]')?.focus();
         else if(focused.rating)root.querySelector<HTMLElement>('[data-character-sheet] summary')?.focus();
         else if(focused.action==='findMoreMonsters'||focused.action==='findInNextBiome'||focused.action==='findAndSpawnBoss')root.querySelector<HTMLButtonElement>('[data-direction="up"]')?.focus();
-        else root.querySelector<HTMLButtonElement>('#screen button')?.focus({ preventScroll: true });
+        else (root.querySelector<HTMLButtonElement>('.four-combat-actions .primary') ?? root.querySelector<HTMLButtonElement>('#screen button'))?.focus({ preventScroll: true });
       }
       if (newMapNotice) {
         const result = root.querySelector<HTMLElement>('.map-result');

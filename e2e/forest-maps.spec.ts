@@ -32,7 +32,7 @@ test('Find recenters the viewport, Resume preserves the new map, and an old rost
   await seed(page, { ...checkpoint, position: { x: 16, y: 16 }, completedEncounterIds: ['slime-1', 'slime-2', 'slime-3'] });
   await expect(page.locator('#canvas')).toHaveAttribute('aria-description', 'World columns 10–19, rows 10–19.');
   await page.evaluate(() => { Math.random = () => 0; });
-  await page.getByRole('button', { name: 'Find more monsters' }).click();
+  await page.getByRole('button', { name: /^Find (more monsters|in next biome)$/ }).click();
   await expect(page.getByLabel('Current wave')).toHaveText('Wave 2');
   const found = await readCheckpoint(page);
   expect(found.world.tiles).not.toEqual(checkpoint.world.tiles);

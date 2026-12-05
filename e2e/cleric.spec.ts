@@ -22,6 +22,9 @@ test('a Cleric starts with half Resources and can spend or restore one on a turn
   await command(page, 'Heal').tap();
   await expect(balance(page)).toHaveText('4 / 10 Resources');
   await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Heal: 0 HP restored. Spent 1 Resource.');
+  const healRow = page.getByRole('list', { name: 'Last turn' }).getByRole('listitem').filter({ hasText: 'Heal: 0 HP restored.' });
+  await expect(healRow).toBeVisible();
+  await expect(healRow.locator('.player-healing')).toHaveCount(0);
   await expect(command(page, 'Smite')).toBeEnabled();
   await setCombatFaces(page, [8,8,8,8,1]);
   await command(page, 'Smite').focus();

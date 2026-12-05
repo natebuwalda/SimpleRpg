@@ -18,27 +18,27 @@ test('a saved Warrior builds Momentum, keeps it through Melee, and starts fresh 
   await seed(page, { ...checkpoint, position: adjacent, equipment: { weapon: 'weapon:melee:cunning:1', armor: null } });
   await steps(page, 'right');
   const momentum = page.getByRole('button', { name: 'Momentum', exact: true });
-  const stacks = page.getByLabel('Momentum stacks');
+  const stacks = page.getByRole('button', { name: /^Momentum ×/ });
   const pools = page.getByLabel('Battle Melee and Defense');
   await expect(momentum).toBeEnabled();
-  await expect(stacks).toHaveText('Momentum stacks · 0');
+  await expect(stacks).toHaveCount(0);
   await expect(pools).toHaveText('Melee 5d10 · Defense 4d10');
   await setCombatFaces(page, [8,1,1, 1,1,1,1,8]);
   await momentum.tap();
   await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
-  await expect(stacks).toHaveText('Momentum stacks · 1');
+  await expect(stacks).toHaveAccessibleName('Momentum ×1');
   await expect(pools).toHaveText('Melee 6d10 · Defense 5d10');
   await page.getByText('Roll details', { exact: true }).click();
   await expect(page.getByText('Momentum gained. No roll.', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Your defense dice')).toContainText('1, 1, 1, 1, 8');
   await attack(page, Array(18).fill(1));
-  await expect(stacks).toHaveText('Momentum stacks · 1');
+  await expect(stacks).toHaveAccessibleName('Momentum ×1');
   await page.getByRole('button', { name: 'Run', exact: true }).tap();
   await page.reload();
   await page.getByRole('button', { name: 'Resume', exact: true }).tap();
   await steps(page, 'right');
   await expect(momentum).toBeEnabled();
-  await expect(stacks).toHaveText('Momentum stacks · 0');
+  await expect(stacks).toHaveCount(0);
   await expect(page.getByRole('button', { name: /^(Exploit|Nuke)$/ })).toHaveCount(0);
 });
 
@@ -116,7 +116,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
       await page.clock.runFor(300);
       await expect(name === 'Momentum' ? page.getByRole('button', { name: 'Melee', exact: true }) : action).toBeFocused();
       await expect(page.getByRole('status', { name: 'Combat result' })).toHaveText(/^Turn 1\./);
-      if (name === 'Momentum') await expect(page.getByLabel('Momentum stacks')).toHaveText('Momentum stacks · 1');
+      if (name === 'Momentum') await expect(page.getByRole('button', { name: /^Momentum ×/ })).toHaveAccessibleName('Momentum ×1');
       else await expect(page.getByLabel('Enemy health')).toHaveText('1 / 5 HP');
     });
   }

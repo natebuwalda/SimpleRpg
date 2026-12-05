@@ -13,6 +13,19 @@ const hero = {
   inventory: { [weaponDrop]: 1 },
 };
 
+test('a narrow equipment preview shows the full selected Epic and both affixes', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const epic = 'weapon:melee:prowess-resistance:3:epic:aid,growth';
+  await seed(page, { ...hero, inventory: { [epic]: 1 } });
+  await sheet(page).click();
+  await expect(weapon(page).getByRole('option', { name: /Epic · Aid · Growth/ })).toBeAttached();
+  await weapon(page).selectOption(epic);
+  const selection = page.getByLabel('Selected equipment');
+  await expect(selection.locator('.rarity-epic')).toHaveText('Epic');
+  await expect(selection).toContainText('Aid · Growth');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
 test('victory reports loot, keeps it through a failed save, and applies owned gear on a phone', async ({ page }) => {
   await page.addInitScript(() => { Math.random = () => 0; });
   await seed(page, hero);

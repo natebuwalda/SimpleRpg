@@ -31,6 +31,7 @@ test('a phone player can retry an Epic reward and equip and use its actions', as
   });
   await attack(page, [8,8,8,8,1,1,1,1,1]);
   await expect(page.locator('#screen .description').filter({ hasText: /Found Tier 1 Weapon.*Epic.*Harm.*Growth/ })).toBeVisible();
+  await expect(page.locator('#screen .description .rarity-epic')).toHaveText('Epic');
   expect((await readCheckpoint(page)).inventory).toEqual({});
   await page.getByRole('button', { name: 'Retry save' }).tap();
   await expect(page.getByRole('status', { name: 'Save status' })).toContainText('Adventure saved');
@@ -38,6 +39,7 @@ test('a phone player can retry an Epic reward and equip and use its actions', as
   await page.getByRole('button', { name: 'Back to clearing' }).tap();
   await page.getByText('Character', { exact: true }).click();
   await expect(page.getByLabel('Inventory')).toContainText('Harm · Growth');
+  await expect(page.getByLabel('Inventory').locator('.rarity-epic')).toHaveText('Epic');
   await page.getByRole('combobox', { name: 'Weapon setup' }).selectOption(epic);
   await expect(page.getByLabel('Equipment preview')).toContainText('Harm T1');
   await page.getByRole('button', { name: 'Apply equipment' }).tap();
@@ -48,7 +50,7 @@ test('a phone player can retry an Epic reward and equip and use its actions', as
   await steps(page, 'right', 2);
   await setCombatFaces(page, Array(7).fill(1));
   await page.getByRole('button', { name: 'Growth', exact: true }).tap();
-  await expect(page.getByLabel('Active gear effects')).toContainText('Growth · 1 turn');
+  await expect(page.getByRole('button', { name: 'Growth · 1 tick' })).toBeVisible();
   await setCombatFaces(page, Array(7).fill(1));
   await page.getByRole('button', { name: 'Harm', exact: true }).tap();
   await expect(page.getByLabel('Enemy health')).toHaveText('3 / 4 HP');
@@ -80,7 +82,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
     await setCombatFaces(page, Array(11).fill(1));
     await bind.focus();
     await page.keyboard.press('Enter');
-    await expect(page.getByLabel('Active gear effects')).toContainText('Bind · 1 round');
+    await expect(page.getByRole('button', { name: 'Bind · this round' })).toBeVisible();
     await expect(bind).toBeFocused();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
     expect((await bind.boundingBox())?.height).toBeGreaterThanOrEqual(48);

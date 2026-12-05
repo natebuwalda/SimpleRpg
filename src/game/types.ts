@@ -16,6 +16,7 @@ import type { PreviousRosterVersion } from './save-keys';
 import type { BossId } from './bosses';
 import type { freshBossEffects } from './boss-combat';
 import type { BossRoom } from './boss-room';
+import type { ChestReward } from './map-features';
 import type { BiomeRotation } from './biome-rotation';
 import type { BiomeId } from './biomes';
 import type { WaveRules } from './waves';
@@ -72,13 +73,14 @@ export type BattleBoss = { kind: 'boss'; bossId: BossId; stats: MonsterStats };
 export type BattleEnemy = BattleMonster | BattleBoss;
 export type MonsterBattleEffects = { guarded: boolean; frenzied: boolean; regeneration: 'waiting' | 0 | 1 | 2 };
 export type BattleState = { baseCharacter: Character; items: ConsumableState; consumed: ConsumableId[]; heroPending: boolean; offense: OffensiveAction; meleeWeapon: boolean; heroHp: number; enemyHp: number; enemy: BattleEnemy; bossTurns: number; bossEffects: ReturnType<typeof freshBossEffects>; monsterEffects: MonsterBattleEffects; heroPools: { attack: number; defense: number }; turnOrder: TurnOrder; initiative: { hero: InitiativeResult; enemy: InitiativeResult }; activeBind: number; maxHeroHp: number; gearActions: GearActionTiers; effects: BattleEffects; classAction: BattleClassAction; lastTurn: TurnRolls | null; result: 'active' | 'victory' | 'defeat' | 'escaped' };
+type MapNotice = { trap?: string; reward?: ChestReward };
 export type GameState =
   | { kind: 'title' }
-  | { kind: 'exploring'; checkpoint: Checkpoint; mapNotice?: string; settlement?: EncounterSettlement; enemySpecies?: MonsterId; enemyVariant?: MonsterVariant; enemyBossId?: BossId; lastTurn?: TurnRolls | null }
+  | { kind: 'exploring'; checkpoint: Checkpoint; mapNotice?: MapNotice; settlement?: EncounterSettlement; enemySpecies?: MonsterId; enemyVariant?: MonsterVariant; enemyBossId?: BossId; lastTurn?: TurnRolls | null }
   | { kind: 'shopping'; checkpoint: Checkpoint; shop: ShopKind }
   | { kind: 'battle'; checkpoint: Checkpoint; returnPosition: Position; battle: BattleState; encounterId: EncounterId }
   | { kind: 'victory'; checkpoint: Checkpoint; settlement?: EncounterSettlement; enemySpecies?: MonsterId; enemyVariant?: MonsterVariant; enemyBossId?: BossId; lastTurn?: TurnRolls | null; levelGained?: boolean; xpAwarded: number; award?: VictoryAward }
-  | { kind: 'defeat'; checkpoint: Checkpoint; mapNotice?: string; settlement?: EncounterSettlement; enemySpecies?: MonsterId; enemyVariant?: MonsterVariant; enemyBossId?: BossId; lastTurn?: TurnRolls | null };
+  | { kind: 'defeat'; checkpoint: Checkpoint; mapNotice?: MapNotice; settlement?: EncounterSettlement; enemySpecies?: MonsterId; enemyVariant?: MonsterVariant; enemyBossId?: BossId; lastTurn?: TurnRolls | null };
 export type Action =
   | { type: 'newGame'; world: WorldDefinition; character: Character }
   | { type: Exclude<CombatCommand, 'study' | 'bind'> }

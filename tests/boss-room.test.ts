@@ -3,15 +3,48 @@ import { BIOME_IDS } from '../src/game/biomes';
 import { BOSS_IDS_BY_BIOME, bossStats } from '../src/game/bosses';
 import { canEnterBossRoom, getBossRoomState, validateBossRoom } from '../src/game/boss-room';
 import { generateTerrainWithFeatures } from '../src/game/forest';
-import { canFindInNextBiome, canFindMoreMonsters, findAndSpawnBoss, findMoreMonsters } from '../src/game/world';
+import { canFindInNextBiome, canFindMoreMonsters, findAndSpawnBoss, findMoreMonsters, willFindChangeBiome } from '../src/game/world';
 import type { BiomeRotation } from '../src/game/biome-rotation';
-import { MAX_WAVE } from '../src/game/waves';
+import { MAX_WAVE, rarityWaveBudget } from '../src/game/waves';
+import { awardXp, createProgression, progressionSummary } from '../src/game/progression';
 import { makeCheckpoint } from './fixtures';
+import type { Checkpoint } from '../src/game/types';
+
+test('normal Find predicts the actual biome through tutorials, legacy maps and shortcut waves', () => {
+  const base = makeCheckpoint();
+  const cleared = { ...base, completedEncounterIds: base.world.encounters.map(entry => entry.id) };
+  const order = [...BIOME_IDS.filter(biome => biome !== 'forest'), 'forest'] as BiomeRotation['order'];
+  const shortcut = findAndSpawnBoss(cleared, () => 0);
+  const states: [Checkpoint, boolean][] = [
+    [cleared, true],
+    [{ ...cleared, biomeRotation: { order, index: 0, blockStartWave: 2 } }, true],
+    [{ ...cleared, wave: 2 }, false],
+    [{ ...cleared, wave: 4 }, true],
+    [{ ...cleared, wave: 9, biomeRotation: { order, index: 7, blockStartWave: 8 } }, false],
+    [{ ...cleared, wave: 10, biomeRotation: { order, index: 7, blockStartWave: 8 } }, true],
+    [{ ...shortcut, completedEncounterIds: ['boss' as const] }, true],
+  ];
+  for (const [current, changes] of states) {
+    expect(willFindChangeBiome(current)).toBe(changes);
+    expect(findMoreMonsters(current, () => 0).world.tileset !== current.world.tileset).toBe(changes);
+  }
+});
 
 test('Dire Boar gains three base stats by Wave 13 and six by Wave 16', () => {
   expect(bossStats('dire-boar', 4)).toEqual({ maxHp: 16, attack: 7, defense: 5, initiative: 5, xp: 7 });
   expect(bossStats('dire-boar', 13)).toEqual({ maxHp: 19, attack: 10, defense: 8, initiative: 8, xp: 20 });
   expect(bossStats('dire-boar', 16)).toEqual({ maxHp: 22, attack: 13, defense: 11, initiative: 11, xp: 20 });
+});
+
+test('a normal full clear enters Wave 15 at Level 9 with 222 or 223 total XP', () => {
+  let progress = createProgression();
+  for (let wave = 1; wave < 15; wave++) {
+    progress = awardXp(progress, rarityWaveBudget(wave));
+    if ([4, 7, 10, 13].includes(wave)) progress = awardXp(progress, bossStats('dire-boar', wave).xp);
+  }
+  expect(progressionSummary(progress)).toContain('Level 9 · 222 / 225 total XP');
+  expect(progressionSummary(awardXp(progress, bossStats('slymok', 1).xp))).toContain('Level 9 · 223 / 225 total XP');
+  expect(progressionSummary(awardXp(progress, 3))).toContain('Level 10 · 225 / 275 total XP');
 });
 
 test('all biome terrain can reserve a singly gated 3x3 room without blocking existing features', () => {

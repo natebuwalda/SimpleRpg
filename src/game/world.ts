@@ -10,7 +10,7 @@ import { BOSS_IDS_BY_BIOME, TUTORIAL_BOSS_ID, type BossId } from './bosses';
 import { generateTerrainWithFeatures } from './forest';
 import { initializeMapFeatures } from './map-features';
 import { chooseEarlyBlackMarketWave, shopsForWave, stockShop, type Shop, type ShopKind } from './shops';
-import { canAdvanceBiomeEarly, isBiomeCapstone, nextBiome, restartBiomeRotation } from './biome-rotation';
+import { canAdvanceBiomeEarly, isBiomeCapstone, nextBiome, previewBiomeStep, restartBiomeRotation } from './biome-rotation';
 import type { BiomeId } from './biomes';
 import { isWalkable, isReachableLayout, STEP_OFFSETS } from './terrain';
 export { isWalkable } from './terrain';
@@ -84,6 +84,12 @@ export function canFindMoreMonsters(checkpoint: Checkpoint): boolean {
 
 export function canFindInNextBiome(checkpoint: Checkpoint): boolean {
   return checkpoint.bossShortcutFromWave === undefined && canFindMoreMonsters(checkpoint) && canAdvanceBiomeEarly(checkpoint.wave, checkpoint.biomeRotation);
+}
+
+export function willFindChangeBiome(checkpoint: Checkpoint): boolean {
+  const currentWave = checkpoint.bossShortcutFromWave ?? checkpoint.wave;
+  const next = previewBiomeStep(currentWave, checkpoint.biomeRotation);
+  return next === null || next.tileset !== checkpoint.world.tileset;
 }
 
 export function findAndSpawnBoss(checkpoint: Checkpoint, random = Math.random): Checkpoint {

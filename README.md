@@ -1,17 +1,16 @@
 # SimpleRpg
 
-A small browser RPG built with TypeScript, Phaser and Vite. Each roster character has an independent saved playthrough.
+A small browser RPG. Create a character, explore eight biomes, collect gear, and tackle bosses with distinct combat mechanics.
 
-**[Play SimpleRpg](https://natebuwalda.github.io/SimpleRpg/)** — main follows accepted releases. Iteration 5 shipped in [PR #6](https://github.com/natebuwalda/SimpleRpg/pull/6).
+**[Play SimpleRpg](https://natebuwalda.github.io/SimpleRpg/)**
+
 **[Acceptance game](https://natebuwalda.github.io/SimpleRpg/acceptance/)** — separately pinned candidate, with isolated browser saves.
 
-Iteration 24 adds overworld shops for buying gear and selling spare pieces.
+1. Choose **New Character**, pick a class, and spend your starting points.
+2. Tap the movement controls or use arrows/WASD. Step onto a monster to fight it. The first map is a Forest tutorial with three Slimes and an optional boss.
+3. Use **Character** to equip gear or spend Skill points. Check side paths for treasure and visit shops to buy supplies or sell spare gear.
 
-Iteration 23 adds Common, Rare, and Epic gear. Rare gear grants one combat action, and Epic gear grants two distinct actions.
-
-Iteration 22 adds Attribute gear, loot drops, gold, and Skill-only advancement.
-
-Iteration 21 adds cross, offset-loop, and reconnecting spiral layouts. Every new map has a through-trail in the middle. Optional side paths can lead to small rooms, and either can contain a monster.
+**Saves stay in the browser and on the device where you play.** Clearing site data removes your characters. Production and Acceptance have separate saves.
 
 ## Development
 
@@ -47,15 +46,7 @@ Clerics start or Restart with half of maximum Resources, rounded up. **Heal** ro
 
 ## Saves and limits
 
-Iteration 28 keeps older saves on their current wave with the original stats, rewards, and encounter progress. Find switches to the varied wave rules. Saved monster affixes survive reload.
-
-Iteration 27 gives existing characters a one-time Skill respec. Choose 12 starting Skill points, then spend two advancement points for every level already gained. The adventure, character, and inventory carry forward. Old weapons become Magic for Wizards and Melee for everyone else, including weapons in saved shops. Production and acceptance use separate saves.
-
-Iteration 24 carries forward v16–v20 rosters and preserves the current map. Shops first appear when the next map generates. The first successful write upgrades the roster to v21.
-
-Iteration 23 carries forward v19 rosters with existing gear marked Common. It preserves inventory quantities, equipped items, gold, and adventure progress. The first successful write upgrades the roster to v20.
-
-Iteration 22 carries forward v18, v17, and v16 rosters from the same site. Old level-up Attribute investments become available Skill points. Equipped gear converts to the class's starter bonus pair at its saved tier. An empty slot gets a Tier 1 starter piece. The first successful write saves a v19 roster and leaves the source in browser storage. Production and acceptance use separate keys.
+Older saves can finish their current map and get the current rules on future maps. Characters that still need to allocate the expanded Skills get a one-time respec before resuming. See the [iteration designs](docs/superpowers/specs/) for migration details.
 
 Saves remain browser/device-local and do not sync. Clearing browser data loses them. Main and acceptance use distinct keys. Every write uses a browser Web Lock and re-reads current data; different characters' updates merge, while an outdated tab stops saving a changed/deleted character. A deleted character is never recreated by stale autosave.
 
@@ -65,15 +56,15 @@ Creation, deletion, Restart and confirmed roster reset require a successful writ
 
 A victory earns XP equal to the monster's threat, including its rarity cost. New characters reach levels 2, 3, 4, and 5 at 5, 15, 30, and 50 total XP. Advancing from level N costs 5 × N XP. Each level grants two Skill points. The character sheet and roster detail show total XP and the next threshold. Open **Character** during exploration to spend points on Skills, or bank it for later. Skill ratings can rise above their creation cap.
 
-After clearing all encounters, select **Find more monsters** to generate a fresh map and start at its spawn. Wave 1 is always Forest with three Slimes. Each adventure shuffles all eight biomes and uses a biome for Waves 2–4, 5–7, 8–10, and so on. The cycle repeats after all eight. An existing Forest adventure joins at the next block boundary. Wave 2 introduces other Easy monsters, wave 4 adds Medium, and wave 7 adds Hard. From Wave 2 to Wave 12, maps contain two to six distinct monsters, with the exact count limited by the wave's budget. Open **Monsters** to see each enemy's difficulty, rarity, affixes, coordinates, and status.
+After clearing the required encounters, select **Find more monsters** for a new map in the same biome or **Find in next biome** to leave it. Wave 1 is always Forest with three Slimes. Each adventure shuffles all eight biomes and uses a biome for Waves 2–4, 5–7, 8–10, and so on. The cycle repeats after all eight. An existing Forest adventure joins at the next block boundary. Wave 2 introduces other Easy monsters, wave 4 adds Medium, and wave 7 adds Hard. From Wave 2 to Wave 12, maps contain two to six distinct monsters, with the exact count limited by the wave's budget. Open **Monsters** to see each enemy's difficulty, rarity, affixes, coordinates, and status.
 
 Easy, Medium, and Hard have base threat of 1, 2, and 3. Common monsters have no affixes or extra threat. Rare monsters add 1 threat and one affix starting at Wave 2. Epics add 2 threat and two distinct affixes starting at Wave 4. The Wave 1–12 budgets are 3, 4, 5, 7, 8, 10, 11, 13, 14, 16, 18, and 19. From Wave 13 onward, four distinct Hard Epics spend 20 threat per wave. Each wave past 13 adds one point to all four of their combat stats.
 
 Rares glow blue and Epics glow purple on the map and in battle. **Swift** adds opening initiative dice. **Guarded** absorbs damage from the first damaging hit. **Regenerating** heals on two turns after the monster survives its first wound. **Frenzied** increases attack dice when the monster reaches half Health and stays active through healing. Affixes use the base wave gear tier up to Tier 3.
 
-Reload restores the saved layout, position, remaining monsters, defeats, and biome rotation. Earlier perimeter maps stay playable, and Find generates the next map with interior trails. Restart restores the original wave 1 layout, spawn, three Slimes, and full Health while preserving XP, levels, and gear. Use **Retry save** after an autosave failure before advancing the wave, spending a point, or restarting. On acceptance, **Find in next biome** advances one wave into a new biome after clearing the first map of a biome block.
+Reload restores the saved layout, position, remaining monsters, defeats, and biome rotation. Restart restores the original Wave 1 map and full Health while preserving XP, levels, and gear. Use **Retry save** after an autosave failure. Acceptance also offers **Skip to next biome** for eligible maps and **Find and Spawn Boss** for quick boss tests.
 
-For the balance playtest, track each character's first defeat, including class, build, gear, total XP, wave, species, and whether the player acted. The target is around wave 15. A fresh character who clears every encounter in the first 14 waves enters Wave 15 with 168 XP at Level 8.
+A fresh character who clears the first 14 waves and all four required biome bosses enters Wave 15 at Level 9 with 222 total XP. Defeating Slymok brings the total to 223 XP. Level 10 begins at 225 XP.
 
 ## Equipment and loot
 
@@ -81,7 +72,7 @@ Warriors and Wizards start with Tier 1 Prowess/Resistance gear, Rogues with Prow
 
 Open **Character** during exploration to preview and equip pieces from the character's inventory. A swap returns the old piece to the bag. Swaps preserve current Health and Resources up to the new maxima. Find, Resume, and Restart retain gear, inventory, and gold.
 
-Each victory awards 1 to monster threat × wave gold. Common monsters have a 50% chance to drop one piece of gear. Rare and Epic monsters always drop one piece, and Epic monsters guarantee Rare-or-better item rarity. The base tier is the wave divided by four and rounded up. A drop has a 25% chance to gain a tier. An upgraded drop has a 5% chance to gain one more tier. Gold currently accumulates in the character's balance. Rarity rolls independently of tier. The odds for Common, Rare, and Epic are 70/25/5 in Waves 1–3, 60/32/8 in Waves 4–7, and 50/38/12 starting at Wave 8.
+Each regular victory awards 1 to monster threat × wave gold. Common monsters have a 50% chance to drop one piece of gear. Rare and Epic monsters always drop one piece, and Epic monsters guarantee Rare-or-better item rarity. The base tier is the wave divided by four and rounded up. A drop has a 25% chance to gain a tier. An upgraded drop has a 5% chance to gain one more tier. Rarity rolls independently of tier. The odds for Common, Rare, and Epic are 70/25/5 in Waves 1–3, 60/32/8 in Waves 4–7, and 50/38/12 starting at Wave 8. Item details show **Rare** in blue and **Epic** in purple.
 
 **Aid** heals and **Harm** deals damage at the start of the affected combatant's next two turns. Both cost and tick strength equal the item's tier. **Growth** grants one Resource per turn for the item's tier in turns. **Bind** spends up to the item's tier in Resources to lower the target's initiative successes for one round. Duplicate granted actions use the higher equipped tier. Effects expire at encounter end.
 
@@ -100,22 +91,15 @@ New adventures start with two Health Potions. Shops sell Health Potions, Resourc
 
 Look for chests at the ends of side paths. Stand beside a chest and choose **Open chest** to collect a consumable or a piece of gear. Starting in Wave 2, a trap can be on the main trail or attached to the chest. Cunning + Detection can reveal the danger. Stepping onto a floor trap or opening a trapped chest triggers one attack against Defense. Survive the trap to collect the chest's contents.
 
-## Dire Boar pilot
+## Bosses
 
-Clear the ordinary monsters on the third Forest map in a biome block to open the boss room. The entrance coordinates appear beneath the movement controls. Heal, visit shops, or change equipment before entering. Defeat the Dire Boar to unlock the next biome. During the pilot, other biomes use their ordinary maps.
+Each biome has a boss room on its third map. Clear the regular monsters to open the room and reveal the entrance coordinates. Heal, visit shops, or change equipment before entering. Defeat the boss to unlock the next biome and earn additional XP, gold, and one guaranteed Epic item.
 
-The Dire Boar attacks, winds up, then Charges with four extra dice. Read **Next boss action** to see what is coming. Victory awards the wave's full threat in additional XP, gold, and one Epic item. The room unlock and boss victory survive reload. Existing maps can be finished as generated, and newly generated Forest capstones can include the room.
+Meet the Dire Boar in the Forest, Black Dragon in the Swamp, Bandit Lord in the Grassland, Cave Bear in the Cave, Toxic Scorpion in the Desert, Stone Basilisk in the Badlands, Flesh Golem in the Crypt, and Ogre Hulk in the Dungeon.
 
-## Iteration 5 manual acceptance
+On a newly created tutorial map, defeating the three Slimes opens **Slymok**'s optional room. Defeat him for 1 XP, 1–3 gold, and a Tier 1 Rare item, or take **Find in next biome** to continue. Older tutorials keep their original layout.
 
-1. Create two different builds and worlds; move/fight, return, Resume each, refresh, and confirm separate positions, Health and defeated monsters.
-2. Test both allocation budgets/floors/caps, zero-rated Skills, long/Unicode names, Back/Cancel and refresh during creation. Cancelled drafts never consume a slot.
-3. Fill ten slots: creation disables, while View/Resume/Restart remain available. Delete confirmation must name the target; Keep character preserves it. Confirm deletion and create a replacement. Duplicate names must not target the wrong slot.
-4. Lose, refresh and confirm Defeated persists. Restart restores the same build/world/placements and full Health with no penalty. Other characters stay unchanged. Clearing all three slimes remains resumable.
-5. Use two tabs: create at nine slots, progress different characters, then try the same character. No eleventh slot, unrelated lost progress or deleted-slot resurrection. Changed deletion/reset targets require fresh confirmation.
-6. Test unavailable/quota-limited storage, mutation retry, unreadable saves/reset, and unsaved return/cancel/discard. No operation claims successful saving when it failed.
-7. On a phone in portrait/landscape, check long roster scrolling, details, creation, keyboard focus, touch targets and announcements. Return to characters remains reachable by vertical scrolling. Name entry must not move the hero.
-8. An older roster requires a one-time respec and preserves adventure progress. Verify that production and acceptance saves remain isolated.
+Read **Next boss action** before choosing your move. Active effect chits under each combatant's HP show stacks or time remaining. Tap a chit for details or open **Roll details** to review the full turn.
 
 ## Hosting
 

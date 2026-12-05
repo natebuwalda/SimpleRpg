@@ -4,6 +4,7 @@ import { getCappedCombatStats, OFFENSIVE_ACTIONS } from '../game/combat-actions'
 import { adventureCharacter, clampConsumableCaps } from '../game/consumable-effects';
 import { attackForLoadout, gearBonuses, getGearActionTiers, readGear, swapGear, type GearId, type GearLoadout, type GearSlot } from '../game/gear';
 import type { Checkpoint } from '../game/types';
+import { rarityTextMarkup } from './rarity';
 
 type EquippedStats = ReturnType<typeof getCappedCombatStats>;
 const title = (word: string) => word[0].toUpperCase() + word.slice(1);
@@ -19,9 +20,13 @@ export function gearLabel(id: GearId): string {
   return `Tier ${item.tier} ${title(item.slot)}${item.weaponType ? ` · ${title(item.weaponType)}` : ''} · ${bonuses} · ${title(item.rarity)}${actions.length ? ` · ${actions.join(' · ')}` : ''}`;
 }
 
+export function gearDetail(id: GearId): string {
+  return rarityTextMarkup(gearLabel(id), readGear(id)!.rarity);
+}
+
 export function equipmentSummary(equipment: GearLoadout, gold: string): string {
-  return `<div class="equipment-summary"><p>Weapon <strong aria-label="Equipped weapon">${equipment.weapon ? gearLabel(equipment.weapon) : 'None'}</strong></p>
-    <p>Armor <strong aria-label="Equipped armor">${equipment.armor ? gearLabel(equipment.armor) : 'None'}</strong></p>
+  return `<div class="equipment-summary"><p>Weapon <strong aria-label="Equipped weapon">${equipment.weapon ? gearDetail(equipment.weapon) : 'None'}</strong></p>
+    <p>Armor <strong aria-label="Equipped armor">${equipment.armor ? gearDetail(equipment.armor) : 'None'}</strong></p>
     <p aria-label="Gold balance">Gold ${gold}</p></div>`;
 }
 
@@ -72,6 +77,14 @@ export function equipmentPreview(checkpoint: Checkpoint, draft: GearLoadout): st
   return rows.length ? rows.join('\n') : 'No stat or action changes.';
 }
 
+export function selectedEquipment(checkpoint: Checkpoint, draft: GearLoadout): string {
+  return (['weapon', 'armor'] as const).flatMap(slot => {
+    if (draft[slot] === checkpoint.equipment[slot]) return [];
+    const item = draft[slot];
+    return [`<p>${item ? gearDetail(item) : `${title(slot)} · None`}</p>`];
+  }).join('');
+}
+
 export function equipmentPicker(checkpoint: Checkpoint, draft: GearLoadout, canChange: boolean): string {
   const { equipment, inventory } = checkpoint;
   const select = (slot: GearSlot) => {
@@ -86,8 +99,9 @@ export function equipmentPicker(checkpoint: Checkpoint, draft: GearLoadout, canC
   const items = Object.keys(inventory).map(readGear).filter(item => item !== null);
   return `<fieldset class="equipment-picker" data-equipment-picker ${canChange ? '' : 'disabled data-unavailable'}>
     <legend>Equipment</legend>${select('weapon')}${select('armor')}
+    <div class="selected-equipment" aria-label="Selected equipment" aria-live="polite">${selectedEquipment(checkpoint, draft)}</div>
     <p class="equipment-preview" role="status" aria-label="Equipment preview">${equipmentPreview(checkpoint, draft)}</p>
     <button type="button" data-action="equip" ${swapGear(equipment, inventory, draft) ? '' : 'disabled'}>Apply equipment</button>
-    <div aria-label="Inventory"><p>Inventory</p>${items.length ? `<ul>${items.map(({ id }) => `<li>${gearLabel(id)} ×${inventory[id]}</li>`).join('')}</ul>` : '<p>Empty</p>'}</div>
+    <div aria-label="Inventory"><p>Inventory</p>${items.length ? `<ul>${items.map(({ id }) => `<li>${gearDetail(id)} ×${inventory[id]}</li>`).join('')}</ul>` : '<p>Empty</p>'}</div>
   </fieldset>`;
 }

@@ -96,6 +96,7 @@ test('a shop buy and sale persist and a failed write leaves gold, bag, and stock
   await page.getByRole('combobox', { name: 'Item to sell' }).selectOption(rare);
   const preview = page.getByLabel('Item preview');
   await expect(preview).toContainText('Rare');
+  await expect(preview.locator('.rarity-rare')).toHaveText('Rare');
   await expect(preview).toContainText('2 Resources');
   await expect(preview).toContainText('next two turns');
   await page.getByRole('button', { name: 'Sell for 8 gold' }).tap();
