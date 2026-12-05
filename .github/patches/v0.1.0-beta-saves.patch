@@ -1,0 +1,12 @@
+diff --git a/src/game/save-keys.ts b/src/game/save-keys.ts
+--- a/src/game/save-keys.ts
++++ b/src/game/save-keys.ts
+@@ -15,5 +15,7 @@
+ export function getSaveKeys(baseUrl: string) {
+-  const prefix = isAcceptanceBase(baseUrl) ? 'simple-rpg.acceptance' : 'simple-rpg';
++  let prefix = 'simple-rpg';
++  if (isAcceptanceBase(baseUrl)) prefix = 'simple-rpg.acceptance';
++  if (baseUrl.startsWith('/SimpleRpg/beta/')) prefix = 'simple-rpg.beta';
+   const current = `${prefix}.save.v${CURRENT_ROSTER_VERSION}`;
+   return { current, previous: previousSaveKeys(current) };
+ }

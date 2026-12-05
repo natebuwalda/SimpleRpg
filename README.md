@@ -6,11 +6,13 @@ A small browser RPG. Create a character, explore eight biomes, collect gear, and
 
 **[Acceptance game](https://natebuwalda.github.io/SimpleRpg/acceptance/)** — separately pinned candidate, with isolated browser saves.
 
+**[Beta game](https://natebuwalda.github.io/SimpleRpg/beta/)** — the v0.1.0 release build with its own browser saves.
+
 1. Choose **New Character**, pick a class, and spend your starting points.
 2. Tap the movement controls or use arrows/WASD. Step onto a monster to fight it. The first map is a Forest tutorial with three Slimes and an optional boss.
 3. Use **Character** to equip gear or spend Skill points. Check side paths for treasure and visit shops to buy supplies or sell spare gear.
 
-**Saves stay in the browser and on the device where you play.** Clearing site data removes your characters. Production and Acceptance have separate saves.
+**Saves stay in the browser and on the device where you play.** Clearing site data removes your characters. Production, Beta, and Acceptance each have separate saves.
 
 ## Development
 
@@ -48,7 +50,7 @@ Clerics start or Restart with half of maximum Resources, rounded up. **Heal** ro
 
 Older saves can finish their current map and get the current rules on future maps. Characters that still need to allocate the expanded Skills get a one-time respec before resuming. See the [iteration designs](docs/superpowers/specs/) for migration details.
 
-Saves remain browser/device-local and do not sync. Clearing browser data loses them. Main and acceptance use distinct keys. Every write uses a browser Web Lock and re-reads current data; different characters' updates merge, while an outdated tab stops saving a changed/deleted character. A deleted character is never recreated by stale autosave.
+Saves remain browser/device-local and do not sync. Clearing browser data loses them. Each environment uses distinct keys. Every write uses a browser Web Lock and re-reads current data; different characters' updates merge, while an outdated tab stops saving a changed/deleted character. A deleted character is never recreated by stale autosave.
 
 Creation, deletion, Restart and confirmed roster reset require a successful write. Failed creation keeps its draft; other failures retain the relevant screen and allow retry/back. Gameplay can continue in memory after autosave failure with a warning and Retry save. Leaving unsaved progress requires confirmation. Browsers without usable storage/locks cannot create/delete/Restart, but readable active characters can resume read-only. Unreadable combined saves offer a separately confirmed reset rather than silently clearing progress.
 
@@ -103,6 +105,6 @@ Read **Next boss action** before choosing your move. Active effect chits under e
 
 ## Hosting
 
-GitHub Pages serves `/SimpleRpg/` and pinned `/SimpleRpg/acceptance/`. Checks run on pushes/PRs. Publish game repeats checks, builds both paths and deploys after success. `ACCEPTANCE_REF` stores the acceptance commit; manual input can override it. See [acceptance hosting](docs/superpowers/acceptance-hosting.md).
+GitHub Pages serves Production at `/SimpleRpg/`, Beta at `/SimpleRpg/beta/`, and Acceptance at `/SimpleRpg/acceptance/`. Publish game runs checks and packages all three paths in one deployment. Beta is pinned to the `v0.1.0` commit and applies its save-key patch only during the Beta build. `ACCEPTANCE_REF` stores the acceptance commit, with a manual workflow input for overrides. See [acceptance hosting](docs/superpowers/acceptance-hosting.md).
 
 With Playwright Chromium installed, run `node scripts/verify-deployment.mjs https://natebuwalda.github.io/SimpleRpg/ [expected-main-entry]`. The verifier runs release-specific browser checks on both paths. Iteration 29 checks the Dire Boar gate, Charge warning, Epic reward persistence, and isolated saves.
