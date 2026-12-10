@@ -17,7 +17,7 @@ import { BESTIARY, type MonsterId } from '../game/monsters';
 import { MONSTER_AFFIX_LABELS, MONSTER_RARITY_LABELS, monsterAffixTier, type MonsterAffix } from '../game/monster-rarity';
 import { attackForLoadout, parseGearLoadout, swapGear, type GearLoadout } from '../game/gear';
 import { bindPreviewText, gearActionsPanel } from './gear-actions';
-import { equipmentPicker, equipmentPreview, equipmentSummary, gearDetail, gearLabel, initiativeText, selectedEquipment } from './equipment';
+import { compareLoadouts, equipmentPicker, equipmentPreview, equipmentStats, equipmentSummary, gearDetail, gearLabel, initiativeText, selectedEquipment } from './equipment';
 import { BOSSES, TUTORIAL_BOSS_ID } from '../game/bosses';
 import { getBossRoomState } from '../game/boss-room';
 import { BOAR_CHARGE_DICE, GAZE_PENALTY, MAUL_DICE, MURK_PENALTY, OGRE_ATTACK_BONUS, OGRE_DEFENSE_PENALTY,
@@ -465,7 +465,9 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     const swapped = swapGear(checkpoint.equipment, checkpoint.inventory, proposed);
     equipmentDraft = swapped?.equipment ?? checkpoint.equipment;
     picker.querySelector('[aria-label="Selected equipment"]')!.innerHTML = selectedEquipment(checkpoint, equipmentDraft);
-    picker.querySelector('[aria-label="Equipment preview"]')!.textContent = equipmentPreview(checkpoint, equipmentDraft);
+    const comparison = compareLoadouts(checkpoint, equipmentDraft);
+    picker.querySelector('[aria-label="Equipment preview"]')!.textContent = equipmentPreview(comparison);
+    picker.querySelector('.equipment-stats ul')!.innerHTML = equipmentStats(comparison);
     picker.querySelector<HTMLButtonElement>('[data-action="equip"]')!.disabled = !swapped;
   });
   root.addEventListener('click', (event) => {

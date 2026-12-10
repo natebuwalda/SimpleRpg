@@ -18,6 +18,28 @@ const saved = {
   gold: '8', inventory: { [rare]: 2 },
 };
 
+test('a sale covers the exact shortfall and buying keeps the current weapon equipped', async ({ page }) => {
+  const epic = 'weapon:melee:prowess:1:epic:aid,growth';
+  const sale = 'armor:resistance:1:rare:aid';
+  const shop = saved.shops[2];
+  await seed(page, { ...saved, position: { x: 8, y: 3 }, gold: '14', inventory: { [sale]: 1 },
+    equipment: { weapon: common, armor: null },
+    shops: [...saved.shops.slice(0, 2), { ...shop, offers: [...shop.offers.slice(0, 2), { item: epic, sold: false }] }],
+  });
+  await page.getByRole('button', { name: 'Visit Black Market' }).tap();
+  await page.getByRole('combobox', { name: 'Offer' }).selectOption('2');
+  const preview = page.getByLabel('Item preview');
+  await expect(preview).toContainText('Short by 4 gold');
+  await expect(preview).toContainText('Aid T1 gained');
+  await page.getByRole('button', { name: 'Sell', exact: true }).tap();
+  await page.getByRole('button', { name: 'Sell for 4 gold' }).tap();
+  await page.getByRole('button', { name: 'Buy', exact: true }).tap();
+  await expect(preview).toContainText('After purchase · 0 gold');
+  await page.getByRole('button', { name: 'Buy for 18 gold' }).tap();
+  await expect(page.getByRole('button', { name: 'Sold out' })).toBeDisabled();
+  expect(await readCheckpoint(page)).toMatchObject({ gold: '0', equipment: { weapon: common }, inventory: { [epic]: 1 } });
+});
+
 test('three distinct merchant markers render in the map viewport', async ({ page }) => {
   await seed(page, saved);
   for (const shop of saved.shops) {

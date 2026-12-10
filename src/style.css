@@ -164,6 +164,16 @@ footer { border-top: 1px solid #344a43; padding-top: 14px; font-size: 8px; }
 
 .rarity-rare { color: #8bc9ff; }
 .rarity-epic { color: #dfacff; }
+.item-frame { display: inline-block; max-width: 100%; border: 1px solid var(--ui-edge); border-radius: 3px; padding: 2px 5px; overflow-wrap: anywhere; }
+.item-frame .ui-icon { margin-inline-end: 4px; color: var(--ui-accent); }
+.item-frame-rare { border-color: var(--ui-rare); }
+.item-frame-rare .ui-icon { color: var(--ui-rare); }
+.item-frame-epic { border-style: double; border-width: 3px; border-color: var(--ui-epic); }
+.item-frame-epic .ui-icon { color: var(--ui-epic-text); }
+.equipment-stats summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
+.equipment-stats ul { margin-block: 0 8px; padding-inline-start: 20px; }
+.trade-balance { color: var(--ui-gold); font-weight: 700; }
+.trade-shortfall { color: var(--ui-damage-text); }
 .monster-affixes { margin: 0 0 .65rem; padding-inline-start: 1.15rem; color: #cad7cf; font-size: .875rem; }
 .monster-affixes li + li { margin-top: .25rem; }
 
