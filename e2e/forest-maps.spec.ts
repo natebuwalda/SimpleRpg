@@ -2,6 +2,18 @@ import { expect, test } from '@playwright/test';
 import { checkpoint, readCheckpoint, seed, steps } from './helpers';
 import { mapSpriteOrigin, spritePixelMismatches } from './sprite-pixels';
 
+test('the Canvas fallback uses the same muted Forest tiles when WebGL is unavailable', async ({ page }) => {
+  await page.addInitScript(() => {
+    const getContext = HTMLCanvasElement.prototype.getContext;
+    HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, kind: string, ...args: unknown[]) {
+      return kind.includes('webgl') ? null : Reflect.apply(getContext, this, [kind, ...args]);
+    } as typeof getContext;
+  });
+  await seed(page, checkpoint);
+  const origin = await mapSpriteOrigin(page, { x: 1, y: 1 });
+  expect(await spritePixelMismatches(page, './sprites/terrain/forest.png', origin, 4, [191, 200, 203])).toBe(0);
+});
+
 test('Forest tiles render from saved codes and retain collision through rotation', async ({ page }) => {
   const tiles = [...checkpoint.world.tiles];
   // The start has two blocked neighbors and two routes that lead into the clearing.

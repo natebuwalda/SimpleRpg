@@ -18,3 +18,12 @@ test('reports a tier change when another source remains equipped', () => {
     { label: 'Aid', before: 3, after: 1 },
   ]);
 });
+
+test('shows resources removed by a lower equipment cap', () => {
+  const base = makeCheckpoint();
+  const checkpoint = { ...base, character: { ...base.character, classId: 'cleric' }, currentResources: 7,
+    equipment: { weapon: null, armor: 'armor:resistance:1' } } as const;
+  expect(compareLoadouts(checkpoint, { weapon: null, armor: null }).stats).toContainEqual(expect.objectContaining({
+    label: 'Current Resources', before: '7', after: '5', changed: true,
+  }));
+});

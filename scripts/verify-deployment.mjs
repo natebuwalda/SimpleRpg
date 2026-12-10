@@ -628,7 +628,7 @@ try{
   await expect(page.getByLabel('Position')).toHaveText('9, 12');
   await steps(page, 'up');
   await attack(page, [...Array(16).fill(8), ...Array(4).fill(1)]);
-  await page.getByRole('button', { name: 'Back to clearing' }).click();
+  await page.getByRole('button', { name: /^(Back to clearing|Return to map)$/ }).click();
   await expect(status).toContainText('Boss room unlocked');
   await expect(page.getByRole('button', { name: /^Find (more monsters|in next biome)$/ })).toHaveCount(0);
   await steps(page, 'right', 3);

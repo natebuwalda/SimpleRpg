@@ -70,6 +70,12 @@ export function compareLoadouts(checkpoint: Checkpoint, draft: GearLoadout): Equ
   stats.push({ label: 'Health', before: `${checkpoint.hp}/${current.maxHp}`, after: `${proposed.hp}/${next.maxHp}`,
     changed: !!hpChanges.length, delta: hpChanges.join(', ') });
   compare('Resource capacity', current.resourceCapacity, next.resourceCapacity);
+  if (checkpoint.currentResources !== undefined && proposed.currentResources !== undefined) {
+    compare('Current Resources', checkpoint.currentResources, proposed.currentResources);
+  }
+  if (checkpoint.warriorCharge || proposed.warriorCharge) {
+    compare('Banked Resources', checkpoint.warriorCharge, proposed.warriorCharge);
+  }
 
   const oldActions = getGearActionTiers(checkpoint.equipment);
   const nextActions = getGearActionTiers(draft);
@@ -86,7 +92,7 @@ export function equipmentPreview({ stats, actions }: EquipmentComparison): strin
     : after === null ? `${label} T${before} lost`
       : `${label} T${before} → T${after} (${signed(after - before)} tiers)`);
   const changedStats = stats.filter(stat => stat.changed);
-  const reducesCap = ({ label, delta }: StatChange) => (label === 'Health' || label === 'Resource capacity') && !!delta?.startsWith('−');
+  const reducesCap = ({ label, delta }: StatChange) => ['Health', 'Resource capacity', 'Current Resources', 'Banked Resources'].includes(label) && !!delta?.startsWith('−');
   changedStats.sort((a, b) => Number(reducesCap(b)) - Number(reducesCap(a)));
   for (const { label, before, after, delta, nextLabel } of changedStats) {
     rows.push(`${label} ${before} → ${nextLabel && label !== nextLabel ? `${nextLabel} ` : ''}${after}${delta ? ` (${delta})` : ''}`);

@@ -26,6 +26,8 @@ test('short landscape fits the turn and next attack and keeps the open roll deta
     await expect(orderRows).toHaveText(order);
     await expect(next).toBeEnabled();
     await expect(page.locator('[data-roll-details]')).toHaveAttribute('open', '');
+    await expect(current).toBeInViewport({ ratio: 1 });
+    await expect(next).toBeInViewport({ ratio: 1 });
     expect(await readCheckpoint(page)).toEqual(beforeResize);
   }
   await page.getByRole('button', { name: 'Run', exact: true }).click();
@@ -35,6 +37,7 @@ test('short landscape fits the turn and next attack and keeps the open roll deta
 });
 
 test('combat history starts closed and preserves completed rounds when opened', async ({ page }) => {
+  await page.setViewportSize({ width: 640, height: 360 });
   await seed(page, { ...checkpoint, position: { x: 14, y: 15 } });
   await steps(page, 'right');
   const current = page.getByRole('region', { name: 'Current turn' });
@@ -43,8 +46,14 @@ test('combat history starts closed and preserves completed rounds when opened', 
   await expect(current).toContainText('0 defense successes');
   await expect(history.locator('summary')).toHaveText('Combat log');
   await expect(history).not.toHaveAttribute('open', '');
-  await history.locator('summary').click();
+  for (let turn = 0; turn < 4; turn++) await attack(page, Array(25).fill(1));
+  await history.locator('summary').tap();
+  await expect(current).toBeInViewport({ ratio: 1 });
+  await history.getByRole('heading', { name: 'Round 5' }).scrollIntoViewIfNeeded();
+  const next = page.getByRole('button', { name: 'Melee', exact: true });
+  await expect(current).toBeInViewport({ ratio: 1 });
+  await expect(next).toBeInViewport({ ratio: 1 });
   await attack(page, Array(25).fill(1));
   await expect(history).toHaveAttribute('open', '');
-  await expect(history.getByRole('heading')).toHaveText(['Round 1', 'Round 2']);
+  await expect(history.getByRole('heading')).toHaveText(['Round 1', 'Round 2', 'Round 3', 'Round 4', 'Round 5', 'Round 6']);
 });

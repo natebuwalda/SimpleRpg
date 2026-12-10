@@ -4,7 +4,7 @@
 * { box-sizing: border-box; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
 body { margin: 0; min-height: 100svh; }
-button { font: inherit; cursor: pointer; min-width: 48px; min-height: 48px; color: inherit; background: var(--ui-raised); border: 1px solid var(--ui-edge); border-radius: 3px; padding: 12px 18px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+button { font: inherit; cursor: pointer; min-width: 48px; min-height: 48px; color: inherit; background: var(--ui-raised); border: 1px solid var(--ui-control-edge); border-radius: 3px; padding: 12px 18px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
 button:hover:not(:disabled) { background: var(--ui-selected); }
 :is(button, input, select, summary):focus-visible { outline: 3px solid var(--ui-focus); outline-offset: 3px; }
 button:disabled { opacity: .4; cursor: default; }
@@ -174,17 +174,19 @@ footer { border-top: 1px solid #344a43; padding-top: 14px; font-size: 8px; }
 
 
 .rarity-rare { color: #8bc9ff; }
-.rarity-epic { color: #dfacff; }
+.rarity-epic { color: var(--ui-epic-text); }
 .item-frame { display: inline-block; max-width: 100%; border: 1px solid var(--ui-edge); border-radius: 3px; padding: 2px 5px; overflow-wrap: anywhere; }
 .item-frame .ui-icon { margin-inline-end: 4px; color: var(--ui-accent); }
 .item-frame-rare { border-color: var(--ui-rare); }
 .item-frame-rare .ui-icon { color: var(--ui-rare); }
-.item-frame-epic { border-style: double; border-width: 3px; border-color: var(--ui-epic); }
+.item-frame-epic { position: relative; padding-inline-end: 9px; border-color: var(--ui-epic); }
+.item-frame-epic::after { position: absolute; top: 2px; right: 2px; width: 4px; height: 4px; content: ''; border-top: 1px solid var(--ui-epic); border-right: 1px solid var(--ui-epic); }
 .item-frame-epic .ui-icon { color: var(--ui-epic-text); }
 .equipment-stats summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; }
 .equipment-stats ul { margin-block: 0 8px; padding-inline-start: 20px; }
 .trade-balance { color: var(--ui-gold); font-weight: 700; }
 .trade-shortfall { color: var(--ui-damage-text); }
+.shop-comparison-heading { font-size: 16px; }
 .monster-affixes { margin: 0 0 .65rem; padding-inline-start: 1.15rem; color: #cad7cf; font-size: .875rem; }
 .monster-affixes li + li { margin-top: .25rem; }
 
@@ -225,7 +227,43 @@ footer { border-top: 1px solid #344a43; padding-top: 14px; font-size: 8px; }
 .game-shell:is([data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) .play-area:has(.result-region) > .panel,
 .game-shell:is([data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) #screen:has(.result-region) { display: contents; }
 .result-region { grid-area: result; min-width: 0; }
+.result-region:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
 .result-region .combat-result { margin: 0; overflow-wrap: anywhere; }
+.desktop-hero { display: none; }
+.combat-sidebar { display: contents; }
+.encounter-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
+.encounter-heading h1 { order: -1; }
+.game-shell[data-mode="battle"] .combat-inspection[open] {
+  position: fixed;
+  z-index: 2;
+  inset: auto max(12px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  width: min(640px, calc(100% - 24px));
+  margin: 0 auto;
+  max-height: min(40svh, 320px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  border: 1px solid var(--ui-edge);
+  border-radius: 3px;
+  background: var(--ui-panel);
+  box-shadow: 0 4px 16px #0008;
+}
+.game-shell[data-mode="battle"]:has(.combat-inspection[open]) .play-area { overflow-anchor: none; }
+.game-shell[data-mode="battle"]:has(.combat-inspection[open]) .result-region {
+  max-height: calc(55svh - 8px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+.game-shell[data-mode="battle"] .combat-inspection[open] summary {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  padding-inline: 12px;
+  background: var(--ui-raised);
+}
+.combat-inspection .detail-content { padding: 8px 12px; }
+.combat-inspection h2 { font-size: 16px; }
+.combat-inspection .detail-content:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
+#screen :is(input, select) { border-color: var(--ui-control-edge); }
 #canvas[data-stage="battle"] { aspect-ratio: 12 / 7; width: min(100%, 192px); max-width: none; }
 .outcome-status :is(h1, p), .outcome-actions :is(.actions, p) { margin-block: 0 6px; }
 .outcome-return, .outcome-pending { color: var(--ui-muted); font-size: 14px; }
@@ -241,7 +279,14 @@ footer { border-top: 1px solid #344a43; padding-top: 14px; font-size: 8px; }
   .game-shell:is([data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) .play-area:has(.result-region) {
     grid-template: "scene hero" "result context" "detail detail" "save save" / minmax(0, 1fr) minmax(240px, 1.1fr);
   }
-  .game-shell[data-mode="battle"] .hero-region h1 { font-size: 20px; margin-block: 0 4px; }
+  .game-shell[data-mode="battle"] .play-area:has(.combat-sidebar) {
+    grid-template: "scene sidebar" min-content "result sidebar" minmax(0, 1fr) "detail detail" auto "save save" auto / minmax(0, 1fr) minmax(240px, 1.1fr);
+  }
+  .combat-sidebar { display: block; grid-area: sidebar; min-width: 0; }
+  .game-shell[data-mode="battle"] .hero-region :is(h1, .boss-notice, .turn-order) { margin-block: 0 4px; }
+  .game-shell[data-mode="battle"] .hero-region h1 { font-size: 20px; }
+  .game-shell[data-mode="battle"] .boss-notice { padding-block: 4px; }
+  .combat-sidebar .turn-order ol { display: flex; flex-wrap: wrap; gap: 0 8px; list-style: none; padding-inline-start: 0; }
   .game-shell[data-mode="battle"] .four-combat-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 980px) and (min-height: 601px) {
@@ -256,4 +301,8 @@ footer { border-top: 1px solid #344a43; padding-top: 14px; font-size: 8px; }
     gap: 12px;
   }
   #canvas[data-stage="battle"] { width: min(100%, 384px); }
+  #canvas[data-stage="world"] { width: min(100%, 320px); }
+  .game-shell[data-mode="battle"] .four-combat-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .desktop-hero { display: grid; gap: 2px; margin: 0 0 6px; font-size: 13px; color: var(--ui-muted); overflow-wrap: anywhere; }
+  .desktop-hero strong { color: var(--ui-text); }
 }

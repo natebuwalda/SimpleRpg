@@ -28,6 +28,8 @@ test('shows initiative before combat and keeps the same order across rounds', as
     nodes => nodes.map(node => node.getAttribute('aria-label')),
   );
   expect(rollLabels).toEqual(['Slime attack dice', 'Your defense dice', 'Your attack dice', 'Slime defense dice']);
+  await page.getByText('Roll details', { exact: true }).press('Escape');
+  await expect(page.locator('[data-roll-details]')).not.toHaveAttribute('open', '');
   await page.getByText('Items', { exact: true }).click();
   await setCombatFaces(page, Array(7).fill(1));
   await page.getByRole('button', { name: 'Use item' }).click();

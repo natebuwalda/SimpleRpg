@@ -13,6 +13,7 @@ import { VIEWPORT_TILES, TILE_SIZE, updateViewport, worldToScreen } from '../gam
 import { BATTLE_GROUND, BATTLE_STAGE, WORLD_STAGE, battleSpriteOrigin } from './stage-layout';
 const PREVIEW_WORLD = generateWorld(() => 0);
 const FALLBACK_TERRAIN = [0x294b3b, 0x2d503e, 0x806c4b, 0x776445, 0x142f2d, 0x193630, 0x434f49, 0x4d5851];
+const FOREST_TINTS = [0xedf1e8, 0xedf1e8, 0xffefda, 0xffefda, 0xbfc8cb, 0xbfc8cb, 0xbfc8cb, 0xbfc8cb];
 const FACING_COUNT = 4;
 const BATTLE_HERO_SIZE = 32;
 const BATTLE_ENEMY_SIZE = 40;
@@ -74,6 +75,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   create() {
+    this.prepareForestTiles();
     this.terrainTiles = Array.from({ length: VIEWPORT_TILES ** 2 }, (_, index) =>
       this.add.image(index % VIEWPORT_TILES * TILE_SIZE, Math.floor(index / VIEWPORT_TILES) * TILE_SIZE, '__MISSING').setOrigin(0).setVisible(false));
     this.drawing = this.add.graphics();
@@ -82,6 +84,29 @@ export class GameScene extends Phaser.Scene {
     this.monsterSprites = Array.from({ length: MAX_WAVE_MONSTERS }, () => this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false));
     this.bossSprite = this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false);
     this.renderState(this.current, this.gatePending);
+  }
+
+  private prepareForestTiles(): void {
+    if (!this.textures.exists('terrain-forest')) return;
+    for (const [index, tint] of FOREST_TINTS.entries()) {
+      const key = `terrain-forest-shaded-${index}`;
+      if (this.textures.exists(key)) continue;
+      const frame = this.textures.getFrame('terrain-forest', index);
+      const texture = this.textures.createCanvas(key, TILE_SIZE, TILE_SIZE);
+      if (!frame || !texture) continue;
+      const context = texture.context;
+      context.drawImage(frame.source.image as HTMLImageElement, frame.cutX, frame.cutY, TILE_SIZE, TILE_SIZE, 0, 0, TILE_SIZE, TILE_SIZE);
+      const pixels = context.getImageData(0, 0, TILE_SIZE, TILE_SIZE);
+      const red = (tint >> 16) / 255, green = ((tint >> 8) & 255) / 255, blue = (tint & 255) / 255;
+      for (let pixel = 0; pixel < pixels.data.length; pixel += 4) {
+        pixels.data[pixel] *= red;
+        pixels.data[pixel + 1] *= green;
+        pixels.data[pixel + 2] *= blue;
+      }
+      context.putImageData(pixels, 0, 0);
+      texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+      texture.refresh();
+    }
   }
 
   private showSprite(sprite: Phaser.GameObjects.Image | undefined, texture: string, x: number, y: number, frame?: number): boolean {
@@ -207,8 +232,9 @@ export class GameScene extends Phaser.Scene {
       const frame = Number(world.tiles[y + view.y][x + view.x]);
       const sprite = this.terrainTiles[y * VIEWPORT_TILES + x];
       const px = x * TILE_SIZE, py = y * TILE_SIZE;
-      sprite?.setTint(world.tileset === 'forest' ? frame >= 4 ? 0xbfc8cb : frame >= 2 ? 0xffefda : 0xedf1e8 : 0xffffff);
-      if (!this.showSprite(sprite, terrainTexture, px, py, frame)) {
+      const shaded = `terrain-forest-shaded-${frame}`;
+      const useShaded = world.tileset === 'forest' && this.textures.exists(shaded);
+      if (!this.showSprite(sprite, useShaded ? shaded : terrainTexture, px, py, useShaded ? undefined : frame)) {
         sprite.setVisible(false);
         g.fillStyle(FALLBACK_TERRAIN[frame]).fillRect(px, py, TILE_SIZE, TILE_SIZE);
       }

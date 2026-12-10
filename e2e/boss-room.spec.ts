@@ -117,6 +117,26 @@ test('a phone player can fight Slymok after the three Slimes and earn one Tier 1
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
+for (const [width, height] of [[360, 640], [640, 360]]) {
+  test(`Slymok’s turn, tell, and next command fit at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const ready = slymokTutorial();
+    await seed(page, { ...ready, completedEncounterIds: ready.world.encounters.map(encounter => encounter.id) });
+    await steps(page, 'right', 3);
+    await attack(page, Array(40).fill(1));
+    await attack(page, Array(40).fill(1));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(page.getByRole('region', { name: 'Current turn' })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByRole('button', { name: 'Melee', exact: true })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByLabel('Next boss action')).toContainText('Deflate');
+    await expect(page.getByLabel('Next boss action')).toBeInViewport({ ratio: 1 });
+    await page.getByRole('button', { name: /Puff Up/ }).tap();
+    const effect = page.locator('#enemy-effect-detail');
+    await expect(effect).toContainText('5 Defense dice');
+    await expect(effect).toBeInViewport({ ratio: 1 });
+  });
+}
+
 test('Find can leave the tutorial with Slymok undefeated', async ({ page }) => {
   const tutorial = slymokTutorial();
   await seed(page, { ...tutorial, completedEncounterIds: tutorial.world.encounters.map(entry => entry.id),

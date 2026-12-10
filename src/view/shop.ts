@@ -22,7 +22,7 @@ export function mountShop(root: HTMLElement, dispatch: (action: UiAction) => voi
   const purchase = () => (consumableOffer ? shop.consumableOffers : shop.offers)[offerIndex];
   const selection = () => mode === 'buy' ? purchase()?.item : saleItem;
 
-  function renderPreview() {
+  function renderPreview(statsOpen?: boolean) {
     const id = selection();
     const gear = readGear(id);
     const consumable = readConsumable(id);
@@ -45,13 +45,13 @@ export function mountShop(root: HTMLElement, dispatch: (action: UiAction) => voi
       : affordable ? `After purchase · ${total} gold` : `Short by ${-total} gold`;
     const comparison = gear && mode === 'buy' ? compareLoadouts(checkpoint, { ...checkpoint.equipment, [gear.slot]: gear.id }) : null;
     const equipped = gear ? checkpoint.equipment[gear.slot] : null;
-    const wasOpen = !!preview.querySelector('.equipment-stats[open]');
+    const wasOpen = statsOpen ?? !!preview.querySelector('.equipment-stats[open]');
     preview.innerHTML = `<p><strong>${consumable ? consumableDetail(consumable.id) : gearDetail(gear!.id)}</strong></p>
       ${mode === 'buy' && !consumableOffer && shop.discountIndex === offerIndex ? '<p class="shop-deal">25% off</p>' : ''}
       ${mode === 'sell' ? `<p>In your bag · ${consumable ? checkpoint.consumables[consumable.id] : checkpoint.inventory[gear!.id]}</p>` : ''}
       ${!sold ? `<p class="trade-balance ${affordable ? '' : 'trade-shortfall'}">${balanceText}</p>` : ''}
       ${comparison ? `<p>Equipped ${gear!.slot} · ${equipped ? gearDetail(equipped) : 'None'}</p>
-        <p class="equipment-preview" aria-label="If equipped">${equipmentPreview(comparison)}</p>
+        <h2 class="shop-comparison-heading">If equipped</h2><p class="equipment-preview">${equipmentPreview(comparison)}</p>
         <details class="equipment-stats" ${wasOpen ? 'open' : ''}><summary>Effective stats</summary><ul>${equipmentStats(comparison)}</ul></details>` : ''}
       ${consumable ? `<p>${consumableDescription(consumable.id)}</p>` : gear!.affixes.map(affix => `<p><strong>${AFFIX_LABELS[affix]}</strong> · ${affixDescription(affix, gear!.tier)}</p>`).join('')}`;
     button.textContent = sold ? 'Sold out' : !affordable ? `Need ${price} gold` : `${mode === 'buy' ? 'Buy' : 'Sell'} for ${price} gold`;
@@ -59,6 +59,7 @@ export function mountShop(root: HTMLElement, dispatch: (action: UiAction) => voi
   }
 
   function render() {
+    const statsOpen = !!query('.equipment-stats[open]');
     const stocked = Object.keys(checkpoint.inventory).map(readGear).filter(item => item !== null);
     const stockedItems = ownedConsumables(checkpoint.consumables);
     if (![...stocked.map(item => item.id), ...stockedItems].some(id => id === saleItem)) saleItem = stocked[0]?.id ?? stockedItems[0];
@@ -90,7 +91,7 @@ export function mountShop(root: HTMLElement, dispatch: (action: UiAction) => voi
     for (const control of root.querySelectorAll<HTMLButtonElement | HTMLSelectElement>('[data-shop-mode], [data-shop-close], [data-shop-choice]')) {
       control.disabled = busy;
     }
-    renderPreview();
+    renderPreview(statsOpen);
   }
 
   root.addEventListener('change', event => {
