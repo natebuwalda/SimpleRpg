@@ -122,6 +122,7 @@ for (const [width, height] of [[360, 640], [640, 360]]) {
     await page.setViewportSize({ width, height });
     const ready = slymokTutorial();
     await seed(page, { ...ready, completedEncounterIds: ready.world.encounters.map(encounter => encounter.id) });
+    if (width === 360) await page.addStyleTag({ content: '.combat-result, .boss-notice { font-family: monospace; }' });
     await steps(page, 'right', 3);
     await attack(page, Array(40).fill(1));
     await attack(page, Array(40).fill(1));
