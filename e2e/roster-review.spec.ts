@@ -29,7 +29,7 @@ test('failed durable Restart retries Restart rather than pretending the checkpoi
  await page.evaluate(()=>window.__reviewFailWrites=false);await page.getByRole('button',{name:'Restart',exact:true}).click();await expect(page.getByLabel('Position')).toHaveText('3, 3');await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
 });
 test('own deletion announces success and capacity in the persistent live region and retains focus',async({page})=>{
- await seed(page);await page.reload();const live=await page.getByRole('status',{name:'Save status'}).elementHandle();await page.getByRole('button',{name:'View',exact:true}).click();await page.getByRole('button',{name:'Delete character',exact:true}).click();await page.getByRole('button',{name:'Delete permanently',exact:true}).click();
+ await seed(page);await page.reload();const live=await page.getByRole('status',{name:'Save status'}).elementHandle();await page.getByRole('button',{name:'View',exact:true}).click();await page.getByText('Character details', { exact: true }).click();await page.getByRole('button',{name:'Delete character',exact:true}).click();await page.getByRole('button',{name:'Delete permanently',exact:true}).click();
  await expect(page.getByLabel('Roster capacity')).toHaveText('0 / 10 slots');await expect(page.getByRole('status',{name:'Save status'})).toContainText('deleted');await expect(page.getByRole('status',{name:'Save status'})).toContainText('0 / 10 slots');
  await expect(page.getByText('This character is no longer available.',{exact:true})).toHaveCount(0);expect(await live!.evaluate(node=>node.isConnected)).toBe(true);await expect(page.getByRole('heading',{name:'Your adventures'})).toBeFocused();
 });

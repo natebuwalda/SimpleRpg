@@ -33,11 +33,11 @@ test('different slots merge while same-slot stale progress is rejected',async({p
 });
 test('deleting an active slot cannot be undone by stale autosave',async({page,context})=>{
  await init(page,2);await page.getByRole('button',{name:'Resume',exact:true}).first().click();const second=await context.newPage();await second.goto('./');
- await second.getByRole('button',{name:'View',exact:true}).first().click();await second.getByRole('button',{name:'Delete character',exact:true}).click();await second.getByRole('button',{name:'Delete permanently',exact:true}).click();
+ await second.getByRole('button',{name:'View',exact:true}).first().click();await second.getByText('Character details', { exact: true }).click();await second.getByRole('button',{name:'Delete character',exact:true}).click();await second.getByRole('button',{name:'Delete permanently',exact:true}).click();
  await focus(page);await steps(page,'right');await expect(page.getByRole('status',{name:'Save status'})).toContainText('deleted');expect((await read(page)).slots.map((s:any)=>s.id)).toEqual([id(1)]);
 });
 test('delete confirmation renews for target progress but ignores unrelated changes',async({page,context})=>{
- await init(page,2);await page.getByRole('button',{name:'View',exact:true}).first().click();await page.getByRole('button',{name:'Delete character',exact:true}).click();
+ await init(page,2);await page.getByRole('button',{name:'View',exact:true}).first().click();await page.getByText('Character details', { exact: true }).click();await page.getByRole('button',{name:'Delete character',exact:true}).click();
  const second=await context.newPage();await second.goto('./');await second.getByRole('button',{name:'Resume',exact:true}).nth(1).click();await steps(second,'right');
  await focus(page);await expect(page.getByText('Saved data changed. Review and confirm again.',{exact:true})).toHaveCount(0);
  await second.reload();await second.getByRole('button',{name:'Resume',exact:true}).nth(0).click();await steps(second,'right');

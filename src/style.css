@@ -93,13 +93,22 @@ button.primary:hover:not(:disabled) { background: #486a99; }
 .nearby-shops { display:grid; gap:8px; margin-top:12px; }
 .roster-visible .play-area, .shop-visible .play-area { display:block; }
 .roster-visible .panel { padding-top:0; }
-.roster-count,.roster-slot-title { display:flex;justify-content:space-between;gap:12px;align-items:baseline; }
+.roster-count { display:flex;justify-content:space-between;gap:12px;align-items:baseline; }
 .roster-count { margin:24px 0 12px; }
-.roster-count span,.roster-slot-title span { font-size:13px;color:#b2c1b4;white-space:nowrap; }
+.roster-count span { font-size:13px;color:var(--ui-muted);white-space:nowrap; }
 .roster-wide { width:100%;margin:8px 0; }
-.roster-slot { padding:20px 0;border-bottom:1px solid #40564d; }
-.roster-slot h2 { font:500 21px system-ui,sans-serif;letter-spacing:0;overflow-wrap:anywhere;min-width:0; }
-.roster-slot p,.roster-message { font-size:13px;line-height:1.6;color:#b2c1b4; }
+.roster-slot { padding:12px; margin-block:10px; border:1px solid var(--ui-edge); border-radius:3px; background:var(--ui-raised); }
+.roster-slot h2 { font-size:21px; overflow-wrap:anywhere; margin:0; }
+.roster-identity { display:flex; gap:10px; align-items:center; }
+.roster-identity > div { min-width:0; }
+.roster-identity :is(h1, p) { margin:0; }
+.roster-slot p,.roster-class,.roster-message { font-size:13px;line-height:1.6;color:var(--ui-muted); }
+.roster-defeated { color:var(--ui-damage-text); }
+.class-sprite { flex:none; image-rendering:pixelated; border:1px solid var(--class-color); padding:7px; border-radius:3px; }
+.class-warrior { --class-color:var(--ui-warrior); }
+.class-rogue { --class-color:var(--ui-rogue); }
+.class-wizard { --class-color:var(--ui-wizard); }
+.class-cleric { --class-color:var(--ui-cleric); }
 .roster-sheet p { display:flex;justify-content:space-between;padding:10px 0;border-bottom:1px solid #344a43; }
 .roster-visible h1,.confirmation h1 { overflow-wrap:anywhere; }
 .danger { color:#ffd0bd; }
@@ -127,6 +136,8 @@ button.primary:hover:not(:disabled) { background: #486a99; }
 .creation-name :is(input, select) { display:block; width:100%; min-height:48px; margin-top:8px; padding:10px 12px; font:inherit; font-size:16px; background:#172b2b; color:#e8ebd9; border:1px solid #52605a; border-radius:8px; }
 .creation-name :is(input, select):focus-visible { outline:3px solid #f0d69a; outline-offset:3px; }
 .creation h2 { font-family:inherit; font-size:14px; font-weight:600; letter-spacing:0; margin:0; }
+.creation-derived { border:1px solid var(--ui-edge); background:var(--ui-raised); border-radius:3px; padding:12px; }
+.creation-derived h2, .creation-group-title h2 { font-family:var(--ui-heading-font); font-size:16px; }
 .creation h1 { overflow-wrap:anywhere; }
 .creation-group-title { display:flex; justify-content:space-between; gap:8px; align-items:center; }
 .creation-group-title span { color:#d5dfaa; font-size:12px; font-variant-numeric:tabular-nums; }

@@ -4,6 +4,23 @@ import {checkpoint,createCharacter,startAdventure,readCheckpoint,seed,steps,atta
 declare global { interface Window { __creationWrites:number } }
 const scholar={classId:'warrior' as const,name:'  Moss  ',attributes:{prowess:1,cunning:5,resistance:2},skills: sampleSkills(0, 5, 0)};
 
+test('a 24-character draft retains class, starting equipment, and both allocations on a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('./');
+  await page.getByRole('button', { name: 'New Character' }).click();
+  const name = 'W'.repeat(24);
+  await createCharacter(page, { ...checkpoint.character, name, classId: 'wizard' });
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByLabel('Skill points remaining')).toHaveText('0 points left');
+  await expect(page.getByLabel('Equipped weapon')).toContainText('Magic');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByLabel('Attribute points remaining')).toHaveText('0 points left');
+  await expect(page.getByRole('combobox', { name: 'Class' })).toHaveValue('wizard');
+  await expect(page.getByRole('textbox', { name: 'Character name' })).toHaveValue(name);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
 test('three steps enforce budgets and show live custom stats through the named sheet',async({page})=>{
   await page.goto('./');await page.getByRole('button',{name:'New Character',exact:true}).click();
   const name=page.getByRole('textbox',{name:'Character name',exact:true});
@@ -24,7 +41,7 @@ test('three steps enforce budgets and show live custom stats through the named s
     for(let i=0;i<rating;i++)await page.getByRole('button',{name:`Increase ${skill}`,exact:true}).click();
   }
   await expect(page.getByLabel('Skill points remaining')).toHaveText('0 points left');
-  await expect(page.getByLabel('Creation attack pool')).toHaveText('1d10');
+  await expect(page.getByLabel('Creation attack pool')).toHaveText('3d10');
   await page.getByRole('button',{name:'Back',exact:true}).click();
   await expect(name).toHaveValue(scholar.name);
   await page.getByRole('button',{name:'Next: skills'}).click();await page.getByRole('button',{name:'Review character'}).click();
