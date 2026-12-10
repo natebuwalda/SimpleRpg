@@ -22,9 +22,8 @@ header { margin-bottom: 22px; }
 h1, h2 { font-family: var(--ui-heading-font); margin: 8px 0; font-size: clamp(24px, 5vw, 34px); font-weight: 700; }
 p { line-height: 1.5; }
 .description { color: #b2c1b4; margin: 10px 0 20px; font-size: 14px; }
-.turn-order { border-left: 2px solid #59725b; margin: 8px 0; padding-left: 10px; }
-.turn-order-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; }
-.turn-order-heading span, .action-reason, .battle-pools { font-size: 13px; color: #b2c1b4; overflow-wrap: anywhere; min-width: 0; }
+.turn-order { border-top: 1px solid var(--ui-divider); margin: 8px 0; padding-top: 6px; }
+.action-reason, .battle-pools { font-size: 13px; color: #b2c1b4; overflow-wrap: anywhere; min-width: 0; }
 .action-reason, .battle-pools { margin: 6px 0 0; }
 .battle-class-values, .study-amount { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin: 6px 0 0; color: #b2c1b4; font-size: 13px; overflow-wrap: anywhere; }
 .opening-prepare { display: grid; gap: 4px; margin-top: 8px; }
@@ -43,14 +42,20 @@ p { line-height: 1.5; }
 .turn-result { list-style: none; padding: 0; line-height: 1.4; overflow-wrap: anywhere; }
 .turn-result li { padding: 5px 0 5px 8px; border-inline-start: 2px solid #40564d; }
 .turn-result li + li { margin-top: 3px; }
-.turn-result .player-damage { color: #ffc18a; }
-.turn-result .player-healing { color: #b8e89d; }
-.turn-result .monster-damage { color: #ffa5ad; }
-.turn-result .monster-healing { color: #a6ceff; }
+.health-outcome, .result-region, :is([data-items-panel], [data-character-sheet], .combat-inspection) .detail-content { font-variant-numeric: tabular-nums; }
+.health-outcome.player-damage { color: #ffc18a; }
+.health-outcome.player-healing { color: #b8e89d; }
+.health-outcome.monster-damage { color: #ffa5ad; }
+.health-outcome.monster-healing { color: #a6ceff; }
 .actions { display: flex; gap: 10px; }
 .actions button { flex: 1; }
 .four-combat-actions button { min-width: 0; padding-inline: 8px; overflow-wrap: anywhere; }
-.stats.combat-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.combat-stats { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.combatant { display: grid; align-content: start; gap: 3px; min-width: 0; overflow-wrap: anywhere; }
+.combatant + .combatant { border-inline-start: 1px solid var(--ui-divider); padding-inline-start: 12px; }
+.combatant .combatant-name { margin: 0; font-family: var(--ui-heading-font); font-size: clamp(18px, 3vw, 22px); line-height: 1.15; }
+.combatant-meta { margin: 0; color: var(--ui-muted); font-size: 13px; }
+.combatant-health, .combatant-meta[aria-label="Resources"] { font-variant-numeric: tabular-nums; }
 .status-chits { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 5px; letter-spacing: 0; }
 .status-chit { min-width: 0; min-height: 34px; max-width: 100%; padding: 5px 8px; font-size: 12px; text-align: start; overflow-wrap: anywhere; }
 .status-chit span { font-weight: 700; }
@@ -72,6 +77,11 @@ button.primary:hover:not(:disabled) { background: #486a99; }
 .game-details { margin-top: 10px; border-top: 1px solid #40564d; color: #b2c1b4; font-size: 13px; }
 .game-details summary { cursor: pointer; min-height: 48px; padding: 15px 4px; touch-action: manipulation; }
 .game-details summary:focus-visible { outline: 3px solid #f0d69a; outline-offset: 2px; }
+:is([data-items-panel], [data-character-sheet], [data-wave-monsters], .combat-inspection) > summary {
+  font: 700 16px/1.125 var(--ui-heading-font);
+  color: var(--ui-text);
+}
+:is([data-items-panel], [data-character-sheet], .combat-inspection) .detail-content h2 { font-size: 16px; color: var(--ui-text); }
 .detail-content { overflow-wrap: anywhere; padding: 0 4px 4px; }
 .detail-content p { margin: 0 0 12px; }
 .game-shell.creating { width: min(100%,560px); }
@@ -229,10 +239,9 @@ footer { border-top: 1px solid #344a43; padding-top: 14px; font-size: 8px; }
 .result-region { grid-area: result; min-width: 0; }
 .result-region:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: 2px; }
 .result-region .combat-result { margin: 0; overflow-wrap: anywhere; }
+.current-turn-title { display: none; }
 .desktop-hero { display: none; }
 .combat-sidebar { display: contents; }
-.encounter-heading { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; }
-.encounter-heading h1 { order: -1; }
 .game-shell[data-mode="battle"] .combat-inspection[open] {
   position: fixed;
   z-index: 2;
@@ -268,6 +277,9 @@ footer { border-top: 1px solid #344a43; padding-top: 14px; font-size: 8px; }
 .outcome-status :is(h1, p), .outcome-actions :is(.actions, p) { margin-block: 0 6px; }
 .outcome-return, .outcome-pending { color: var(--ui-muted); font-size: 14px; }
 .outcome-pending { color: var(--ui-gold); }
+.reward-gold { color: var(--ui-gold); }
+.reward-xp { color: var(--ui-xp); }
+:is(.reward-gold, .reward-xp) { font-variant-numeric: tabular-nums; }
 .game-shell[data-mode="battle"] .four-combat-actions { margin: 0; }
 
 @media (min-width: 570px) and (max-height: 600px) {
@@ -283,8 +295,7 @@ footer { border-top: 1px solid #344a43; padding-top: 14px; font-size: 8px; }
     grid-template: "scene sidebar" min-content "result sidebar" minmax(0, 1fr) "detail detail" auto "save save" auto / minmax(0, 1fr) minmax(240px, 1.1fr);
   }
   .combat-sidebar { display: block; grid-area: sidebar; min-width: 0; }
-  .game-shell[data-mode="battle"] .hero-region :is(h1, .boss-notice, .turn-order) { margin-block: 0 4px; }
-  .game-shell[data-mode="battle"] .hero-region h1 { font-size: 20px; }
+  .game-shell[data-mode="battle"] .hero-region :is(.boss-notice, .turn-order) { margin-block: 6px 4px; }
   .game-shell[data-mode="battle"] .boss-notice { padding-block: 4px; }
   .combat-sidebar .turn-order ol { display: flex; flex-wrap: wrap; gap: 0 8px; list-style: none; padding-inline-start: 0; }
   .game-shell[data-mode="battle"] .four-combat-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -303,6 +314,25 @@ footer { border-top: 1px solid #344a43; padding-top: 14px; font-size: 8px; }
   #canvas[data-stage="battle"] { width: min(100%, 384px); }
   #canvas[data-stage="world"] { width: min(100%, 320px); }
   .game-shell[data-mode="battle"] .four-combat-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .game-shell[data-mode="battle"] .play-area:has(.combat-sidebar) {
+    grid-template: "hero scene context" min-content "hero result context" 1fr "save save save" auto / minmax(200px, 1fr) minmax(384px, 2fr) minmax(220px, 1.15fr);
+  }
+  .game-shell[data-mode="battle"] .result-region {
+    max-height: none;
+    border: 1px solid var(--ui-edge);
+    border-radius: 3px;
+    padding: 10px 12px;
+    background: var(--ui-raised);
+  }
+  .current-turn-title { display: block; margin: 0 0 6px; font-size: 16px; }
+  .context-region .detail-region { display: flex; flex-direction: column; }
+  .context-region .battle-extra { order: 1; }
+  .game-shell[data-mode="battle"] .combat-inspection[open] {
+    position: static;
+    width: auto;
+    margin: 10px 0 0;
+    box-shadow: none;
+  }
   .desktop-hero { display: grid; gap: 2px; margin: 0 0 6px; font-size: 13px; color: var(--ui-muted); overflow-wrap: anywhere; }
   .desktop-hero strong { color: var(--ui-text); }
 }

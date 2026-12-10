@@ -3,6 +3,7 @@ import { checkpoint, readCheckpoint, seed, steps } from './helpers';
 
 test('play shell changes composition without duplicating the map or controls', async ({ page }) => {
   await seed(page);
+  await expect(page.locator('.edition')).toHaveText('ITERATION 30');
   const beforeResize = await readCheckpoint(page);
   const hero = page.locator('.hero-region');
   const scene = page.locator('.scene-region');
@@ -27,6 +28,7 @@ test('play shell changes composition without duplicating the map or controls', a
     expect(await readCheckpoint(page)).toEqual(beforeResize);
   }
   await expect(page.getByRole('heading', { name: 'Find your way.' })).toHaveCSS('font-family', /^Georgia/);
+  await expect(page.locator('[data-wave-monsters] summary')).toHaveCSS('font-family', /^Georgia/);
   expect(await page.locator('.game-shell').evaluate(el => getComputedStyle(el).getPropertyValue('--ui-selected').trim().toUpperCase())).toBe('#3F5F8C');
 });
 

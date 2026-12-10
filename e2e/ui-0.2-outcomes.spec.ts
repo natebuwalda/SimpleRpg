@@ -11,7 +11,11 @@ for (const [width, height] of [[360, 640], [640, 360], [1280, 720]]) {
     const returnToMap = page.getByRole('button', { name: 'Return to map', exact: true });
     await expect(returnToMap).toBeFocused();
     await expect(returnToMap).toBeInViewport();
-    await expect(page.getByLabel('Battle rewards')).toContainText('+1 XP');
+    const rewards = page.getByLabel('Battle rewards');
+    await expect(rewards.locator('.reward-xp')).toHaveText('+1 XP');
+    await expect(rewards.locator('.reward-xp')).toHaveCSS('color', 'rgb(168, 192, 219)');
+    await expect(rewards.locator('.reward-gold')).toHaveText(/^\+\d+ gold$/);
+    await expect(rewards.locator('.reward-gold')).toHaveCSS('color', 'rgb(217, 180, 91)');
     await expect(page.getByRole('region', { name: 'Current turn' })).toBeVisible();
     await page.keyboard.press('Enter');
     await expect(page.getByRole('button', { name: 'Move up' })).toBeFocused();
