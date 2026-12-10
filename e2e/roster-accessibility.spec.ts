@@ -1,5 +1,33 @@
 import {test,expect} from '@playwright/test';
 import {checkpoint,seed} from './helpers';
+
+test('defeated roster slots offer Restart and keep deletion behind character details', async ({ page }) => {
+ await seed(page);
+ await page.evaluate(() => {
+  const key = 'simple-rpg.save.v26';
+  const roster = JSON.parse(localStorage.getItem(key)!);
+  const original = roster.slots[0];
+  roster.slots.push({ ...original, id: '00000000-0000-4000-8000-000000000002', status: 'defeated',
+   checkpoint: { ...original.checkpoint, character: { ...original.checkpoint.character, name: 'Rowan' } } });
+  localStorage.setItem(key, JSON.stringify(roster));
+ });
+ await page.reload();
+ const active = page.getByRole('article', { name: 'Adventurer' });
+ const defeated = page.getByRole('article', { name: 'Rowan' });
+ await expect(active.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
+ await expect(defeated.getByRole('button', { name: 'Restart', exact: true })).toBeVisible();
+ await expect(defeated.getByRole('button', { name: 'Resume', exact: true })).toHaveCount(0);
+ await expect(defeated.locator('img')).toHaveAttribute('src', /warrior-battle\.png$/);
+ await expect(page.getByRole('button', { name: 'Delete character' })).toHaveCount(0);
+ await defeated.getByRole('button', { name: 'View' }).click();
+ const remove = page.getByRole('button', { name: 'Delete character' });
+ await expect(remove).toBeHidden();
+ await page.getByText('Character details', { exact: true }).click();
+ await remove.click();
+ await expect(page.getByRole('button', { name: 'Keep character' })).toBeFocused();
+ await page.keyboard.press('Escape');
+ await expect(remove).toBeFocused();
+});
 test('focus refresh does not replace a focused character detail action',async({page})=>{
  await seed(page);await page.reload();await page.getByRole('button',{name:'View',exact:true}).click();const resume=page.getByRole('button',{name:'Resume adventure',exact:true});await resume.focus();const element=await resume.elementHandle();
  await page.evaluate(()=>{window.dispatchEvent(new Event('focus'));window.dispatchEvent(new StorageEvent('storage',{key:'simple-rpg.save.v26'}));});
@@ -7,6 +35,7 @@ test('focus refresh does not replace a focused character detail action',async({p
 });
 test('physical double click and held pointer cannot click through deletion confirmation',async({page})=>{
  await seed(page);await page.reload();await page.getByRole('button',{name:'View',exact:true}).click();
+ await page.getByText('Character details', { exact: true }).click();
  await page.getByRole('button',{name:'Delete character',exact:true}).dblclick();
  await expect(page.getByRole('heading',{name:'End this story?'})).toBeVisible();
  const confirm=page.getByRole('button',{name:'Delete permanently',exact:true});
@@ -18,6 +47,7 @@ test('physical double click and held pointer cannot click through deletion confi
 });
 test('keyboard held before confirmation cannot delete and focus remains usable',async({page})=>{
  await seed(page);await page.reload();await page.getByRole('button',{name:'View',exact:true}).click();
+ await page.getByText('Character details', { exact: true }).click();
  await page.getByRole('button',{name:'Delete character',exact:true}).focus();await page.keyboard.down('Enter');await expect(page.getByRole('button',{name:'Keep character',exact:true})).toBeFocused();
  await page.getByRole('button',{name:'Delete permanently',exact:true}).focus();await page.keyboard.down('Enter');await page.keyboard.up('Enter');
  await expect(page.getByRole('heading',{name:'End this story?'})).toBeVisible();await page.getByRole('button',{name:'Keep character',exact:true}).click();await page.getByRole('button',{name:'Back',exact:true}).click();

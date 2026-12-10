@@ -28,7 +28,7 @@ test('six monsters fit a phone and show rarity in text and sprite glows', async 
   await steps(page, 'right');
   await expect(page.getByLabel('Monster rarity')).toHaveText('Rare');
   await expect(page.getByLabel('Monster affixes')).toContainText('Guarded');
-  expect(await glowPixels(page, { x: 84, y: 68 }, 40, 'blue')).toBeGreaterThan(4);
+  expect(await glowPixels(page, { x: 112, y: 53 }, 40, 'blue')).toBeGreaterThan(4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.getByLabel('Position')).toHaveText('4, 4');
@@ -40,13 +40,13 @@ test('six monsters fit a phone and show rarity in text and sprite glows', async 
   await expect(result).not.toContainText('Shield absorbed');
   await attack(page, [8,8,8,8,8,1,1,1,1]);
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back to clearing' }).click();
+  await page.getByRole('button', { name: 'Return to map' }).click();
   await expect(page.getByLabel('Monsters remaining')).toContainText('5 monsters');
   expect(await inTile(0, 'blue')).toBe(0);
   await steps(page, 'up');
   await steps(page, 'right', 2);
   await steps(page, 'down');
   await expect(page.getByLabel('Monster rarity')).toHaveText('Epic');
-  expect(await glowPixels(page, { x: 84, y: 68 }, 40, 'purple')).toBeGreaterThan(4);
-  expect(await glowPixels(page, { x: 84, y: 68 }, 40, 'blue')).toBe(0);
+  expect(await glowPixels(page, { x: 112, y: 53 }, 40, 'purple')).toBeGreaterThan(4);
+  expect(await glowPixels(page, { x: 112, y: 53 }, 40, 'blue')).toBe(0);
 });

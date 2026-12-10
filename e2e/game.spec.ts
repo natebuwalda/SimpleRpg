@@ -17,7 +17,7 @@ test('win and return', async ({ page }) => {
   await attack(page);
   await attack(page);
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back to clearing' }).tap();
+  await page.getByRole('button', { name: 'Return to map' }).tap();
   await expect(page.getByLabel('Position')).toHaveText('15, 14');
   await page.getByRole('button', { name: 'Move down' }).tap();
   await expect(page.getByLabel('Position')).toHaveText('15, 15');

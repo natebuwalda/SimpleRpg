@@ -6,13 +6,19 @@ A small browser RPG. Create a character, explore eight biomes, collect gear, and
 
 **[Acceptance game](https://natebuwalda.github.io/SimpleRpg/acceptance/)** — separately pinned candidate, with isolated browser saves.
 
-**[Beta game](https://natebuwalda.github.io/SimpleRpg/beta/)** — the v0.1.0 release build with its own browser saves.
+**[Beta game](https://natebuwalda.github.io/SimpleRpg/beta/)** — the Iteration 30 build with its own browser saves.
 
 1. Choose **New Character**, pick a class, and spend your starting points.
 2. Tap the movement controls or use arrows/WASD. Step onto a monster to fight it. The first map is a Forest tutorial with three Slimes and an optional boss.
 3. Use **Character** to equip gear or spend Skill points. Check side paths for treasure and visit shops to buy supplies or sell spare gear.
 
 **Saves stay in the browser and on the device where you play.** Clearing site data removes your characters. Production, Beta, and Acceptance each have separate saves.
+
+## 0.2 interface
+
+Explore and fight in portrait, compact landscape, or desktop layouts. **Map details** opens map measurements and nearby objective details. In battle, the latest exchange stays visible with the commands. Open **Roll details** for the dice or **Combat log** for earlier rounds of the encounter.
+
+Equipment and shops show which actions and stats a piece would change if equipped. Shops also show the projected gold balance or the amount still needed. After victory, **Return to map** takes you back to the tile where you entered the fight. If a save can be retried, **Retry save** keeps the existing result.
 
 ## Development
 
@@ -24,7 +30,7 @@ Playwright traces use the OS temporary directory to avoid OneDrive locks. `PLAYW
 
 The roster lists up to ten characters in creation order. **New Character** opens Attributes, Skills and Review. Choose Warrior, Wizard, Rogue, or Cleric on the Attributes step. The class is permanent once the adventure begins. A name must be nonblank, trimmed, and at most 24 UTF-16 code units. Attributes Prowess/Cunning/Resistance start at 1 with five additional points; the twelve Skills start at 0 with a separate 12 points. Each rating caps at five and each budget must be spent completely. Evasion, Diplomacy, and Willpower are available to allocate and have no gameplay checks yet. Back preserves the draft; Cancel or refresh discards it without taking a slot. Begin adventure saves a new character and fresh world together before entering play.
 
-At ten slots, creation is disabled; existing playthroughs still Resume/Restart. **View** shows the read-only build and adventure summary. Characters cannot be edited. Duplicate names are allowed; each slot has its own internal identity. **Delete character** requires confirmation and permanently deletes both character and adventure.
+At ten slots, you can still resume or restart existing playthroughs. **View** opens the adventure summary and **Character details** contains the build and **Delete character** action. Deletion requires confirmation and permanently deletes both character and adventure. Duplicate names are allowed. The starting build preview includes your class's starter gear as you allocate points.
 
 **Return to characters** switches out of exploration, victory or defeat. Resume selects that character's own world, position, Health and defeated monsters. Returning does not reset progress. Intermediate battles are not saved; reloading during battle resumes the last safe checkpoint. Defeat itself is saved: the roster shows Defeated and offers Restart. **Restart** has no penalty: same character, map and original three placements, full derived Health, original spawn and all slimes restored. It never consumes another slot. Clearing the map leaves it peaceful and resumable.
 
@@ -105,6 +111,6 @@ Read **Next boss action** before choosing your move. Active effect chits under e
 
 ## Hosting
 
-GitHub Pages serves Production at `/SimpleRpg/`, Beta at `/SimpleRpg/beta/`, and Acceptance at `/SimpleRpg/acceptance/`. Publish game runs checks and packages all three paths in one deployment. Beta is pinned to the `v0.1.0` commit and applies its save-key patch only during the Beta build. `ACCEPTANCE_REF` stores the acceptance commit, with a manual workflow input for overrides. See [acceptance hosting](docs/superpowers/acceptance-hosting.md).
+GitHub Pages serves Production at `/SimpleRpg/`, Beta at `/SimpleRpg/beta/`, and Acceptance at `/SimpleRpg/acceptance/`. Publish game runs checks and packages all three paths in one deployment. Beta is pinned to the approved Iteration 30 commit and applies its save-key patch only during the Beta build. `ACCEPTANCE_REF` stores the acceptance commit, with a manual workflow input for overrides. See [acceptance hosting](docs/superpowers/acceptance-hosting.md).
 
-With Playwright Chromium installed, run `node scripts/verify-deployment.mjs https://natebuwalda.github.io/SimpleRpg/ [expected-main-entry]`. The verifier runs release-specific browser checks on both paths. Iteration 29 checks the Dire Boar gate, Charge warning, Epic reward persistence, and isolated saves.
+With Playwright Chromium installed, run `node scripts/verify-deployment.mjs https://natebuwalda.github.io/SimpleRpg/ [expected-main-entry]`. The verifier runs release-specific browser checks on both paths. Iterations 29 and 30 check the Dire Boar gate, Charge warning, Epic reward persistence, and isolated saves.

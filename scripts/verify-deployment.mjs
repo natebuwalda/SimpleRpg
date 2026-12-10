@@ -628,7 +628,7 @@ try{
   await expect(page.getByLabel('Position')).toHaveText('9, 12');
   await steps(page, 'up');
   await attack(page, [...Array(16).fill(8), ...Array(4).fill(1)]);
-  await page.getByRole('button', { name: 'Back to clearing' }).click();
+  await page.getByRole('button', { name: /^(Back to clearing|Return to map)$/ }).click();
   await expect(status).toContainText('Boss room unlocked');
   await expect(page.getByRole('button', { name: /^Find (more monsters|in next biome)$/ })).toHaveCount(0);
   await steps(page, 'right', 3);
@@ -667,7 +667,7 @@ try{
  }
  async function exercise(){
   const currentEdition = await page.locator('.edition').textContent();
-  if (currentEdition === 'ITERATION 29') return exerciseBossPilot();
+  if (['ITERATION 29', 'ITERATION 30'].includes(currentEdition)) return exerciseBossPilot();
   if (currentEdition === 'ITERATION 28') return exerciseMonsterRarity();
   if (currentEdition === 'ITERATION 27') return exerciseSkillRespec();
   if (currentEdition === 'ITERATION 26') return exerciseMapFeatures();
@@ -931,12 +931,12 @@ try{
   return {roster:true,independentPlaythroughs:2};
  }
  const mainEdition=await open(root,expectedMainScript);
- assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18','ITERATION 19','ITERATION 20','ITERATION 21','ITERATION 22','ITERATION 23','ITERATION 24','ITERATION 25','ITERATION 26','ITERATION 27','ITERATION 28','ITERATION 29'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
+ assert.ok(['ITERATION 04','ITERATION 05','ITERATION 06','ITERATION 07','ITERATION 08','ITERATION 09','ITERATION 10','ITERATION 11','ITERATION 12','ITERATION 13','ITERATION 14','ITERATION 15','ITERATION 16','ITERATION 17','ITERATION 18','ITERATION 19','ITERATION 20','ITERATION 21','ITERATION 22','ITERATION 23','ITERATION 24','ITERATION 25','ITERATION 26','ITERATION 27','ITERATION 28','ITERATION 29','ITERATION 30'].includes(mainEdition),`Unexpected main edition: ${mainEdition}`);
  const mainChecks=await exercise();
  const mainSaves=await snapshot('simple-rpg.save.');
  const acceptance=new URL('acceptance/',root);
  const acceptanceEdition=await open(acceptance);
- assert.equal(acceptanceEdition,'ITERATION 29','Acceptance must serve Iteration 29');
+ assert.ok(['ITERATION 29', 'ITERATION 30'].includes(acceptanceEdition), `Unexpected Acceptance edition: ${acceptanceEdition}`);
  const acceptanceChecks=await exercise();
  assert.deepEqual(await snapshot('simple-rpg.save.'),mainSaves,'Acceptance changed main saves');
  const acceptanceSaves=await snapshot('simple-rpg.acceptance.save.');

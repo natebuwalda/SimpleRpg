@@ -30,7 +30,7 @@ test('defeat survives reload and Restart preserves the playthrough at capacity',
 test('full roster resumes and deletion resolves duplicate names by ID',async({page})=>{
  await page.goto('./');await page.evaluate(cp=>localStorage.setItem('simple-rpg.save.v26',JSON.stringify({version:26,slots:Array.from({length:10},(_,i)=>({id:`00000000-0000-4000-8000-${String(i).padStart(12,'0')}`,revision:1,status:'active',checkpoint:cp}))})),checkpoint);await page.reload();
  await expect(page.getByRole('button',{name:'New Character',exact:true})).toBeDisabled();
- await page.getByRole('button',{name:'View',exact:true}).nth(1).click();await page.getByRole('button',{name:'Delete character',exact:true}).click();await page.getByRole('button',{name:'Keep character',exact:true}).click();
+ await page.getByRole('button',{name:'View',exact:true}).nth(1).click();await page.getByText('Character details', { exact: true }).click();await page.getByRole('button',{name:'Delete character',exact:true}).click();await page.getByRole('button',{name:'Keep character',exact:true}).click();
  await page.getByRole('button',{name:'Delete character',exact:true}).click();await page.getByRole('button',{name:'Delete permanently',exact:true}).click();await expect(page.getByLabel('Roster capacity')).toHaveText('9 / 10 slots');
  const ids=await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v26')!).slots.map((s:any)=>s.id));expect(ids).not.toContain('00000000-0000-4000-8000-000000000001');expect(ids).toContain('00000000-0000-4000-8000-000000000000');
  await page.getByRole('button',{name:'Resume',exact:true}).first().click();await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');

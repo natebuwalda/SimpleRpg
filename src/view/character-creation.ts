@@ -28,10 +28,10 @@ export function mountCharacterCreation(root:HTMLElement,callbacks:Callbacks,resp
     return { ...getCombatPools(build, offense), label: OFFENSIVE_ACTIONS[offense].label };
   }
   function previewBuild(){
-    const character = step === 2 ? finishCharacter(draft) : null;
-    const gear = respec?.equipment ?? (character ? starterGear(character.classId) : null);
-    const previewCharacter = character ?? (respec && draft.classId ? { ...draft, classId: draft.classId } : null);
-    return { gear, build: previewCharacter && gear ? withElixir(withGear(previewCharacter, gear), respec?.activeElixir ?? null) : draft };
+    if (!draft.classId) return { gear: null, build: draft };
+    const gear = respec?.equipment ?? starterGear(draft.classId);
+    const character = { ...draft, classId: draft.classId };
+    return { gear, build: withElixir(withGear(character, gear), respec?.activeElixir ?? null) };
   }
   function stats(){
     const { build, gear } = previewBuild();

@@ -118,7 +118,7 @@ for (const viewport of [{ width:320,height:568 }, { width:390,height:844 }, { wi
     await expect(page.getByLabel('Your attack dice')).toContainText('Bonus: 10, 10, 10, 10, 10');
     await page.screenshot({path:`test-results/iteration-3-rolls-${viewport.width}.png`,fullPage:true});
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-    await page.getByRole('button', { name:'Back to clearing' }).tap();
+    await page.getByRole('button', { name:'Return to map' }).tap();
     await expect(page.getByLabel('Position')).toHaveText('15, 14');
     await page.screenshot({path:`test-results/iteration-3-${viewport.width}.png`,fullPage:true});
   });

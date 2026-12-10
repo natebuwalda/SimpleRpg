@@ -2,7 +2,9 @@ import { readConsumable, type ConsumableId } from '../game/consumables';
 
 import type { ConsumableInventory } from '../game/consumables';
 import type { ConsumableState } from '../game/consumable-effects';
-import { rarityTextMarkup } from './rarity';
+import { rarityFrameClass, rarityTextMarkup } from './rarity';
+import { iconMarkup } from './icons';
+import { healthOutcome } from './health-outcome';
 
 export function ownedConsumables(bag: ConsumableInventory): ConsumableId[] {
   return Object.keys(bag).map(readConsumable).flatMap(item => item && bag[item.id] ? [item.id] : []);
@@ -18,12 +20,16 @@ export function consumableLabel(id: ConsumableId): string {
 }
 
 export function consumableDetail(id: ConsumableId): string {
-  return rarityTextMarkup(consumableLabel(id), readConsumable(id)!.rarity);
+  const { rarity } = readConsumable(id)!;
+  return `<span class="${rarityFrameClass(rarity)}">${iconMarkup('flask')}${rarityTextMarkup(consumableLabel(id), rarity)}</span>`;
 }
 
-export function consumableDescription(id: ConsumableId): string {
+export function consumableDescription(id: ConsumableId, highlightHealing = false): string {
   const item = readConsumable(id)!;
-  if (item.kind === 'health-potion') return `Restores up to ${item.amount} Health.`;
+  if (item.kind === 'health-potion') {
+    const healing = `${item.amount} Health`;
+    return `Restores up to ${highlightHealing ? healthOutcome('player-healing', healing) : healing}.`;
+  }
   if (item.kind === 'resource-potion') return `Restores up to ${item.amount} Resources. Overextended blocks further Resource Potions for ${item.victories} ${item.victories === 1 ? 'victory' : 'victories'}.`;
   return `+${item.amount} ${capitalize(item.attribute)} for ${item.victories} victories. Replaces any active elixir.`;
 }

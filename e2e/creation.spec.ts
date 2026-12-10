@@ -4,6 +4,23 @@ import {checkpoint,createCharacter,startAdventure,readCheckpoint,seed,steps,atta
 declare global { interface Window { __creationWrites:number } }
 const scholar={classId:'warrior' as const,name:'  Moss  ',attributes:{prowess:1,cunning:5,resistance:2},skills: sampleSkills(0, 5, 0)};
 
+test('a 24-character draft retains class, starting equipment, and both allocations on a narrow phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await page.goto('./');
+  await page.getByRole('button', { name: 'New Character' }).click();
+  const name = 'W'.repeat(24);
+  await createCharacter(page, { ...checkpoint.character, name, classId: 'wizard' });
+  await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByLabel('Skill points remaining')).toHaveText('0 points left');
+  await expect(page.getByLabel('Equipped weapon')).toContainText('Magic');
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await expect(page.getByLabel('Attribute points remaining')).toHaveText('0 points left');
+  await expect(page.getByRole('combobox', { name: 'Class' })).toHaveValue('wizard');
+  await expect(page.getByRole('textbox', { name: 'Character name' })).toHaveValue(name);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+});
+
 test('three steps enforce budgets and show live custom stats through the named sheet',async({page})=>{
   await page.goto('./');await page.getByRole('button',{name:'New Character',exact:true}).click();
   const name=page.getByRole('textbox',{name:'Character name',exact:true});
@@ -24,7 +41,7 @@ test('three steps enforce budgets and show live custom stats through the named s
     for(let i=0;i<rating;i++)await page.getByRole('button',{name:`Increase ${skill}`,exact:true}).click();
   }
   await expect(page.getByLabel('Skill points remaining')).toHaveText('0 points left');
-  await expect(page.getByLabel('Creation attack pool')).toHaveText('1d10');
+  await expect(page.getByLabel('Creation attack pool')).toHaveText('3d10');
   await page.getByRole('button',{name:'Back',exact:true}).click();
   await expect(name).toHaveValue(scholar.name);
   await page.getByRole('button',{name:'Next: skills'}).click();await page.getByRole('button',{name:'Review character'}).click();
@@ -116,10 +133,10 @@ test('a Combat-zero adventure retains damage through victory and Restarts the sa
   await page.reload();await page.getByRole('button',{name:'Resume',exact:true}).click();
   await expect(page.getByLabel('Hero health')).toHaveText('2 / 3 HP');await steps(page,'down');
   await attack(page,[10,10, 1,1,1,1, 1,1,1, 1,1]);await attack(page,[10,8, 1,1,1,1]);
-  await page.getByRole('button',{name:'Back to clearing'}).click();await expect(page.getByLabel('Hero health')).toHaveText('2 / 3 HP');
+  await page.getByRole('button',{name:'Return to map'}).click();await expect(page.getByLabel('Hero health')).toHaveText('2 / 3 HP');
   await steps(page,'left',7);await steps(page,'up',6);
   await attack(page,[1,1,1,1,1, 8,8,8, 1,1]);await expect(page.getByRole('heading',{name:'Defeated',exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Restart',exact:true}).click();
+  await page.getByRole('button',{name:'Restart adventure',exact:true}).click();
   await expect(page.getByLabel('Hero health')).toHaveText('3 / 3 HP');
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v26')!).slots[0].checkpoint)).toMatchObject({...checkpoint,waveRules:'rarity',inventory:expect.any(Object),earlyBlackMarketWave:expect.any(Number),character,hp:3,gold:'1',progression:{...checkpoint.progression,xp:1}});
 });

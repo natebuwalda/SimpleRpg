@@ -113,7 +113,7 @@ test('an undetected lethal chest trap reaches a saved defeat without a reward', 
   const open = page.getByRole('button', { name: 'Open chest' });
   await expect(open).toHaveAccessibleDescription('');
   await open.click();
-  await expect(page.getByRole('button', { name: 'Restart', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Restart adventure', exact: true })).toBeVisible();
   await expect(page.getByRole('status', { name: 'Map result' })).toContainText('Trap (Tier 1)');
   expect(await readCheckpoint(page)).toMatchObject({ mapFeatures: { chestOpened: false, trapSpent: true }, consumables: cp.consumables, inventory: cp.inventory });
 });

@@ -14,7 +14,7 @@ test('short portrait controls fit with wider fallback text metrics',async({page}
 });
 async function win(page:import('@playwright/test').Page){
  await attack(page, [8,8,8,8,8,1,1,1,1]);
- await page.getByRole('button',{name:'Back to clearing'}).tap();
+ await page.getByRole('button',{name:'Return to map'}).tap();
 }
 
 test('three encounters clear independently, persist and become peaceful only at zero',async({page})=>{
@@ -73,7 +73,7 @@ test('Restart restores the same three after partial progress and defeat',async({
  await seed(page,{...checkpoint,world:threeWorld,position:{x:7,y:6},hp:2,completedEncounterIds:['slime-1']});
  await expect(page.getByLabel('Monsters remaining')).toHaveText('2 monsters remain.');
  await steps(page,'right');await attack(page,losingFaces);
- await page.getByRole('button',{name:'Restart',exact:true}).tap();
+ await page.getByRole('button',{name:'Restart adventure',exact:true}).tap();
  await expect(page.getByLabel('Monsters remaining')).toHaveText('3 monsters remain.');
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v26')!).slots[0].checkpoint)).toEqual({...checkpoint,waveRules:'rarity',earlyBlackMarketWave:expect.any(Number),world:threeWorld,initialWorld:threeWorld});
  await steps(page,'right',2);await expect(page.getByRole('button',{name:'Melee',exact:true})).toBeVisible();

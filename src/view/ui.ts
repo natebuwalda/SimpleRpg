@@ -2,6 +2,9 @@ import type { UiAction, Character, Checkpoint, Direction, GameState, BattleState
 import { SHOP_LABELS, type ShopKind } from '../game/shops';
 import { canReachShop } from '../game/shop-placement';
 import { canOpenChest } from '../game/map-features';
+import { iconMarkup } from './icons';
+import { healthOutcome, type HealthOutcomeKind } from './health-outcome';
+import type { EncounterLogEntry } from './encounter-log';
 import { consumableDescription, consumableDetail, consumableLabel, describeConsumableUse, itemPanel, ownedConsumables } from './items';
 import { readConsumable, type ConsumableId } from '../game/consumables';
 import { adventureCharacter, explorationItemReason, withElixir } from '../game/consumable-effects';
@@ -15,7 +18,7 @@ import { BESTIARY, type MonsterId } from '../game/monsters';
 import { MONSTER_AFFIX_LABELS, MONSTER_RARITY_LABELS, monsterAffixTier, type MonsterAffix } from '../game/monster-rarity';
 import { attackForLoadout, parseGearLoadout, swapGear, type GearLoadout } from '../game/gear';
 import { bindPreviewText, gearActionsPanel } from './gear-actions';
-import { equipmentPicker, equipmentPreview, equipmentSummary, gearDetail, gearLabel, initiativeText, selectedEquipment } from './equipment';
+import { compareLoadouts, equipmentPicker, equipmentPreview, equipmentStats, equipmentSummary, gearDetail, gearLabel, initiativeText, selectedEquipment } from './equipment';
 import { BOSSES, TUTORIAL_BOSS_ID } from '../game/bosses';
 import { getBossRoomState } from '../game/boss-room';
 import { BOAR_CHARGE_DICE, GAZE_PENALTY, MAUL_DICE, MURK_PENALTY, OGRE_ATTACK_BONUS, OGRE_DEFENSE_PENALTY,
@@ -31,7 +34,7 @@ import type {RosterObservation,RosterSlot} from '../game/roster';
 import {availablePoints,effectiveCharacter,hasSupportedCombatPools,progressionSummary,spendPoint,type Rating} from '../game/progression';
 
 export interface Ui {
-  render(state: GameState, saveStatus: string, unsavedProgress?:boolean, canSave?:boolean, featurePending?: boolean, gatePending?: boolean): void;
+  render(state: GameState, saveStatus: string, unsavedProgress?:boolean, canSave?:boolean, featurePending?: boolean, gatePending?: boolean, history?: readonly EncounterLogEntry[]): void;
   isConfirming():boolean;
   onAction(handler: (action: UiAction) => void): void;
   setBusy(busy: boolean): void;
@@ -56,13 +59,13 @@ function characterDetails(checkpoint: Checkpoint, canSpend: boolean, open: boole
     return `<button type="button" data-rating="${key}" ${supported?'':'disabled'}>Raise ${key[0].toUpperCase()+key.slice(1)}</button>`;
   }).join('')}</div>` : '';
   return `<details class="game-details" data-character-sheet ${open ? 'open' : ''}><summary>Character</summary><div class="detail-content">
-    <p aria-label="Character name"></p>
+    <h2 aria-label="Character name"></h2>
     <p aria-label="Character progression">${progressionSummary(progression)}</p>
     <p aria-label="Character attributes">Prowess ${a.prowess} · Cunning ${a.cunning} · Resistance ${a.resistance}</p>
     <p aria-label="Character skills">${SKILL_KEYS.map(key => `${key[0].toUpperCase() + key.slice(1)} ${s[key]}${SKILL_DESCRIPTIONS[key] === 'No gameplay check yet' ? ' (unused)' : ''}`).join(' · ')}</p>
-    <p aria-label="Derived stats">Health ${stats.maxHp} · Initiative ${initiativeText(pools)} · Resource capacity ${stats.resourceCapacity}</p>
+    <p aria-label="Derived stats">Health <strong>${stats.maxHp}</strong> · Initiative <strong>${initiativeText(pools)}</strong> · Resource capacity <strong>${stats.resourceCapacity}</strong></p>
     <p aria-label="Character class">${CLASS_DEFINITIONS[character.classId].label}</p>
-    <p aria-label="Combat pools">${OFFENSIVE_ACTIONS[offense].label} ${pools.attack}d10 · Defense ${pools.defense}d10</p>${classActionDetails(character)}${controls}
+    <p aria-label="Combat pools">${OFFENSIVE_ACTIONS[offense].label} <strong>${pools.attack}d10</strong> · Defense <strong>${pools.defense}d10</strong></p>${classActionDetails(character)}${controls}
     ${equipmentSummary(equipment, checkpoint.gold)}${equipmentDraft ? equipmentPicker(checkpoint, equipmentDraft, canSpend) : ''}</div></details>`;
 }
 function diceText(label: string, roll: PoolRoll): string {
@@ -76,11 +79,10 @@ function attackEffects({ attacker, resourceGain, stacksAdded, absorbed }: Extrac
   ].filter(Boolean).join(' ');
 }
 
-type HealthOutcome = 'player-damage' | 'player-healing' | 'monster-damage' | 'monster-healing';
-
-function describeTurnEntry(entry: TurnRolls[number], enemyName: string, compact = false): string {
-  const health = (kind: HealthOutcome, amount: number, text: string) =>
-    compact && amount > 0 ? `<strong class="${kind}">${text}</strong>` : text;
+function describeTurnEntry(entry: TurnRolls[number], enemyName: string, format: 'plain' | 'compact' | 'detailed' = 'plain'): string {
+  const compact = format === 'compact';
+  const health = (kind: HealthOutcomeKind, amount: number, text: string) =>
+    format !== 'plain' && amount > 0 ? healthOutcome(kind, text) : text;
   switch (entry.kind) {
     case 'exploit': return `Exploit: ${health('player-damage', entry.damage, `${entry.damage} direct damage`)}. Converted ${entry.stacks} stacks and gained ${entry.resourceGain} Resources. ${entry.currentResources} remaining.`;
     case 'momentum': return `Momentum: 1 stack gained (${entry.stacks} total). Spent ${entry.cost} Resources. ${entry.currentResources} remaining.`;
@@ -102,7 +104,7 @@ function describeTurnEntry(entry: TurnRolls[number], enemyName: string, compact 
     case 'bossGaze': return `Petrifying Gaze lowers your initiative successes by ${GAZE_PENALTY} next round.`;
     case 'bossGazeExpired': return 'Petrifying Gaze expired.';
     case 'bossStitchPrep': return `${enemyName} prepares Stitch Flesh. Deal ${STITCH_INTERRUPT} Health damage to interrupt it.`;
-    case 'bossStitchHeal': return compact
+    case 'bossStitchHeal': return format !== 'plain'
       ? `Stitch Flesh: ${health('monster-healing', entry.healed, `${entry.healed} Health restored`)}.`
       : `Stitch Flesh restores ${entry.healed} Health.`;
     case 'bossStitchInterrupted': return 'Stitch Flesh interrupted. The Flesh Golem attacks instead.';
@@ -133,7 +135,7 @@ function describeTurnEntry(entry: TurnRolls[number], enemyName: string, compact 
       return `${AFFIX_LABELS[entry.affix]}: ${effect}.${entry.remaining ? '' : ' Effect expired.'}`;
     }
     case 'bindExpired': return 'Bind expired.';
-    case 'itemUsed': return compact && readConsumable(entry.item)?.kind === 'health-potion'
+    case 'itemUsed': return format !== 'plain' && readConsumable(entry.item)?.kind === 'health-potion'
       ? `${consumableLabel(entry.item)}: ${health('player-healing', entry.amount, `${entry.amount} Health restored`)}.`
       : describeConsumableUse(entry.item, entry.amount);
     case 'attack': {
@@ -141,10 +143,11 @@ function describeTurnEntry(entry: TurnRolls[number], enemyName: string, compact 
       const effects = attackEffects(entry);
       const name = attacker === 'hero' ? 'You' : enemyName;
       const damage = roll.damage - absorbed;
-      const outcome = compact
-        ? health(attacker === 'hero' ? 'player-damage' : 'monster-damage', damage, damage ? `${damage} damage` : 'no damage')
-        : `${roll.attack.successes} vs ${roll.defense.successes} → ${damage} damage`;
-      return `${name}: ${outcome}.${effects ? ' ' + effects : ''}`;
+      const applied = health(attacker === 'hero' ? 'player-damage' : 'monster-damage', damage, compact && !damage ? 'no damage' : `${damage} damage`);
+      const outcome = compact ? applied : `${roll.attack.successes} vs ${roll.defense.successes} → ${applied}`;
+      const { attack, defense } = roll;
+      const opposed = compact ? ` ${attack.successes} attack ${attack.successes === 1 ? 'success' : 'successes'} vs ${defense.successes} defense ${defense.successes === 1 ? 'success' : 'successes'}.` : '';
+      return `${name}: ${outcome}.${opposed}${effects ? ' ' + effects : ''}`;
     }
   }
 }
@@ -152,14 +155,14 @@ function describeTurnEntry(entry: TurnRolls[number], enemyName: string, compact 
 function rollDetails(turn: TurnRolls | null | undefined, enemyName: string): string {
   if (!turn) return '';
   const exchanges = turn.map(entry => {
-    if (entry.kind === 'momentum') return `<p>Momentum gained. No roll.</p><p>${describeTurnEntry(entry, enemyName)}</p>`;
-    if (entry.kind === 'nuke') return diceText(`${enemyName} defense dice`, entry.defense) + `<p>${describeTurnEntry(entry, enemyName)}</p>`;
+    if (entry.kind === 'momentum') return `<p>Momentum gained. No roll.</p><p>${describeTurnEntry(entry, enemyName, 'detailed')}</p>`;
+    if (entry.kind === 'nuke') return diceText(`${enemyName} defense dice`, entry.defense) + `<p>${describeTurnEntry(entry, enemyName, 'detailed')}</p>`;
     if (entry.kind === 'stealth') return diceText('Your Stealth dice', entry.cunning)
-      + diceText(`${enemyName} detection dice`, entry.detection) + `<p>${describeTurnEntry(entry, enemyName)}</p>`;
+      + diceText(`${enemyName} detection dice`, entry.detection) + `<p>${describeTurnEntry(entry, enemyName, 'detailed')}</p>`;
     if (entry.kind === 'heal' || entry.kind === 'smite') {
-      return diceText(`${CLASS_ACTION_DEFINITIONS[entry.kind].label} dice`, entry.roll) + `<p>${describeTurnEntry(entry, enemyName)}</p>`;
+      return diceText(`${CLASS_ACTION_DEFINITIONS[entry.kind].label} dice`, entry.roll) + `<p>${describeTurnEntry(entry, enemyName, 'detailed')}</p>`;
     }
-    if (entry.kind !== 'attack') return `<p>${describeTurnEntry(entry, enemyName)} No roll.</p>`;
+    if (entry.kind !== 'attack') return `<p>${describeTurnEntry(entry, enemyName, 'detailed')} No roll.</p>`;
     const hero = entry.attacker === 'hero';
     const effects = attackEffects(entry);
     return diceText(hero ? 'Your attack dice' : `${enemyName} attack dice`, entry.roll.attack)
@@ -167,29 +170,38 @@ function rollDetails(turn: TurnRolls | null | undefined, enemyName: string): str
       + (effects ? `<p>${effects}</p>` : '');
   }).join('');
   const noCounterattack = turn.length === 1 && turn[0].kind === 'attack' && turn[0].attacker === 'hero';
-  return `<details class="game-details" data-roll-details><summary>Roll details</summary><div class="detail-content">
-    <p aria-label="Full turn result">${turnSummary(turn, enemyName)}</p>${exchanges}${noCounterattack ? '<p>No counterattack.</p>' : ''}
+  return `<details class="game-details combat-inspection" name="combat-inspection" data-roll-details><summary>Roll details</summary><div class="detail-content" tabindex="0">
+    <h2>Turn result</h2><p aria-label="Full turn result">${formattedTurnSummary(turn, enemyName)}</p>${exchanges}${noCounterattack ? '<p>No counterattack.</p>' : ''}
     <p>8–10 succeeds. Each original 10 adds one bonus die. Bonus dice never add another. Ties favor the defender.</p>${turn.some(entry => entry.kind === 'stealth') ? `<p>${enemyName} detects Stealth on a tie.</p>` : ''}</div></details>`;
 }
-function turnSummary(turn: TurnRolls, enemyName: string, separator = '<br>'): string {
-  return turn.map(entry => describeTurnEntry(entry, enemyName)).join(separator);
+function turnSummary(turn: TurnRolls, enemyName: string): string {
+  return turn.map(entry => describeTurnEntry(entry, enemyName)).join(' ');
+}
+
+function formattedTurnSummary(turn: TurnRolls, enemyName: string): string {
+  return turn.map(entry => describeTurnEntry(entry, enemyName, 'detailed')).join('<br>');
 }
 
 function turnResult(turn: TurnRolls, enemyName: string): string {
   if (!turn.length) return '';
   return `<ol class="description combat-result turn-result" role="list" aria-label="Last turn">${turn.map(entry =>
-    `<li>${describeTurnEntry(entry, enemyName, true)}</li>`,
+    `<li>${describeTurnEntry(entry, enemyName, 'compact')}</li>`,
   ).join('')}</ol>`;
 }
 
+function combatHistory(history: readonly EncounterLogEntry[], enemyName: string, open: boolean): string {
+  return `<details class="game-details combat-inspection" name="combat-inspection" data-combat-log ${open ? 'open' : ''}><summary>Combat log</summary><div class="detail-content" tabindex="0">${history.length ? history.map(entry =>
+    `<section><h2>${entry.kind === 'prelude' ? 'Before round one' : `Round ${entry.round}${entry.pending ? ' · in progress' : ''}`}</h2><p>${formattedTurnSummary(entry.rolls, enemyName)}</p></section>`,
+  ).join('') : '<p>Resolved turns will appear here.</p>'}</div></details>`;
+}
+
 function turnOrderDetails(battle: BattleState, enemyName: string): string {
-  const { turnOrder, classAction } = battle;
-  const value = `<span aria-label="Resources">${resourceText(classAction.currentResources, classAction.maxResources)}</span>`;
+  const { turnOrder } = battle;
   const afterOpening = previewOpeningPrepare(battle);
   const opening = afterOpening
     ? `<div class="opening-prepare"><button type="button" data-combat-command data-action="openingPrepare" aria-describedby="opening-prepare-effect">Opening Prepare</button>
       <p id="opening-prepare-effect">1 Resource · +1 initiative success and Stealth. ${afterOpening[0].combatant === 'hero' ? 'You' : enemyName} would act first. ${enemyName} acts on a Stealth tie.</p></div>` : '';
-  return `<section class="turn-order"><div class="turn-order-heading"><h2 id="turn-order-label">Turn Order</h2>${value}</div><ol aria-labelledby="turn-order-label">
+  return `<section class="turn-order"><h2 id="turn-order-label">Turn Order</h2><ol aria-labelledby="turn-order-label">
     ${turnOrder.map(({ combatant, successes }) => `<li>${combatant === 'hero' ? 'You' : enemyName} · ${successes} ${successes === 1 ? 'success' : 'successes'}</li>`).join('')}
   </ol>${opening}</section>`;
 }
@@ -239,11 +251,11 @@ const bossCues: Record<BossAction, string> = {
   stitchPrep: 'Stitch Flesh · Prepares to heal on its following turn.',
   stitchHeal: `Stitch Flesh · Heals up to ${STITCH_HEAL} HP.`,
   stitchInterrupted: 'Attack · Stitch Flesh has been interrupted.',
-  puffUp: `Puff Up · Spends its turn to gain ${SLYMOK_DEFENSE_SWING} Defense dice for your next action.`,
-  deflate: `Deflate · Spends its turn and loses ${SLYMOK_DEFENSE_SWING} Defense dice for your next action.`,
+  puffUp: `Puff Up · No attack. +${SLYMOK_DEFENSE_SWING} Defense dice vs your next action.`,
+  deflate: `Deflate · No attack. −${SLYMOK_DEFENSE_SWING} Defense dice vs your next action.`,
 };
 
-function enemyDetails(battle: BattleState, name: string): string {
+function enemyDetails(battle: BattleState): { classification: string; cue?: string; mechanics: string } {
   const { enemy } = battle;
   if (enemy.kind === 'boss') {
     const { venomApplied, venomTicks, gazeQueued, stitchDamage, stitchUsed, chainsBroken } = battle.bossEffects;
@@ -258,11 +270,16 @@ function enemyDetails(battle: BattleState, name: string): string {
       chainsBroken && `Current pools · ${pools.attack}d10 Attack / ${pools.defense}d10 Defense.`,
       enemy.bossId === TUTORIAL_BOSS_ID && `Slymok’s current Defense · ${pools.defense}d10.`,
     ].filter(Boolean);
-    return `<div class="eyebrow">BOSS</div><h1>${name}</h1><p class="boss-notice" aria-label="Next boss action"><strong>Next boss action</strong> · ${bossCues[nextBossAction(battle) ?? 'attack']}</p>
-      ${conditions.length ? `<ul class="monster-affixes" aria-label="Boss mechanics">${conditions.map(condition => `<li>${condition}</li>`).join('')}</ul>` : ''}`;
+    return {
+      classification: 'Boss',
+      cue: `<p class="boss-notice" aria-label="Next boss action"><strong>Next</strong> · ${bossCues[nextBossAction(battle) ?? 'attack']}</p>`,
+      mechanics: conditions.length ? `<ul class="monster-affixes" aria-label="Boss mechanics">${conditions.map(condition => `<li>${condition}</li>`).join('')}</ul>` : '',
+    };
   }
-  return `<div class="eyebrow"><span aria-label="Monster difficulty">${monsterDifficulty(enemy.species)}</span> · <span class="rarity-${enemy.rarity}" aria-label="Monster rarity">${MONSTER_RARITY_LABELS[enemy.rarity]}</span></div><h1>${name}</h1>
-  ${enemy.affixes.length ? `<ul class="monster-affixes" aria-label="Monster affixes">${enemy.affixes.map(affix => `<li><strong>${MONSTER_AFFIX_LABELS[affix]}</strong> · ${monsterAffixDescription(affix, enemy.affixTier)}</li>`).join('')}</ul>` : ''}`;
+  return {
+    classification: `<span aria-label="Monster difficulty">${monsterDifficulty(enemy.species)}</span> · <span class="rarity-${enemy.rarity}" aria-label="Monster rarity">${MONSTER_RARITY_LABELS[enemy.rarity]}</span>`,
+    mechanics: enemy.affixes.length ? `<ul class="monster-affixes" aria-label="Monster affixes">${enemy.affixes.map(affix => `<li><strong>${MONSTER_AFFIX_LABELS[affix]}</strong> · ${monsterAffixDescription(affix, enemy.affixTier)}</li>`).join('')}</ul>` : '',
+  };
 }
 
 function classBattleDetails(battle: BattleState): string {
@@ -282,11 +299,11 @@ function classBattleDetails(battle: BattleState): string {
 
 export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   root.innerHTML = `
-    <main class="game-shell">
-      <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 29</span></header>
+    <main class="game-shell" data-mode="title">
+      <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 30</span></header>
       <p id="combat-announcement" class="sr-only" role="status" aria-label="Combat result" aria-atomic="true"></p>
       <section class="play-area">
-        <div class="world-frame"><div id="canvas" role="img" aria-label="Forest overworld"></div></div>
+        <div class="world-frame scene-region"><div id="canvas" role="img" aria-label="Forest overworld"></div></div>
         <section class="panel" aria-label="Game controls">
           <div id="screen">
           <div class="eyebrow">A LITTLE ADVENTURE</div>
@@ -309,7 +326,6 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   let currentState: GameState = { kind: 'title' };
   let currentStatus = '';
   let currentDirty=false;
-  let currentGatePending=false;
   let currentCanSave=true;
   let busy = false;
   let active = true;
@@ -377,7 +393,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     const reason = currentState.kind === 'battle' ? itemUnavailableReason(currentState.battle, chosenItem)
       : currentState.kind === 'exploring' && currentCanSave && !currentDirty ? explorationItemReason(currentState.checkpoint, chosenItem)
       : 'Using an item here requires a current saved adventure.';
-    root.querySelector('[data-item-preview]')!.innerHTML = `<p>${consumableDetail(chosenItem)}</p><p>${consumableDescription(chosenItem)}</p>`;
+    root.querySelector('[data-item-preview]')!.innerHTML = `<p>${consumableDetail(chosenItem)}</p><p>${consumableDescription(chosenItem, true)}</p>`;
     reasonText.textContent = reason ?? '';
     reasonText.hidden = !reason;
     select.disabled = busy;
@@ -386,9 +402,76 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   }
 
   const isBattleCommand = (target: EventTarget | null) => target instanceof Element && !!target.closest('[data-combat-command]');
+  function closeMapDetails(details: HTMLDetailsElement): void {
+    details.open = false;
+    const summary = details.querySelector('summary');
+    summary?.focus({ preventScroll: true });
+    summary?.scrollIntoView({ block: 'nearest' });
+  }
   root.addEventListener('pointerdown', event => { pointerAllowed = active && (!busy || !isBattleCommand(event.target)); }, true);
   root.addEventListener('pointercancel', () => { pointerAllowed = false; }, true);
+  const desktopCombat = window.matchMedia('(min-width: 980px) and (min-height: 601px)');
+  function arrangeBattleDetails(): void {
+    if (currentState.kind !== 'battle') return;
+    const screen = root.querySelector('#screen')!;
+    const details = screen.querySelector('.detail-region');
+    const character = screen.querySelector('[data-character-sheet]');
+    const actions = screen.querySelector('.context-region');
+    const hero = screen.querySelector('.hero-region');
+    if (!details || !character || !actions || !hero) return;
+
+    const detailParent = desktopCombat.matches ? actions : screen;
+    const characterParent = desktopCombat.matches ? hero : details;
+    if (details.parentNode === detailParent && character.parentNode === characterParent) return;
+    const focused = document.activeElement;
+    if (details.parentNode !== detailParent) detailParent.append(details);
+    if (character.parentNode !== characterParent) {
+      characterParent.insertBefore(character, desktopCombat.matches ? null : details.querySelector('[data-combat-log]'));
+    }
+    if (focused instanceof HTMLElement && screen.contains(focused)) focused.focus({ preventScroll: true });
+  }
+
+  function fitTurnAboveInspection(inspection: HTMLDetailsElement) {
+    if (currentState.kind !== 'battle' || desktopCombat.matches || !inspection.open) return;
+    const result = root.querySelector('.result-region')?.getBoundingClientRect();
+    const command = root.querySelector('.four-combat-actions .primary')?.getBoundingClientRect();
+    if (!result || !command) return;
+    const top = Math.min(result.top, command.top) - 8;
+    const bottom = Math.max(result.bottom, command.bottom) - inspection.getBoundingClientRect().top + 8;
+    if (top < 0 || bottom > 0) {
+      window.scrollBy(0, Math.min(top, bottom));
+    }
+  }
+  root.addEventListener('toggle', event => {
+    if (event.target instanceof HTMLDetailsElement && event.target.classList.contains('combat-inspection')) {
+      const inspection = event.target;
+      requestAnimationFrame(() => {
+        if (inspection.isConnected) fitTurnAboveInspection(inspection);
+      });
+    }
+  }, true);
+  window.addEventListener('resize', () => {
+    arrangeBattleDetails();
+    const inspection = root.querySelector<HTMLDetailsElement>('.combat-inspection[open]');
+    if (inspection) fitTurnAboveInspection(inspection);
+  });
   root.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && event.target instanceof Element) {
+      const mapDetails = event.target.closest<HTMLDetailsElement>('[data-map-details][open]');
+      if (mapDetails) {
+        event.preventDefault();
+        closeMapDetails(mapDetails);
+        return;
+      }
+      const inspection = event.target.closest<HTMLDetailsElement>('.combat-inspection[open]');
+      if (inspection) {
+        event.preventDefault();
+        inspection.open = false;
+        inspection.querySelector('summary')?.focus({ preventScroll: true });
+        inspection.scrollIntoView({ block: 'nearest' });
+        return;
+      }
+    }
     if(event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable="true"]'))return;
     if (event.key !== 'Enter' && event.key !== ' ') return;
     if ((busy && isBattleCommand(event.target)) || !active || event.repeat || blockedKeys.has(event.key)) {
@@ -441,13 +524,20 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     const swapped = swapGear(checkpoint.equipment, checkpoint.inventory, proposed);
     equipmentDraft = swapped?.equipment ?? checkpoint.equipment;
     picker.querySelector('[aria-label="Selected equipment"]')!.innerHTML = selectedEquipment(checkpoint, equipmentDraft);
-    picker.querySelector('[aria-label="Equipment preview"]')!.textContent = equipmentPreview(checkpoint, equipmentDraft);
+    const comparison = compareLoadouts(checkpoint, equipmentDraft);
+    picker.querySelector('[aria-label="Equipment preview"]')!.textContent = equipmentPreview(comparison);
+    picker.querySelector('.equipment-stats ul')!.innerHTML = equipmentStats(comparison);
     picker.querySelector<HTMLButtonElement>('[data-action="equip"]')!.disabled = !swapped;
   });
   root.addEventListener('click', (event) => {
     if(creation||roster||discard)return;
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
     if (!button || button.disabled || !claimClick(event)) return;
+    const mapDetails = button.closest<HTMLDetailsElement>('[data-map-details]');
+    if (mapDetails && button.hasAttribute('data-close-map-details')) {
+      closeMapDetails(mapDetails);
+      return;
+    }
     const side = button.dataset.statusSide;
     const id = button.dataset.statusId;
     if ((side === 'hero' || side === 'enemy') && id) {
@@ -487,7 +577,24 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     completeCreation(){closeCreation();focusNewAdventure=true;},
     confirmDiscard(){
       if(discard)return;
-      discard=mountConfirmation(root.querySelector<HTMLElement>('#screen')!,{title:'Leave unsaved progress?',message:'Your latest progress could not be saved. Returning to characters discards these unsaved changes.',cancel:'Keep playing',confirm:'Discard unsaved progress',onCancel(){discard?.destroy();discard=null;api.render(currentState,currentStatus,currentDirty,currentCanSave,false,currentGatePending);root.querySelector<HTMLButtonElement>('[data-direction="up"],#screen [data-action]')?.focus({preventScroll:true});},onConfirm(){discard?.destroy();discard=null;handler({type:'discardProgress'});}});
+      const screen = root.querySelector<HTMLElement>('#screen')!;
+      const content = Array.from(screen.childNodes);
+      const scroll = window.scrollY;
+      discard = mountConfirmation(screen, {
+        title:'Leave unsaved progress?', message:'Your latest progress could not be saved. Returning to characters discards these unsaved changes.',
+        cancel:'Keep playing', confirm:'Discard unsaved progress',
+        onCancel() {
+          discard?.destroy();
+          discard = null;
+          screen.replaceChildren(...content);
+          window.scrollTo(0, scroll);
+          const target = screen.querySelector<HTMLElement>('[data-direction="up"]:not(:disabled)')
+            ?? screen.querySelector<HTMLElement>('[data-action="returnToRoster"]');
+          target?.focus({ preventScroll: true });
+          target?.scrollIntoView({ block: 'nearest' });
+        },
+        onConfirm(){discard?.destroy();discard=null;handler({type:'discardProgress'});},
+      });
     },
     setBusy(nextBusy) {
       busy = nextBusy;
@@ -526,9 +633,14 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         pendingFocus = null;
       }
     },
-    render(state, saveStatus, unsavedProgress=false, canSave=true, featurePending=false, gatePending=false) {
+    render(state, saveStatus, unsavedProgress=false, canSave=true, featurePending=false, gatePending=false, history=[]) {
+      const previousKind = currentState.kind;
+      const recoveredSave = currentDirty && !unsavedProgress && document.activeElement instanceof HTMLElement
+        && document.activeElement.dataset.action === 'retrySave';
       const newMapNotice = state !== currentState && 'mapNotice' in state && !!state.mapNotice;
       const keepRollsOpen = state.kind === 'battle' && currentState.kind === 'battle' && !!root.querySelector('[data-roll-details][open]');
+      const hasEncounter = state.kind === 'battle' || state.kind === 'victory' || state.kind === 'defeat';
+      const keepHistoryOpen = hasEncounter && currentState.kind !== 'exploring' && !!root.querySelector('[data-combat-log][open]');
       const returningFromShop = currentState.kind === 'shopping' && state.kind === 'exploring' ? currentState.shop : null;
       const remaining = state.kind === 'title' ? 3 : getRemainingMonsterCount(state.checkpoint);
       const remainingText = `${remaining} ${remaining === 1 ? 'monster remains' : 'monsters remain'}.`;
@@ -542,22 +654,28 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       currentState = state;
       currentStatus = saveStatus;
       currentDirty=unsavedProgress;
-      currentGatePending=gatePending;
       currentCanSave=canSave;
       const waveIndicator = root.querySelector<HTMLElement>('.wave-indicator')!;
       waveIndicator.hidden = state.kind === 'title';
       waveIndicator.textContent = state.kind === 'title' ? '' : `Wave ${state.checkpoint.wave}`;
       const canChange=canSave&&!unsavedProgress;
+      const canRetrySave = unsavedProgress && saveStatus.includes('cannot be saved');
       const keepMonstersOpen = !!root.querySelector('[data-wave-monsters][open]');
+      const keepMapDetailsOpen = !!root.querySelector('[data-map-details][open]');
+      const focusedMapDetail = document.activeElement instanceof Element && document.activeElement.closest('[data-map-details]')
+        ? (document.activeElement.matches('summary') ? 'summary' : '[data-close-map-details]')
+        : null;
       const keepItemsOpen = !!root.querySelector('[data-items-panel][open]');
       const focusedItem = document.activeElement === root.querySelector('[data-item-choice]');
       const keepSheetOpen=!!root.querySelector('[data-character-sheet][open]');
+      const keepEquipmentStatsOpen = !!root.querySelector('[data-equipment-picker] .equipment-stats[open]');
       const focused = document.activeElement instanceof HTMLButtonElement && root.contains(document.activeElement) ? { action: document.activeElement.dataset.action, direction: document.activeElement.dataset.direction, rating: document.activeElement.dataset.rating, side: document.activeElement.dataset.statusSide, chit: document.activeElement.dataset.statusId } : null;
       const focusedEquipment = document.activeElement instanceof HTMLSelectElement && root.contains(document.activeElement)
         ? document.activeElement.dataset.equipmentSlot : undefined;
       const saveMessage = root.querySelector('[role="status"][aria-label="Save status"]')!;
       if (saveMessage.textContent !== saveStatus) saveMessage.textContent = saveStatus;
       if(discard)return;
+      root.querySelector<HTMLElement>('.game-shell')!.dataset.mode = state.kind;
       root.querySelector('.game-shell')!.classList.toggle('shop-visible', state.kind === 'shopping');
       if(state.kind==='shopping'){
         const merchant = state.checkpoint.shops.find(shop => shop.kind === state.shop)!;
@@ -581,14 +699,23 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         if (!visibleChits[side].some(chit => chit.id === selectedChits[side])) delete selectedChits[side];
       }
       const chitsFor = (side: StatusSide) => statusChitMarkup(side, visibleChits[side], selectedChits[side]);
-      const chitDetails = sides.filter(side => visibleChits[side].length).map(side => `<p id="${side}-effect-detail" class="status-detail" hidden></p>`).join('');
+      const chitDetail = (side: StatusSide) => visibleChits[side].length ? `<p id="${side}-effect-detail" class="status-detail" hidden></p>` : '';
       const { maxHp, resourceCapacity } = deriveStats(adventureCharacter(state.checkpoint));
+      const { character, progression } = state.checkpoint;
+      const heroIdentity = `<p class="desktop-hero"><strong data-hero-name></strong><span>${CLASS_DEFINITIONS[character.classId].label} · Level ${progression.level}</span></p>`;
       const { currentResources } = state.checkpoint;
       const checkpointResources = currentResources === undefined ? ''
         : `<p class="battle-pools" aria-label="Resources">${resourceText(currentResources, resourceCapacity)}</p>`;
       const loot = state.kind === 'victory' ? state.award?.loot : undefined;
-      const rewardText = (format: typeof gearLabel) => state.kind === 'victory'
-        ? `+${state.xpAwarded} XP.${loot ? ` +${loot.gold} gold.${loot.gear ? ` Found ${format(loot.gear)}.` : ''}` : ''}${state.levelGained ? ` Level ${state.checkpoint.progression.level} reached.` : ''}` : '';
+      const rewardText = (format: typeof gearLabel, highlight = false) => {
+        if (state.kind !== 'victory') return '';
+        const amount = (kind: 'gold' | 'xp', label: string) => highlight ? `<strong class="reward-${kind}">${label}</strong>` : label;
+        const xp = amount('xp', `+${state.xpAwarded} XP`);
+        const gold = loot ? ` ${amount('gold', `+${loot.gold} gold`)}.` : '';
+        const gear = loot?.gear ? ` Found ${format(loot.gear)}${highlight ? '' : '.'}` : '';
+        const level = state.levelGained ? `${highlight && gear ? '<br>' : ' '}Level ${state.checkpoint.progression.level} reached.` : '';
+        return `${xp}.${gold}${gear}${level}`;
+      };
       const reward = rewardText(gearLabel);
       const species = state.kind === 'battle'
         ? state.battle.enemy.kind === 'boss' ? undefined : state.battle.enemy.species : state.enemySpecies;
@@ -614,10 +741,13 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       const mapNotice = 'mapNotice' in state ? state.mapNotice : undefined;
       const mapResult = mapNotice ? '<p class="map-result" role="status" aria-label="Map result" tabindex="-1"></p>' : '';
       if (state.kind === 'exploring') root.querySelector('#screen')!.innerHTML = `
-        <h1>Find your way.</h1>
-        <div class="stats"><div>HERO <strong aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</strong>${chitsFor('hero')}</div><span>POSITION <strong aria-label="Position">${state.checkpoint.position.x}, ${state.checkpoint.position.y}</strong></span><span>WORLD <strong aria-label="World size">${state.checkpoint.world.width} × ${state.checkpoint.world.height} tiles</strong></span></div>
-        ${checkpointResources}<p class="description"><span aria-label="Monsters remaining">${remainingText}</span><br>${remaining === 0 ? roomStatus === 'open' ? 'Ordinary monsters defeated.' : canFind ? 'The clearing is peaceful.' : 'There are no higher waves.' : 'Explore the clearing.'}</p>
-        <nav class="dpad" aria-label="Movement"><button data-direction="up" aria-label="Move up" ${featurePending ? 'disabled' : ''}>↑</button><button data-direction="left" aria-label="Move left" ${featurePending ? 'disabled' : ''}>←</button><button data-direction="down" aria-label="Move down" ${featurePending ? 'disabled' : ''}>↓</button><button data-direction="right" aria-label="Move right" ${featurePending ? 'disabled' : ''}>→</button></nav>${bossNotice}${chitDetails}`;
+        <div class="hero-region"><div class="eyebrow">${state.checkpoint.world.tileset}</div><h1>Find your way.</h1>${heroIdentity}
+        <div class="stats"><div>HERO <strong aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</strong>${chitsFor('hero')}</div><span>POSITION <strong aria-label="Position">${state.checkpoint.position.x}, ${state.checkpoint.position.y}</strong></span></div>
+        ${checkpointResources}</div><div class="context-region"><p class="description"><span aria-label="Monsters remaining">${remainingText}</span><br>${remaining === 0 ? roomStatus === 'open' ? 'Ordinary monsters defeated.' : canFind ? 'The clearing is peaceful.' : 'There are no higher waves.' : 'Explore the clearing.'}</p>
+        <nav class="dpad" aria-label="Movement"><button data-direction="up" aria-label="Move up" ${featurePending ? 'disabled' : ''}>↑</button><button data-direction="left" aria-label="Move left" ${featurePending ? 'disabled' : ''}>←</button><button data-direction="down" aria-label="Move down" ${featurePending ? 'disabled' : ''}>↓</button><button data-direction="right" aria-label="Move right" ${featurePending ? 'disabled' : ''}>→</button></nav>${bossNotice}${chitDetail('hero')}</div>
+        <div class="detail-region"><details class="game-details map-details" data-map-details ${keepMapDetailsOpen ? 'open' : ''}><summary>${iconMarkup('map')}<span>Map details</span>${iconMarkup('chevron')}</summary>
+        <div class="detail-content"><p aria-label="World size">${state.checkpoint.world.width} × ${state.checkpoint.world.height} tiles</p>
+        ${roomNotice ? `<p>${roomNotice}</p>` : ''}<button type="button" data-close-map-details>Close map details</button></div></details></div>`;
       if (state.kind === 'battle') {
         const { battle } = state;
         const actionState = battle.classAction;
@@ -637,18 +767,32 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
           `<p class="action-reason" id="${action}-reason" ${reason ? '' : 'hidden'}>${reason ?? ''}</p>`,
         ).join('');
         const pools = getBattlePools(battle);
+        const encounter = enemyDetails(battle);
         root.querySelector('#screen')!.innerHTML = `
-        ${enemyDetails(battle, enemyName)}
-        <div class="stats combat-stats"><div>HERO <strong aria-label="Hero health">${battle.heroHp} / ${battle.maxHeroHp} HP</strong>${chitsFor('hero')}</div><div>ENEMY <strong aria-label="Enemy health">${battle.enemyHp} / ${battle.enemy.stats.maxHp} HP</strong>${chitsFor('enemy')}</div></div>
-        ${turnOrderDetails(battle, enemyName)}
-        <div class="actions four-combat-actions"><button class="primary" data-combat-command data-action="${battle.offense}">${OFFENSIVE_ACTIONS[battle.offense].label}</button>
+        <div class="result-region" role="region" aria-label="Current turn" tabindex="0"><h2 class="current-turn-title">Current turn</h2>${battle.lastTurn ? turnResult(battle.lastTurn, enemyName) : `<p class="description combat-result">${OFFENSIVE_ACTIONS[battle.offense].label} ${pools.attack}d10 vs ${bossCombatPools(battle).defense}d10 defense.</p>`}</div>
+        <div class="combat-sidebar"><div class="hero-region">
+        <div class="combat-stats">
+          <section class="combatant" aria-labelledby="combat-hero-name">
+            <h2 id="combat-hero-name" class="combatant-name" data-hero-name></h2>
+            <p class="combatant-meta">${CLASS_DEFINITIONS[character.classId].label} · Level ${progression.level}</p>
+            <strong class="combatant-health" aria-label="Hero health">${battle.heroHp} / ${battle.maxHeroHp} HP</strong>
+            <p class="combatant-meta" aria-label="Resources">${resourceText(actionState.currentResources, actionState.maxResources)}</p>
+            ${chitsFor('hero')}${chitDetail('hero')}
+          </section>
+          <section class="combatant" aria-labelledby="combat-enemy-name">
+            <h1 id="combat-enemy-name" class="combatant-name">${enemyName}</h1>
+            <p class="combatant-meta">${encounter.classification}</p>
+            <strong class="combatant-health" aria-label="Enemy health">${battle.enemyHp} / ${battle.enemy.stats.maxHp} HP</strong>
+            ${chitsFor('enemy')}${chitDetail('enemy')}
+          </section>
+        </div>${encounter.cue ?? ''}${turnOrderDetails(battle, enemyName)}</div>
+        <div class="context-region"><div class="actions four-combat-actions"><button class="primary" data-combat-command data-action="${battle.offense}">${OFFENSIVE_ACTIONS[battle.offense].label}</button>
           ${actionButtons}<button data-combat-command data-action="run">Run</button></div>
-        ${battle.lastTurn ? turnResult(battle.lastTurn, enemyName) : `<p class="description combat-result">${OFFENSIVE_ACTIONS[battle.offense].label} ${pools.attack}d10 vs ${bossCombatPools(battle).defense}d10 defense.</p>`}
-        ${chitDetails}
-        ${classBattleDetails(battle)}
-        ${battle.heroPending ? '<p class="action-reason">Choose another action to finish this turn.</p>' : ''}
         ${canSelectAmount ? `<label class="study-amount">Resources to reserve <input id="study-amount" type="number" inputmode="numeric" min="1" max="${projectedResources}" step="1"></label>` : ''}
-        ${actionReasons}${gearActionsPanel(battle, bindDraft, enemyName)}`;
+        ${actionReasons}</div></div>
+        <div class="detail-region"><div class="battle-extra">${encounter.mechanics}${classBattleDetails(battle)}
+        ${battle.heroPending ? '<p class="action-reason">Choose another action to finish this turn.</p>' : ''}
+        ${gearActionsPanel(battle, bindDraft, enemyName)}</div></div>`;
         const studyInput = root.querySelector<HTMLInputElement>('#study-amount');
         if (studyInput) studyInput.value = studyDraft;
         const bindInput = root.querySelector<HTMLInputElement>('#bind-amount');
@@ -656,62 +800,76 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       }
       if (state.kind === 'victory' || state.kind === 'defeat') {
         const won = state.kind === 'victory';
-        root.querySelector('#screen')!.innerHTML = `<div class="eyebrow">${won ? remaining === 0 && roomStatus !== 'open' ? 'CLEARING COMPLETE' : 'MONSTER DEFEATED' : 'ADVENTURE INTERRUPTED'}</div><h1>${won ? 'Victory!' : 'Defeated'}</h1><p class="description">${won ? `${enemyName} defeated.<br>${remainingText}<br>${rewardText(gearDetail)}` : 'Even small adventures take practice.<br>Take a breath and begin again.'}</p><div class="actions"><button class="primary" data-action="${won ? 'acknowledgeVictory' : 'restart'}" ${!won&&!canChange?'disabled':''}>${won ? 'Back to clearing' : 'Restart'}</button></div>`;
+        root.querySelector('#screen')!.innerHTML = `<div class="hero-region outcome-status"><h1 tabindex="-1">${won ? 'Victory!' : 'Defeated'}</h1>
+          <p class="description">${won ? `${enemyName} defeated.<br>${remainingText}<br><span aria-label="Battle rewards">${rewardText(gearDetail, true)}</span>`
+            : 'Restart at the original map with your character progression, gear, and gold.'}</p>
+          ${won ? `<p aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</p>${checkpointResources}` : ''}</div>
+          <div class="result-region" role="region" aria-label="Current turn">${state.lastTurn ? turnResult(state.lastTurn, enemyName) : ''}</div>
+          <div class="context-region outcome-actions"><div class="actions"><button class="primary" data-action="${won ? 'acknowledgeVictory' : 'restart'}" ${!won&&!canChange?'disabled':''}>${won ? 'Return to map' : 'Restart adventure'}</button></div>
+          ${won ? `<p class="outcome-return">Return to ${state.checkpoint.position.x}, ${state.checkpoint.position.y}.</p>` : ''}
+          ${unsavedProgress ? `<p class="outcome-pending">${canRetrySave ? 'Progress is pending. Retry save to keep it on this device.' : 'This result has unsaved progress.'}</p>` : ''}</div>
+          <div class="detail-region"></div>`;
       }
       {
         const turn = state.kind === 'battle' ? state.battle.lastTurn : state.lastTurn;
         const screen = root.querySelector('#screen')!;
+        const context = screen.querySelector('.context-region') ?? screen;
+        const details = screen.querySelector('.detail-region') ?? screen;
         if (state.kind === 'exploring') {
           if (canOpenChest(state.checkpoint)) {
             const trap = state.checkpoint.world.features?.trap;
             const warning = trap?.kind === 'chest' && state.checkpoint.mapFeatures?.trapDetected && !state.checkpoint.mapFeatures.trapSpent;
-            screen.insertAdjacentHTML('beforeend', `<div class="nearby-chest">
+            context.insertAdjacentHTML('beforeend', `<div class="nearby-chest">
               ${mapResult}<button class="roster-wide" type="button" data-action="openChest" ${canChange ? '' : 'disabled data-unavailable'} ${warning ? 'aria-describedby="chest-warning"' : ''}>Open chest</button>
               ${warning ? `<p id="chest-warning" class="action-reason">Trap (Tier ${trap.tier}) detected.</p>` : ''}
             </div>`);
-          } else if (mapResult) screen.insertAdjacentHTML('beforeend', `<div class="nearby-chest">${mapResult}</div>`);
+          } else if (mapResult) context.insertAdjacentHTML('beforeend', `<div class="nearby-chest">${mapResult}</div>`);
         } else if (state.kind === 'defeat' && mapResult) {
-          screen.querySelector('.actions')?.insertAdjacentHTML('beforebegin', mapResult);
+          context.insertAdjacentHTML('afterbegin', mapResult);
         }
         const result = screen.querySelector<HTMLElement>('.map-result');
         if (result && mapNotice) {
           const { trap, reward: found } = mapNotice;
           result.textContent = trap ?? '';
-          if (found) result.insertAdjacentHTML('beforeend', `${trap ? ' ' : ''}Found ${found.kind === 'gear' ? gearDetail(found.item) : consumableDetail(found.item)}.`);
+          if (found) result.insertAdjacentHTML('beforeend', `${trap ? ' ' : ''}Found ${found.kind === 'gear' ? gearDetail(found.item) : consumableDetail(found.item)}`);
         }
-        if (state.kind === 'victory' && roomStatus === 'open') screen.insertAdjacentHTML('beforeend', bossNotice);
-        if (state.kind === 'victory') screen.insertAdjacentHTML('beforeend', `<p aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</p>${checkpointResources}`);
+        if (state.kind === 'victory' && roomStatus === 'open') context.insertAdjacentHTML('beforeend', bossNotice);
         if (state.kind === 'battle' || state.kind === 'exploring') {
           const items = state.kind === 'battle' ? state.battle.items : state.checkpoint;
           const list = ownedConsumables(items.consumables);
           if (!chosenItem || !list.includes(chosenItem)) chosenItem = list[0];
-          screen.insertAdjacentHTML('beforeend', itemPanel(items, list, chosenItem, keepItemsOpen, state.kind === 'battle'));
+          details.insertAdjacentHTML('beforeend', itemPanel(items, list, chosenItem, keepItemsOpen, state.kind === 'battle'));
           updateItemControls();
         }
-        if (state.kind !== 'battle' && turn) screen.insertAdjacentHTML('beforeend', turnResult(turn, enemyName));
+        if (state.kind === 'exploring' && turn) context.insertAdjacentHTML('beforeend', turnResult(turn, enemyName));
         if (findControls) {
           const anchor = screen.querySelector('.nearby-chest') ?? screen.querySelector('.boss-notice') ?? screen.querySelector('.dpad');
           anchor?.insertAdjacentHTML('afterend', findControls);
         }
         if (state.kind === 'exploring') {
           const nearby = state.checkpoint.shops.filter(shop => canReachShop(state.checkpoint.position, shop));
-          if (nearby.length) screen.insertAdjacentHTML('beforeend', `<div class="nearby-shops" aria-label="Nearby shops">${nearby.map(shop =>
+          if (nearby.length) context.insertAdjacentHTML('beforeend', `<div class="nearby-shops" aria-label="Nearby shops">${nearby.map(shop =>
             `<button type="button" data-action="openShop" data-shop="${shop.kind}" ${featurePending ? 'disabled' : ''}>Visit ${SHOP_LABELS[shop.kind]}</button>`).join('')}</div>`);
-          screen.insertAdjacentHTML('beforeend', waveMonsters(state.checkpoint, keepMonstersOpen));
+          details.insertAdjacentHTML('beforeend', waveMonsters(state.checkpoint, keepMonstersOpen));
         }
-        screen.insertAdjacentHTML('beforeend', rollDetails(turn, enemyName) + characterDetails(state.checkpoint,state.kind==='exploring'&&canChange,keepSheetOpen,
+        details.insertAdjacentHTML('beforeend', rollDetails(turn, enemyName) + characterDetails(state.checkpoint,state.kind==='exploring'&&canChange,keepSheetOpen,
           state.kind==='exploring' ? equipmentDraft ?? state.checkpoint.equipment : null, state.kind === 'battle' ? state.battle : undefined));
+        if (keepEquipmentStatsOpen) screen.querySelector('[data-equipment-picker] .equipment-stats')?.setAttribute('open', '');
+        if (hasEncounter && (state.kind === 'battle' || history.length)) details.insertAdjacentHTML('beforeend', combatHistory(history, enemyName, keepHistoryOpen));
         if (keepRollsOpen) screen.querySelector('[data-roll-details]')?.setAttribute('open', '');
-        if(state.kind!=='battle')screen.insertAdjacentHTML('beforeend','<button class="roster-wide return-roster" data-action="returnToRoster">Return to characters</button>');
-        if(unsavedProgress&&saveStatus.includes('cannot be saved')&&state.kind!=='battle')screen.insertAdjacentHTML('beforeend','<button class="roster-wide" data-action="retrySave">Retry save</button>');
+        arrangeBattleDetails();
+        if(state.kind!=='battle')details.insertAdjacentHTML('beforeend','<button class="roster-wide return-roster" data-action="returnToRoster">Return to characters</button>');
+        if(canRetrySave&&state.kind!=='battle')context.insertAdjacentHTML('beforeend','<button class="roster-wide" data-action="retrySave">Retry save</button>');
         screen.querySelector('[aria-label="Character name"]')!.textContent=state.checkpoint.character.name;
+        const heroName = screen.querySelector('[data-hero-name]');
+        if (heroName) heroName.textContent = character.name;
         const announcement = root.querySelector('#combat-announcement')!;
         if (turn && turn !== announcedTurn) {
           announcedTurn = turn;
-          if (turn[0]?.kind === 'openingPrepare' || (state.kind === 'battle' && state.battle.heroPending)) announcement.textContent = turnSummary(turn, enemyName, ' ');
+          if (turn[0]?.kind === 'openingPrepare' || (state.kind === 'battle' && state.battle.heroPending)) announcement.textContent = turnSummary(turn, enemyName);
           else {
             turnNumber++;
-            announcement.textContent = `Turn ${turnNumber}. ${turnSummary(turn, enemyName, ' ')}${reward?' '+reward:''}`;
+            announcement.textContent = `Turn ${turnNumber}. ${turnSummary(turn, enemyName)}${reward?' '+reward:''}`;
           }
         } else if (!turn) {
           announcedTurn = null;
@@ -722,11 +880,19 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       for (const side of sides) refreshChitDisclosure(side);
       if (returningFromShop) {
         root.querySelector<HTMLElement>(`[data-action="openShop"][data-shop="${returningFromShop}"]`)?.focus();
+      } else if ((state.kind === 'victory' || state.kind === 'defeat') && (previousKind !== state.kind || recoveredSave)) {
+        root.querySelector<HTMLElement>('.outcome-actions .primary:not(:disabled), .outcome-actions [data-action="retrySave"]')?.focus();
+        if (document.activeElement === document.body) root.querySelector<HTMLElement>('.outcome-status h1')?.focus();
+      } else if (state.kind === 'exploring' && (previousKind === 'victory' || recoveredSave)) {
+        const target = gatePending ? root.querySelector<HTMLElement>('[data-action="retrySave"]') : null;
+        (target ?? root.querySelector<HTMLElement>('[data-direction="up"]:not(:disabled)'))?.focus();
       } else if(focusNewAdventure&&state.kind==='exploring'){
         window.scrollTo(0, 0);
         root.querySelector<HTMLButtonElement>('[data-direction="up"]')?.focus({preventScroll:true});focusNewAdventure=false;
       } else if (focusedItem) {
         root.querySelector<HTMLElement>('[data-item-choice]:not(:disabled)')?.focus({ preventScroll: true });
+      } else if (focusedMapDetail && state.kind === 'exploring') {
+        root.querySelector<HTMLElement>(`[data-map-details] ${focusedMapDetail}`)?.focus({ preventScroll: true });
       } else if (focusedEquipment) {
         const target = root.querySelector<HTMLSelectElement>(`[data-equipment-slot="${focusedEquipment}"]`);
         const fallback = root.querySelector<HTMLElement>('[data-character-sheet] summary');

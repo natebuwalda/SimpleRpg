@@ -59,7 +59,7 @@ test('far battle return, refresh, victory and clearing keep the world and view',
  await page.reload();await page.getByRole('button',{name:'Resume',exact:true}).tap();
  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');await expectRange(page,9,8);
  await steps(page,'down');await attack(page);await attack(page);
- await page.getByRole('button',{name:'Back to clearing'}).tap();await expectRange(page,9,8);
+ await page.getByRole('button',{name:'Return to map'}).tap();await expectRange(page,9,8);
  await steps(page,'down');await expect(page.getByLabel('Position')).toHaveText('15, 15');await expectRange(page,9,9);
  await page.reload();await page.getByRole('button',{name:'Resume',exact:true}).tap();await expectRange(page,9,9);
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v26')!).slots[0].checkpoint)).toMatchObject({...checkpoint,inventory:expect.any(Object),gold:'1',hp:3,position:{x:15,y:15},completedEncounterIds:['slime-1'],progression:{...checkpoint.progression,xp:1}});
@@ -68,7 +68,7 @@ test('far battle return, refresh, victory and clearing keep the world and view',
 test('Restart preserves a rectangular world after defeat',async({page})=>{
  const rectangular={...fixtureGeometry(40,30),encounters:[{id: 'slime-1' as const, rarity: 'common' as const, affixes: [], species: 'slime' as const,position:{x:35,y:25}},...checkpoint.world.encounters.slice(1)]};
  await seed(page,{...checkpoint,world:rectangular,position:{x:35,y:24},hp:2});
- await steps(page,'down');await attack(page,losingFaces);await page.getByRole('button',{name:'Restart',exact:true}).tap();
+ await steps(page,'down');await attack(page,losingFaces);await page.getByRole('button',{name:'Restart adventure',exact:true}).tap();
  await expectRange(page,0,0);await expect(page.getByLabel('Position')).toHaveText('3, 3');
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v26')!).slots[0].checkpoint)).toEqual({...checkpoint,waveRules:'rarity',earlyBlackMarketWave:expect.any(Number),world:rectangular,initialWorld:rectangular});
 });

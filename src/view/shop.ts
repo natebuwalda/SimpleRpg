@@ -4,7 +4,7 @@ import { AFFIX_LABELS } from '../game/affixes';
 import { readGear, type GearId } from '../game/gear';
 import { SHOP_LABELS, buyPrice, sellPrice, type Shop } from '../game/shops';
 import type { Checkpoint, UiAction } from '../game/types';
-import { gearDetail, gearLabel } from './equipment';
+import { compareLoadouts, equipmentPreview, equipmentStats, gearDetail, gearLabel } from './equipment';
 import { affixDescription } from './gear-actions';
 
 export function mountShop(root: HTMLElement, dispatch: (action: UiAction) => void, claimClick: (event: MouseEvent) => boolean) {
@@ -22,7 +22,7 @@ export function mountShop(root: HTMLElement, dispatch: (action: UiAction) => voi
   const purchase = () => (consumableOffer ? shop.consumableOffers : shop.offers)[offerIndex];
   const selection = () => mode === 'buy' ? purchase()?.item : saleItem;
 
-  function renderPreview() {
+  function renderPreview(statsOpen?: boolean) {
     const id = selection();
     const gear = readGear(id);
     const consumable = readConsumable(id);
@@ -38,16 +38,28 @@ export function mountShop(root: HTMLElement, dispatch: (action: UiAction) => voi
       ? mode === 'buy' ? consumableBuyPrice(consumable.id) : consumableSellPrice(consumable.id)
       : mode === 'buy' ? buyPrice(shop, offerIndex) : sellPrice(gear!.id);
     const sold = mode === 'buy' && purchase().sold;
-    const affordable = mode === 'sell' || BigInt(checkpoint.gold) >= BigInt(price);
+    const balance = BigInt(checkpoint.gold);
+    const total = mode === 'buy' ? balance - BigInt(price) : balance + BigInt(price);
+    const affordable = total >= 0n;
+    const balanceText = mode === 'sell' ? `After sale · ${total} gold`
+      : affordable ? `After purchase · ${total} gold` : `Short by ${-total} gold`;
+    const comparison = gear && mode === 'buy' ? compareLoadouts(checkpoint, { ...checkpoint.equipment, [gear.slot]: gear.id }) : null;
+    const equipped = gear ? checkpoint.equipment[gear.slot] : null;
+    const wasOpen = statsOpen ?? !!preview.querySelector('.equipment-stats[open]');
     preview.innerHTML = `<p><strong>${consumable ? consumableDetail(consumable.id) : gearDetail(gear!.id)}</strong></p>
       ${mode === 'buy' && !consumableOffer && shop.discountIndex === offerIndex ? '<p class="shop-deal">25% off</p>' : ''}
       ${mode === 'sell' ? `<p>In your bag · ${consumable ? checkpoint.consumables[consumable.id] : checkpoint.inventory[gear!.id]}</p>` : ''}
+      ${!sold ? `<p class="trade-balance ${affordable ? '' : 'trade-shortfall'}">${balanceText}</p>` : ''}
+      ${comparison ? `<p>Equipped ${gear!.slot} · ${equipped ? gearDetail(equipped) : 'None'}</p>
+        <h2 class="shop-comparison-heading">If equipped</h2><p class="equipment-preview">${equipmentPreview(comparison)}</p>
+        <details class="equipment-stats" ${wasOpen ? 'open' : ''}><summary>Effective stats</summary><ul>${equipmentStats(comparison)}</ul></details>` : ''}
       ${consumable ? `<p>${consumableDescription(consumable.id)}</p>` : gear!.affixes.map(affix => `<p><strong>${AFFIX_LABELS[affix]}</strong> · ${affixDescription(affix, gear!.tier)}</p>`).join('')}`;
     button.textContent = sold ? 'Sold out' : !affordable ? `Need ${price} gold` : `${mode === 'buy' ? 'Buy' : 'Sell'} for ${price} gold`;
     button.disabled = busy || !canTrade || sold || !affordable;
   }
 
   function render() {
+    const statsOpen = !!query('.equipment-stats[open]');
     const stocked = Object.keys(checkpoint.inventory).map(readGear).filter(item => item !== null);
     const stockedItems = ownedConsumables(checkpoint.consumables);
     if (![...stocked.map(item => item.id), ...stockedItems].some(id => id === saleItem)) saleItem = stocked[0]?.id ?? stockedItems[0];
@@ -79,7 +91,7 @@ export function mountShop(root: HTMLElement, dispatch: (action: UiAction) => voi
     for (const control of root.querySelectorAll<HTMLButtonElement | HTMLSelectElement>('[data-shop-mode], [data-shop-close], [data-shop-choice]')) {
       control.disabled = busy;
     }
-    renderPreview();
+    renderPreview(statsOpen);
   }
 
   root.addEventListener('change', event => {

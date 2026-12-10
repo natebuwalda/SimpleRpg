@@ -41,12 +41,13 @@ test('victory reports loot, keeps it through a failed save, and applies owned ge
   await attack(page, [...Array(7).fill(8), ...Array(4).fill(1)]);
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
   await expect(page.locator('#screen .description').filter({ hasText: /\+1 XP\. \+1 gold\. Found Tier 3 Weapon/ })).toBeVisible();
+  await expect(page.getByLabel('Battle rewards')).toHaveText(/Found Tier 3 Weapon.*Common$/);
   await expect(save(page)).toContainText('cannot be saved');
   expect((await readCheckpoint(page)).gold).toBe('0');
   await page.getByRole('button', { name: 'Retry save' }).tap();
   await expect(save(page)).toContainText('Adventure saved');
   expect((await readCheckpoint(page)).inventory).toEqual({ [weaponDrop]: 2 });
-  await page.getByRole('button', { name: 'Back to clearing' }).tap();
+  await page.getByRole('button', { name: 'Return to map' }).tap();
   await sheet(page).click();
   await expect(page.getByLabel('Gold balance')).toHaveText('Gold 1');
   await expect(page.getByLabel('Inventory')).toContainText('Tier 3 Weapon · Melee · +6 Prowess · Common ×2');

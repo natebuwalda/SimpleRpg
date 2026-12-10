@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createServer } from 'vite';
 import { BIOME_IDS } from '../src/game/biomes';
 import { BOSSES, BOSS_IDS_BY_BIOME } from '../src/game/bosses';
-import { selectWaveMonsters } from '../src/game/waves';
+import { monsterStats, selectWaveMonsters } from '../src/game/waves';
 import { RARITY_ENCOUNTER_IDS } from '../src/game/types';
 import { isWalkable, STEP_OFFSETS } from '../src/game/terrain';
 import { attack, checkpoint, fixtureGeometry, readCheckpoint, seed, steps, wrapCheckpoint } from './helpers';
@@ -45,7 +45,7 @@ async function expectBattleSprite(page: Page, bossId: string, size: number) {
     return [image.naturalWidth, image.naturalHeight];
   }, sprite);
   expect(dimensions).toEqual([size, size]);
-  const origin = { x: 104 - size / 2, y: 108 - size };
+  const origin = { x: 132 - size / 2, y: 93 - size };
   expect(await spritePixelMismatches(page, sprite, origin)).toBeLessThanOrEqual(1);
 }
 
@@ -73,7 +73,7 @@ test('a phone player can fight Slymok after the three Slimes and earn one Tier 1
   await steps(page, 'up');
   await blockOneWrite(page);
   await attack(page, [...Array(16).fill(8), ...Array(10).fill(1)]);
-  await page.getByRole('button', { name: 'Back to clearing' }).click();
+  await page.getByRole('button', { name: 'Return to map' }).click();
   await expect(status).toContainText('Retry save');
   await expect(find).toHaveCount(0);
   await page.getByRole('button', { name: 'Retry save' }).click();
@@ -116,6 +116,29 @@ test('a phone player can fight Slymok after the three Slimes and earn one Tier 1
   expect(bossLoot).toEqual([[expect.stringMatching(/:1:rare:[^,]+$/), 1]]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
+
+for (const [width, height] of [[360, 640], [640, 360]]) {
+  test(`Slymok’s turn, tell, and next command fit at ${width}×${height}`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const ready = slymokTutorial();
+    await seed(page, { ...ready, completedEncounterIds: ready.world.encounters.map(encounter => encounter.id) });
+    if (width === 360) await page.addStyleTag({ content: '.combat-result, .boss-notice { font-family: monospace; font-size: 16px; }' });
+    await steps(page, 'right', 3);
+    await attack(page, Array(40).fill(1));
+    await attack(page, Array(40).fill(1));
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(page.getByRole('region', { name: 'Current turn' })).toBeInViewport({ ratio: 1 });
+    const melee = page.getByRole('button', { name: 'Melee', exact: true });
+    await expect(melee).toBeInViewport({ ratio: 1 });
+    expect((await melee.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+    await expect(page.getByLabel('Next boss action')).toContainText('Deflate');
+    await expect(page.getByLabel('Next boss action')).toBeInViewport({ ratio: 1 });
+    await page.getByRole('button', { name: /Puff Up/ }).tap();
+    const effect = page.locator('#enemy-effect-detail');
+    await expect(effect).toContainText('5 Defense dice');
+    await expect(effect).toBeInViewport({ ratio: 1 });
+  });
+}
 
 test('Find can leave the tutorial with Slymok undefeated', async ({ page }) => {
   const tutorial = slymokTutorial();
@@ -294,21 +317,28 @@ test('a phone player unlocks the boss room durably, reads Charge, and retries on
   await expect(status).toContainText('Boss room sealed');
   await steps(page, 'right');
   await expect(page.getByLabel('Position')).toHaveText('9, 12');
+  const beforeUnlock = await readCheckpoint(page);
   await blockOneWrite(page);
   await steps(page, 'up');
   await attack(page, [...Array(16).fill(8), ...Array(4).fill(1)]);
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back to clearing' }).click();
+  await page.getByRole('button', { name: 'Return to map' }).click();
   await expect(status).toContainText('Retry save');
+  await expect(retry).toBeFocused();
   await expect(find).toHaveCount(0);
   await steps(page, 'right');
   await expect(page.getByLabel('Position')).toHaveText('9, 12');
-  expect((await readCheckpoint(page)).completedEncounterIds).toHaveLength(2);
+  expect(await readCheckpoint(page)).toEqual(beforeUnlock);
   await retry.click();
   await expect(status).toContainText('Boss room unlocked');
   await expect(status).toContainText('10, 12');
+  await expect(retry).toHaveCount(0);
+  const unlocked = await readCheckpoint(page);
+  expect(unlocked.position).toEqual(beforeUnlock.position);
+  expect(unlocked.progression.xp).toBe(beforeUnlock.progression.xp + monsterStats(encounters[0], 7, 'rarity').xp);
   await page.reload();
   await resume();
+  expect(await readCheckpoint(page)).toEqual(unlocked);
   await expect(status).toContainText('Boss room unlocked');
   await expect(find).toHaveCount(0);
   await page.getByText('Items', { exact: true }).click();

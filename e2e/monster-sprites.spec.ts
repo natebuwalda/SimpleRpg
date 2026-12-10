@@ -3,7 +3,7 @@ import type { MonsterId } from '../src/game/monsters';
 import { attack, checkpoint, seed, steps } from './helpers';
 import { mapSpriteOrigin, spritePixelMismatches } from './sprite-pixels';
 
-const battleOrigin = { x: 84, y: 68 };
+const battleOrigin = { x: 112, y: 53 };
 const neighborTiles = [{ x: 7, y: 6 }, { x: 6, y: 7 }, { x: 5, y: 6 }];
 const directions = ['right', 'down', 'left'];
 const families = {
@@ -54,7 +54,7 @@ test('a defeated monster leaves the stage and its marker stays gone after a relo
   await attack(page, [8,8,8,8,8, 1,1,1,1]);
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
   expect(await spritePixelMismatches(page, './sprites/monsters/slime-battle.png', battleOrigin)).toBeGreaterThan(100);
-  await page.getByRole('button', { name: 'Back to clearing' }).tap();
+  await page.getByRole('button', { name: 'Return to map' }).tap();
   expect(await mapMismatches(page, 'slime', position)).toBeGreaterThan(40);
   await page.reload();
   await page.getByRole('button', { name: 'Resume', exact: true }).tap();

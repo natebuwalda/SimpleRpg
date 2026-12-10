@@ -3,7 +3,7 @@ import { attack, checkpoint, losingFaces, seed, startAdventure, steps, wrapCheck
 
 import { mapSpriteOrigin, nativeScreenshot, spritePixelMismatches } from './sprite-pixels';
 
-const battleOrigin = { x: 28, y: 80 };
+const battleOrigin = { x: 36, y: 62 };
 async function expectSprite(page: Page, file: string, frame?: number) {
   let origin = battleOrigin;
   if (frame === undefined) {
@@ -69,7 +69,7 @@ test('blocked movement, victory, defeat, Resume, and Restart keep the right pose
   await attack(page, [8,8,8,8,8, 1,1,1,1]);
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
   await expectSprite(page, 'warrior-battle');
-  await page.getByRole('button', { name: 'Back to clearing' }).tap();
+  await page.getByRole('button', { name: 'Return to map' }).tap();
   await expectSprite(page, 'warrior', 6);
   await page.reload();
   await page.getByRole('button', { name: 'Resume', exact: true }).tap();
@@ -82,7 +82,7 @@ test('blocked movement, victory, defeat, Resume, and Restart keep the right pose
   await attack(page, losingFaces);
   await expect(page.getByRole('heading', { name: 'Defeated', exact: true })).toBeVisible();
   await expectSprite(page, 'warrior-battle');
-  await page.getByRole('button', { name: 'Restart', exact: true }).tap();
+  await page.getByRole('button', { name: 'Restart adventure', exact: true }).tap();
   await expectSprite(page, 'warrior', 0);
 });
 
