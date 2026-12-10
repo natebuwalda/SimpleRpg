@@ -122,13 +122,15 @@ for (const [width, height] of [[360, 640], [640, 360]]) {
     await page.setViewportSize({ width, height });
     const ready = slymokTutorial();
     await seed(page, { ...ready, completedEncounterIds: ready.world.encounters.map(encounter => encounter.id) });
-    if (width === 360) await page.addStyleTag({ content: '.combat-result, .boss-notice { font-family: monospace; }' });
+    if (width === 360) await page.addStyleTag({ content: '.combat-result, .boss-notice { font-family: monospace; font-size: 16px; }' });
     await steps(page, 'right', 3);
     await attack(page, Array(40).fill(1));
     await attack(page, Array(40).fill(1));
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect(page.getByRole('region', { name: 'Current turn' })).toBeInViewport({ ratio: 1 });
-    await expect(page.getByRole('button', { name: 'Melee', exact: true })).toBeInViewport({ ratio: 1 });
+    const melee = page.getByRole('button', { name: 'Melee', exact: true });
+    await expect(melee).toBeInViewport({ ratio: 1 });
+    expect((await melee.boundingBox())!.height).toBeGreaterThanOrEqual(48);
     await expect(page.getByLabel('Next boss action')).toContainText('Deflate');
     await expect(page.getByLabel('Next boss action')).toBeInViewport({ ratio: 1 });
     await page.getByRole('button', { name: /Puff Up/ }).tap();
