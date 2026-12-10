@@ -3,6 +3,7 @@ import { isCombatCommand } from './game/combat-actions';
 import Phaser from 'phaser';
 import {GameScene} from './view/GameScene';
 import {mountUi} from './view/ui';
+import { advanceEncounterLog, type EncounterLogEntry } from './view/encounter-log';
 import type {UiAction,Action,Direction} from './game/types';
 import {createSession,transition} from './game/session';
 import {createRosterStore,type RosterResult} from './game/roster-store';
@@ -24,6 +25,7 @@ const lootRandom = Math.random;
 let pendingSettlements: EncounterSettlement[] = [];
 let pendingAwards: VictoryAward[] = [];
 let pendingFeature: (MapFeatureAction & { id: string; expectedRevision: number }) | null = null;
+let history: readonly EncounterLogEntry[] = [];
 const allowEarlyBiome=isAcceptanceBase(import.meta.env.BASE_URL);
 const ui=mountUi(document.querySelector<HTMLElement>('#app')!,allowEarlyBiome);
 const scene=new GameScene();let state=createSession(),selected:RosterSlot|null=null;
@@ -40,7 +42,7 @@ function bossUnlockPending(): boolean {
  return !!selected && state.kind !== 'title' && getBossRoomState(selected.checkpoint) === 'sealed'
    && getBossRoomState(state.checkpoint) === 'open';
 }
-function render(){const gatePending=bossUnlockPending();ui.render(state,saveStatus,dirty||!!pendingFeature,canMutate&&!stale,!!pendingFeature,gatePending);scene.renderState(state,gatePending);ui.setBusy(busy||pending>0);}
+function render(){const gatePending=bossUnlockPending();ui.render(state,saveStatus,dirty||!!pendingFeature,canMutate&&!stale,!!pendingFeature,gatePending,history);scene.renderState(state,gatePending);ui.setBusy(busy||pending>0);}
 function refresh(){if(state.kind!=='title')return;const o=observation();saveStatus=o.status==='invalid'?'Your roster could not be read.':o.status==='unavailable'||!canMutate?unsaved:'';render();}
 function failed(result:Exclude<RosterResult,{kind:'saved'}>){
  // A failed read can recover in this session; failed lock acquisition cannot.
@@ -50,12 +52,12 @@ function failed(result:Exclude<RosterResult,{kind:'saved'}>){
 }
 function enter(slot:RosterSlot){
  if(slot.needsSkillRespec)return;
- clearPendingOutcomes();selected=slot;dirty=false;stale=false;state=createSession();
+ clearPendingOutcomes();history=[];selected=slot;dirty=false;stale=false;state=createSession();
  state=transition(state,{type:slot.status==='defeated'?'resumeDefeat':'continue',checkpoint:structuredClone(slot.checkpoint)});
  scene.resetViewport();ui.completeCreation();saveStatus=canMutate?'Adventure ready.':unsaved;
 }
 function clearPendingOutcomes(){pendingAwards=[];pendingSettlements=[];pendingFeature=null;}
-function returnToRoster(){clearPendingOutcomes();state=createSession();selected=null;dirty=false;stale=false;refresh();}
+function returnToRoster(){clearPendingOutcomes();history=[];state=createSession();selected=null;dirty=false;stale=false;refresh();}
 async function persist(){
  if(!selected||state.kind==='title'||state.kind==='battle'||state.kind==='shopping')return;
  if(stale){dirty=true;return;}
@@ -193,6 +195,7 @@ async function process(action:UiAction){
  if(action.type==='retrySave'){if(dirty)await persist();return;}
  const previous=state;
  state=transition(state,action as Action,Math.random,lootRandom);
+ history=advanceEncounterLog(history,previous,state,action as Action);
  if (state !== previous && 'settlement' in state && state.settlement) pendingSettlements.push(state.settlement);
  if (state !== previous && state.kind === 'victory' && state.award) pendingAwards.push(state.award);
  if(state!==previous&&state.kind!=='title'&&state.kind!=='battle'&&action.type!=='acknowledgeVictory')await persist();

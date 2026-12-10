@@ -33,3 +33,18 @@ test('short landscape fits the turn and next attack and keeps the open roll deta
   await expect(canvas).toHaveAttribute('height', '160');
   await expect(page.getByLabel('Position')).toHaveText('14, 15');
 });
+
+test('combat history starts closed and preserves completed rounds when opened', async ({ page }) => {
+  await seed(page, { ...checkpoint, position: { x: 14, y: 15 } });
+  await steps(page, 'right');
+  const current = page.getByRole('region', { name: 'Current turn' });
+  const history = page.locator('[data-combat-log]');
+  await attack(page, Array(25).fill(1));
+  await expect(current).toContainText('0 defense successes');
+  await expect(history.locator('summary')).toHaveText('Combat log');
+  await expect(history).not.toHaveAttribute('open', '');
+  await history.locator('summary').click();
+  await attack(page, Array(25).fill(1));
+  await expect(history).toHaveAttribute('open', '');
+  await expect(history.getByRole('heading')).toHaveText(['Round 1', 'Round 2']);
+});

@@ -3,6 +3,7 @@ import { SHOP_LABELS, type ShopKind } from '../game/shops';
 import { canReachShop } from '../game/shop-placement';
 import { canOpenChest } from '../game/map-features';
 import { iconMarkup } from './icons';
+import type { EncounterLogEntry } from './encounter-log';
 import { consumableDescription, consumableDetail, consumableLabel, describeConsumableUse, itemPanel, ownedConsumables } from './items';
 import { readConsumable, type ConsumableId } from '../game/consumables';
 import { adventureCharacter, explorationItemReason, withElixir } from '../game/consumable-effects';
@@ -32,7 +33,7 @@ import type {RosterObservation,RosterSlot} from '../game/roster';
 import {availablePoints,effectiveCharacter,hasSupportedCombatPools,progressionSummary,spendPoint,type Rating} from '../game/progression';
 
 export interface Ui {
-  render(state: GameState, saveStatus: string, unsavedProgress?:boolean, canSave?:boolean, featurePending?: boolean, gatePending?: boolean): void;
+  render(state: GameState, saveStatus: string, unsavedProgress?:boolean, canSave?:boolean, featurePending?: boolean, gatePending?: boolean, history?: readonly EncounterLogEntry[]): void;
   isConfirming():boolean;
   onAction(handler: (action: UiAction) => void): void;
   setBusy(busy: boolean): void;
@@ -145,7 +146,9 @@ function describeTurnEntry(entry: TurnRolls[number], enemyName: string, compact 
       const outcome = compact
         ? health(attacker === 'hero' ? 'player-damage' : 'monster-damage', damage, damage ? `${damage} damage` : 'no damage')
         : `${roll.attack.successes} vs ${roll.defense.successes} → ${damage} damage`;
-      return `${name}: ${outcome}.${effects ? ' ' + effects : ''}`;
+      const { attack, defense } = roll;
+      const opposed = compact ? ` ${attack.successes} attack ${attack.successes === 1 ? 'success' : 'successes'} vs ${defense.successes} defense ${defense.successes === 1 ? 'success' : 'successes'}.` : '';
+      return `${name}: ${outcome}.${opposed}${effects ? ' ' + effects : ''}`;
     }
   }
 }
@@ -181,6 +184,12 @@ function turnResult(turn: TurnRolls, enemyName: string): string {
   return `<ol class="description combat-result turn-result" role="list" aria-label="Last turn">${turn.map(entry =>
     `<li>${describeTurnEntry(entry, enemyName, true)}</li>`,
   ).join('')}</ol>`;
+}
+
+function combatHistory(history: readonly EncounterLogEntry[], enemyName: string, open: boolean): string {
+  return `<details class="game-details" data-combat-log ${open ? 'open' : ''}><summary>Combat log</summary><div class="detail-content">${history.length ? history.map(entry =>
+    `<section><h2>${entry.kind === 'prelude' ? 'Before round one' : `Round ${entry.round}${entry.pending ? ' · in progress' : ''}`}</h2><p>${turnSummary(entry.rolls, enemyName)}</p></section>`,
+  ).join('') : '<p>Resolved turns will appear here.</p>'}</div></details>`;
 }
 
 function turnOrderDetails(battle: BattleState, enemyName: string): string {
@@ -546,9 +555,11 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         pendingFocus = null;
       }
     },
-    render(state, saveStatus, unsavedProgress=false, canSave=true, featurePending=false, gatePending=false) {
+    render(state, saveStatus, unsavedProgress=false, canSave=true, featurePending=false, gatePending=false, history=[]) {
       const newMapNotice = state !== currentState && 'mapNotice' in state && !!state.mapNotice;
       const keepRollsOpen = state.kind === 'battle' && currentState.kind === 'battle' && !!root.querySelector('[data-roll-details][open]');
+      const hasEncounter = state.kind === 'battle' || state.kind === 'victory' || state.kind === 'defeat';
+      const keepHistoryOpen = hasEncounter && currentState.kind !== 'exploring' && !!root.querySelector('[data-combat-log][open]');
       const returningFromShop = currentState.kind === 'shopping' && state.kind === 'exploring' ? currentState.shop : null;
       const remaining = state.kind === 'title' ? 3 : getRemainingMonsterCount(state.checkpoint);
       const remainingText = `${remaining} ${remaining === 1 ? 'monster remains' : 'monsters remain'}.`;
@@ -731,6 +742,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         }
         details.insertAdjacentHTML('beforeend', rollDetails(turn, enemyName) + characterDetails(state.checkpoint,state.kind==='exploring'&&canChange,keepSheetOpen,
           state.kind==='exploring' ? equipmentDraft ?? state.checkpoint.equipment : null, state.kind === 'battle' ? state.battle : undefined));
+        if (hasEncounter && (state.kind === 'battle' || history.length)) details.insertAdjacentHTML('beforeend', combatHistory(history, enemyName, keepHistoryOpen));
         if (keepRollsOpen) screen.querySelector('[data-roll-details]')?.setAttribute('open', '');
         if(state.kind!=='battle')details.insertAdjacentHTML('beforeend','<button class="roster-wide return-roster" data-action="returnToRoster">Return to characters</button>');
         if(unsavedProgress&&saveStatus.includes('cannot be saved')&&state.kind!=='battle')context.insertAdjacentHTML('beforeend','<button class="roster-wide" data-action="retrySave">Retry save</button>');
