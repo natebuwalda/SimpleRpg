@@ -295,7 +295,7 @@ footer { border-top: 1px solid #344a43; padding-top: 14px; font-size: 8px; }
     list-style-position: inside;
   }
   .game-shell[data-mode="battle"] .result-region {
-    max-height: 7rem;
+    max-height: 6.5rem;
     overflow: auto;
     overscroll-behavior: contain;
   }

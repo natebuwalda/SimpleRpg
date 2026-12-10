@@ -251,8 +251,8 @@ const bossCues: Record<BossAction, string> = {
   stitchPrep: 'Stitch Flesh · Prepares to heal on its following turn.',
   stitchHeal: `Stitch Flesh · Heals up to ${STITCH_HEAL} HP.`,
   stitchInterrupted: 'Attack · Stitch Flesh has been interrupted.',
-  puffUp: `Puff Up · Spends its turn to gain ${SLYMOK_DEFENSE_SWING} Defense dice for your next action.`,
-  deflate: `Deflate · Spends its turn and loses ${SLYMOK_DEFENSE_SWING} Defense dice for your next action.`,
+  puffUp: `Puff Up · No attack. +${SLYMOK_DEFENSE_SWING} Defense dice vs your next action.`,
+  deflate: `Deflate · No attack. −${SLYMOK_DEFENSE_SWING} Defense dice vs your next action.`,
 };
 
 function enemyDetails(battle: BattleState): { classification: string; cue?: string; mechanics: string } {
@@ -272,7 +272,7 @@ function enemyDetails(battle: BattleState): { classification: string; cue?: stri
     ].filter(Boolean);
     return {
       classification: 'Boss',
-      cue: `<p class="boss-notice" aria-label="Next boss action"><strong>Next boss action</strong> · ${bossCues[nextBossAction(battle) ?? 'attack']}</p>`,
+      cue: `<p class="boss-notice" aria-label="Next boss action"><strong>Next</strong> · ${bossCues[nextBossAction(battle) ?? 'attack']}</p>`,
       mechanics: conditions.length ? `<ul class="monster-affixes" aria-label="Boss mechanics">${conditions.map(condition => `<li>${condition}</li>`).join('')}</ul>` : '',
     };
   }
