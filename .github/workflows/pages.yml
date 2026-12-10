@@ -63,14 +63,14 @@ jobs:
         run: |
           mkdir -p site/acceptance
           cp -a acceptance-source/dist/. site/acceptance/
-      - name: Check out the v0.1.0 Beta release
+      - name: Check out Iteration 30 for Beta
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: 287c2a6b0020b7b670ab83f7df9ee784e168b199 # v0.1.0
+          ref: 0a9c3c1e7207ca7f2b91109468cb84962a4f114e # Iteration 30 approved in Acceptance
           path: beta-source
-      - name: Isolate Beta saves for v0.1.0
+      - name: Isolate Beta saves
         working-directory: beta-source
-        run: git apply ../production-source/.github/patches/v0.1.0-beta-saves.patch
+        run: git apply ../production-source/.github/patches/beta-saves.patch
       - run: npm ci
         working-directory: beta-source
       - name: Build and add Beta to the site

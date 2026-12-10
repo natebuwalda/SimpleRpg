@@ -6,7 +6,7 @@ A small browser RPG. Create a character, explore eight biomes, collect gear, and
 
 **[Acceptance game](https://natebuwalda.github.io/SimpleRpg/acceptance/)** — separately pinned candidate, with isolated browser saves.
 
-**[Beta game](https://natebuwalda.github.io/SimpleRpg/beta/)** — the v0.1.0 release build with its own browser saves.
+**[Beta game](https://natebuwalda.github.io/SimpleRpg/beta/)** — the Iteration 30 build with its own browser saves.
 
 1. Choose **New Character**, pick a class, and spend your starting points.
 2. Tap the movement controls or use arrows/WASD. Step onto a monster to fight it. The first map is a Forest tutorial with three Slimes and an optional boss.
@@ -111,6 +111,6 @@ Read **Next boss action** before choosing your move. Active effect chits under e
 
 ## Hosting
 
-GitHub Pages serves Production at `/SimpleRpg/`, Beta at `/SimpleRpg/beta/`, and Acceptance at `/SimpleRpg/acceptance/`. Publish game runs checks and packages all three paths in one deployment. Beta is pinned to the `v0.1.0` commit and applies its save-key patch only during the Beta build. `ACCEPTANCE_REF` stores the acceptance commit, with a manual workflow input for overrides. See [acceptance hosting](docs/superpowers/acceptance-hosting.md).
+GitHub Pages serves Production at `/SimpleRpg/`, Beta at `/SimpleRpg/beta/`, and Acceptance at `/SimpleRpg/acceptance/`. Publish game runs checks and packages all three paths in one deployment. Beta is pinned to the approved Iteration 30 commit and applies its save-key patch only during the Beta build. `ACCEPTANCE_REF` stores the acceptance commit, with a manual workflow input for overrides. See [acceptance hosting](docs/superpowers/acceptance-hosting.md).
 
 With Playwright Chromium installed, run `node scripts/verify-deployment.mjs https://natebuwalda.github.io/SimpleRpg/ [expected-main-entry]`. The verifier runs release-specific browser checks on both paths. Iterations 29 and 30 check the Dire Boar gate, Charge warning, Epic reward persistence, and isolated saves.
