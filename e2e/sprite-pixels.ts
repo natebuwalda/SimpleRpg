@@ -20,10 +20,10 @@ export async function mapSpriteOrigin(page: Page, position: Position): Promise<P
   return { x: (position.x - Number(bounds[1])) * 16, y: (position.y - Number(bounds[2])) * 16 };
 }
 
-export async function spritePixelMismatches(page: Page, file: string, origin: Position, frame?: number): Promise<number> {
+export async function spritePixelMismatches(page: Page, file: string, origin: Position, frame?: number, tint = [255, 255, 255]): Promise<number> {
   const stage = page.locator('#canvas');
   const screenshot = await stage.locator('canvas').screenshot(nativeScreenshot);
-  return page.evaluate(async ({ file, frame, origin, shot }) => {
+  return page.evaluate(async ({ file, frame, origin, shot, tint }) => {
     const decode = async (src: string) => {
       const image = new Image();
       image.src = src;
@@ -47,11 +47,11 @@ export async function spritePixelMismatches(page: Page, file: string, origin: Po
         const expected = ((sy + y) * source.width + sx + x) * 4;
         if (source.data[expected + 3] !== 255) continue;
         const observed = ((origin.y + y) * actual.width + origin.x + x) * 4;
-        if ([0, 1, 2].some(channel => Math.abs(source.data[expected + channel] - actual.data[observed + channel]) > 2)) differences++;
+        if ([0, 1, 2].some(channel => Math.abs(source.data[expected + channel] * tint[channel] / 255 - actual.data[observed + channel]) > 2)) differences++;
       }
     }
     return differences;
-  }, { file, frame, origin, shot: screenshot.toString('base64') });
+  }, { file, frame, origin, tint, shot: screenshot.toString('base64') });
 }
 
 

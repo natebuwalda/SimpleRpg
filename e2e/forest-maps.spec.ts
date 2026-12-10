@@ -11,9 +11,9 @@ test('Forest tiles render from saved codes and retain collision through rotation
   const position = { x: 5, y: 6 };
   await page.setViewportSize({ width: 390, height: 844 });
   await seed(page, { ...checkpoint, world, position });
-  for (const [frame, x, y] of [[3,4,6], [4,5,5], [6,6,5], [0,6,6]]) {
+  for (const [frame, x, y, tint] of [[3,4,6,[255,239,218]], [4,5,5,[191,200,203]], [6,6,5,[191,200,203]], [0,6,6,[237,241,232]]] as const) {
     const origin = await mapSpriteOrigin(page, { x, y });
-    expect(await spritePixelMismatches(page, './sprites/terrain/forest.png', origin, frame)).toBe(0);
+    expect(await spritePixelMismatches(page, './sprites/terrain/forest.png', origin, frame, [...tint])).toBe(0);
   }
   await steps(page, 'up');
   await expect(page.getByLabel('Position')).toHaveText('5, 6');

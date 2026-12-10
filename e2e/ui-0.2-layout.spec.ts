@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { readCheckpoint, seed } from './helpers';
+import { checkpoint, readCheckpoint, seed, steps } from './helpers';
 
 test('play shell changes composition without duplicating the map or controls', async ({ page }) => {
   await seed(page);
@@ -28,4 +28,27 @@ test('play shell changes composition without duplicating the map or controls', a
   }
   await expect(page.getByRole('heading', { name: 'Find your way.' })).toHaveCSS('font-family', /^Georgia/);
   expect(await page.locator('.game-shell').evaluate(el => getComputedStyle(el).getPropertyValue('--ui-selected').trim().toUpperCase())).toBe('#3F5F8C');
+});
+
+test('map details preserve position and return focus', async ({ page }) => {
+  const chest = { position: { x: 5, y: 3 }, seed: 0 };
+  await page.setViewportSize({ width: 360, height: 640 });
+  const withChest = { ...checkpoint, position: { x: 4, y: 3 },
+    world: { ...checkpoint.world, features: { chest, trap: null } },
+    initialChestOpened: false, mapFeatures: { chestOpened: false, trapSpent: false, trapDetected: false, checkedPairs: [] } };
+  await seed(page, withChest);
+  const details = page.locator('[data-map-details]');
+  const toggle = details.locator('summary');
+  await expect(toggle).toBeVisible();
+  await toggle.click();
+  await expect(page.getByRole('button', { name: 'Open chest' })).toBeVisible();
+  await expect(page.getByLabel('Monsters remaining')).toHaveText('3 monsters remain.');
+  await steps(page, 'left');
+  await page.setViewportSize({ width: 640, height: 360 });
+  await expect(page.getByLabel('Position')).toHaveText('3, 3');
+  await expect(details).toHaveAttribute('open', '');
+  await details.getByRole('button', { name: 'Close map details' }).press('Escape');
+  await expect(toggle).toBeFocused();
+  await expect(details).not.toHaveAttribute('open', '');
+  expect(await readCheckpoint(page)).toMatchObject({ mapFeatures: { chestOpened: false } });
 });

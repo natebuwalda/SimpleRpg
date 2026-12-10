@@ -203,6 +203,7 @@ export class GameScene extends Phaser.Scene {
       const frame = Number(world.tiles[y + view.y][x + view.x]);
       const sprite = this.terrainTiles[y * VIEWPORT_TILES + x];
       const px = x * TILE_SIZE, py = y * TILE_SIZE;
+      sprite?.setTint(world.tileset === 'forest' ? frame >= 4 ? 0xbfc8cb : frame >= 2 ? 0xffefda : 0xedf1e8 : 0xffffff);
       if (!this.showSprite(sprite, terrainTexture, px, py, frame)) {
         sprite.setVisible(false);
         g.fillStyle(FALLBACK_TERRAIN[frame]).fillRect(px, py, TILE_SIZE, TILE_SIZE);
@@ -261,6 +262,10 @@ export class GameScene extends Phaser.Scene {
       const tile = worldToScreen(placement.position, view);
       if (!inView(tile)) continue;
       const px = tile.x * TILE_SIZE, py = tile.y * TILE_SIZE;
+      if (world.tileset === 'forest') {
+        g.fillStyle(0xe0c28c).fillRect(px + 2, py + 13, 12, 2);
+        g.fillStyle(0x30372c).fillRect(px + 4, py + 13, 8, 1);
+      }
       if (!this.showMonster(index, `monster-map-${placement.species}`, placement.rarity, px, py)) {
         if (placement.rarity !== 'common') g.lineStyle(1, GLOW_COLORS[placement.rarity]).strokeRoundedRect(px + 1, py + 3, 15, 11, 4);
         g.fillStyle(0x9dc67c).fillRoundedRect(px + 2, py + 4, 13, 9, 4);

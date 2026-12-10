@@ -2,6 +2,7 @@ import type { UiAction, Character, Checkpoint, Direction, GameState, BattleState
 import { SHOP_LABELS, type ShopKind } from '../game/shops';
 import { canReachShop } from '../game/shop-placement';
 import { canOpenChest } from '../game/map-features';
+import { iconMarkup } from './icons';
 import { consumableDescription, consumableDetail, consumableLabel, describeConsumableUse, itemPanel, ownedConsumables } from './items';
 import { readConsumable, type ConsumableId } from '../game/consumables';
 import { adventureCharacter, explorationItemReason, withElixir } from '../game/consumable-effects';
@@ -386,9 +387,23 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   }
 
   const isBattleCommand = (target: EventTarget | null) => target instanceof Element && !!target.closest('[data-combat-command]');
+  function closeMapDetails(details: HTMLDetailsElement): void {
+    details.open = false;
+    const summary = details.querySelector('summary');
+    summary?.focus({ preventScroll: true });
+    summary?.scrollIntoView({ block: 'nearest' });
+  }
   root.addEventListener('pointerdown', event => { pointerAllowed = active && (!busy || !isBattleCommand(event.target)); }, true);
   root.addEventListener('pointercancel', () => { pointerAllowed = false; }, true);
   root.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && event.target instanceof Element) {
+      const mapDetails = event.target.closest<HTMLDetailsElement>('[data-map-details][open]');
+      if (mapDetails) {
+        event.preventDefault();
+        closeMapDetails(mapDetails);
+        return;
+      }
+    }
     if(event.target instanceof Element && event.target.closest('input,textarea,select,[contenteditable="true"]'))return;
     if (event.key !== 'Enter' && event.key !== ' ') return;
     if ((busy && isBattleCommand(event.target)) || !active || event.repeat || blockedKeys.has(event.key)) {
@@ -448,6 +463,11 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     if(creation||roster||discard)return;
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
     if (!button || button.disabled || !claimClick(event)) return;
+    const mapDetails = button.closest<HTMLDetailsElement>('[data-map-details]');
+    if (mapDetails && button.hasAttribute('data-close-map-details')) {
+      closeMapDetails(mapDetails);
+      return;
+    }
     const side = button.dataset.statusSide;
     const id = button.dataset.statusId;
     if ((side === 'hero' || side === 'enemy') && id) {
@@ -549,6 +569,10 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       waveIndicator.textContent = state.kind === 'title' ? '' : `Wave ${state.checkpoint.wave}`;
       const canChange=canSave&&!unsavedProgress;
       const keepMonstersOpen = !!root.querySelector('[data-wave-monsters][open]');
+      const keepMapDetailsOpen = !!root.querySelector('[data-map-details][open]');
+      const focusedMapDetail = document.activeElement instanceof Element && document.activeElement.closest('[data-map-details]')
+        ? (document.activeElement.matches('summary') ? 'summary' : '[data-close-map-details]')
+        : null;
       const keepItemsOpen = !!root.querySelector('[data-items-panel][open]');
       const focusedItem = document.activeElement === root.querySelector('[data-item-choice]');
       const keepSheetOpen=!!root.querySelector('[data-character-sheet][open]');
@@ -615,10 +639,13 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       const mapNotice = 'mapNotice' in state ? state.mapNotice : undefined;
       const mapResult = mapNotice ? '<p class="map-result" role="status" aria-label="Map result" tabindex="-1"></p>' : '';
       if (state.kind === 'exploring') root.querySelector('#screen')!.innerHTML = `
-        <div class="hero-region"><h1>Find your way.</h1>
-        <div class="stats"><div>HERO <strong aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</strong>${chitsFor('hero')}</div><span>POSITION <strong aria-label="Position">${state.checkpoint.position.x}, ${state.checkpoint.position.y}</strong></span><span>WORLD <strong aria-label="World size">${state.checkpoint.world.width} × ${state.checkpoint.world.height} tiles</strong></span></div>
+        <div class="hero-region"><div class="eyebrow">${state.checkpoint.world.tileset}</div><h1>Find your way.</h1>
+        <div class="stats"><div>HERO <strong aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</strong>${chitsFor('hero')}</div><span>POSITION <strong aria-label="Position">${state.checkpoint.position.x}, ${state.checkpoint.position.y}</strong></span></div>
         ${checkpointResources}</div><div class="context-region"><p class="description"><span aria-label="Monsters remaining">${remainingText}</span><br>${remaining === 0 ? roomStatus === 'open' ? 'Ordinary monsters defeated.' : canFind ? 'The clearing is peaceful.' : 'There are no higher waves.' : 'Explore the clearing.'}</p>
-        <nav class="dpad" aria-label="Movement"><button data-direction="up" aria-label="Move up" ${featurePending ? 'disabled' : ''}>↑</button><button data-direction="left" aria-label="Move left" ${featurePending ? 'disabled' : ''}>←</button><button data-direction="down" aria-label="Move down" ${featurePending ? 'disabled' : ''}>↓</button><button data-direction="right" aria-label="Move right" ${featurePending ? 'disabled' : ''}>→</button></nav>${bossNotice}${chitDetails}</div><div class="detail-region"></div>`;
+        <nav class="dpad" aria-label="Movement"><button data-direction="up" aria-label="Move up" ${featurePending ? 'disabled' : ''}>↑</button><button data-direction="left" aria-label="Move left" ${featurePending ? 'disabled' : ''}>←</button><button data-direction="down" aria-label="Move down" ${featurePending ? 'disabled' : ''}>↓</button><button data-direction="right" aria-label="Move right" ${featurePending ? 'disabled' : ''}>→</button></nav>${bossNotice}${chitDetails}</div>
+        <div class="detail-region"><details class="game-details map-details" data-map-details ${keepMapDetailsOpen ? 'open' : ''}><summary>${iconMarkup('map')}<span>Map details</span>${iconMarkup('chevron')}</summary>
+        <div class="detail-content"><p aria-label="World size">${state.checkpoint.world.width} × ${state.checkpoint.world.height} tiles</p>
+        ${roomNotice ? `<p>${roomNotice}</p>` : ''}<button type="button" data-close-map-details>Close map details</button></div></details></div>`;
       if (state.kind === 'battle') {
         const { battle } = state;
         const actionState = battle.classAction;
@@ -730,6 +757,8 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         root.querySelector<HTMLButtonElement>('[data-direction="up"]')?.focus({preventScroll:true});focusNewAdventure=false;
       } else if (focusedItem) {
         root.querySelector<HTMLElement>('[data-item-choice]:not(:disabled)')?.focus({ preventScroll: true });
+      } else if (focusedMapDetail && state.kind === 'exploring') {
+        root.querySelector<HTMLElement>(`[data-map-details] ${focusedMapDetail}`)?.focus({ preventScroll: true });
       } else if (focusedEquipment) {
         const target = root.querySelector<HTMLSelectElement>(`[data-equipment-slot="${focusedEquipment}"]`);
         const fallback = root.querySelector<HTMLElement>('[data-character-sheet] summary');
