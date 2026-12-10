@@ -195,11 +195,30 @@ footer { border-top: 1px solid #344a43; padding-top: 14px; font-size: 8px; }
 .map-details .ui-icon-chevron { margin-inline-start: auto; }
 .map-details[open] .ui-icon-chevron { transform: rotate(180deg); }
 
+.game-shell[data-mode="battle"] .play-area:has(.result-region) {
+  display: grid;
+  grid-template: "hero" "scene" "result" "context" "detail" "save" / minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+}
+.game-shell[data-mode="battle"] .play-area:has(.result-region) > .panel,
+.game-shell[data-mode="battle"] #screen:has(.result-region) { display: contents; }
+.result-region { grid-area: result; min-width: 0; }
+.result-region .combat-result { margin: 0; overflow-wrap: anywhere; }
+#canvas[data-stage="battle"] { aspect-ratio: 12 / 7; width: min(100%, 192px); max-width: none; }
+.game-shell[data-mode="battle"] .four-combat-actions { margin: 0; }
+
 @media (min-width: 570px) and (max-height: 600px) {
   .game-shell[data-mode="exploring"] { width: min(100%, 900px); }
   .game-shell[data-mode="exploring"] .play-area:has(.hero-region) {
     grid-template: "scene hero" auto "scene context" 1fr "detail detail" auto "save save" auto / minmax(0, 1.2fr) minmax(220px, 1fr);
   }
+  .game-shell[data-mode="battle"] { width: min(100%, 900px); }
+  .game-shell[data-mode="battle"] .play-area:has(.result-region) {
+    grid-template: "scene hero" "result context" "detail detail" "save save" / minmax(0, 1fr) minmax(240px, 1.1fr);
+  }
+  .game-shell[data-mode="battle"] .hero-region h1 { font-size: 20px; margin-block: 0 4px; }
+  .game-shell[data-mode="battle"] .four-combat-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (min-width: 980px) and (min-height: 601px) {
   .game-shell[data-mode="exploring"] { width: min(100%, 1280px); }
@@ -207,4 +226,10 @@ footer { border-top: 1px solid #344a43; padding-top: 14px; font-size: 8px; }
     grid-template: "hero scene context" auto "detail scene context" 1fr "save save save" auto / minmax(200px, 1fr) minmax(320px, 2fr) minmax(220px, 1.15fr);
     gap: 12px;
   }
+  .game-shell[data-mode="battle"] { width: min(100%, 1280px); }
+  .game-shell[data-mode="battle"] .play-area:has(.result-region) {
+    grid-template: "hero scene context" "hero result context" "detail detail detail" "save save save" / minmax(200px, 1fr) minmax(384px, 2fr) minmax(220px, 1.15fr);
+    gap: 12px;
+  }
+  #canvas[data-stage="battle"] { width: min(100%, 384px); }
 }

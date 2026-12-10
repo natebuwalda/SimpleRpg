@@ -45,7 +45,7 @@ async function expectBattleSprite(page: Page, bossId: string, size: number) {
     return [image.naturalWidth, image.naturalHeight];
   }, sprite);
   expect(dimensions).toEqual([size, size]);
-  const origin = { x: 104 - size / 2, y: 108 - size };
+  const origin = { x: 132 - size / 2, y: 93 - size };
   expect(await spritePixelMismatches(page, sprite, origin)).toBeLessThanOrEqual(1);
 }
 

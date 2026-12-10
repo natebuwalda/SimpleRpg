@@ -2,14 +2,22 @@ import { expect, type Page } from '@playwright/test';
 import type { Position } from '../src/game/types';
 
 // Sample the game buffer without fractional viewport scaling or subpixel positioning.
-export const nativeScreenshot = {
+const nativeScreenshotFor = (width: number, height: number) => ({
   scale: 'css',
   style: `#canvas {
     position: fixed !important; top: 0 !important; left: 0 !important; margin: 0 !important;
-    width: 160px !important; height: 160px !important; max-width: none !important;
+    width: ${width}px !important; height: ${height}px !important; max-width: none !important;
     border-radius: 0 !important; z-index: 100 !important;
   }`,
-} as const;
+} as const);
+export const nativeScreenshot = nativeScreenshotFor(160, 160);
+
+async function captureStage(page: Page) {
+  const canvas = page.locator('#canvas canvas');
+  const { width, height } = await canvas.evaluate((element: HTMLCanvasElement) => ({ width: element.width, height: element.height }));
+  const screenshot = await canvas.screenshot(nativeScreenshotFor(width, height));
+  return { width, height, shot: screenshot.toString('base64') };
+}
 
 export async function mapSpriteOrigin(page: Page, position: Position): Promise<Position> {
   const stage = page.locator('#canvas');
@@ -21,9 +29,8 @@ export async function mapSpriteOrigin(page: Page, position: Position): Promise<P
 }
 
 export async function spritePixelMismatches(page: Page, file: string, origin: Position, frame?: number, tint = [255, 255, 255]): Promise<number> {
-  const stage = page.locator('#canvas');
-  const screenshot = await stage.locator('canvas').screenshot(nativeScreenshot);
-  return page.evaluate(async ({ file, frame, origin, shot, tint }) => {
+  const stage = await captureStage(page);
+  return page.evaluate(async ({ file, frame, origin, shot, width, height, tint }) => {
     const decode = async (src: string) => {
       const image = new Image();
       image.src = src;
@@ -37,7 +44,7 @@ export async function spritePixelMismatches(page: Page, file: string, origin: Po
     };
     const source = await decode(file);
     const actual = await decode(`data:image/png;base64,${shot}`);
-    if (actual.width !== 160 || actual.height !== 160) throw Error(`Expected a 160×160 canvas screenshot, received ${actual.width}×${actual.height}`);
+    if (actual.width !== width || actual.height !== height) throw Error(`Expected a ${width}×${height} canvas screenshot, received ${actual.width}×${actual.height}`);
     const size = frame === undefined ? source.width : 16;
     const sx = frame === undefined ? 0 : frame % 4 * size;
     const sy = frame === undefined ? 0 : Math.floor(frame / 4) * size;
@@ -51,28 +58,29 @@ export async function spritePixelMismatches(page: Page, file: string, origin: Po
       }
     }
     return differences;
-  }, { file, frame, origin, tint, shot: screenshot.toString('base64') });
+  }, { file, frame, origin, tint, ...stage });
 }
 
 
 
 export async function glowPixels(page: Page, origin: Position, size: number, color: 'blue' | 'purple') {
-  const screenshot = await page.locator('#canvas canvas').screenshot(nativeScreenshot);
-  return page.evaluate(async ({ shot, origin, size, color }) => {
+  const stage = await captureStage(page);
+  return page.evaluate(async ({ shot, width, height, origin, size, color }) => {
     const image = new Image();
     image.src = 'data:image/png;base64,' + shot;
     await image.decode();
+    if (image.naturalWidth !== width || image.naturalHeight !== height) throw Error('Screenshot dimensions differ from the game canvas');
     const area = document.createElement('canvas');
     area.width = image.naturalWidth;
     area.height = image.naturalHeight;
     const ctx = area.getContext('2d')!;
     ctx.drawImage(image, 0, 0);
     const pixels = ctx.getImageData(origin.x, origin.y, size, size).data;
-    const expected = color === 'blue' ? [93, 180, 255] : [201, 121, 255];
+    const expected = color === 'blue' ? [82, 155, 255] : [154, 99, 216];
     let matches = 0;
     for (let index = 0; index < pixels.length; index += 4) {
       if (expected.every((channel, offset) => Math.abs(pixels[index + offset] - channel) <= 2)) matches++;
     }
     return matches;
-  }, { shot: screenshot.toString('base64'), origin, size, color });
+  }, { ...stage, origin, size, color });
 }

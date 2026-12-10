@@ -3,7 +3,7 @@ import { attack, checkpoint, losingFaces, seed, startAdventure, steps, wrapCheck
 
 import { mapSpriteOrigin, nativeScreenshot, spritePixelMismatches } from './sprite-pixels';
 
-const battleOrigin = { x: 28, y: 80 };
+const battleOrigin = { x: 36, y: 62 };
 async function expectSprite(page: Page, file: string, frame?: number) {
   let origin = battleOrigin;
   if (frame === undefined) {

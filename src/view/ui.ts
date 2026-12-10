@@ -666,17 +666,17 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         ).join('');
         const pools = getBattlePools(battle);
         root.querySelector('#screen')!.innerHTML = `
-        ${enemyDetails(battle, enemyName)}
+        <div class="hero-region">${enemyDetails(battle, enemyName)}
         <div class="stats combat-stats"><div>HERO <strong aria-label="Hero health">${battle.heroHp} / ${battle.maxHeroHp} HP</strong>${chitsFor('hero')}</div><div>ENEMY <strong aria-label="Enemy health">${battle.enemyHp} / ${battle.enemy.stats.maxHp} HP</strong>${chitsFor('enemy')}</div></div>
-        ${turnOrderDetails(battle, enemyName)}
-        <div class="actions four-combat-actions"><button class="primary" data-combat-command data-action="${battle.offense}">${OFFENSIVE_ACTIONS[battle.offense].label}</button>
+        ${turnOrderDetails(battle, enemyName)}</div>
+        <div class="result-region" role="region" aria-label="Current turn">${battle.lastTurn ? turnResult(battle.lastTurn, enemyName) : `<p class="description combat-result">${OFFENSIVE_ACTIONS[battle.offense].label} ${pools.attack}d10 vs ${bossCombatPools(battle).defense}d10 defense.</p>`}</div>
+        <div class="context-region"><div class="actions four-combat-actions"><button class="primary" data-combat-command data-action="${battle.offense}">${OFFENSIVE_ACTIONS[battle.offense].label}</button>
           ${actionButtons}<button data-combat-command data-action="run">Run</button></div>
-        ${battle.lastTurn ? turnResult(battle.lastTurn, enemyName) : `<p class="description combat-result">${OFFENSIVE_ACTIONS[battle.offense].label} ${pools.attack}d10 vs ${bossCombatPools(battle).defense}d10 defense.</p>`}
-        ${chitDetails}
-        ${classBattleDetails(battle)}
-        ${battle.heroPending ? '<p class="action-reason">Choose another action to finish this turn.</p>' : ''}
         ${canSelectAmount ? `<label class="study-amount">Resources to reserve <input id="study-amount" type="number" inputmode="numeric" min="1" max="${projectedResources}" step="1"></label>` : ''}
-        ${actionReasons}${gearActionsPanel(battle, bindDraft, enemyName)}`;
+        ${actionReasons}</div>
+        <div class="detail-region">${chitDetails}${classBattleDetails(battle)}
+        ${battle.heroPending ? '<p class="action-reason">Choose another action to finish this turn.</p>' : ''}
+        ${gearActionsPanel(battle, bindDraft, enemyName)}</div>`;
         const studyInput = root.querySelector<HTMLInputElement>('#study-amount');
         if (studyInput) studyInput.value = studyDraft;
         const bindInput = root.querySelector<HTMLInputElement>('#bind-amount');
