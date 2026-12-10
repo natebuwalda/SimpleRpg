@@ -1,0 +1,25 @@
+:root {
+  color-scheme: dark;
+  --ui-panel: #141b23;
+  --ui-raised: #202b37;
+  --ui-text: #e8e3d3;
+  --ui-muted: #a9b5c1;
+  --ui-divider: #2b3440;
+  --ui-edge: #526479;
+  --ui-accent: #6f8fb8;
+  --ui-focus: #a8c0db;
+  --ui-selected: #3f5f8c;
+  --ui-danger: #d85656;
+  --ui-damage-text: #f19898;
+  --ui-positive: #74c27a;
+  --ui-gold: #d9b45b;
+  --ui-forest: #5f8a4a;
+  --ui-rare: #529bff;
+  --ui-epic: #9a63d8;
+  --ui-epic-text: #d4b1f2;
+  --ui-warrior: #c88a4a;
+  --ui-rogue: #4cb3a5;
+  --ui-wizard: #6f8df0;
+  --ui-cleric: #b8a5e6;
+  --ui-heading-font: Georgia, "Times New Roman", serif;
+}

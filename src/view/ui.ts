@@ -282,11 +282,11 @@ function classBattleDetails(battle: BattleState): string {
 
 export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   root.innerHTML = `
-    <main class="game-shell">
+    <main class="game-shell" data-mode="title">
       <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 29</span></header>
       <p id="combat-announcement" class="sr-only" role="status" aria-label="Combat result" aria-atomic="true"></p>
       <section class="play-area">
-        <div class="world-frame"><div id="canvas" role="img" aria-label="Forest overworld"></div></div>
+        <div class="world-frame scene-region"><div id="canvas" role="img" aria-label="Forest overworld"></div></div>
         <section class="panel" aria-label="Game controls">
           <div id="screen">
           <div class="eyebrow">A LITTLE ADVENTURE</div>
@@ -558,6 +558,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       const saveMessage = root.querySelector('[role="status"][aria-label="Save status"]')!;
       if (saveMessage.textContent !== saveStatus) saveMessage.textContent = saveStatus;
       if(discard)return;
+      root.querySelector<HTMLElement>('.game-shell')!.dataset.mode = state.kind;
       root.querySelector('.game-shell')!.classList.toggle('shop-visible', state.kind === 'shopping');
       if(state.kind==='shopping'){
         const merchant = state.checkpoint.shops.find(shop => shop.kind === state.shop)!;
@@ -614,10 +615,10 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       const mapNotice = 'mapNotice' in state ? state.mapNotice : undefined;
       const mapResult = mapNotice ? '<p class="map-result" role="status" aria-label="Map result" tabindex="-1"></p>' : '';
       if (state.kind === 'exploring') root.querySelector('#screen')!.innerHTML = `
-        <h1>Find your way.</h1>
+        <div class="hero-region"><h1>Find your way.</h1>
         <div class="stats"><div>HERO <strong aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</strong>${chitsFor('hero')}</div><span>POSITION <strong aria-label="Position">${state.checkpoint.position.x}, ${state.checkpoint.position.y}</strong></span><span>WORLD <strong aria-label="World size">${state.checkpoint.world.width} × ${state.checkpoint.world.height} tiles</strong></span></div>
-        ${checkpointResources}<p class="description"><span aria-label="Monsters remaining">${remainingText}</span><br>${remaining === 0 ? roomStatus === 'open' ? 'Ordinary monsters defeated.' : canFind ? 'The clearing is peaceful.' : 'There are no higher waves.' : 'Explore the clearing.'}</p>
-        <nav class="dpad" aria-label="Movement"><button data-direction="up" aria-label="Move up" ${featurePending ? 'disabled' : ''}>↑</button><button data-direction="left" aria-label="Move left" ${featurePending ? 'disabled' : ''}>←</button><button data-direction="down" aria-label="Move down" ${featurePending ? 'disabled' : ''}>↓</button><button data-direction="right" aria-label="Move right" ${featurePending ? 'disabled' : ''}>→</button></nav>${bossNotice}${chitDetails}`;
+        ${checkpointResources}</div><div class="context-region"><p class="description"><span aria-label="Monsters remaining">${remainingText}</span><br>${remaining === 0 ? roomStatus === 'open' ? 'Ordinary monsters defeated.' : canFind ? 'The clearing is peaceful.' : 'There are no higher waves.' : 'Explore the clearing.'}</p>
+        <nav class="dpad" aria-label="Movement"><button data-direction="up" aria-label="Move up" ${featurePending ? 'disabled' : ''}>↑</button><button data-direction="left" aria-label="Move left" ${featurePending ? 'disabled' : ''}>←</button><button data-direction="down" aria-label="Move down" ${featurePending ? 'disabled' : ''}>↓</button><button data-direction="right" aria-label="Move right" ${featurePending ? 'disabled' : ''}>→</button></nav>${bossNotice}${chitDetails}</div><div class="detail-region"></div>`;
       if (state.kind === 'battle') {
         const { battle } = state;
         const actionState = battle.classAction;
@@ -661,15 +662,17 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       {
         const turn = state.kind === 'battle' ? state.battle.lastTurn : state.lastTurn;
         const screen = root.querySelector('#screen')!;
+        const context = screen.querySelector('.context-region') ?? screen;
+        const details = screen.querySelector('.detail-region') ?? screen;
         if (state.kind === 'exploring') {
           if (canOpenChest(state.checkpoint)) {
             const trap = state.checkpoint.world.features?.trap;
             const warning = trap?.kind === 'chest' && state.checkpoint.mapFeatures?.trapDetected && !state.checkpoint.mapFeatures.trapSpent;
-            screen.insertAdjacentHTML('beforeend', `<div class="nearby-chest">
+            context.insertAdjacentHTML('beforeend', `<div class="nearby-chest">
               ${mapResult}<button class="roster-wide" type="button" data-action="openChest" ${canChange ? '' : 'disabled data-unavailable'} ${warning ? 'aria-describedby="chest-warning"' : ''}>Open chest</button>
               ${warning ? `<p id="chest-warning" class="action-reason">Trap (Tier ${trap.tier}) detected.</p>` : ''}
             </div>`);
-          } else if (mapResult) screen.insertAdjacentHTML('beforeend', `<div class="nearby-chest">${mapResult}</div>`);
+          } else if (mapResult) context.insertAdjacentHTML('beforeend', `<div class="nearby-chest">${mapResult}</div>`);
         } else if (state.kind === 'defeat' && mapResult) {
           screen.querySelector('.actions')?.insertAdjacentHTML('beforebegin', mapResult);
         }
@@ -685,25 +688,25 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
           const items = state.kind === 'battle' ? state.battle.items : state.checkpoint;
           const list = ownedConsumables(items.consumables);
           if (!chosenItem || !list.includes(chosenItem)) chosenItem = list[0];
-          screen.insertAdjacentHTML('beforeend', itemPanel(items, list, chosenItem, keepItemsOpen, state.kind === 'battle'));
+          details.insertAdjacentHTML('beforeend', itemPanel(items, list, chosenItem, keepItemsOpen, state.kind === 'battle'));
           updateItemControls();
         }
-        if (state.kind !== 'battle' && turn) screen.insertAdjacentHTML('beforeend', turnResult(turn, enemyName));
+        if (state.kind !== 'battle' && turn) context.insertAdjacentHTML('beforeend', turnResult(turn, enemyName));
         if (findControls) {
           const anchor = screen.querySelector('.nearby-chest') ?? screen.querySelector('.boss-notice') ?? screen.querySelector('.dpad');
           anchor?.insertAdjacentHTML('afterend', findControls);
         }
         if (state.kind === 'exploring') {
           const nearby = state.checkpoint.shops.filter(shop => canReachShop(state.checkpoint.position, shop));
-          if (nearby.length) screen.insertAdjacentHTML('beforeend', `<div class="nearby-shops" aria-label="Nearby shops">${nearby.map(shop =>
+          if (nearby.length) context.insertAdjacentHTML('beforeend', `<div class="nearby-shops" aria-label="Nearby shops">${nearby.map(shop =>
             `<button type="button" data-action="openShop" data-shop="${shop.kind}" ${featurePending ? 'disabled' : ''}>Visit ${SHOP_LABELS[shop.kind]}</button>`).join('')}</div>`);
-          screen.insertAdjacentHTML('beforeend', waveMonsters(state.checkpoint, keepMonstersOpen));
+          details.insertAdjacentHTML('beforeend', waveMonsters(state.checkpoint, keepMonstersOpen));
         }
-        screen.insertAdjacentHTML('beforeend', rollDetails(turn, enemyName) + characterDetails(state.checkpoint,state.kind==='exploring'&&canChange,keepSheetOpen,
+        details.insertAdjacentHTML('beforeend', rollDetails(turn, enemyName) + characterDetails(state.checkpoint,state.kind==='exploring'&&canChange,keepSheetOpen,
           state.kind==='exploring' ? equipmentDraft ?? state.checkpoint.equipment : null, state.kind === 'battle' ? state.battle : undefined));
         if (keepRollsOpen) screen.querySelector('[data-roll-details]')?.setAttribute('open', '');
-        if(state.kind!=='battle')screen.insertAdjacentHTML('beforeend','<button class="roster-wide return-roster" data-action="returnToRoster">Return to characters</button>');
-        if(unsavedProgress&&saveStatus.includes('cannot be saved')&&state.kind!=='battle')screen.insertAdjacentHTML('beforeend','<button class="roster-wide" data-action="retrySave">Retry save</button>');
+        if(state.kind!=='battle')details.insertAdjacentHTML('beforeend','<button class="roster-wide return-roster" data-action="returnToRoster">Return to characters</button>');
+        if(unsavedProgress&&saveStatus.includes('cannot be saved')&&state.kind!=='battle')context.insertAdjacentHTML('beforeend','<button class="roster-wide" data-action="retrySave">Retry save</button>');
         screen.querySelector('[aria-label="Character name"]')!.textContent=state.checkpoint.character.name;
         const announcement = root.querySelector('#combat-announcement')!;
         if (turn && turn !== announcedTurn) {
