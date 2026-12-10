@@ -30,7 +30,7 @@ test('a Cleric starts with half Resources and can spend or restore one on a turn
   await command(page, 'Smite').focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
-  await expect(command(page, 'Back to clearing')).toBeFocused();
+  await expect(command(page, 'Return to map')).toBeFocused();
   await expect(balance(page)).toHaveText('5 / 10 Resources');
   await page.getByText('Roll details', { exact: true }).click();
   await expect(page.getByLabel('Smite dice')).toContainText('Successes: 4');

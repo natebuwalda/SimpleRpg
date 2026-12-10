@@ -24,7 +24,7 @@ test('Find connects a saved perimeter adventure to a route through the middle', 
   const { encounter } = await walkToEncounter(page);
   await attack(page, [8,8,8,8,8,1,1,1,1]);
   await expect(page.getByRole('heading', { name: 'Victory!', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Back to clearing' }).click();
+  await page.getByRole('button', { name: 'Return to map' }).click();
   const reached = await readCheckpoint(page);
   expect(reached.completedEncounterIds).toEqual([encounter.id]);
   expect(reached.world).toEqual(world);

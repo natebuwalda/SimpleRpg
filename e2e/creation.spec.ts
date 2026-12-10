@@ -116,10 +116,10 @@ test('a Combat-zero adventure retains damage through victory and Restarts the sa
   await page.reload();await page.getByRole('button',{name:'Resume',exact:true}).click();
   await expect(page.getByLabel('Hero health')).toHaveText('2 / 3 HP');await steps(page,'down');
   await attack(page,[10,10, 1,1,1,1, 1,1,1, 1,1]);await attack(page,[10,8, 1,1,1,1]);
-  await page.getByRole('button',{name:'Back to clearing'}).click();await expect(page.getByLabel('Hero health')).toHaveText('2 / 3 HP');
+  await page.getByRole('button',{name:'Return to map'}).click();await expect(page.getByLabel('Hero health')).toHaveText('2 / 3 HP');
   await steps(page,'left',7);await steps(page,'up',6);
   await attack(page,[1,1,1,1,1, 8,8,8, 1,1]);await expect(page.getByRole('heading',{name:'Defeated',exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Restart',exact:true}).click();
+  await page.getByRole('button',{name:'Restart adventure',exact:true}).click();
   await expect(page.getByLabel('Hero health')).toHaveText('3 / 3 HP');
   expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v26')!).slots[0].checkpoint)).toMatchObject({...checkpoint,waveRules:'rarity',inventory:expect.any(Object),earlyBlackMarketWave:expect.any(Number),character,hp:3,gold:'1',progression:{...checkpoint.progression,xp:1}});
 });

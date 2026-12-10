@@ -18,7 +18,7 @@ test('victory retains damage and shop and map item changes survive reload', asyn
   await steps(page, 'down');
   await attack(page, [8,8,8,8,8, 1,1,1,1]);
   await expect(page.getByLabel('Hero health')).toHaveText('2 / 5 HP');
-  await page.getByRole('button', { name: 'Back to clearing' }).click();
+  await page.getByRole('button', { name: 'Return to map' }).click();
   await steps(page, 'left');
   expect((await readCheckpoint(page)).position).toEqual({ x: 14, y: 14 });
   await page.evaluate(() => { Math.random = () => 0; });

@@ -24,7 +24,7 @@ test('temporary storage read failure recovers mutation availability without relo
 test('failed durable Restart retries Restart rather than pretending the checkpoint is dirty',async({page})=>{
  await seed(page,{...checkpoint,position:{x:15,y:14},hp:2});await steps(page,'down');await attack(page,losingFaces);await expect(page.locator('#screen')).toHaveAttribute('aria-busy','false');
  expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('simple-rpg.save.v26')!).slots[0].status)).toBe('defeated');await failures(page);await page.evaluate(()=>window.__reviewFailWrites=true);
- await page.getByRole('button',{name:'Restart',exact:true}).click();await expect(page.locator('#screen')).toHaveAttribute('aria-busy','false');await expect(page.getByRole('button',{name:'Retry save',exact:true})).toHaveCount(0);
+ await page.getByRole('button',{name:'Restart adventure',exact:true}).click();await expect(page.locator('#screen')).toHaveAttribute('aria-busy','false');await expect(page.getByRole('button',{name:'Retry save',exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'Return to characters',exact:true}).click();await expect(page.getByRole('heading',{name:'Your adventures'})).toBeVisible();
  await page.evaluate(()=>window.__reviewFailWrites=false);await page.getByRole('button',{name:'Restart',exact:true}).click();await expect(page.getByLabel('Position')).toHaveText('3, 3');await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
 });

@@ -58,7 +58,7 @@ test('Restart after a boosted defeat preserves advancement and restores level on
   await expect(page.getByLabel('Monster difficulty')).toHaveText('Easy');
   await attack(page, [...Array(9).fill(1), ...Array(4).fill(8), ...Array(4).fill(1)]);
   await expect(page.getByRole('heading',{name:'Defeated',exact:true})).toBeVisible();
-  await page.getByRole('button',{name:'Restart',exact:true}).click();
+  await page.getByRole('button',{name:'Restart adventure',exact:true}).click();
   await expect(waveLabel(page)).toHaveText('Wave 1');
   await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
   await page.getByText('Monsters', { exact: true }).click();

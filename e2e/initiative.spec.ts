@@ -73,7 +73,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     await page.getByText('Roll details', { exact: true }).click();
     await expect(page.getByLabel('Slime attack dice')).toBeVisible();
     await expect(page.getByLabel('Your attack dice')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Restart', exact: true }).tap();
+    await page.getByRole('button', { name: 'Restart adventure', exact: true }).tap();
     await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
   });
 }

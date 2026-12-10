@@ -40,7 +40,7 @@ test('six monsters fit a phone and show rarity in text and sprite glows', async 
   await expect(result).not.toContainText('Shield absorbed');
   await attack(page, [8,8,8,8,8,1,1,1,1]);
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
-  await page.getByRole('button', { name: 'Back to clearing' }).click();
+  await page.getByRole('button', { name: 'Return to map' }).click();
   await expect(page.getByLabel('Monsters remaining')).toContainText('5 monsters');
   expect(await inTile(0, 'blue')).toBe(0);
   await steps(page, 'up');

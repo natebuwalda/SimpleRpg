@@ -558,6 +558,9 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       }
     },
     render(state, saveStatus, unsavedProgress=false, canSave=true, featurePending=false, gatePending=false, history=[]) {
+      const previousKind = currentState.kind;
+      const recoveredSave = currentDirty && !unsavedProgress && document.activeElement instanceof HTMLElement
+        && document.activeElement.dataset.action === 'retrySave';
       const newMapNotice = state !== currentState && 'mapNotice' in state && !!state.mapNotice;
       const keepRollsOpen = state.kind === 'battle' && currentState.kind === 'battle' && !!root.querySelector('[data-roll-details][open]');
       const hasEncounter = state.kind === 'battle' || state.kind === 'victory' || state.kind === 'defeat';
@@ -697,7 +700,15 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       }
       if (state.kind === 'victory' || state.kind === 'defeat') {
         const won = state.kind === 'victory';
-        root.querySelector('#screen')!.innerHTML = `<div class="eyebrow">${won ? remaining === 0 && roomStatus !== 'open' ? 'CLEARING COMPLETE' : 'MONSTER DEFEATED' : 'ADVENTURE INTERRUPTED'}</div><h1>${won ? 'Victory!' : 'Defeated'}</h1><p class="description">${won ? `${enemyName} defeated.<br>${remainingText}<br>${rewardText(gearDetail)}` : 'Even small adventures take practice.<br>Take a breath and begin again.'}</p><div class="actions"><button class="primary" data-action="${won ? 'acknowledgeVictory' : 'restart'}" ${!won&&!canChange?'disabled':''}>${won ? 'Back to clearing' : 'Restart'}</button></div>`;
+        root.querySelector('#screen')!.innerHTML = `<div class="hero-region outcome-status"><h1 tabindex="-1">${won ? 'Victory!' : 'Defeated'}</h1>
+          <p class="description">${won ? `${enemyName} defeated.<br>${remainingText}<br><span aria-label="Battle rewards">${rewardText(gearDetail)}</span>`
+            : 'Restart at the original map with your character progression, gear, and gold.'}</p>
+          ${won ? `<p aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</p>${checkpointResources}` : ''}</div>
+          <div class="result-region" role="region" aria-label="Current turn">${state.lastTurn ? turnResult(state.lastTurn, enemyName) : ''}</div>
+          <div class="context-region outcome-actions"><div class="actions"><button class="primary" data-action="${won ? 'acknowledgeVictory' : 'restart'}" ${!won&&!canChange?'disabled':''}>${won ? 'Return to map' : 'Restart adventure'}</button></div>
+          ${won ? `<p class="outcome-return">Return to ${state.checkpoint.position.x}, ${state.checkpoint.position.y}.</p>` : ''}
+          ${unsavedProgress ? '<p class="outcome-pending">Progress is pending. Retry save to keep it on this device.</p>' : ''}</div>
+          <div class="detail-region"></div>`;
       }
       {
         const turn = state.kind === 'battle' ? state.battle.lastTurn : state.lastTurn;
@@ -714,7 +725,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
             </div>`);
           } else if (mapResult) context.insertAdjacentHTML('beforeend', `<div class="nearby-chest">${mapResult}</div>`);
         } else if (state.kind === 'defeat' && mapResult) {
-          screen.querySelector('.actions')?.insertAdjacentHTML('beforebegin', mapResult);
+          context.insertAdjacentHTML('afterbegin', mapResult);
         }
         const result = screen.querySelector<HTMLElement>('.map-result');
         if (result && mapNotice) {
@@ -722,8 +733,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
           result.textContent = trap ?? '';
           if (found) result.insertAdjacentHTML('beforeend', `${trap ? ' ' : ''}Found ${found.kind === 'gear' ? gearDetail(found.item) : consumableDetail(found.item)}.`);
         }
-        if (state.kind === 'victory' && roomStatus === 'open') screen.insertAdjacentHTML('beforeend', bossNotice);
-        if (state.kind === 'victory') screen.insertAdjacentHTML('beforeend', `<p aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</p>${checkpointResources}`);
+        if (state.kind === 'victory' && roomStatus === 'open') context.insertAdjacentHTML('beforeend', bossNotice);
         if (state.kind === 'battle' || state.kind === 'exploring') {
           const items = state.kind === 'battle' ? state.battle.items : state.checkpoint;
           const list = ownedConsumables(items.consumables);
@@ -731,7 +741,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
           details.insertAdjacentHTML('beforeend', itemPanel(items, list, chosenItem, keepItemsOpen, state.kind === 'battle'));
           updateItemControls();
         }
-        if (state.kind !== 'battle' && turn) context.insertAdjacentHTML('beforeend', turnResult(turn, enemyName));
+        if (state.kind === 'exploring' && turn) context.insertAdjacentHTML('beforeend', turnResult(turn, enemyName));
         if (findControls) {
           const anchor = screen.querySelector('.nearby-chest') ?? screen.querySelector('.boss-notice') ?? screen.querySelector('.dpad');
           anchor?.insertAdjacentHTML('afterend', findControls);
@@ -766,6 +776,12 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       for (const side of sides) refreshChitDisclosure(side);
       if (returningFromShop) {
         root.querySelector<HTMLElement>(`[data-action="openShop"][data-shop="${returningFromShop}"]`)?.focus();
+      } else if ((state.kind === 'victory' || state.kind === 'defeat') && (previousKind !== state.kind || recoveredSave)) {
+        root.querySelector<HTMLElement>('.outcome-actions .primary:not(:disabled), .outcome-actions [data-action="retrySave"]')?.focus();
+        if (document.activeElement === document.body) root.querySelector<HTMLElement>('.outcome-status h1')?.focus();
+      } else if (state.kind === 'exploring' && (previousKind === 'victory' || recoveredSave)) {
+        const target = gatePending ? root.querySelector<HTMLElement>('[data-action="retrySave"]') : null;
+        (target ?? root.querySelector<HTMLElement>('[data-direction="up"]:not(:disabled)'))?.focus();
       } else if(focusNewAdventure&&state.kind==='exploring'){
         window.scrollTo(0, 0);
         root.querySelector<HTMLButtonElement>('[data-direction="up"]')?.focus({preventScroll:true});focusNewAdventure=false;

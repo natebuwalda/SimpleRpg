@@ -61,7 +61,7 @@ test('Magic investment improves Magic and Reload and Restart keep the Wizard act
   await magic.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Defeated' })).toBeVisible();
-  await page.getByRole('button', { name: 'Restart', exact: true }).click();
+  await page.getByRole('button', { name: 'Restart adventure', exact: true }).click();
   await steps(page, 'right');
   await expect(magic).toBeEnabled();
   await expect(page.locator('.combat-result')).toHaveText('Magic 5d10 vs 4d10 defense.');

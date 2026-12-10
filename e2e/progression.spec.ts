@@ -12,7 +12,7 @@ test('five wins across two waves unlock a spend and save the effective build', a
     if (direction) await steps(page, direction);
     else await walkToEncounter(page);
     await attack(page, [...Array(8).fill(8), ...Array(defense).fill(1)]);
-    if (back) await page.getByRole('button', { name: 'Back to clearing' }).click();
+    if (back) await page.getByRole('button', { name: 'Return to map' }).click();
   };
   await win('right');
   await page.getByText('Character', { exact: true }).click();
@@ -31,7 +31,7 @@ test('five wins across two waves unlock a spend and save the effective build', a
   await expect(find).toHaveCount(0);
   await win('', false);
   await expect(page.locator('#screen')).toContainText('Level 2 reached.');
-  await page.getByRole('button', { name: 'Back to clearing' }).click();
+  await page.getByRole('button', { name: 'Return to map' }).click();
   await win('', false);
   await expect(page.locator('#screen')).toContainText('0 monsters remain.');
   await page.reload();
@@ -111,10 +111,10 @@ test('Retry save commits two pending victories and their loot exactly once', asy
   });
   await steps(page,'right');
   await attack(page,[8,8,8,8,8,1,1,1,1]);
-  await page.getByRole('button',{name:'Back to clearing'}).click();
+  await page.getByRole('button',{name:'Return to map'}).click();
   await steps(page,'right',2);
   await attack(page,[8,8,8,8,8,1,1,1,1]);
-  await page.getByRole('button',{name:'Back to clearing'}).click();
+  await page.getByRole('button',{name:'Return to map'}).click();
   await expect(page.getByRole('button',{name:/^Find (more monsters|in next biome)$/})).toBeDisabled();
   await page.getByText('Character',{exact:true}).click();
   await expect(page.getByLabel('Character progression')).toContainText('Level 2 · 6 / 15 total XP');

@@ -36,7 +36,7 @@ test('a phone player can retry an Epic reward and equip and use its actions', as
   await page.getByRole('button', { name: 'Retry save' }).tap();
   await expect(page.getByRole('status', { name: 'Save status' })).toContainText('Adventure saved');
   expect((await readCheckpoint(page)).inventory).toEqual({ [epic]: 1 });
-  await page.getByRole('button', { name: 'Back to clearing' }).tap();
+  await page.getByRole('button', { name: 'Return to map' }).tap();
   await page.getByText('Character', { exact: true }).click();
   await expect(page.getByLabel('Inventory')).toContainText('Harm · Growth');
   await expect(page.getByLabel('Inventory').locator('.rarity-epic')).toHaveText('Epic');

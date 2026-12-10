@@ -46,7 +46,7 @@ test('victory reports loot, keeps it through a failed save, and applies owned ge
   await page.getByRole('button', { name: 'Retry save' }).tap();
   await expect(save(page)).toContainText('Adventure saved');
   expect((await readCheckpoint(page)).inventory).toEqual({ [weaponDrop]: 2 });
-  await page.getByRole('button', { name: 'Back to clearing' }).tap();
+  await page.getByRole('button', { name: 'Return to map' }).tap();
   await sheet(page).click();
   await expect(page.getByLabel('Gold balance')).toHaveText('Gold 1');
   await expect(page.getByLabel('Inventory')).toContainText('Tier 3 Weapon · Melee · +6 Prowess · Common ×2');
