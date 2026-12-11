@@ -77,7 +77,10 @@ function cappedPool(attribute: number, skill: number): number {
 }
 
 export function createOffer(hero: Character, rng: RandomSource = Math.random): ExpeditionOffer {
-  const discovery = rollPool(cappedPool(hero.attributes.cunning, hero.skills.navigation), rng);
+  return offerFromDiscovery(rollPool(cappedPool(hero.attributes.cunning, hero.skills.navigation), rng));
+}
+
+export function offerFromDiscovery(discovery: PoolRoll): ExpeditionOffer {
   const waves = effectiveWaves(discovery.successes, FERNWOOD_NODES.length);
   const nodes = FERNWOOD_NODES.map((node, index) => {
     const effectiveWave = waves[index];
@@ -86,12 +89,12 @@ export function createOffer(hero: Character, rng: RandomSource = Math.random): E
   return { difficulty: 'easy', biome: 'forest', discovery, nodes };
 }
 
-function fortitudeLimit(hero: Character, tier: KitTier): number {
+export function maximumExpeditionFortitude(hero: Character, tier: KitTier): number {
   return 2 * tier + Math.floor(hero.skills.willpower / 2);
 }
 
 export function startExpedition(runId: string, offer: ExpeditionOffer, hero: Character, equippedKitTier: KitTier): ExpeditionState {
-  const maximumFortitude = fortitudeLimit(hero, equippedKitTier);
+  const maximumFortitude = maximumExpeditionFortitude(hero, equippedKitTier);
   return {
     runId, offer, equippedKitTier, maximumFortitude, fortitude: maximumFortitude,
     phase: 'route', cursor: 0, finale: offer.nodes.length - 1, mapNode: null, endReason: null, bypassWarning: false,
@@ -126,7 +129,7 @@ export function equipExpeditionKit(
   state: ExpeditionState, tier: KitTier, ownedTiers: readonly KitTier[], hero: Character,
 ): ExpeditionState | null {
   if (state.phase !== 'route' || state.bypassWarning || !ownedTiers.includes(tier)) return null;
-  const maximumFortitude = fortitudeLimit(hero, tier);
+  const maximumFortitude = maximumExpeditionFortitude(hero, tier);
   return { ...state, equippedKitTier: tier, maximumFortitude, fortitude: Math.min(state.fortitude, maximumFortitude) };
 }
 

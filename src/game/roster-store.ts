@@ -1,3 +1,5 @@
+import { clampSavedExpedition } from './expedition-save';
+import { changeExpedition, type ExpeditionStoreAction } from './expedition-transactions';
 import { bossStats } from './bosses';
 import { canEnterBossRoom, getBossRoomState } from './boss-room';
 import { validateSettlements } from './consumable-save';
@@ -25,6 +27,7 @@ export type RosterCommand=
  |{type:'create';character:Character}
  |{type:'createCharacter';character:Character}
  |{type:'newAdventure';id:string;expectedRevision:number}
+ |{type:'updateExpedition';id:string;expectedRevision:number;action:ExpeditionStoreAction}
  |{type:'update';id:string;expectedRevision:number;checkpoint:Checkpoint;status:'active'|'defeated';awards: readonly VictoryAward[];settlements?: readonly EncounterSettlement[]}
  |{type:'useItem';id:string;expectedRevision:number;item:ConsumableId}
  |{type:'restart';id:string;expectedRevision:number}
@@ -77,6 +80,16 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
      if(!previous)return fail('missing');
      if(previous.revision!==command.expectedRevision)return fail('stale');
      if(command.type==='delete')roster={...roster,slots:roster.slots.filter(s=>s.id!==command.id)};
+     else if (command.type === 'updateExpedition') {
+      if (previous.needsSkillRespec || previous.revision === Number.MAX_SAFE_INTEGER) return fail('invalid');
+      const updated = changeExpedition(previous.expedition, previous.shared, command.action);
+      if (!updated) return fail('invalid');
+      slot = { ...previous, ...updated, revision: previous.revision + 1 };
+      const adventure = projectAdventure(slot);
+      if (adventure && previous.adventure) slot = withAdventure(slot, clampConsumableCaps(adventure), previous.adventure.status);
+      const saved = slot;
+      roster = { ...roster, slots: roster.slots.map((entry, i) => i === index ? saved : entry) };
+     }
      else{
       if(previous.revision===Number.MAX_SAFE_INTEGER)return fail('invalid');
       let checkpoint:Checkpoint;
@@ -139,6 +152,7 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
        }
       }
       slot = withAdventure({ ...previous, revision: previous.revision + 1 }, checkpoint, status);
+      slot.expedition = clampSavedExpedition(slot.expedition, slot.shared);
       if(command.type==='respecSkills')delete slot.needsSkillRespec;
       roster={...roster,slots:roster.slots.map((s,i)=>i===index?slot!:s)};
      }

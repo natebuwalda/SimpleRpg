@@ -1,3 +1,4 @@
+import type { ExpeditionSave } from './expedition-save';
 import type { PreviousRosterVersion } from './save-keys';
 import type { Checkpoint } from './types';
 import { starterConsumables } from './consumables';
@@ -16,7 +17,7 @@ export type RosterSlot = {
   revision: number;
   shared: SharedCharacterState;
   adventure: AdventureSave | null;
-  expedition: null;
+  expedition: ExpeditionSave | null;
   needsSkillRespec?: true;
 };
 export type RosterSave = { version: 27; slots: RosterSlot[] };

@@ -1,3 +1,4 @@
+import { parseExpedition } from './expedition-save';
 import { parseConsumables } from './consumable-save';
 import { emptyConsumableState, withElixir } from './consumable-effects';
 import { parseConsumableInventory, starterConsumables } from './consumables';
@@ -171,8 +172,10 @@ function parseVersionedRoster(raw: string | null, version: typeof CURRENT_ROSTER
       continue;
     }
     const shared = parseShared(item.shared);
-    if (!shared || item.expedition !== null) return null;
-    const slot = { ...identity, shared, adventure: null, expedition: null };
+    if (!shared) return null;
+    const expedition = item.expedition === null ? null : parseExpedition(item.expedition, shared);
+    if (item.expedition !== null && (!expedition || pending)) return null;
+    const slot = { ...identity, shared, adventure: null, expedition };
     if (item.adventure === null) {
       if (pending) return null;
       slots.push(slot);
