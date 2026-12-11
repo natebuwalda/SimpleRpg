@@ -36,6 +36,8 @@ test('three steps enforce budgets and show live custom stats through the named s
   await expect(page.getByRole('button',{name:'Next: skills'})).toBeDisabled();
   await page.getByRole('combobox',{name:'Class'}).selectOption('warrior');
   await page.getByRole('button',{name:'Next: skills'}).click();
+  await expect(page.getByText('AoE defense and Exploration success', { exact: true })).toBeVisible();
+  await expect(page.getByText('Magic defense and Exploration fortitude', { exact: true })).toBeVisible();
   await expect(page.getByRole('button',{name:'Review character'})).toBeDisabled();
   for(const [skill, rating] of Object.entries(scholar.skills)) {
     for(let i=0;i<rating;i++)await page.getByRole('button',{name:`Increase ${skill}`,exact:true}).click();
