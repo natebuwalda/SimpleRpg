@@ -1,3 +1,6 @@
+import { currentRosterFixture } from './fixtures';
+import { adventureSnapshot } from './fixtures';
+import { projectAdventure } from '../src/game/roster';
 import { legacyIdentity } from './skill-fixtures';
 import { expect, test } from 'vitest';
 import { nextBiome } from '../src/game/biome-rotation';
@@ -9,7 +12,7 @@ import { findMoreMonsters, restartCheckpoint } from '../src/game/world';
 import type { Checkpoint } from '../src/game/types';
 import { makeCheckpoint, worldWithSpecies } from './fixtures';
 
-const key = 'game.save.v26';
+const key = 'game.save.v27';
 const id = '00000000-0000-4000-8000-000000000001';
 const item = 'weapon:melee:prowess:1';
 const shop = stockShop('general', { x: 4, y: 3 }, 2, () => 0);
@@ -38,7 +41,7 @@ function storageFixture(values: Map<string, string>) {
 }
 
 function envelope(checkpoint: unknown, version = 26) {
-  return JSON.stringify({ version, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  return JSON.stringify(version === 26 ? currentRosterFixture({ slots: [{ id, revision: 1, status: 'active', checkpoint: checkpoint as import('../src/game/types').Checkpoint }] }) : { version, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
 }
 
 const buy = { type: 'buyGear', id, expectedRevision: 1, shop: 'general', offerIndex: 0 } as const;
@@ -55,11 +58,11 @@ test('a failed buy retains exact gold and stock, and a second tab cannot buy the
   block(false);
   expect((await Promise.all([store.transact(buy), store.transact(buy)])).map(result => result.kind)).toEqual(['saved','stale']);
   expect((await store.transact({ ...buy, expectedRevision: 2 })).kind).toBe('invalid');
-  const bought = store.read().roster!.slots[0].checkpoint;
+  const bought = projectAdventure(store.read().roster!.slots[0])!;
   expect(bought).toMatchObject({ gold: '9007199254740991', inventory: { [item]: 2 } });
   expect(bought.shops[0].offers[0]).toEqual({ item, sold: true });
   expect((await store.transact({ ...sell, expectedRevision: 2 })).kind).toBe('saved');
-  const saved = store.read().roster!.slots[0].checkpoint;
+  const saved = projectAdventure(store.read().roster!.slots[0])!;
   expect(saved.gold).toBe('9007199254740993');
   expect(saved.inventory[item]).toBe(1);
   expect(saved.shops[0].offers[0]).toEqual({ item, sold: true });
@@ -109,7 +112,7 @@ test('older maps remain exact, with the first successful Find scheduling the rem
   const oldKey = 'game.save.v20';
   const data = new Map([[oldKey, raw]]);
   const { store, block } = storageFixture(data);
-  expect(store.read()).toMatchObject({ source: 20, roster: { slots: [{ checkpoint: { world: prior.world, version: 24, consumables: {}, shops: [], earlyBlackMarketWave: null } }] } });
+  expect(adventureSnapshot(store.read())).toMatchObject({ source: 20, roster: { slots: [{ checkpoint: { world: prior.world, version: 24, consumables: {}, shops: [], earlyBlackMarketWave: null } }] } });
   const respec = { type: 'respecSkills', id, expectedRevision: 1, skills: current.character.skills } as const;
   block(true);
   expect((await store.transact(respec)).kind).toBe('write-failed');
@@ -118,7 +121,7 @@ test('older maps remain exact, with the first successful Find scheduling the rem
   block(false);
   expect((await store.transact(respec)).kind).toBe('saved');
   expect((await store.transact({ type: 'findMoreMonsters', id, expectedRevision: 2 })).kind).toBe('saved');
-  const found = store.read().roster!.slots[0].checkpoint;
+  const found = projectAdventure(store.read().roster!.slots[0])!;
   expect(found).toMatchObject({ wave: 5, earlyBlackMarketWave: 5, gold: prior.gold, inventory: prior.inventory, initialWorld: prior.initialWorld });
   expect(found.shops.map(entry => entry.kind)).toEqual(['general','traveling','black-market']);
   expect(data.get(oldKey)).toBe(raw);

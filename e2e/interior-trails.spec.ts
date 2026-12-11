@@ -34,9 +34,9 @@ test('Find connects a saved perimeter adventure to a route through the middle', 
 
   await page.getByRole('button', { name: 'Return to characters', exact: true }).click();
   await page.evaluate(() => {
-    const key = 'simple-rpg.save.v26';
+    const key = 'simple-rpg.save.v27';
     const roster = JSON.parse(localStorage.getItem(key)!);
-    roster.slots[0].status = 'defeated';
+    roster.slots[0].adventure.status = 'defeated';
     localStorage.setItem(key, JSON.stringify(roster));
   });
   await page.reload();

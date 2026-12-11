@@ -1,3 +1,4 @@
+import { readCheckpoint } from './helpers';
 import { expect, test, type Page } from '@playwright/test';
 import { attack, checkpoint, seed, setCombatFaces, steps } from './helpers';
 
@@ -45,7 +46,7 @@ test('Run uses initiative and saves surviving damage without persisting the orde
   await page.getByRole('button', { name: 'Run', exact: true }).tap();
   await expect(page.getByLabel('Position')).toHaveText('15, 14');
   await expect(page.getByLabel('Hero health')).toHaveText('4 / 5 HP');
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('simple-rpg.save.v26')!).slots[0].checkpoint);
+  const stored = await readCheckpoint(page);
   expect(stored).toEqual({ ...checkpoint, position, hp: 4 });
   await page.reload();
   await page.getByRole('button', { name: 'Resume', exact: true }).tap();

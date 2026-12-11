@@ -34,7 +34,7 @@ test('victory reports loot, keeps it through a failed save, and applies owned ge
     const write = Storage.prototype.setItem;
     let failed = false;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v26') && !failed) { failed = true; throw Error('Quota'); }
+      if (key.endsWith('.save.v27') && !failed) { failed = true; throw Error('Quota'); }
       write.call(this, key, value);
     };
   });

@@ -1,3 +1,4 @@
+import { createSharedCharacter, projectAdventure, withAdventure, type AdventureStatus, type RosterSave } from '../src/game/roster';
 import type { MonsterId } from '../src/game/monsters';
 import { deriveStats } from '../src/game/character';
 import { createBattle } from '../src/game/battle';
@@ -32,4 +33,28 @@ export function makeCheckpoint(world = makeWorld()): Checkpoint {
 export function createSlimeBattle(heroHp: number, character: Checkpoint['character'], wave = 1,
   rng?: Parameters<typeof createBattle>[3], currentResources?: number) {
   return createBattle(heroHp, character, { species: 'slime', stats: monsterStats('slime', wave, 'legacy-slime') }, rng, currentResources);
+}
+
+export function currentRosterFixture(input: {
+  version?: number;
+  slots: Array<{ id: string; revision: number; status: AdventureStatus; checkpoint: Checkpoint; needsSkillRespec?: true }>;
+}): RosterSave {
+  return {
+    version: 27,
+    slots: input.slots.map(({ id, revision, status, checkpoint, needsSkillRespec }) =>
+      withAdventure({
+        id, revision, adventure: null, expedition: null, shared: createSharedCharacter(checkpoint.character),
+        ...(needsSkillRespec ? { needsSkillRespec } : {}),
+      }, checkpoint, status)),
+  };
+}
+
+export function adventureSnapshot(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(adventureSnapshot);
+  if (!value || typeof value !== 'object') return value;
+  if ('shared' in value && 'adventure' in value) {
+    const slot = value as unknown as import('../src/game/roster').RosterSlot;
+    return { ...slot, status: slot.adventure?.status, checkpoint: projectAdventure(slot) };
+  }
+  return Object.fromEntries(Object.entries(value).map(([key, entry]) => [key, adventureSnapshot(entry)]));
 }

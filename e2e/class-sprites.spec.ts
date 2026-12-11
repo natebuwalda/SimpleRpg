@@ -91,7 +91,7 @@ test('switching roster slots swaps the class and resets facing', async ({ page }
   const wizard = wrapCheckpoint({ ...checkpoint, character: { ...checkpoint.character, classId: 'wizard', name: 'Ash' } }).slots[0];
   roster.slots.push({ ...wizard, id: '00000000-0000-4000-8000-000000000002' });
   await page.goto('./');
-  await page.evaluate(value => localStorage.setItem('simple-rpg.save.v26', JSON.stringify(value)), roster);
+  await page.evaluate(value => localStorage.setItem('simple-rpg.save.v27', JSON.stringify(value)), roster);
   await page.reload();
   await page.getByRole('article', { name: 'Adventurer' }).getByRole('button', { name: 'Resume', exact: true }).tap();
   await steps(page, 'right');
@@ -108,7 +108,7 @@ test('movement received while textures load keeps its latest pose', async ({ pag
     await textureGate;
     await route.continue();
   });
-  await page.addInitScript(roster => localStorage.setItem('simple-rpg.save.v26', JSON.stringify(roster)), wrapCheckpoint());
+  await page.addInitScript(roster => localStorage.setItem('simple-rpg.save.v27', JSON.stringify(roster)), wrapCheckpoint());
   try {
     await page.goto('./', { waitUntil: 'domcontentloaded' });
     await page.getByRole('button', { name: 'Resume', exact: true }).tap();

@@ -1,3 +1,4 @@
+import { readCheckpoint, readRoster } from './helpers';
 import { expect, test } from '@playwright/test';
 import { attack, checkpoint, createCharacter, seed, setCombatFaces, steps, worldWithSpecies } from './helpers';
 
@@ -61,9 +62,9 @@ test('a slime can defend against Nuke and the later Wizard victory persists', as
   await nuke.tap();
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
   await expect(result).toContainText('Nuke: 4 damage. Slime blocked 0 of 4 with Defense.');
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('simple-rpg.save.v26')!));
-  expect(stored.version).toBe(26);
-  expect(stored.slots[0].checkpoint).toMatchObject({
+  const stored = await readCheckpoint(page);
+  expect((await readRoster(page)).version).toBe(27);
+  expect(stored).toMatchObject({
     ...checkpoint, inventory: expect.any(Object), gold: '1', position: adjacent, character: wizard, hp: 2, completedEncounterIds: ['slime-1'],
     progression: { ...checkpoint.progression, xp: 1 },
   });

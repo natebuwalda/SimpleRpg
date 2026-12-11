@@ -1,3 +1,6 @@
+import { currentRosterFixture } from './fixtures';
+import { adventureSnapshot } from './fixtures';
+import { projectAdventure } from '../src/game/roster';
 import { legacyIdentity } from './skill-fixtures';
 import { expect, test } from 'vitest';
 import { createRosterStore } from '../src/game/roster-store';
@@ -16,13 +19,14 @@ const keys = getSaveKeys('/SimpleRpg/acceptance/');
 const source = keys.previous.find(entry => entry.version === 16)!.key;
 
 function storageFixture(checkpoint: Checkpoint, version: 16 | 26 = 16, allowEarlyBiome = false) {
-  const raw = JSON.stringify({ version, slots: [{ id, revision: 1, status: 'active',
+  const fixture = { version, slots: [{ id, revision: 1, status: 'active',
     checkpoint: version === 16 ? { ...checkpoint, ...legacyIdentity(checkpoint), version: 15, biomeRotation: undefined, equipment: { unlockedTier: 2, weapon: 't2-weapon-1', armor: null } } : checkpoint,
   }, { id: '00000000-0000-4000-8000-000000000002', revision: 8, status: 'defeated',
     checkpoint: { ...makeCheckpoint(), character: { ...makeCheckpoint().character, classId: 'rogue' }, currentResources: 2,
       ...(version === 16 ? { ...legacyIdentity({ ...makeCheckpoint(), character: { ...makeCheckpoint().character, classId: 'rogue' } }), version: 15, biomeRotation: undefined, equipment: { unlockedTier: 1, weapon: null, armor: null } } : {}),
     },
-  }] });
+  }] };
+  const raw = JSON.stringify(version === 16 ? fixture : currentRosterFixture(fixture as Parameters<typeof currentRosterFixture>[0]));
   const data = new Map([[version === 16 ? source : keys.current, raw]]);
   let blocked = false;
   let queue = Promise.resolve();
@@ -46,15 +50,15 @@ test('acceptance reads and retains its Iteration 19 roster until a successful ne
     progression: { ...checkpoint.progression, level: 2, xp: 3 },
   });
   const { store, data, raw, block } = storageFixture(cleared);
-  expect(keys.current).toBe('simple-rpg.acceptance.save.v26');
+  expect(keys.current).toBe('simple-rpg.acceptance.save.v27');
   expect(source).toBe('simple-rpg.acceptance.save.v16');
-  expect(store.read()).toMatchObject({ status: 'ready', source: 16, roster: { version: 26, slots: [
+  expect(adventureSnapshot(store.read())).toMatchObject({ status: 'ready', source: 16, roster: { version: 27, slots: [
     { checkpoint: { ...cleared, consumables: {} } }, { status: 'defeated', revision: 8, checkpoint: { currentResources: 2 } },
   ] } });
   const respec = { type: 'respecSkills', id, expectedRevision: 1, skills: checkpoint.character.skills } as const;
   block(true);
   expect((await store.transact(respec)).kind).toBe('write-failed');
-  expect(store.read().roster?.slots[0].checkpoint).toEqual({ ...cleared, consumables: {} });
+  expect(projectAdventure(store.read().roster!.slots[0])!).toEqual({ ...cleared, consumables: {} });
   expect(data.get(source)).toBe(raw);
   expect(data.has(keys.current)).toBe(false);
   block(false);
@@ -63,8 +67,8 @@ test('acceptance reads and retains its Iteration 19 roster until a successful ne
   expect(data.get(source)).toBe(raw);
   expect((await store.transact({ ...find, expectedRevision: 2 })).kind).toBe('saved');
   const converted = store.read().roster;
-  expect(converted?.slots[0].checkpoint).toMatchObject({
-    wave: 8, position: converted?.slots[0].checkpoint.world.spawn, progression: cleared.progression,
+  expect(projectAdventure(converted!.slots[0])!).toMatchObject({
+    wave: 8, position: projectAdventure(converted!.slots[0])!.world.spawn, progression: cleared.progression,
     equipment: cleared.equipment, initialWorld: checkpoint.initialWorld,
     biomeRotation: { index: 0, blockStartWave: 8 },
   });
@@ -90,7 +94,7 @@ test('only acceptance may advance early and an ordinary save cannot change the r
   expect(prod.data.get(keys.current)).toBe(prod.raw);
   const acceptance = storageFixture(wave2, 26, true);
   expect((await acceptance.store.transact({ ...find, early: true })).kind).toBe('saved');
-  const wave3 = acceptance.store.read().roster!.slots[0].checkpoint;
+  const wave3 = projectAdventure(acceptance.store.read().roster!.slots[0])!;
   expect(wave3.world.tileset).not.toBe(wave2.world.tileset);
   expect(wave3.biomeRotation).toMatchObject({ index: 1, blockStartWave: 3 });
   const rotation = wave3.biomeRotation!;

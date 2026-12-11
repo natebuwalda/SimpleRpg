@@ -2,9 +2,9 @@ import { expect, test } from 'vitest';
 import { emptySkills, isStartingAllocation, SKILL_KEYS } from '../src/game/skills';
 import { availablePoints, spendPoint, awardXp, createProgression } from '../src/game/progression';
 
-test('starting skills require all twelve keys, exactly twelve points, and a five-point cap', () => {
+test('starting skills require all thirteen keys, exactly twelve points, and a five-point cap', () => {
   const valid = { ...emptySkills(), melee: 5, defense: 4, detection: 3 };
-  expect(SKILL_KEYS).toHaveLength(12);
+  expect(SKILL_KEYS).toHaveLength(13);
   expect(isStartingAllocation(valid)).toBe(true);
   expect(isStartingAllocation({ ...valid, melee: 6, defense: 3 })).toBe(false);
   expect(isStartingAllocation({ ...valid, extra: 0 })).toBe(false);

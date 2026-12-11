@@ -1,6 +1,54 @@
 import type { PreviousRosterVersion } from './save-keys';
-import type {Checkpoint} from './types';
-export const MAX_CHARACTERS=10;
-export type RosterSlot={id:string;revision:number;status:'active'|'defeated';checkpoint:Checkpoint;needsSkillRespec?:true};
-export type RosterSave={version:26;slots:RosterSlot[]};
-export type RosterObservation={status:'ready'|'empty'|'invalid'|'unavailable';raw:string|null;source?:PreviousRosterVersion;roster:RosterSave|null};
+import type { Checkpoint } from './types';
+import { starterConsumables } from './consumables';
+import { starterGear } from './gear';
+import { createProgression } from './progression';
+import type { Character } from './character';
+
+export const MAX_CHARACTERS = 10;
+export type KitTier = 1 | 2 | 3 | 4;
+type SharedFields = Pick<Checkpoint, 'character' | 'progression' | 'gold' | 'equipment' | 'inventory' | 'consumables'>;
+export type SharedCharacterState = SharedFields & { ownedKitTiers: KitTier[]; equippedKitTier: KitTier };
+export type AdventureStatus = 'active' | 'defeated';
+export type AdventureSave = { status: AdventureStatus; checkpoint: Omit<Checkpoint, keyof SharedFields> };
+export type RosterSlot = {
+  id: string;
+  revision: number;
+  shared: SharedCharacterState;
+  adventure: AdventureSave | null;
+  expedition: null;
+  needsSkillRespec?: true;
+};
+export type RosterSave = { version: 27; slots: RosterSlot[] };
+export type RosterObservation = {
+  status: 'ready' | 'empty' | 'invalid' | 'unavailable';
+  raw: string | null;
+  source?: PreviousRosterVersion;
+  roster: RosterSave | null;
+};
+
+export function createSharedCharacter(character: Character): SharedCharacterState {
+  return {
+    character: structuredClone(character), progression: createProgression(), gold: '0',
+    equipment: starterGear(character.classId), inventory: {}, consumables: starterConsumables(),
+    ownedKitTiers: [1], equippedKitTier: 1,
+  };
+}
+
+export function adventureFields(shared: SharedCharacterState): SharedFields {
+  const { character, progression, gold, equipment, inventory, consumables } = shared;
+  return { character, progression, gold, equipment, inventory, consumables };
+}
+
+export function projectAdventure(slot: RosterSlot): Checkpoint | null {
+  return slot.adventure ? { ...slot.adventure.checkpoint, ...adventureFields(slot.shared) } : null;
+}
+
+export function withAdventure(slot: RosterSlot, checkpoint: Checkpoint, status: AdventureStatus): RosterSlot {
+  const { character, progression, gold, equipment, inventory, consumables, ...local } = checkpoint;
+  return {
+    ...slot,
+    shared: { ...slot.shared, character, progression, gold, equipment, inventory, consumables },
+    adventure: { status, checkpoint: local },
+  };
+}

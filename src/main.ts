@@ -7,7 +7,7 @@ import { advanceEncounterLog, type EncounterLogEntry } from './view/encounter-lo
 import type {UiAction,Action,Direction} from './game/types';
 import {createSession,transition} from './game/session';
 import {createRosterStore,type RosterResult} from './game/roster-store';
-import type {RosterSlot} from './game/roster';
+import {projectAdventure, type RosterSlot} from './game/roster';
 import {ROSTER_KEY} from './game/save';
 import {isAcceptanceBase} from './game/save-keys';
 import type {SaveLocks} from './game/save-coordinator';
@@ -39,7 +39,8 @@ let saveStatus='';
 const messages:Record<Exclude<RosterResult['kind'],'saved'>,string>={full:'All 10 slots are in use. Return to characters and delete one to make room.',stale:'This adventure changed in another tab. Return to characters to load the latest save.',missing:'This character was deleted in another tab. Return to characters.',invalid:'Saved data could not be read or this change is invalid.',unavailable:unsaved,'write-failed':unsaved};
 function observation(){const o=store.read();ui.setRoster(o,canMutate&&o.status!=='unavailable');return o;}
 function bossUnlockPending(): boolean {
- return !!selected && state.kind !== 'title' && getBossRoomState(selected.checkpoint) === 'sealed'
+ const savedAdventure = selected && projectAdventure(selected);
+ return !!savedAdventure && state.kind !== 'title' && getBossRoomState(savedAdventure) === 'sealed'
    && getBossRoomState(state.checkpoint) === 'open';
 }
 function render(){const gatePending=bossUnlockPending();ui.render(state,saveStatus,dirty||!!pendingFeature,canMutate&&!stale,!!pendingFeature,gatePending,history);scene.renderState(state,gatePending);ui.setBusy(busy||pending>0);}
@@ -51,9 +52,10 @@ function failed(result:Exclude<RosterResult,{kind:'saved'}>){
  if(result.kind==='missing'||result.kind==='stale')stale=true;
 }
 function enter(slot:RosterSlot){
- if(slot.needsSkillRespec)return;
+ const checkpoint = projectAdventure(slot);
+ if(slot.needsSkillRespec || !checkpoint)return;
  clearPendingOutcomes();history=[];selected=slot;dirty=false;stale=false;state=createSession();
- state=transition(state,{type:slot.status==='defeated'?'resumeDefeat':'continue',checkpoint:structuredClone(slot.checkpoint)});
+ state=transition(state,{type:slot.adventure?.status==='defeated'?'resumeDefeat':'continue',checkpoint:structuredClone(checkpoint)});
  scene.resetViewport();ui.completeCreation();saveStatus=canMutate?'Adventure ready.':unsaved;
 }
 function clearPendingOutcomes(){pendingAwards=[];pendingSettlements=[];pendingFeature=null;}
@@ -63,8 +65,9 @@ async function persist(){
  if(stale){dirty=true;return;}
  const result=await store.transact({type:'update',id:selected.id,expectedRevision:selected.revision,checkpoint:state.checkpoint,awards:pendingAwards,settlements:pendingSettlements.length ? pendingSettlements : undefined,status:state.kind==='defeat'?'defeated':'active'});
  if(result.kind==='saved'&&result.slot){
-  const discovered = !state.checkpoint.mapFeatures?.trapDetected && result.slot.checkpoint.mapFeatures?.trapDetected;
-  state={...state,checkpoint:result.slot.checkpoint};
+  const checkpoint = projectAdventure(result.slot)!;
+  const discovered = !state.checkpoint.mapFeatures?.trapDetected && checkpoint.mapFeatures?.trapDetected;
+  state={...state,checkpoint};
   clearPendingOutcomes();selected=result.slot;dirty=false;saveStatus=discovered?'Trap detected.':'Adventure saved on this device.';
  }
  else if(result.kind!=='saved'){dirty=true;failed(result);}
@@ -76,9 +79,9 @@ async function useMapFeature(command: NonNullable<typeof pendingFeature>){
   pendingFeature=null;
   selected=result.slot;
   const { trapRoll, reward }=result.featureOutcome;
-  const { checkpoint }=result.slot;
+  const checkpoint = projectAdventure(result.slot)!;
   const trap = trapRoll ? `Trap (Tier ${checkpoint.world.features!.trap!.tier}) dealt ${trapRoll.damage} damage.` : undefined;
-  state={kind:result.slot.status==='defeated'?'defeat':'exploring',checkpoint,mapNotice:{trap,reward:reward ?? undefined}};
+  state={kind:result.slot.adventure?.status==='defeated'?'defeat':'exploring',checkpoint,mapNotice:{trap,reward:reward ?? undefined}};
   saveStatus='Adventure saved on this device.';
  }else if(result.kind!=='saved'){
   failed(result);
@@ -107,7 +110,7 @@ async function process(action:UiAction){
   const result=await store.transact({...action,id:selected.id,expectedRevision:selected.revision});
   if(result.kind==='saved'&&result.slot){
    selected=result.slot;
-   state={...state,checkpoint:result.slot.checkpoint};
+   state={...state,checkpoint:projectAdventure(result.slot)!};
    saveStatus=action.type.startsWith('buy')?'Item purchased.':'Item sold.';
   }else if(result.kind!=='saved')failed(result);
   return;
@@ -146,9 +149,16 @@ async function process(action:UiAction){
  }
  if(action.type==='resumeSlot'){
   if(state.kind!=='title')return;const o=observation(),slot=o.roster?.slots.find(s=>s.id===action.id);
-  if(slot){
+  if (slot?.adventure) {
    enter(slot);
-  }else{saveStatus='This character is no longer available.';ui.showRosterMessage(saveStatus);}return;
+  } else if (slot) {
+   const result = await store.transact({ type: 'newAdventure', id: slot.id, expectedRevision: slot.revision });
+   if (result.kind === 'saved' && result.slot) enter(result.slot);
+   else if (result.kind !== 'saved') failed(result);
+  } else {
+   saveStatus='This character is no longer available.';ui.showRosterMessage(saveStatus);
+  }
+  return;
  }
  if(action.type==='findMoreMonsters'||action.type==='findInNextBiome'||action.type==='findAndSpawnBoss'||action.type==='spendPoint'||action.type==='equip'||(action.type==='useItem'&&state.kind==='exploring')){
   if((action.type==='findInNextBiome'||action.type==='findAndSpawnBoss')&&!allowEarlyBiome)return;
@@ -158,9 +168,10 @@ async function process(action:UiAction){
    ? {type:'findMoreMonsters',id,expectedRevision,early:action.type==='findInNextBiome'}
    : {...action,id,expectedRevision});
   if(result.kind==='saved'&&result.slot){
-   const discovered = !state.checkpoint.mapFeatures?.trapDetected && result.slot.checkpoint.mapFeatures?.trapDetected;
+   const checkpoint = projectAdventure(result.slot)!;
+   const discovered = !state.checkpoint.mapFeatures?.trapDetected && checkpoint.mapFeatures?.trapDetected;
    selected=result.slot;
-   state={kind:'exploring',checkpoint:result.slot.checkpoint};
+   state={kind:'exploring',checkpoint};
    if(action.type==='findMoreMonsters'||action.type==='findInNextBiome'||action.type==='findAndSpawnBoss')scene.resetViewport();
    saveStatus=action.type==='equip'?'Equipment saved.':action.type==='useItem'?'Potion or elixir used.':
     action.type==='findAndSpawnBoss'?'Boss room unlocked.':'More monsters appeared.';

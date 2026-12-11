@@ -1,3 +1,5 @@
+import { currentRosterFixture } from './fixtures';
+import { projectAdventure } from '../src/game/roster';
 import { expect, test, vi } from 'vitest';
 import { resolveTurn } from '../src/game/battle';
 import { parseRoster } from '../src/game/save';
@@ -39,10 +41,10 @@ test('high-Cunning gear roll at most 1,024 player dice and keep the raw tiebreak
   checkpoint.wave = 1022;
   checkpoint.world = worldWithSpecies(checkpoint.world, ['mantis', 'cerberus', 'ghast']);
   checkpoint.equipment = { weapon: 'weapon:melee:cunning:258', armor: 'armor:cunning:258' };
-  const raw = JSON.stringify({ version:26, slots: [{
+  const raw = JSON.stringify(currentRosterFixture({ slots: [{
     id: '00000000-0000-4000-8000-000000000001', revision: 1, status: 'active', checkpoint,
-  }] });
-  const saved = parseRoster(raw)?.slots[0].checkpoint;
+  }] }));
+  const saved = projectAdventure(parseRoster(raw)!.slots[0])!;
   expect(saved).toEqual(checkpoint);
   const rng = vi.fn(miss);
   const state = transition({ kind: 'exploring', checkpoint: saved! }, moveRight, rng);

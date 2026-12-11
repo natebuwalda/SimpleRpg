@@ -1,3 +1,6 @@
+import { currentRosterFixture } from '../tests/fixtures';
+import type { Checkpoint } from '../src/game/types';
+import { projectAdventure, type RosterSave } from '../src/game/roster';
 import type { WorldDefinition } from '../src/game/types';
 import type { ConsumableState } from '../src/game/consumable-effects';
 import type { BiomeRotation } from '../src/game/biome-rotation';
@@ -23,14 +26,13 @@ export function worldWithSpecies(geometry : typeof world, species: readonly [Mon
 }
 
 const starterItems: ConsumableState = { consumables: { 'health-potion:common:1': 2 }, activeElixir: null, overextended: 0, warriorCharge: 0 };
-export const checkpoint = {...starterItems,version:24,shops:[] as Shop[],earlyBlackMarketWave:2 as number|null,biomeRotation:null as BiomeRotation|null,equipment:{weapon:null,armor:null} as GearLoadout,inventory:{} as GearInventory,gold:'0',wave:1,waveRules:'bestiary' as WaveRules,progression:{curve:'linear-v1' as const,level:1,xp:0,investments:{attributes:{prowess:0,cunning:0,resistance:0},skills:{melee:0,magic:0,ranged:0,defense:0,stealth:0,detection:0,speed:0,evasion:0,medicine:0,arcana:0,diplomacy:0,willpower:0}}},initialWorld:world,character:{classId:'warrior' as ClassId,name:'Adventurer',attributes:{prowess:3,cunning:3,resistance:2},skills:{...{melee:0,magic:0,ranged:0,defense:0,stealth:0,detection:0,speed:0,evasion:0,medicine:0,arcana:0,diplomacy:0,willpower:0},melee:2,magic:1,defense:2,detection:2,evasion:3,medicine:1,arcana:1}},world,position:{x:3,y:3},hp:5,completedEncounterIds:[] as string[]};
+export const checkpoint = {...starterItems,version:24,shops:[] as Shop[],earlyBlackMarketWave:2 as number|null,biomeRotation:null as BiomeRotation|null,equipment:{weapon:null,armor:null} as GearLoadout,inventory:{} as GearInventory,gold:'0',wave:1,waveRules:'bestiary' as WaveRules,progression:{curve:'linear-v1' as const,level:1,xp:0,investments:{attributes:{prowess:0,cunning:0,resistance:0},skills:{melee:0,magic:0,ranged:0,defense:0,stealth:0,detection:0,speed:0,evasion:0,medicine:0,arcana:0,diplomacy:0,willpower:0,navigation:0}}},initialWorld:world,character:{classId:'warrior' as ClassId,name:'Adventurer',attributes:{prowess:3,cunning:3,resistance:2},skills:{...{melee:0,magic:0,ranged:0,defense:0,stealth:0,detection:0,speed:0,evasion:0,medicine:0,arcana:0,diplomacy:0,willpower:0,navigation:0},melee:2,magic:1,defense:2,detection:2,evasion:3,medicine:1,arcana:1}},world,position:{x:3,y:3},hp:5,completedEncounterIds:[] as string[]};
 export const slotId='00000000-0000-4000-8000-000000000001';
 type BrowserCheckpoint = typeof checkpoint & { currentResources?: number };
-export function wrapCheckpoint(value: BrowserCheckpoint = checkpoint) {
-  return { version:26, slots: [{ id: slotId, revision: 1, status: 'active', checkpoint: {
-    ...value,
-    initialWorld: value.wave === 1 ? value.world : value.initialWorld,
-  } }] };
+export function wrapCheckpoint(value: BrowserCheckpoint | Checkpoint = checkpoint) {
+  return currentRosterFixture({ slots: [{ id: slotId, revision: 1, status: 'active', checkpoint: {
+    ...value, initialWorld: value.wave === 1 ? value.world : value.initialWorld,
+  } as Checkpoint }] });
 }
 export async function createCharacter(page:Page, build: Omit<typeof checkpoint.character,'classId'> & {classId?:ClassId}=checkpoint.character) {
   await page.getByRole('textbox',{name:'Character name',exact:true}).fill(build.name);
@@ -48,9 +50,9 @@ export async function startAdventure(page:Page,build=checkpoint.character) {
   await expect(page.getByLabel('Hero health')).toBeVisible();
   await expect(page.locator('#screen')).toHaveAttribute('aria-busy','false');
 }
-export async function seed(page:Page, value: BrowserCheckpoint = checkpoint) {
+export async function seed(page:Page, value: BrowserCheckpoint | Checkpoint = checkpoint) {
   await page.goto('./');
-  await page.evaluate(value => localStorage.setItem('simple-rpg.save.v26',JSON.stringify(value)), wrapCheckpoint(value));
+  await page.evaluate(value => localStorage.setItem('simple-rpg.save.v27',JSON.stringify(value)), wrapCheckpoint(value));
   await page.reload();
   await page.getByRole('button',{name:'Resume',exact:true}).tap();
   await expect(page.getByLabel('Position')).toBeVisible();
@@ -67,8 +69,12 @@ export async function steps(page:Page, direction:string, count=1, initiativeFace
     await random.dispose();
   }
 }
-export const readCheckpoint = (page: Page, key = 'simple-rpg.save.v26') =>
-  page.evaluate(key => JSON.parse(localStorage.getItem(key)!).slots[0].checkpoint as BrowserCheckpoint, key);
+export const readRoster = (page: Page, key = 'simple-rpg.save.v27') =>
+  page.evaluate(key => JSON.parse(localStorage.getItem(key)!) as RosterSave, key);
+
+export async function readCheckpoint(page: Page, key?: string, index = 0) {
+  return projectAdventure((await readRoster(page, key)).slots[index])!;
+}
 
 export async function walkToEncounter(page: Page, species?: MonsterId, key?: string) {
   const { world, position, completedEncounterIds } = await readCheckpoint(page, key);
