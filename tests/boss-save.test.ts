@@ -1,3 +1,5 @@
+import { currentRosterFixture } from './fixtures';
+import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
 import { BIOME_IDS } from '../src/game/biomes';
 import { getBossRoomState } from '../src/game/boss-room';
@@ -10,7 +12,7 @@ import { makeCheckpoint } from './fixtures';
 import { monsterThreat } from '../src/game/monster-rarity';
 import type { Checkpoint } from '../src/game/types';
 
-const rosterKey = 'game.save.v26';
+const rosterKey = 'game.save.v27';
 const id = '00000000-0000-4000-8000-000000000001';
 const order = [...BIOME_IDS.filter(biome => biome !== 'forest'), 'forest' as const];
 function capstone() {
@@ -23,7 +25,7 @@ function historic(checkpoint: Checkpoint) {
   return { ...checkpoint, version: 23, world: { ...world, version: 5 }, initialWorld: { ...checkpoint.initialWorld, version: 5 } };
 }
 function storeWith(checkpoint: Checkpoint, allowEarlyBiome = false) {
-  let raw = JSON.stringify({ version: 26, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  let raw = JSON.stringify(currentRosterFixture({ version: 26, slots: [{ id, revision: 1, status: 'active', checkpoint }] }));
   let failing = false;
   let queue = Promise.resolve();
   const store = createRosterStore({ getItem: () => raw, setItem(_key, value) {
@@ -56,10 +58,10 @@ test('the original tutorial saves Slymok, unlocks it durably, and pays once on v
   block(true);
   expect((await store.transact(clear)).kind).toBe('write-failed');
   expect(snapshot()).toBe(old);
-  expect(getBossRoomState(store.read().roster!.slots[0].checkpoint)).toBe('sealed');
+  expect(getBossRoomState(projectAdventure(store.read().roster!.slots[0])!)).toBe('sealed');
   block(false);
   expect((await store.transact(clear)).kind).toBe('saved');
-  expect(getBossRoomState(store.read().roster!.slots[0].checkpoint)).toBe('open');
+  expect(getBossRoomState(projectAdventure(store.read().roster!.slots[0])!)).toBe('open');
   expect(canFindMoreMonsters(cleared)).toBe(true);
   const skipped = findMoreMonsters(cleared, () => .2);
   expect(skipped).toMatchObject({ wave: 2, progression: { xp: 3 }, initialWorld: initial.world });
@@ -81,7 +83,7 @@ test('the original tutorial saves Slymok, unlocks it durably, and pays once on v
   block(false);
   expect((await store.transact(finish)).kind).toBe('saved');
   expect((await store.transact(finish)).kind).toBe('stale');
-  expect(store.read().roster!.slots[0].checkpoint).toMatchObject({ completedEncounterIds: [...ids, 'boss'],
+  expect(projectAdventure(store.read().roster!.slots[0])!).toMatchObject({ completedEncounterIds: [...ids, 'boss'],
     progression: { level: 1, xp: 4 }, inventory: { [loot.gear]: 1 } });
 });
 
@@ -94,7 +96,7 @@ test('the Acceptance shortcut opens a durable boss-only map and resumes the rota
   const { store, snapshot, block } = storeWith(cleared, true);
   expect((await store.transact(command)).kind).toBe('saved');
   expect((await store.transact(command)).kind).toBe('stale');
-  const open = store.read().roster!.slots[0].checkpoint;
+  const open = projectAdventure(store.read().roster!.slots[0])!;
   expect(open).toMatchObject({ wave: 8, bossShortcutFromWave: 7, world: { tileset: 'forest', encounters: [] }, gold: cleared.gold, progression: cleared.progression });
   expect(open.position).toEqual(open.world.spawn);
   expect(getBossRoomState(open)).toBe('open');
@@ -115,7 +117,7 @@ test('the Acceptance shortcut opens a durable boss-only map and resumes the rota
   block(false);
   expect((await store.transact(finish)).kind).toBe('saved');
   expect((await store.transact(finish)).kind).toBe('stale');
-  const defeated = store.read().roster!.slots[0].checkpoint;
+  const defeated = projectAdventure(store.read().roster!.slots[0])!;
   expect(defeated.inventory[loot.gear!]).toBe(1);
   const repeated = findAndSpawnBoss(defeated, () => 0);
   expect(parse(repeated)).toEqual(repeated);
@@ -135,8 +137,8 @@ test('a v25 Forest capstone keeps its existing map and pending respec flag', () 
   const [active, pending] = loaded.roster!.slots;
   expect(active.needsSkillRespec).toBeUndefined();
   expect(pending.needsSkillRespec).toBe(true);
-  expect(active.checkpoint.world.bossRoom).toBeUndefined();
-  expect(active.checkpoint.world.encounters).toEqual(checkpoint.world.encounters);
+  expect(projectAdventure(active!)!.world.bossRoom).toBeUndefined();
+  expect(projectAdventure(active!)!.world.encounters).toEqual(checkpoint.world.encounters);
   expect(storage.getItem('game.save.v25')).toBe(raw);
 });
 
@@ -172,10 +174,10 @@ test('last ordinary victory and its unlock survive a retry, then an Epic boss aw
   block(true);
   expect((await store.transact(update)).kind).toBe('write-failed');
   expect(snapshot()).toBe(initial);
-  expect(getBossRoomState(store.read().roster!.slots[0].checkpoint)).toBe('sealed');
+  expect(getBossRoomState(projectAdventure(store.read().roster!.slots[0])!)).toBe('sealed');
   block(false);
   expect((await store.transact(update)).kind).toBe('saved');
-  expect(getBossRoomState(store.read().roster!.slots[0].checkpoint)).toBe('open');
+  expect(getBossRoomState(projectAdventure(store.read().roster!.slots[0])!)).toBe('open');
 
   const loot = rollBossVictoryLoot(7, 11, () => .999);
   expect(loot).toEqual({ gold: 77, gear: expect.stringContaining(':epic:') });
@@ -189,6 +191,6 @@ test('last ordinary victory and its unlock survive a retry, then an Epic boss aw
   expect(snapshot()).toBe(open);
   block(false);
   expect((await Promise.all([store.transact(boss), store.transact(boss)])).map(entry => entry.kind)).toEqual(['saved','stale']);
-  expect(getBossRoomState(store.read().roster!.slots[0].checkpoint)).toBe('defeated');
-  expect(store.read().roster!.slots[0].checkpoint.inventory[loot.gear!]).toBe(1);
+  expect(getBossRoomState(projectAdventure(store.read().roster!.slots[0])!)).toBe('defeated');
+  expect(projectAdventure(store.read().roster!.slots[0])!.inventory[loot.gear!]).toBe(1);
 });

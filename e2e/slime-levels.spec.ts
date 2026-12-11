@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { attack, checkpoint, seed, steps, walkToEncounter, worldWithSpecies, readCheckpoint } from './helpers';
+import { attack, checkpoint, seed, steps, walkToEncounter, worldWithSpecies, readCheckpoint, readRoster } from './helpers';
 
 const cleared = { ...checkpoint, completedEncounterIds: checkpoint.world.encounters.map(slime => slime.id) };
 const waveLabel = (page: Page) => page.getByLabel('Current wave', { exact: true });
@@ -78,9 +78,9 @@ test('only one tab advances a cleared wave', async ({ page, context }) => {
   await other.bringToFront();
   await find(other).click();
   await expect(other.getByRole('status', { name:'Save status' })).toContainText('changed in another tab');
-  const wave = await other.evaluate(() => JSON.parse(localStorage.getItem('simple-rpg.save.v26')!).slots[0]);
-  expect(wave.revision).toBe(2);
-  expect(wave.checkpoint.wave).toBe(2);
+  const wave = await readCheckpoint(other);
+  expect((await readRoster(other)).slots[0].revision).toBe(2);
+  expect(wave.wave).toBe(2);
 });
 
 for (const size of [{width:320,height:568},{width:390,height:844},{width:844,height:390}]) {

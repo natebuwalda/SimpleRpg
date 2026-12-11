@@ -1,3 +1,5 @@
+import { projectAdventure } from '../game/roster';
+import { CURRENT_ROSTER_VERSION } from '../game/save-keys';
 import type { UiAction, Character, Checkpoint, Direction, GameState, BattleState, TurnRolls } from '../game/types';
 import { SHOP_LABELS, type ShopKind } from '../game/shops';
 import { canReachShop } from '../game/shop-placement';
@@ -317,7 +319,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       <footer><span>A WORLD IN YOUR POCKET</span><span>TOUCH · KEYBOARD</span></footer>
     </main>`;
   let handler: (action: UiAction) => void = () => {};
-  let observation:RosterObservation={status:'empty',raw:null,roster:{version:26,slots:[]}},canMutate=false;
+  let observation:RosterObservation={status:'empty',raw:null,roster:{version:CURRENT_ROSTER_VERSION,slots:[]}},canMutate=false;
   let roster:ReturnType<typeof mountRoster>|null=null;
   let discard:ReturnType<typeof mountConfirmation>|null=null;
   let shopView: ReturnType<typeof mountShop> | null = null;
@@ -370,7 +372,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         else commitCharacter(character);
       },
       onCancel(){closeCreation();api.render(currentState,currentStatus);root.querySelector<HTMLButtonElement>('[data-roster="create"]')?.focus();},
-    }, respec?.checkpoint);
+    }, respec ? projectAdventure(respec) ?? undefined : undefined);
   }
   window.addEventListener('blur', () => { active = false; pointerAllowed = false; pendingFocus = null; pendingEquipmentFocus = false; });
   window.addEventListener('focus', () => { active = true; });

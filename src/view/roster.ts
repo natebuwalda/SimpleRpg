@@ -1,11 +1,13 @@
+import { CURRENT_ROSTER_VERSION } from '../game/save-keys';
+import type { Checkpoint } from '../game/types';
 import {deriveStats} from '../game/character';
 import {CLASS_DEFINITIONS,OFFENSIVE_ACTIONS} from '../game/combat-actions';
-import {MAX_CHARACTERS,type RosterObservation} from '../game/roster';
+import {MAX_CHARACTERS,projectAdventure,type RosterObservation} from '../game/roster';
 import {classActionDetails,resourceText} from './class-action';
 import {adventureCharacter} from '../game/consumable-effects';
 import {getCappedCombatStats} from '../game/combat-actions';
 import {equipmentSummary,initiativeText} from './equipment';
-import {attackForLoadout} from '../game/gear';
+import {attackForLoadout,equippedCharacter} from '../game/gear';
 import { SKILL_DESCRIPTIONS, type SkillKey } from '../game/skills';
 import type { RosterSlot } from '../game/roster';
 import {mountConfirmation} from './confirmation';
@@ -16,14 +18,14 @@ import type { ClassId } from '../game/combat-actions';
 type Callbacks={onCreate():void;onRespec(slot:RosterSlot):void;onResume(id:string):void;onRestart(id:string,revision:number):void;onDelete(id:string,revision:number):void;onReset(raw:string,source?:RosterObservation['source']):void};
 const title = (text: string) => text[0].toUpperCase() + text.slice(1);
 const classSprite = (id: ClassId) => `<img class="class-sprite class-${id}" src="${import.meta.env.BASE_URL}sprites/classes/${id}-battle.png" width="48" height="48" alt="">`;
-function waveProgress({ checkpoint }: RosterSlot): string {
+function waveProgress(checkpoint: Checkpoint): string {
  const count = checkpoint.world.encounters.length;
  const room = getBossRoomState(checkpoint);
  const status = room === 'none' ? '' : room === 'defeated' ? ' · Boss defeated' : room === 'open' ? ' · Boss room unlocked' : ' · Boss room sealed';
  return `${count - getRemainingMonsterCount(checkpoint)} / ${count} monsters defeated${status}`;
 }
 export function mountRoster(root:HTMLElement,callbacks:Callbacks){
- let observation:RosterObservation={status:'empty',raw:null,roster:{version:26,slots:[]}},canMutate=false,pending=false;
+ let observation:RosterObservation={status:'empty',raw:null,roster:{version:CURRENT_ROSTER_VERSION,slots:[]}},canMutate=false,pending=false;
  let rendered=false;
  let selected:string|null=null,mode:'list'|'detail'|'delete'|'reset'='list',source:string|null=null,message='';
  let resetSource:RosterObservation['source'];
@@ -40,42 +42,44 @@ export function mountRoster(root:HTMLElement,callbacks:Callbacks){
   const slot=find();if(selected&&!slot){mode='list';selected=null;message='This character is no longer available.';focus=true;}
   if(mode==='delete'&&slot){
    source=String(slot.revision);
-   confirmation=mountConfirmation(root,{title:'End this story?',message:`Delete ${slot.checkpoint.character.name} and their saved adventure? This cannot be undone.`,cancel:'Keep character',confirm:'Delete permanently',onCancel(){mode='detail';render(false);root.querySelector<HTMLElement>('[data-roster="delete"]')?.focus();},onConfirm(){callbacks.onDelete(slot.id,slot.revision);}});
+   confirmation=mountConfirmation(root,{title:'End this story?',message:`Delete ${slot.shared.character.name} and their saved adventure? This cannot be undone.`,cancel:'Keep character',confirm:'Delete permanently',onCancel(){mode='detail';render(false);root.querySelector<HTMLElement>('[data-roster="delete"]')?.focus();},onConfirm(){callbacks.onDelete(slot.id,slot.revision);}});
   }else if(mode==='reset'){
    source=observation.raw;
    resetSource=observation.source;
    confirmation=mountConfirmation(root,{title:'Reset unreadable roster?',message:resetSource!==undefined?'Start an empty roster for this version. The older roster will stay in browser storage.':'This permanently removes the unreadable roster and all adventures in it. This cannot be undone.',cancel:'Keep data',confirm:'Reset roster',onCancel(){mode='list';render();},onConfirm(){if(source!==null)callbacks.onReset(source,resetSource);}});
   }else if(mode==='detail'&&slot){
-   const {progression}=slot.checkpoint;
-   const c=adventureCharacter(slot.checkpoint),stats=deriveStats(c),offense=attackForLoadout(slot.checkpoint.equipment),pools=getCappedCombatStats(c,offense,stats.initiative);
+   const {progression,equipment,gold}=slot.shared;
+   const checkpoint = projectAdventure(slot);
+   const c=checkpoint?adventureCharacter(checkpoint):equippedCharacter(slot.shared),stats=deriveStats(c),offense=attackForLoadout(equipment),pools=getCappedCombatStats(c,offense,stats.initiative);
    root.innerHTML=`<div class="roster-identity">${classSprite(c.classId)}<div><h1 tabindex="-1" data-name></h1>
      <p class="roster-class" aria-label="Character class">${CLASS_DEFINITIONS[c.classId].label}</p></div></div>
      <p class="description" aria-label="Character progression">${progressionSummary(progression)}</p>
-     <p class="description">${slot.status==='defeated'?'Defeated':`${slot.checkpoint.hp} / ${stats.maxHp} Health`} · ${title(slot.checkpoint.world.tileset)} · ${waveProgress(slot)}</p>
-     <div class="actions"><button class="primary" data-roster="play" data-focus="detail-play">${slot.needsSkillRespec?'Choose Skills':slot.status==='defeated'?'Restart adventure':'Resume adventure'}</button>
-     <button data-roster="back" data-focus="detail-back">Back</button></div>${equipmentSummary(slot.checkpoint.equipment,slot.checkpoint.gold)}
+     <p class="description">${checkpoint ? `${slot.adventure?.status==='defeated'?'Defeated':`${checkpoint.hp} / ${stats.maxHp} Health`} · ${title(checkpoint.world.tileset)} · ${waveProgress(checkpoint)}` : 'Adventure ready to start'}</p>
+     <div class="actions"><button class="primary" data-roster="play" data-focus="detail-play">${slot.needsSkillRespec?'Choose Skills':slot.adventure?.status==='defeated'?'Restart adventure':checkpoint?'Resume adventure':'New Adventure'}</button>
+     <button data-roster="back" data-focus="detail-back">Back</button></div>${equipmentSummary(equipment,gold)}
      <details class="game-details roster-details" ${detailsOpen ? 'open' : ''}><summary data-focus="detail-summary">Character details</summary><div class="detail-content">
      <div class="roster-sheet">${[...Object.entries(c.attributes),...(slot.needsSkillRespec ? [] : Object.entries(c.skills))].map(([key,value])=>`<p><span>${title(key)}${SKILL_DESCRIPTIONS[key as SkillKey] === 'No gameplay check yet' ? ' (unused)' : ''}</span><strong>${value}</strong></p>`).join('')}</div>
      ${slot.needsSkillRespec ? '<p class="description">Choose your new Skills to continue.</p>' : `<p class="description">Health ${stats.maxHp} · Initiative ${initiativeText(pools)} · Resource capacity ${stats.resourceCapacity}<br>${OFFENSIVE_ACTIONS[offense].label} ${pools.attack}d10 · Defense ${pools.defense}d10</p>`}
-     ${slot.checkpoint.currentResources === undefined ? '' : `<p aria-label="Resources">${resourceText(slot.checkpoint.currentResources, stats.resourceCapacity)}</p>`}
+     ${checkpoint?.currentResources === undefined ? '' : `<p aria-label="Resources">${resourceText(checkpoint.currentResources, stats.resourceCapacity)}</p>`}
      ${slot.needsSkillRespec ? '' : classActionDetails(c)}<button class="danger" data-roster="delete" data-focus="detail-delete">Delete character</button></div></details>
      <p class="roster-message" role="status"></p>`;
    root.querySelector('[data-name]')!.textContent=c.name;
-   root.querySelector<HTMLButtonElement>('[data-roster="play"]')!.disabled=(slot.needsSkillRespec || slot.status==='defeated')&&!canMutate;
+   root.querySelector<HTMLButtonElement>('[data-roster="play"]')!.disabled=(!slot.adventure || slot.needsSkillRespec || slot.adventure.status==='defeated')&&!canMutate;
    root.querySelector<HTMLButtonElement>('[data-roster="delete"]')!.disabled=!canMutate;
   }else{
    const slots=observation.roster?.slots??[];
    root.innerHTML=`<h1 tabindex="-1">Your adventures</h1><div class="roster-count"><strong>Characters</strong><span aria-label="Roster capacity">${slots.length} / 10 slots</span></div><button data-roster="create" data-focus="create" class="primary roster-wide" ${!canMutate||!observation.roster||slots.length>=MAX_CHARACTERS?'disabled':''}>New Character</button>${slots.length>=MAX_CHARACTERS?'<p class="creation-notice">All 10 slots are in use. Delete a character to make room for a new one.</p>':''}${observation.status==='invalid'?'<p class="creation-notice">Your roster could not be read.</p><button data-roster="reset" '+(!canMutate?'disabled':'')+'>Reset roster</button>':''}<div data-slots></div><p class="roster-message" role="status"></p><p class="save-status">Each character has their own adventure. Progress is saved in this browser.</p>`;
    const container=root.querySelector('[data-slots]')!;
    for(const s of slots){
-    const article=document.createElement('article');article.className='roster-slot';article.setAttribute('aria-label',s.checkpoint.character.name);
-    const { character, progression, world, hp } = s.checkpoint;
+    const article=document.createElement('article');article.className='roster-slot';article.setAttribute('aria-label',s.shared.character.name);
+    const { character, progression } = s.shared;
+    const checkpoint = projectAdventure(s);
     article.innerHTML=`<div class="roster-identity">${classSprite(character.classId)}<div><h2></h2><p class="roster-class">${CLASS_DEFINITIONS[character.classId].label} · Level ${progression.level}</p></div></div>
-     <p>${s.status==='defeated'?'<strong class="roster-defeated">Defeated</strong>':`${title(world.tileset)} · ${hp} / ${deriveStats(adventureCharacter(s.checkpoint)).maxHp} HP`} · ${waveProgress(s)}</p>
-     <div class="actions"><button class="primary" data-roster="slot-play">${s.needsSkillRespec?'Choose Skills':s.status==='defeated'?'Restart':'Resume'}</button><button data-roster="view">View</button></div>`;
-    article.querySelector('h2')!.textContent=s.checkpoint.character.name;
+     <p>${checkpoint ? `${s.adventure?.status==='defeated'?'<strong class="roster-defeated">Defeated</strong>':`${title(checkpoint.world.tileset)} · ${checkpoint.hp} / ${deriveStats(adventureCharacter(checkpoint)).maxHp} HP`} · ${waveProgress(checkpoint)}` : 'Adventure ready to start'}</p>
+     <div class="actions"><button class="primary" data-roster="slot-play">${s.needsSkillRespec?'Choose Skills':s.adventure?.status==='defeated'?'Restart':checkpoint?'Resume':'New Adventure'}</button><button data-roster="view">View</button></div>`;
+    article.querySelector('h2')!.textContent=s.shared.character.name;
     for(const b of article.querySelectorAll<HTMLButtonElement>('button')){b.dataset.id=s.id;b.dataset.focus=`${b.dataset.roster}-${s.id}`;}
-    article.querySelector<HTMLButtonElement>('[data-roster="slot-play"]')!.disabled=(s.needsSkillRespec || s.status==='defeated')&&!canMutate;
+    article.querySelector<HTMLButtonElement>('[data-roster="slot-play"]')!.disabled=(!s.adventure || s.needsSkillRespec || s.adventure.status==='defeated')&&!canMutate;
     container.append(article);
    }
    if(!slots.length&&observation.status==='empty')container.innerHTML='<p class="description">Your first story starts here. Create a character to begin an adventure.</p>';
@@ -92,7 +96,7 @@ export function mountRoster(root:HTMLElement,callbacks:Callbacks){
   switch(button.dataset.roster){
    case 'create':callbacks.onCreate();break;
    case 'view':mode='detail';message='';detailsOpen=false;render();break;
-   case 'slot-play':case 'play':{const slot=find();if(slot){if(slot.needsSkillRespec)callbacks.onRespec(slot);else if(slot.status==='defeated')callbacks.onRestart(slot.id,slot.revision);else callbacks.onResume(slot.id);}break;}
+   case 'slot-play':case 'play':{const slot=find();if(slot){if(slot.needsSkillRespec)callbacks.onRespec(slot);else if(slot.adventure?.status==='defeated')callbacks.onRestart(slot.id,slot.revision);else callbacks.onResume(slot.id);}break;}
    case 'back':{const previous=selected;mode='list';selected=null;message='';render(false);detailsOpen=false;
     root.querySelector<HTMLElement>(`[data-roster="view"][data-id="${previous}"]`)?.focus();break;}
    case 'delete':mode='delete';message='';render();break;

@@ -10,7 +10,7 @@
 
 Make Simple RPG feel like a lost 16-bit RPG designed with thirty years of hindsight. Give the world, characters, and monsters the strongest visual emphasis. Keep frequent actions direct, make the consequences of rules readable, and let players open supporting details when they need them.
 
-0.2 is a presentation and interaction pass over the existing single-hero game. Preserve combat rules, progression, balance, map and encounter generation, shops, inventory, and save behavior. Existing gameplay remains available by touch, mouse, and keyboard. The roadmap includes four-character parties, larger-world Exploration for gathering Crafting materials, objective-led quests across chains of maps, Crafting, and Negotiation. Quest entry through a separate interface remains a working hypothesis. The party formation study is the only party-related design work carried into this specification.
+0.2 is a presentation and interaction pass over the existing single-hero game. Preserve combat rules, progression, balance, map and encounter generation, shops, inventory, and save behavior. Existing gameplay remains available by touch, mouse, and keyboard. The [Exploration design](Exploration.md) covers the future expedition mode. The roadmap also includes four-character parties, objective-led quests across chains of maps, Crafting, and Negotiation. Quest entry through a separate interface remains a working hypothesis. The party formation study is the only party-related design work carried into this specification.
 
 Defer new transition effects and animations. Use immediate visual and text feedback for scene changes, combat outcomes, map updates, and save status. Preserve focus and state when the screen changes.
 

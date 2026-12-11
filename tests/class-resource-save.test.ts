@@ -1,3 +1,6 @@
+import { adventureSnapshot } from './fixtures';
+import { currentRosterFixture } from './fixtures';
+import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
 import { createRosterStore } from '../src/game/roster-store';
 import { parseCheckpoint, parseRoster } from '../src/game/save';
@@ -5,7 +8,7 @@ import { transition } from '../src/game/session';
 import { createCheckpoint, restartCheckpoint } from '../src/game/world';
 import { makeCheckpoint, makeWorld } from './fixtures';
 
-const current = 'game.save.v26';
+const current = 'game.save.v27';
 const id = (index: number) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
 const locks = { request: async <T>(_name: string, run: () => Promise<T> | T) => run() };
 const miss = () => 0;
@@ -23,11 +26,11 @@ test('Rogue balances are required in current saves, persist through advancement,
   expect(parseCheckpoint(JSON.stringify({ ...makeCheckpoint(), currentResources: 3 }))).toBeNull();
   checkpoint.currentResources = 5;
   checkpoint.progression.level = 2;
-  let raw = JSON.stringify({ version:26, slots: [{ id: id(0), revision: 1, status: 'active', checkpoint }] });
+  let raw = JSON.stringify(currentRosterFixture({ version:26, slots: [{ id: id(0), revision: 1, status: 'active', checkpoint }] }));
   const store = createRosterStore({ getItem: () => raw, setItem: (_key, value) => { raw = value; } }, locks, current);
   const result = await store.transact({ type: 'spendPoint', id: id(0), expectedRevision: 1, rating: { group: 'skills', key: 'detection' } });
-  expect(result).toMatchObject({ kind: 'saved', slot: { checkpoint: { currentResources: 5 } } });
-  const saved = store.read().roster!.slots[0].checkpoint;
+  expect(adventureSnapshot(result)).toMatchObject({ kind: 'saved', slot: { checkpoint: { currentResources: 5 } } });
+  const saved = projectAdventure(store.read().roster!.slots[0])!;
   expect(saved.currentResources).toBe(5);
   expect(restartCheckpoint(saved)).toMatchObject({ currentResources: 0, progression: saved.progression });
 });
@@ -45,14 +48,14 @@ test('Rogue escape and victory carry balances, and a failed write retries the co
   const highBattle = transition({ kind: 'exploring', checkpoint: higher }, right, miss);
   const woundedSlime = transition(transition(highBattle, { type: 'melee' }, miss), { type: 'exploit' }, miss);
   expect(transition(woundedSlime, { type: 'run' }, miss)).toMatchObject({ kind: 'exploring', checkpoint: { currentResources: 3, hp: 2 } });
-  let raw = JSON.stringify({ version:26, slots: [{ id: id(0), revision: 1, status: 'active', checkpoint }] });
+  let raw = JSON.stringify(currentRosterFixture({ version:26, slots: [{ id: id(0), revision: 1, status: 'active', checkpoint }] }));
   let blocked = true;
   const store = createRosterStore({ getItem: () => raw, setItem: (_key, value) => { if (blocked) throw Error('quota'); raw = value; } }, locks, current);
   const update = { type: 'update', awards: [victory.award!], id: id(0), expectedRevision: 1, status: 'active', checkpoint: victory.checkpoint } as const;
   expect((await store.transact(update)).kind).toBe('write-failed');
-  expect(parseRoster(raw)?.slots[0].checkpoint).toEqual(checkpoint);
+  expect(projectAdventure(parseRoster(raw)!.slots[0])!).toEqual(checkpoint);
   blocked = false;
   expect((await store.transact(update)).kind).toBe('saved');
   expect((await store.transact(update)).kind).toBe('stale');
-  expect(store.read().roster?.slots[0]).toMatchObject({ revision: 2, checkpoint: victory.checkpoint });
+  expect(adventureSnapshot(store.read().roster?.slots[0])).toMatchObject({ revision: 2, checkpoint: victory.checkpoint });
 });

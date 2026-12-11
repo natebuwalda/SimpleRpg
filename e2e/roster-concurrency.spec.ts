@@ -1,8 +1,8 @@
 import {test,expect,type Page} from '@playwright/test';
 import {checkpoint,wrapCheckpoint,createCharacter,steps} from './helpers';
-const key='simple-rpg.save.v26';
+const key='simple-rpg.save.v27';
 const id=(i:number)=>`00000000-0000-4000-8000-${String(i).padStart(12,'0')}`;
-const makeRoster=(n:number)=>({version:26,slots:Array.from({length:n},(_,i)=>({id:id(i),revision:1,status:'active',checkpoint:{...checkpoint,character:{...checkpoint.character,name:`Hero ${i}`}}}))});
+const makeRoster=(n:number)=>({version:27,slots:Array.from({length:n},(_,i)=>({...wrapCheckpoint({...checkpoint,character:{...checkpoint.character,name:'Hero '+i}}).slots[0],id:id(i)}))});
 async function init(page:Page,n:number){await page.goto('./');await page.evaluate(({key,data})=>localStorage.setItem(key,JSON.stringify(data)),{key,data:makeRoster(n)});await page.reload();}
 async function focus(page:Page){await page.bringToFront();await page.evaluate(()=>window.dispatchEvent(new Event('focus')));}
 async function read(page:Page){return page.evaluate(key=>JSON.parse(localStorage.getItem(key)!),key);}
@@ -26,10 +26,10 @@ test('different slots merge while same-slot stale progress is rejected',async({p
  await focus(page);await page.getByRole('button',{name:'Resume',exact:true}).nth(0).click();
  await focus(second);await second.getByRole('button',{name:'Resume',exact:true}).nth(1).click();
  await focus(page);await steps(page,'right');await focus(second);await steps(second,'down');
- let r=await read(page);expect(r.slots.map((s:any)=>s.checkpoint.position)).toEqual([{x:4,y:3},{x:3,y:4}]);
+ let r=await read(page);expect(r.slots.map((s:any)=>s.adventure.checkpoint.position)).toEqual([{x:4,y:3},{x:3,y:4}]);
  await second.reload();await second.getByRole('button',{name:'Resume',exact:true}).nth(0).click();await steps(second,'right');
  await focus(page);await steps(page,'down');await expect(page.getByRole('status',{name:'Save status'})).toContainText('changed in another tab');
- r=await read(page);expect(r.slots[0].checkpoint.position).toEqual({x:5,y:3});expect(r.slots[1].checkpoint.position).toEqual({x:3,y:4});
+ r=await read(page);expect(r.slots[0].adventure.checkpoint.position).toEqual({x:5,y:3});expect(r.slots[1].adventure.checkpoint.position).toEqual({x:3,y:4});
 });
 test('deleting an active slot cannot be undone by stale autosave',async({page,context})=>{
  await init(page,2);await page.getByRole('button',{name:'Resume',exact:true}).first().click();const second=await context.newPage();await second.goto('./');
@@ -43,17 +43,17 @@ test('delete confirmation renews for target progress but ignores unrelated chang
  await second.reload();await second.getByRole('button',{name:'Resume',exact:true}).nth(0).click();await steps(second,'right');
  await focus(page);await expect(page.getByText('Saved data changed. Review and confirm again.',{exact:true})).toBeVisible();
  await page.getByRole('button',{name:'Delete permanently',exact:true}).click();await expect(page.getByLabel('Roster capacity')).toHaveText('1 / 10 slots');
- expect((await read(page)).slots[0].checkpoint.position).toEqual({x:4,y:3});
+ expect((await read(page)).slots[0].adventure.checkpoint.position).toEqual({x:4,y:3});
 });
 test('Restart revision invalidates an old tab even when the safe checkpoint is identical',async({page,context})=>{
  await init(page,1);
  await page.evaluate(key => {
   const roster = JSON.parse(localStorage.getItem(key)!);
-  roster.slots[0].checkpoint.waveRules = 'rarity';
+  roster.slots[0].adventure.checkpoint.waveRules = 'rarity';
   localStorage.setItem(key, JSON.stringify(roster));
  }, key);
  await page.reload();
  await page.getByRole('button',{name:'Resume',exact:true}).click();const second=await context.newPage();await second.goto('./');
- await second.evaluate(key=>{const r=JSON.parse(localStorage.getItem(key)!);r.slots[0].status='defeated';r.slots[0].revision++;localStorage.setItem(key,JSON.stringify(r));},key);await second.reload();await second.evaluate(()=>{Math.random=()=>0;});await second.getByRole('button',{name:'Restart',exact:true}).click();
- await focus(page);await steps(page,'right');await expect(page.getByRole('status',{name:'Save status'})).toContainText('changed in another tab');expect((await read(page)).slots[0].checkpoint).toEqual({ ...makeRoster(1).slots[0].checkpoint, waveRules: 'rarity' });
+ await second.evaluate(key=>{const r=JSON.parse(localStorage.getItem(key)!);r.slots[0].adventure.status='defeated';r.slots[0].revision++;localStorage.setItem(key,JSON.stringify(r));},key);await second.reload();await second.evaluate(()=>{Math.random=()=>0;});await second.getByRole('button',{name:'Restart',exact:true}).click();
+ await focus(page);await steps(page,'right');await expect(page.getByRole('status',{name:'Save status'})).toContainText('changed in another tab');expect((await read(page)).slots[0].adventure.checkpoint).toEqual({ ...makeRoster(1).slots[0].adventure!.checkpoint, waveRules: 'rarity' });
 });

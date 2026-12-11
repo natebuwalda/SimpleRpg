@@ -1,3 +1,6 @@
+import { adventureSnapshot } from './fixtures';
+import { currentRosterFixture } from './fixtures';
+import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
 import { createRosterStore } from '../src/game/roster-store';
 import { parseCheckpoint, parseRoster } from '../src/game/save';
@@ -7,10 +10,10 @@ import { makeCheckpoint, makeWorld } from './fixtures';
 import { scriptedFaces } from './rolls';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v26';
+const key = 'game.save.v27';
 const cleric = { ...makeCheckpoint().character, classId: 'cleric' as const };
 const locks = { request: async <T>(_name: string, run: () => Promise<T> | T) => run() };
-const roster = (checkpoint = makeCheckpoint()) => ({ version:26, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+const roster = (checkpoint = makeCheckpoint()) => currentRosterFixture({ slots: [{ id, revision: 1, status: "active", checkpoint }] });
 
 test('New Game initializes odd and even resource capacity and Restart uses the effective midpoint', () => {
   const odd = createCheckpoint(makeWorld(), cleric);
@@ -47,10 +50,10 @@ test('spending advancement on a Skill preserves Resources', async () => {
   const updated = await store.transact({
     type: 'spendPoint', id, expectedRevision: 1, rating: { group: 'skills', key: 'arcana' },
   });
-  expect(updated).toMatchObject({ kind: 'saved', slot: { checkpoint: {
+  expect(adventureSnapshot(updated)).toMatchObject({ kind: 'saved', slot: { checkpoint: {
     currentResources: 1, progression: { investments: { skills: { arcana: 1 } } },
   } } });
-  expect(store.read().roster?.slots[0].checkpoint.currentResources).toBe(1);
+  expect(projectAdventure(store.read().roster!.slots[0])!.currentResources).toBe(1);
 });
 
 
@@ -71,9 +74,9 @@ test('victory and escape keep battle Resources and a failed save can retry atomi
   }, locks, key);
   const update = { type: 'update', awards: [victory.award!], id, expectedRevision: 1, status: 'active', checkpoint: victory.checkpoint } as const;
   expect((await store.transact(update)).kind).toBe('write-failed');
-  expect(parseRoster(raw)?.slots[0].checkpoint).toEqual(checkpoint);
+  expect(projectAdventure(parseRoster(raw)!.slots[0])!).toEqual(checkpoint);
   blocked = false;
   expect((await store.transact(update)).kind).toBe('saved');
   expect((await store.transact(update)).kind).toBe('stale');
-  expect(store.read().roster?.slots[0].checkpoint).toEqual(victory.checkpoint);
+  expect(projectAdventure(store.read().roster!.slots[0])!).toEqual(victory.checkpoint);
 });

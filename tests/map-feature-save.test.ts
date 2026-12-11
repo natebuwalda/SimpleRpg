@@ -1,3 +1,6 @@
+import { currentRosterFixture } from './fixtures';
+import { adventureSnapshot } from './fixtures';
+import { projectAdventure } from '../src/game/roster';
 import { legacyIdentity } from './skill-fixtures';
 import { expect, test } from 'vitest';
 import { checkTrapDetection, initializeMapFeatures, resolveMapFeature, type DetectionPair, type MapFeatureLayout } from '../src/game/map-features';
@@ -8,12 +11,12 @@ import { makeCheckpoint } from './fixtures';
 import type { Checkpoint } from '../src/game/types';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v26';
+const key = 'game.save.v27';
 const open = { type: 'openChest', id, expectedRevision: 1 } as const;
 const locks = { request: async <T>(_key: string, run: () => T | Promise<T>) => run() };
 
 function fixture(checkpoint: unknown, source = key, version = 26) {
-  const raw = JSON.stringify({ version, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  const raw = JSON.stringify(version === 26 ? currentRosterFixture({ slots: [{ id, revision: 1, status: 'active', checkpoint: checkpoint as import('../src/game/types').Checkpoint }] }) : { version, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
   const data = new Map([[source, raw]]);
   let fail = false;
   const store = createRosterStore({
@@ -37,9 +40,9 @@ test('one tutorial claim survives a failed write and Restart', async () => {
   const expected = resolveMapFeature(cp, open);
   expect(await store.transact(open)).toMatchObject({ kind: 'saved', featureOutcome: expected });
   expect((await store.transact(open)).kind).toBe('stale');
-  const completed = store.read().roster!.slots[0].checkpoint;
+  const completed = projectAdventure(store.read().roster!.slots[0])!;
   expect(completed).toMatchObject({ initialChestOpened: true, mapFeatures: { chestOpened: true }, progression: cp.progression, gold: cp.gold });
-  expect(await store.transact({ type: 'restart', id, expectedRevision: 2 })).toMatchObject({
+  expect(adventureSnapshot(await store.transact({ type: 'restart', id, expectedRevision: 2 }))).toMatchObject({
     kind: 'saved', slot: { checkpoint: { world: cp.initialWorld, mapFeatures: { chestOpened: true },
       consumables: completed.consumables, inventory: completed.inventory } },
   });
@@ -59,7 +62,7 @@ test('a lethal trapped chest spends the trap without awarding loot', async () =>
   expect((await store.transact(open)).kind).toBe('write-failed');
   expect(data.get(key)).toBe(raw);
   block(false);
-  expect(await store.transact(open)).toMatchObject({
+  expect(adventureSnapshot(await store.transact(open))).toMatchObject({
     kind: 'saved', featureOutcome: { reward: null, trapRoll: { damage: expect.any(Number) } },
     slot: { status: 'defeated', checkpoint: { mapFeatures: { chestOpened: false, trapSpent: true }, consumables: cp.consumables,
       hp: 1, overextended: 0, progression: cp.progression, gold: cp.gold } },
@@ -70,7 +73,7 @@ test('Iteration 25 progress migrates without adding features to its saved map', 
   const base = makeCheckpoint();
   const cp = { ...base, ...legacyIdentity(base), version: 20, hp: 3, consumables: { 'health-potion:common:1': 1 } };
   const { store } = fixture(cp, 'game.save.v22', 22);
-  expect(store.read()).toMatchObject({ source: 22, roster: { version: 26,
+  expect(adventureSnapshot(store.read())).toMatchObject({ source: 22, roster: { version: 27,
     slots: [{ checkpoint: { ...base, hp: cp.hp, consumables: cp.consumables } }] } });
 });
 
@@ -100,12 +103,12 @@ test('ordinary movement preserves discovery while gear, Skills, and map elixirs 
   }, [{ cunning: 3, detection: 2 }, { cunning: 5, detection: 2 }, { cunning: 3, detection: 3 }], { cunning: 4, detection: 3 });
   const { store } = fixture(cp);
   const update = { type: 'update', id, expectedRevision: 1, status: 'active', checkpoint: cp, awards: [] } as const;
-  expect(await store.transact(update)).toMatchObject({ kind: 'saved', slot: { checkpoint: { mapFeatures: cp.mapFeatures } } });
+  expect(adventureSnapshot(await store.transact(update))).toMatchObject({ kind: 'saved', slot: { checkpoint: { mapFeatures: cp.mapFeatures } } });
   expect((await store.transact({ type: 'equip', id, expectedRevision: 2, loadout: { weapon: null, armor } })).kind).toBe('saved');
   expect((await store.transact({ type: 'equip', id, expectedRevision: 3, loadout: { weapon: null, armor: null } })).kind).toBe('saved');
   expect((await store.transact({ type: 'spendPoint', id, expectedRevision: 4, rating: { group: 'skills', key: 'detection' } })).kind).toBe('saved');
   expect((await store.transact({ type: 'useItem', id, expectedRevision: 5, item: elixir })).kind).toBe('saved');
-  expect(store.read().roster?.slots[0].checkpoint.mapFeatures).toMatchObject({ trapDetected: true, checkedPairs: [
+  expect(projectAdventure(store.read().roster!.slots[0])!.mapFeatures).toMatchObject({ trapDetected: true, checkedPairs: [
     { cunning: 3, detection: 2 }, { cunning: 5, detection: 2 }, { cunning: 3, detection: 3 }, { cunning: 4, detection: 3 },
   ] });
 });
@@ -126,9 +129,9 @@ test('combat settlement checks an elixir replacement and its expiry before publi
   } as const;
   block(true);
   expect((await store.transact(update)).kind).toBe('write-failed');
-  expect(store.read().roster?.slots[0].checkpoint.mapFeatures).toEqual(cp.mapFeatures);
+  expect(projectAdventure(store.read().roster!.slots[0])!.mapFeatures).toEqual(cp.mapFeatures);
   block(false);
-  expect(await store.transact(update)).toMatchObject({ kind: 'saved', slot: { checkpoint: { mapFeatures: {
+  expect(adventureSnapshot(await store.transact(update))).toMatchObject({ kind: 'saved', slot: { checkpoint: { mapFeatures: {
     trapDetected: true, checkedPairs: [{ cunning: 5, detection: 2 }, { cunning: 4, detection: 2 }, { cunning: 3, detection: 2 }],
   } } } });
 });

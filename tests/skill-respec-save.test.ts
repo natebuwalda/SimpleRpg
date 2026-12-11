@@ -1,3 +1,5 @@
+import { adventureSnapshot } from './fixtures';
+import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
 import { createRosterStore } from '../src/game/roster-store';
 import { availablePoints } from '../src/game/progression';
@@ -5,7 +7,7 @@ import { createCheckpoint, findMoreMonsters, generateWorld, placeMonsters } from
 import { legacyWorld, sampleSkills } from './skill-fixtures';
 
 const oldKey = 'test.save.v23';
-const key = 'test.save.v26';
+const key = 'test.save.v27';
 const id = '00000000-0000-4000-8000-000000000001';
 const wizardId = '00000000-0000-4000-8000-000000000002';
 const hiddenId = '00000000-0000-4000-8000-000000000003';
@@ -44,7 +46,7 @@ test('respec converts saved gear and preserves each adventure across retries and
     if (failing) throw Error('quota');
     values.set(name, value);
   } }, locks, key);
-  expect(store.read()).toMatchObject({ status: 'ready', source: 23, roster: { slots: [
+  expect(adventureSnapshot(store.read())).toMatchObject({ status: 'ready', source: 23, roster: { slots: [
     { needsSkillRespec: true, checkpoint: { equipment: { weapon: 'weapon:melee:prowess-resistance:1' } } },
     { needsSkillRespec: true, checkpoint: { equipment: { weapon: 'weapon:magic:prowess-resistance:1' } } },
     { needsSkillRespec: true, checkpoint: { mapFeatures: { trapDetected: false } } },
@@ -58,18 +60,18 @@ test('respec converts saved gear and preserves each adventure across retries and
   expect(results.map(result => result.kind)).toEqual(['saved', 'stale']);
   const [active, defeated] = store.read().roster!.slots;
   expect(active.needsSkillRespec).toBeUndefined();
-  expect(availablePoints(active.checkpoint.progression)).toBe(8n);
-  expect(active.checkpoint).toMatchObject({ hp: 3, gold: '30', position: wave.position, initialChestOpened: true,
+  expect(availablePoints(projectAdventure(active!)!.progression)).toBe(8n);
+  expect(projectAdventure(active!)!).toMatchObject({ hp: 3, gold: '30', position: wave.position, initialChestOpened: true,
     character: { skills }, inventory: { 'weapon:melee:cunning:2:rare:aid': 2 },
     mapFeatures: { trapDetected: true, checkedPairs: [{ cunning: 3, detection: 2 }] },
   });
-  expect(defeated).toMatchObject({ needsSkillRespec: true, status: 'defeated', checkpoint: {
-    shops: [{ offers: expect.arrayContaining([expect.objectContaining({ item: expect.stringMatching(/^weapon:magic:/) })]) }, ...defeated.checkpoint.shops.slice(1)],
+  expect(adventureSnapshot(defeated)).toMatchObject({ needsSkillRespec: true, status: 'defeated', checkpoint: {
+    shops: [{ offers: expect.arrayContaining([expect.objectContaining({ item: expect.stringMatching(/^weapon:magic:/) })]) }, ...projectAdventure(defeated!)!.shops.slice(1)],
   } });
   expect((await store.transact({ type: 'restart', id: wizardId, expectedRevision: 1 })).kind).toBe('invalid');
-  expect(await store.transact({ ...action, id: wizardId })).toMatchObject({ kind: 'saved', slot: { status: 'defeated' } });
+  expect(adventureSnapshot(await store.transact({ ...action, id: wizardId }))).toMatchObject({ kind: 'saved', slot: { status: 'defeated' } });
   expect((await store.transact({ ...action, expectedRevision: 2 })).kind).toBe('invalid');
-  expect(await store.transact({ ...action, id: hiddenId })).toMatchObject({ kind: 'saved', slot: { checkpoint: {
+  expect(adventureSnapshot(await store.transact({ ...action, id: hiddenId }))).toMatchObject({ kind: 'saved', slot: { checkpoint: {
     mapFeatures: { checkedPairs: [{ cunning: 3, detection: 3 }] },
   } } });
 });

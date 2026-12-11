@@ -7,21 +7,24 @@ import { applyShopTrade, type ShopTrade } from './shop-transactions';
 import { CURRENT_ROSTER_VERSION, type PreviousRosterVersion } from './save-keys';
 import {createSaveCoordinator,type SaveLocks} from './save-coordinator';
 import {loadRoster,parseCheckpoint,writeRoster} from './save';
-import {MAX_CHARACTERS,type RosterObservation,type RosterSave,type RosterSlot} from './roster';
+import { adventureFields, createSharedCharacter, MAX_CHARACTERS, projectAdventure, withAdventure, type RosterObservation, type RosterSave, type RosterSlot, type SharedCharacterState } from './roster';
 import type {Character,Checkpoint,WorldDefinition} from './types';
-import {isValidCharacter} from './character';
+import { deriveStats, isValidCharacter } from './character';
+import { startingResources } from './combat-actions';
 import { isStartingAllocation, type SkillRatings } from './skills';
 import {createCheckpoint,findAndSpawnBoss,findMoreMonsters,generateWorld,restartCheckpoint} from './world';
 import {awardXp,effectiveCharacter,hasSupportedCombatPools,spendPoint,type Rating} from './progression';
 import {monsterStats} from './waves';
 import { monsterThreat } from './monster-rarity';
-import { swapGear, type GearLoadout } from './gear';
+import { equippedCharacter, swapGear, type GearLoadout } from './gear';
 import { applyVictoryLoot, isValidBossVictoryLoot, isValidVictoryLoot, type VictoryAward } from './loot';
-import { discoverMapTrap, isUnspentFloorTrapAt, resolveMapFeature, type MapFeatureAction, type MapFeatureOutcome } from './map-features';
+import { discoverMapTrap, initializeMapFeatures, isUnspentFloorTrapAt, resolveMapFeature, type MapFeatureAction, type MapFeatureOutcome } from './map-features';
 import { discoverAfterCombat } from './map-feature-save';
 
 export type RosterCommand=
  |{type:'create';character:Character}
+ |{type:'createCharacter';character:Character}
+ |{type:'newAdventure';id:string;expectedRevision:number}
  |{type:'update';id:string;expectedRevision:number;checkpoint:Checkpoint;status:'active'|'defeated';awards: readonly VictoryAward[];settlements?: readonly EncounterSettlement[]}
  |{type:'useItem';id:string;expectedRevision:number;item:ConsumableId}
  |{type:'restart';id:string;expectedRevision:number}
@@ -37,6 +40,15 @@ export type RosterCommand=
 export type RosterResult={kind:'saved';roster:RosterSave;slot:RosterSlot|null;featureOutcome?: MapFeatureOutcome}
  |{kind:'full'|'stale'|'missing'|'invalid'|'unavailable'|'write-failed';observation:RosterObservation};
 export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null,locks:SaveLocks|undefined,key:string,dependencies:{newId?:()=>string;newWorld?:()=>WorldDefinition;newWaveRandom?:()=>number;newAdventureRandom?:()=>number;allowEarlyBiome?:boolean}={}){
+ function startAdventure(shared: SharedCharacterState): Checkpoint {
+  const initial = createCheckpoint((dependencies.newWorld ?? generateWorld)(), shared.character, dependencies.newAdventureRandom);
+  const checkpoint = { ...initial, ...adventureFields(shared) };
+  const stats = deriveStats(equippedCharacter(checkpoint));
+  return initializeMapFeatures({
+   ...checkpoint, hp: stats.maxHp,
+   ...(shared.character.classId === 'cleric' ? { currentResources: startingResources(stats.resourceCapacity) } : {}),
+  });
+ }
  const coordinator=createSaveCoordinator(locks,key.replace(/\.v\d+$/,''));
  const read=():RosterObservation=>storage?loadRoster(storage,key):{status:'unavailable',raw:null,roster:null};
  return {read,transact(command:RosterCommand):Promise<RosterResult>{
@@ -51,10 +63,14 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
     roster={version:CURRENT_ROSTER_VERSION,slots:[]};
    }else{
     if(!roster)return fail('invalid');
-    if(command.type==='create'){
+    if(command.type==='create'||command.type==='createCharacter'){
      if(roster.slots.length>=MAX_CHARACTERS)return fail('full');
      if(!isValidCharacter(command.character))return fail('invalid');
-     slot={id:(dependencies.newId??(()=>crypto.randomUUID()))(),revision:1,status:'active',checkpoint:createCheckpoint((dependencies.newWorld??generateWorld)(),command.character,dependencies.newAdventureRandom)};
+     slot = {
+      id: (dependencies.newId ?? (() => crypto.randomUUID()))(), revision: 1,
+      shared: createSharedCharacter(command.character), adventure: null, expedition: null,
+     };
+     if (command.type === 'create') slot = withAdventure(slot, startAdventure(slot.shared), 'active');
      roster={...roster,slots:[...roster.slots,slot]};
     }else{
      const index=roster.slots.findIndex(s=>s.id===command.id),previous=roster.slots[index];
@@ -64,58 +80,65 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
      else{
       if(previous.revision===Number.MAX_SAFE_INTEGER)return fail('invalid');
       let checkpoint:Checkpoint;
-      let status=previous.status;
-      if(command.type==='respecSkills'){
-       if(!previous.needsSkillRespec||!isStartingAllocation(command.skills))return fail('invalid');
-       checkpoint={...previous.checkpoint,character:{...previous.checkpoint.character,skills:command.skills}};
-       const feature=checkpoint.mapFeatures;
-       if(feature&&!feature.trapDetected&&!feature.trapSpent){
-        checkpoint=discoverMapTrap({...checkpoint,mapFeatures:{...feature,checkedPairs:[]}});
-       }
-      }else if(previous.needsSkillRespec)return fail('invalid');
-      else if(command.type==='restart'){
-       checkpoint=restartCheckpoint(previous.checkpoint,dependencies.newAdventureRandom);
-       status='active';
-      }else{
-       if(previous.status==='defeated')return fail('invalid');
-       if(command.type==='findMoreMonsters'||command.type==='findAndSpawnBoss'){
-        if(command.type==='findAndSpawnBoss'&&!dependencies.allowEarlyBiome)return fail('invalid');
-        if(command.type==='findMoreMonsters'&&command.early&&(!dependencies.allowEarlyBiome||previous.checkpoint.wave<2))return fail('invalid');
-        checkpoint=command.type==='findAndSpawnBoss'
-         ? findAndSpawnBoss(previous.checkpoint,dependencies.newWaveRandom)
-         : findMoreMonsters(previous.checkpoint,dependencies.newWaveRandom,command.early);
-        if(checkpoint===previous.checkpoint)return fail('invalid');
-       }else if(command.type==='useItem'){
-        const used=applyExplorationItem(previous.checkpoint,command.item);
-        if(!used)return fail('invalid');
-        checkpoint=discoverMapTrap(used);
-       }else if(command.type==='stepOnTrap'||command.type==='openChest'){
-        const outcome=resolveMapFeature(previous.checkpoint,command);
-        if(!outcome)return fail('invalid');
-        featureOutcome=outcome;
-        checkpoint=outcome.checkpoint;
-        status=outcome.status;
-       }else if(command.type==='buyGear'||command.type==='sellGear'||command.type==='buyConsumable'||command.type==='sellConsumable'){
-        const traded=applyShopTrade(previous.checkpoint,command);
-        if(!traded)return fail('invalid');
-        checkpoint=traded;
-       }else if(command.type==='equip'){
-        const {equipment, inventory} = previous.checkpoint;
-        const swapped = swapGear(equipment, inventory, command.loadout);
-        if (!swapped) return fail('invalid');
-        checkpoint = discoverMapTrap(clampConsumableCaps({ ...previous.checkpoint, ...swapped }));
-       }else if(command.type==='spendPoint'){
-        const progression=spendPoint(previous.checkpoint.progression,command.rating);
-        if(progression===previous.checkpoint.progression||!hasSupportedCombatPools(effectiveCharacter(previous.checkpoint.character,progression)))return fail('invalid');
-        checkpoint=discoverMapTrap({...previous.checkpoint,progression});
+      const savedAdventure = projectAdventure(previous);
+      let status = previous.adventure?.status ?? 'active';
+      if (command.type === 'newAdventure') {
+       if (savedAdventure || previous.needsSkillRespec) return fail('invalid');
+       checkpoint = startAdventure(previous.shared);
+      } else {
+       if (!savedAdventure) return fail('invalid');
+       if(command.type==='respecSkills'){
+        if(!previous.needsSkillRespec||!isStartingAllocation(command.skills))return fail('invalid');
+        checkpoint={...savedAdventure,character:{...savedAdventure.character,skills:command.skills}};
+        const feature=checkpoint.mapFeatures;
+        if(feature&&!feature.trapDetected&&!feature.trapSpent){
+         checkpoint=discoverMapTrap({...checkpoint,mapFeatures:{...feature,checkedPairs:[]}});
+        }
+       }else if(previous.needsSkillRespec)return fail('invalid');
+       else if(command.type==='restart'){
+        checkpoint=restartCheckpoint(savedAdventure,dependencies.newAdventureRandom);
+        status='active';
        }else{
-       const parsed=parseCheckpoint(JSON.stringify(command.checkpoint));
-       if(!parsed||!validUpdate(previous.checkpoint,parsed,command.awards,command.status,command.settlements))return fail('invalid');
-       checkpoint=command.settlements?.length ? discoverAfterCombat(previous.checkpoint,parsed,command.settlements) : parsed;
-       status=command.status;
+        if(status==='defeated')return fail('invalid');
+        if(command.type==='findMoreMonsters'||command.type==='findAndSpawnBoss'){
+         if(command.type==='findAndSpawnBoss'&&!dependencies.allowEarlyBiome)return fail('invalid');
+         if(command.type==='findMoreMonsters'&&command.early&&(!dependencies.allowEarlyBiome||savedAdventure.wave<2))return fail('invalid');
+         checkpoint=command.type==='findAndSpawnBoss'
+          ? findAndSpawnBoss(savedAdventure,dependencies.newWaveRandom)
+          : findMoreMonsters(savedAdventure,dependencies.newWaveRandom,command.early);
+         if(checkpoint===savedAdventure)return fail('invalid');
+        }else if(command.type==='useItem'){
+         const used=applyExplorationItem(savedAdventure,command.item);
+         if(!used)return fail('invalid');
+         checkpoint=discoverMapTrap(used);
+        }else if(command.type==='stepOnTrap'||command.type==='openChest'){
+         const outcome=resolveMapFeature(savedAdventure,command);
+         if(!outcome)return fail('invalid');
+         featureOutcome=outcome;
+         checkpoint=outcome.checkpoint;
+         status=outcome.status;
+        }else if(command.type==='buyGear'||command.type==='sellGear'||command.type==='buyConsumable'||command.type==='sellConsumable'){
+         const traded=applyShopTrade(savedAdventure,command);
+         if(!traded)return fail('invalid');
+         checkpoint=traded;
+        }else if(command.type==='equip'){
+         const {equipment, inventory} = savedAdventure;
+         const swapped = swapGear(equipment, inventory, command.loadout);
+         if (!swapped) return fail('invalid');
+         checkpoint = discoverMapTrap(clampConsumableCaps({ ...savedAdventure, ...swapped }));
+        }else if(command.type==='spendPoint'){
+         const progression=spendPoint(savedAdventure.progression,command.rating);
+         if(progression===savedAdventure.progression||!hasSupportedCombatPools(effectiveCharacter(savedAdventure.character,progression)))return fail('invalid');
+         checkpoint=discoverMapTrap({...savedAdventure,progression});
+        }else{
+        const parsed=parseCheckpoint(JSON.stringify(command.checkpoint));
+        if(!parsed||!validUpdate(savedAdventure,parsed,command.awards,command.status,command.settlements))return fail('invalid');
+        checkpoint=command.settlements?.length ? discoverAfterCombat(savedAdventure,parsed,command.settlements) : parsed;
+        status=command.status;
+        }
        }
       }
-      slot={...previous,revision:previous.revision+1,checkpoint,status};
+      slot = withAdventure({ ...previous, revision: previous.revision + 1 }, checkpoint, status);
       if(command.type==='respecSkills')delete slot.needsSkillRespec;
       roster={...roster,slots:roster.slots.map((s,i)=>i===index?slot!:s)};
      }

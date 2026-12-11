@@ -1,3 +1,5 @@
+import { currentRosterFixture } from './fixtures';
+import { projectAdventure } from '../src/game/roster';
 import { legacyIdentity } from './skill-fixtures';
 import { expect, test } from 'vitest';
 import { applyVictoryLoot, type VictoryAward } from '../src/game/loot';
@@ -8,14 +10,14 @@ import type { Checkpoint } from '../src/game/types';
 import { makeCheckpoint } from './fixtures';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v26';
+const key = 'game.save.v27';
 const locks = { request: async <T>(_name: string, run: () => T | Promise<T>) => run() };
 const gear = 'weapon:melee:resistance:3:epic:aid,harm';
 const other = 'weapon:melee:resistance:3:epic:aid,bind';
 
 test('grouped awards preserve exact gold, reject unauthorized changes, and save once', async () => {
   const checkpoint: Checkpoint = { ...makeCheckpoint(), gold:  '9007199254740993', inventory: { [gear]: 1 } };
-  const prior = JSON.stringify({ version: 26, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  const prior = JSON.stringify(currentRosterFixture({ version: 26, slots: [{ id, revision: 1, status: 'active', checkpoint }] }));
   let raw = prior;
   let blocked = true;
   const store = createRosterStore({ getItem: () => raw, setItem: (_key, value) => { if (blocked) throw Error('Quota'); raw = value; } }, locks, key);
@@ -43,14 +45,14 @@ test('grouped awards preserve exact gold, reject unauthorized changes, and save 
   expect((await store.transact(command)).kind).toBe('saved');
   expect((await store.transact(command)).kind).toBe('stale');
   expect((await store.transact({ ...command, expectedRevision: 2 })).kind).toBe('invalid');
-  const saved = store.read().roster!.slots[0].checkpoint;
+  const saved = projectAdventure(store.read().roster!.slots[0])!;
   expect(saved).toEqual(next);
   expect(saved.gold).toBe('9007199254740995');
   expect(saved.inventory).toEqual({ [gear]: 2, [other]: 1 });
   expect((await store.transact({ type: 'equip', id, expectedRevision: 2, loadout: { armor: gear, weapon: null } })).kind).toBe('invalid');
   expect((await store.transact({ type: 'equip', id, expectedRevision: 2, loadout: { armor: null, weapon: gear } })).kind).toBe('saved');
   expect((await store.transact({ type: 'restart', id, expectedRevision: 3 })).kind).toBe('saved');
-  expect(store.read().roster!.slots[0].checkpoint).toMatchObject({
+  expect(projectAdventure(store.read().roster!.slots[0])!).toMatchObject({
     gold: next.gold, equipment: { weapon: gear }, inventory: { [gear]: 1, [other]: 1 }, completedEncounterIds: [],
   });
 });
@@ -70,7 +72,7 @@ test('v18 validates old maxima and budgets before refunding and converting the s
   const before = raw(checkpoint);
   const data = new Map([['game.save.v18', before], ['game.save.v17', 'corrupt older']]);
   const storage = { getItem: (name: string) => data.get(name) ?? null };
-  const migrated = loadRoster(storage, key).roster!.slots[0].checkpoint;
+  const migrated = projectAdventure(loadRoster(storage, key).roster!.slots[0])!;
   expect(migrated).toMatchObject({
     character: { ...base.character, classId: 'rogue' }, world: base.world, initialWorld: base.initialWorld,
     completedEncounterIds: checkpoint.completedEncounterIds, position: checkpoint.position,
@@ -100,7 +102,7 @@ test('v19 migrates Canonical Common equipment, empty slots, exact gold and bag q
     gold: '9007199254740997', hp: 2, currentResources: 4,
     completedEncounterIds: ['slime-3'], position: { x: 5, y: 5 },
   };
-  const source = 'game.save.v19', target = 'game.save.v26';
+  const source = 'game.save.v19', target = 'game.save.v27';
   const envelope = (checkpoint: unknown) => JSON.stringify({ version: 19, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
   const before = envelope(legacy);
   const data = new Map([[source, before]]);
@@ -111,7 +113,7 @@ test('v19 migrates Canonical Common equipment, empty slots, exact gold and bag q
   } }, locks, target);
   const observation = store.read();
   expect(observation).toMatchObject({ status: 'ready', source: 19 });
-  const checkpoint = observation.roster!.slots[0].checkpoint;
+  const checkpoint = projectAdventure(observation.roster!.slots[0])!;
   expect(checkpoint).toMatchObject({ version: 24, shops: [], earlyBlackMarketWave: null, equipment: legacy.equipment,
     gold: legacy.gold, inventory: { 'weapon:melee:prowess:1': 2, 'weapon:melee:prowess:3': 1 } });
   const update = { type: 'respecSkills', id, expectedRevision: 1, skills: base.character.skills } as const;
@@ -121,7 +123,7 @@ test('v19 migrates Canonical Common equipment, empty slots, exact gold and bag q
   blocked = false;
   expect((await store.transact(update)).kind).toBe('saved');
   expect(data.get(source)).toBe(before);
-  expect(store.read().roster?.slots[0].checkpoint).toEqual(checkpoint);
+  expect(projectAdventure(store.read().roster!.slots[0])!).toEqual(checkpoint);
   data.delete(target);
   data.set(source, envelope({ ...legacy, inventory: { [gear]: 1 } }));
   expect(store.read()).toMatchObject({ status: 'invalid', source: 19 });

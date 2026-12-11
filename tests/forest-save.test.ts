@@ -1,3 +1,5 @@
+import { projectAdventure } from '../src/game/roster';
+import { currentRosterFixture } from './fixtures';
 import { expect, test } from 'vitest';
 import { createRosterStore } from '../src/game/roster-store';
 import { parseCheckpoint, loadRoster } from '../src/game/save';
@@ -9,7 +11,7 @@ import { transition } from '../src/game/session';
 import type { WorldDefinition } from '../src/game/types';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'simple-rpg.save.v26';
+const key = 'simple-rpg.save.v27';
 const slot = (checkpoint = createCheckpoint(generateWorld(() => 0))) => ({
   id, revision: 1, status: 'active' as const, checkpoint,
 });
@@ -18,10 +20,10 @@ test('pre-pilot saves are ignored and the two site keys are separate', () => {
   for (const base of ['/SimpleRpg/', '/SimpleRpg/acceptance/']) {
     const current = getSaveKeys(base).current;
     const reads: string[] = [];
-    const old = current.replace(/\.v26$/, '.v15');
+    const old = current.replace(/\.v27$/, '.v15');
     const storage = { getItem(name: string) { reads.push(name); return name === old ? 'previous roster' : null; } };
-    expect(current).toMatch(/\.save\.v26$/);
-    expect(loadRoster(storage, current)).toMatchObject({ status: 'empty', roster: { version: 26, slots: [] } });
+    expect(current).toMatch(/\.save\.v27$/);
+    expect(loadRoster(storage, current)).toMatchObject({ status: 'empty', roster: { version: 27, slots: [] } });
     expect(reads).toEqual([current, ...getSaveKeys(base).previous.map(entry => entry.key)]);
   }
   expect(getSaveKeys('/SimpleRpg/').current).not.toBe(getSaveKeys('/SimpleRpg/acceptance/').current);
@@ -43,7 +45,7 @@ test('Find changes world and spawn, and Restart and reload recover the exact app
 test('failed and competing Find requests keep the prior durable map until exactly one succeeds', async () => {
   const checkpoint = createCheckpoint(generateWorld(() => 0));
   const cleared = { ...checkpoint, completedEncounterIds: checkpoint.world.encounters.map(e => e.id) };
-  const raw = JSON.stringify({ version: 26, slots: [slot(cleared)] });
+  const raw = JSON.stringify(currentRosterFixture({ version: 26, slots: [slot(cleared)] }));
   let value = raw;
   let writable = false;
   let queue = Promise.resolve();
@@ -72,8 +74,8 @@ test('failed and competing Find requests keep the prior durable map until exactl
   expect((await Promise.all([store.transact(find), store.transact(find)])).map(result => result.kind)).toEqual(['saved', 'stale']);
   const saved = store.read().roster?.slots[0];
   expect(saved?.revision).toBe(2);
-  expect(saved?.checkpoint).toMatchObject({ wave: 2, progression: checkpoint.progression, initialWorld: checkpoint.world });
-  expect(saved?.checkpoint.world.tiles).not.toEqual(checkpoint.world.tiles);
+  expect(projectAdventure(saved!)!).toMatchObject({ wave: 2, progression: checkpoint.progression, initialWorld: checkpoint.world });
+  expect(projectAdventure(saved!)!.world.tiles).not.toEqual(checkpoint.world.tiles);
 });
 
 test('defeating a monster on a five-step branch leaves the saved map valid', () => {

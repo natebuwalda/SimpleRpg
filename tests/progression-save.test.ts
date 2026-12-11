@@ -1,3 +1,5 @@
+import { currentRosterFixture } from './fixtures';
+import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
 import { createRosterStore } from '../src/game/roster-store';
 import { parseCheckpoint } from '../src/game/save';
@@ -5,7 +7,7 @@ import { awardXp, createProgression } from '../src/game/progression';
 import { makeCheckpoint } from './fixtures';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v26';
+const key = 'game.save.v27';
 
 
 test('only modern checkpoints read curve identifiers and each curve bounds its XP remainder', () => {
@@ -20,7 +22,7 @@ test('only modern checkpoints read curve identifiers and each curve bounds its X
 test('autosave accepts accumulated victories once and guards transactional spends and waves', async () => {
   const checkpoint = makeCheckpoint();
   checkpoint.progression = awardXp(createProgression(), 4);
-  let raw = JSON.stringify({ version: 26, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  let raw = JSON.stringify(currentRosterFixture({ version: 26, slots: [{ id, revision: 1, status: 'active', checkpoint }] }));
   const store = createRosterStore({ getItem: () => raw, setItem: (_key, next) => { raw = next; } }, { request: async (_name, fn) => fn() }, key, { newWaveRandom: () => 0 });
   const cleared = { ...checkpoint, completedEncounterIds: checkpoint.world.encounters.map(s => s.id) };
   const awards = cleared.completedEncounterIds.map(encounterId => ({ encounterId, loot: { gold: 1, gear: null } }));
@@ -34,7 +36,7 @@ test('autosave accepts accumulated victories once and guards transactional spend
   const find = { type: 'findMoreMonsters', id, expectedRevision: 3 } as const;
   expect((await store.transact(find)).kind).toBe('saved');
   expect((await store.transact(find)).kind).toBe('stale');
-  expect(store.read().roster?.slots[0].checkpoint.progression).toMatchObject({ level: 2, xp: 2, investments: { skills: { melee: 1 } } });
+  expect(projectAdventure(store.read().roster!.slots[0])!.progression).toMatchObject({ level: 2, xp: 2, investments: { skills: { melee: 1 } } });
 });
 
 test('rejects impossible investments and malformed baseline placements', () => {
@@ -55,7 +57,7 @@ test('a spend at the dice pool limit does not consume the point', async () => {
   const checkpoint = makeCheckpoint();
   checkpoint.progression.level = 1021;
   checkpoint.progression.investments.skills.melee = 1019;
-  const raw = JSON.stringify({ version: 26, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  const raw = JSON.stringify(currentRosterFixture({ version: 26, slots: [{ id, revision: 1, status: 'active', checkpoint }] }));
   const store = createRosterStore({ getItem: () => raw, setItem: () => { throw Error('Unexpected write'); } }, { request: async (_name, fn) => fn() }, key);
   expect(store.read().roster?.slots).toHaveLength(1);
   expect((await store.transact({ type:'spendPoint', id, expectedRevision:1, rating:{group:'skills',key: 'melee'} })).kind).toBe('invalid');

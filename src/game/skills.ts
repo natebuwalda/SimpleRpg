@@ -1,7 +1,7 @@
 export const SKILL_GROUPS = {
   Combat: ['melee', 'magic', 'ranged', 'defense'],
   Subterfuge: ['stealth', 'detection', 'speed', 'evasion'],
-  Lore: ['medicine', 'arcana', 'diplomacy', 'willpower'],
+  Lore: ['medicine', 'arcana', 'diplomacy', 'willpower', 'navigation'],
 } as const;
 
 export type SkillKey = typeof SKILL_GROUPS[keyof typeof SKILL_GROUPS][number];
@@ -16,6 +16,7 @@ export const SKILL_DESCRIPTIONS: Record<SkillKey, string> = {
   melee: 'Melee attack', magic: 'Magic attack', ranged: 'Ranged attack', defense: 'Defense against attacks and traps',
   stealth: 'Hide after Prepare', detection: 'Reveal traps', speed: 'Initiative', evasion: 'No gameplay check yet',
   medicine: 'Heal', arcana: 'Nuke and Smite', diplomacy: 'No gameplay check yet', willpower: 'No gameplay check yet',
+  navigation: 'Exploration: helps discover higher-Wave expeditions.',
 };
 
 export function emptySkills(): SkillRatings {

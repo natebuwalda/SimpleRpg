@@ -1,8 +1,9 @@
+import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
 import { createRosterStore } from '../src/game/roster-store';
 import { makeCheckpoint, makeWorld } from './fixtures';
 
-const current = 'game.save.v26';
+const current = 'game.save.v27';
 const firstId = '00000000-0000-4000-8000-000000000001';
 const locks = { request: async <T>(_name: string, run: () => Promise<T> | T) => run() };
 
@@ -18,15 +19,15 @@ test('Rogue saves preserve class through reload and Restart and reject class edi
   const character = { ...makeCheckpoint().character, classId: 'rogue' as const };
   const created = await store.transact({ type: 'create', character });
   if (created.kind !== 'saved' || !created.slot) throw Error('Expected saved Rogue');
-  const { checkpoint } = created.slot;
+  const checkpoint = projectAdventure(created.slot)!;
   const reloaded = createRosterStore(storage, locks, current);
-  expect(reloaded.read().roster?.slots[0].checkpoint.character).toEqual(character);
+  expect(projectAdventure(reloaded.read().roster!.slots[0])!.character).toEqual(character);
   expect(await reloaded.transact({
     type: 'update', awards: [], id: firstId, expectedRevision: 1, status: 'active',
     checkpoint: { ...checkpoint, character: { ...character, classId: 'warrior' } },
   })).toMatchObject({ kind: 'invalid' });
   expect(await reloaded.transact({ type: 'update', awards: [], id: firstId, expectedRevision: 1, status: 'defeated', checkpoint })).toMatchObject({ kind: 'saved' });
   expect(await reloaded.transact({ type: 'restart', id: firstId, expectedRevision: 2 })).toMatchObject({
-    kind: 'saved', slot: { status: 'active', checkpoint: { version:24, character, currentResources: 0 } },
+    kind: 'saved', slot: { shared: { character }, adventure: { status: 'active', checkpoint: { version:24, currentResources: 0 } } },
   });
 });

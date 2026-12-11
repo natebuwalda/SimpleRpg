@@ -1,3 +1,5 @@
+import { currentRosterFixture } from './fixtures';
+import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
 import { createRosterStore } from '../src/game/roster-store';
 import { awardXp } from '../src/game/progression';
@@ -24,21 +26,21 @@ test('v24 keeps a late wave and only its previously pending Skill respecs', () =
     { id: id.replace(/1$/, '2'), revision: 3, status: 'defeated', needsSkillRespec: true, checkpoint: old },
   ] });
   const storage = { getItem: (key: string) => key === 'test.save.v24' ? bytes : null };
-  const loaded = loadRoster(storage, 'test.save.v26');
-  expect(loaded).toMatchObject({ status: 'ready', source: 24, roster: { version: 26 } });
+  const loaded = loadRoster(storage, 'test.save.v27');
+  expect(loaded).toMatchObject({ status: 'ready', source: 24, roster: { version: 27 } });
   const [active, defeated] = loaded.roster!.slots;
   expect(active.needsSkillRespec).toBeUndefined();
   expect(defeated.needsSkillRespec).toBe(true);
-  expect(active.checkpoint).toMatchObject({ waveRules: 'bestiary', completedEncounterIds: ['slime-1'], equipment: old.equipment });
-  expect(active.checkpoint.world.encounters.map(({ id, species, position }) => ({ id, species, position }))).toEqual(old.world.encounters);
-  expect(active.checkpoint.world.encounters.every(entry => entry.rarity === 'common' && !entry.affixes.length)).toBe(true);
-  expect(monsterStats(active.checkpoint.world.encounters[0], 15, active.checkpoint.waveRules)).toEqual(monsterStats('mantis', 15, 'bestiary'));
-  const parsed = parseCheckpoint(JSON.stringify(active.checkpoint));
-  expect(parsed).toEqual(active.checkpoint);
-  const advanced = findMoreMonsters({ ...active.checkpoint, completedEncounterIds: active.checkpoint.world.encounters.map(entry => entry.id) }, () => 0);
+  expect(projectAdventure(active!)!).toMatchObject({ waveRules: 'bestiary', completedEncounterIds: ['slime-1'], equipment: old.equipment });
+  expect(projectAdventure(active!)!.world.encounters.map(({ id, species, position }) => ({ id, species, position }))).toEqual(old.world.encounters);
+  expect(projectAdventure(active!)!.world.encounters.every(entry => entry.rarity === 'common' && !entry.affixes.length)).toBe(true);
+  expect(monsterStats(projectAdventure(active!)!.world.encounters[0], 15, projectAdventure(active!)!.waveRules)).toEqual(monsterStats('mantis', 15, 'bestiary'));
+  const parsed = parseCheckpoint(JSON.stringify(projectAdventure(active!)!));
+  expect(parsed).toEqual(projectAdventure(active!)!);
+  const advanced = findMoreMonsters({ ...projectAdventure(active!)!, completedEncounterIds: projectAdventure(active!)!.world.encounters.map(entry => entry.id) }, () => 0);
   expect(advanced).toMatchObject({ waveRules: 'rarity', wave: 16 });
   expect(advanced.world.encounters.every(entry => entry.rarity === 'epic')).toBe(true);
-  expect(restartCheckpoint(active.checkpoint).world).toEqual(active.checkpoint.initialWorld);
+  expect(restartCheckpoint(projectAdventure(active!)!).world).toEqual(projectAdventure(active!)!.initialWorld);
   expect(storage.getItem('test.save.v24')).toBe(bytes);
 });
 
@@ -67,8 +69,8 @@ test('an Epic award saves exactly once and rejects missing, downgraded or oversi
   const checkpoint = { ...base, wave: 13, waveRules: 'rarity' as const, world: { ...base.world,
     encounters: monsters.map((monster, index) => ({ ...monster, id: RARITY_ENCOUNTER_IDS[index], position: { x: 4 + index, y: 3 } })),
   } };
-  const key = 'test.save.v26';
-  const original = JSON.stringify({ version: 26, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
+  const key = 'test.save.v27';
+  const original = JSON.stringify(currentRosterFixture({ version: 26, slots: [{ id, revision: 1, status: 'active', checkpoint }] }));
   let raw = original;
   let quota = true;
   let queue = Promise.resolve();
@@ -94,7 +96,7 @@ test('an Epic award saves exactly once and rejects missing, downgraded or oversi
   expect(raw).toBe(original);
   quota = false;
   expect((await Promise.all([store.transact(update), store.transact(update)])).map(entry => entry.kind)).toEqual(['saved', 'stale']);
-  expect(store.read().roster?.slots[0].checkpoint).toMatchObject({
+  expect(projectAdventure(store.read().roster!.slots[0])!).toMatchObject({
     gold: '65', inventory: { [loot.gear]: 1 }, progression: { level: 2, xp: 0 }, completedEncounterIds: [encounterId],
   });
 });
