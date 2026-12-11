@@ -8,11 +8,11 @@ import { commonMonster } from './monster-rarity';
 import { CLASS_DEFINITIONS, getCappedCombatStats, getClericPool, getNukeDamage, getStealthPool, startingResources, type CombatCommand, type OffensiveAction } from './combat-actions';
 import { MAX_COMBAT_POOL, rollOpposed, rollPool, type RandomSource } from './dice';
 
-function createClassAction(character: Character, stats: ReturnType<typeof deriveStats>, currentResources?: number): BattleClassAction {
+function createClassAction(character: Character, stats: ReturnType<typeof deriveStats>, currentResources: number | undefined, mode: 'adventure' | 'expedition'): BattleClassAction {
   const maxResources = stats.resourceCapacity;
   switch (character.classId) {
     case 'warrior': return { kind: 'momentum', stacks: 0n, currentResources: 0, maxResources };
-    case 'wizard': return { kind: 'nuke', damage: getNukeDamage(character), reservedResources: 0, currentResources: maxResources, maxResources };
+    case 'wizard': return { kind: 'nuke', damage: getNukeDamage(character), reservedResources: 0, currentResources: mode === 'expedition' ? currentResources ?? maxResources : maxResources, maxResources };
     case 'rogue': return {
       kind: 'exploit', stacks: 0n, currentResources: Math.max(1, currentResources ?? 0), maxResources,
       openingPrepareAvailable: true, stealthed: false, stealthPool: getStealthPool(character),
@@ -60,7 +60,7 @@ export function previewBind(state: BattleState, amount: number): TurnOrder | nul
   return canUseCombatCommand(state, 'bind', amount) ? rankRound(state.initiative, amount, gazeInBindPreview(state)) : null;
 }
 
-export function createBattle(heroHp: number, baseCharacter: Character, inputEnemy: (Pick<BattleMonster, 'species' | 'stats'> & Partial<BattleMonster>) | BattleBoss, rng: RandomSource = Math.random, currentResources?: number, gearActions: GearActionTiers = {}, items: ConsumableState = emptyConsumableState(), weapon = { offense: CLASS_DEFINITIONS[baseCharacter.classId].offense as OffensiveAction, meleeWeapon: baseCharacter.classId !== 'wizard' }): BattleState {
+export function createBattle(heroHp: number, baseCharacter: Character, inputEnemy: (Pick<BattleMonster, 'species' | 'stats'> & Partial<BattleMonster>) | BattleBoss, rng: RandomSource = Math.random, currentResources?: number, gearActions: GearActionTiers = {}, items: ConsumableState = emptyConsumableState(), weapon = { offense: CLASS_DEFINITIONS[baseCharacter.classId].offense as OffensiveAction, meleeWeapon: baseCharacter.classId !== 'wizard' }, mode: 'adventure' | 'expedition' = 'adventure'): BattleState {
   const character = withElixir(baseCharacter, items.activeElixir);
   const { offense, meleeWeapon } = weapon;
   const battleEnemy: BattleEnemy = inputEnemy.kind === 'boss' ? inputEnemy
@@ -82,8 +82,8 @@ export function createBattle(heroHp: number, baseCharacter: Character, inputEnem
       regeneration: affixes.includes('regenerating') ? 'waiting' : 0 },
     offense, meleeWeapon, heroHp, enemy: battleEnemy, enemyHp: enemy.maxHp, heroPools: { attack, defense },
     classAction: character.classId === 'warrior'
-      ? { kind: 'momentum', stacks: 0n, currentResources: items.warriorCharge, maxResources: stats.resourceCapacity }
-      : createClassAction(character, stats, currentResources),
+      ? { kind: 'momentum', stacks: 0n, currentResources: Math.min(stats.resourceCapacity, items.warriorCharge + (mode === 'expedition' ? currentResources ?? 0 : 0)), maxResources: stats.resourceCapacity }
+      : createClassAction(character, stats, currentResources, mode),
     turnOrder: rankInitiative(hero, enemyOrder), initiative: { hero, enemy: enemyOrder }, activeBind: 0,
     maxHeroHp: stats.maxHp, gearActions, effects: {}, lastTurn: null, result: 'active',
   };
@@ -185,7 +185,7 @@ function updateElixirStats(base: Character, items: ConsumableState, action: Batt
   return { stats, classAction, pools: getCappedCombatStats(hero, offense, stats.initiative) };
 }
 
-export function resolveTurn(state: BattleState, action: CombatCommand | { type: 'useItem'; item: ConsumableId }, rng: RandomSource = Math.random, amount?: number): BattleState {
+export function resolveTurn(state: BattleState, action: CombatCommand | { type: 'useItem'; item: ConsumableId }, rng: RandomSource = Math.random, amount?: number, mode: 'adventure' | 'expedition' = 'adventure'): BattleState {
   const command = typeof action === 'string' ? action : action.type;
   const item = typeof action === 'string' ? null : readConsumable(action.item);
   if (command === 'useItem' ? !item || itemUnavailableReason(state, item.id) : !canUseCombatCommand(state, command, amount)) return state;
@@ -452,7 +452,7 @@ export function resolveTurn(state: BattleState, action: CombatCommand | { type: 
     }
   }
   if (result !== 'active') {
-    if (classAction.kind === 'momentum') classAction = { ...classAction, stacks: 0n, currentResources: 0 };
+    if (classAction.kind === 'momentum') classAction = { ...classAction, stacks: 0n, currentResources: mode === 'expedition' ? classAction.currentResources : 0 };
     if (classAction.kind === 'exploit') classAction = { ...classAction, stacks: 0n, stealthed: false };
     if (classAction.kind === 'nuke') classAction = { ...classAction, reservedResources: 0 };
   }
