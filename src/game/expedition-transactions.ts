@@ -1,5 +1,5 @@
-import { consumeItem, consumableState, finishConsumableEncounter, type EncounterSettlement } from './consumable-effects';
-import { readConsumable } from './consumables';
+import { consumeItem, consumableState, finishConsumableEncounter, applyExplorationItem, type EncounterSettlement } from './consumable-effects';
+import { readConsumable, type ConsumableId } from './consumables';
 import { applyExpeditionAction, createOffer, equipExpeditionKit, resolveScouting } from './expedition';
 import { clearKitTier, clampExpeditionVitals, validExpeditionId, validExpeditionSeed, type ExpeditionProgress, type ExpeditionSave } from './expedition-save';
 import { createExpeditionRun, enterExpeditionMap, projectExpeditionMap, transitionExpeditionMap } from './expedition-session';
@@ -19,6 +19,7 @@ export type ExpeditionStoreAction = { runId: string } & (
   | { type: 'enter'; node: number; seed: number }
   | { type: 'move'; direction: Direction; seed: number }
   | { type: 'kit'; tier: KitTier }
+  | { type: 'useItem'; item: ConsumableId }
   | { type: 'gear'; loadout: GearLoadout }
   | { type: 'spend'; rating: Rating }
   | { type: 'settle'; outcome: EncounterSettlement; hp: number; currentResources: number; loot?: VictoryAward['loot'] }
@@ -82,6 +83,14 @@ export function changeExpedition(save: ExpeditionSave | null, shared: SharedChar
       if (!moved) return null;
       const fight = moved.play.kind === 'battle' ? { encounterId: moved.play.encounterId, direction: action.direction, seed: action.seed } : null;
       return { shared, expedition: { ...save, run: moved.run, pendingFight: fight } };
+    }
+    case 'useItem': {
+      const checkpoint = projectExpeditionMap(run, shared);
+      const used = checkpoint && applyExplorationItem(checkpoint, action.item, true);
+      if (!used) return null;
+      const { hp, currentResources, consumables, activeElixir, overextended, warriorCharge } = used;
+      return { shared: { ...shared, consumables }, expedition: { ...save, run: { ...run,
+        vitals: { hp, currentResources: currentResources ?? 0, activeElixir, overextended, warriorCharge } } } };
     }
     case 'kit': {
       const route = equipExpeditionKit(run.route, action.tier, shared.ownedKitTiers, hero);

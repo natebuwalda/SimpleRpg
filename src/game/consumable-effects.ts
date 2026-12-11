@@ -70,22 +70,22 @@ export function consumeItem(state: ConsumableState, item: Item): ConsumableState
   };
 }
 
-function explorationItemValues(checkpoint: Checkpoint): ItemValues {
+function explorationItemValues(checkpoint: Checkpoint, expedition: boolean): ItemValues {
   const { maxHp, resourceCapacity } = deriveStats(adventureCharacter(checkpoint));
   const type = checkpoint.character.classId;
   return {
     hp: checkpoint.hp, maxHp, availableCapacity: resourceCapacity,
-    currentResources: type === 'warrior' ? checkpoint.warriorCharge : type === 'wizard' ? resourceCapacity : checkpoint.currentResources ?? 0,
+    currentResources: type === 'warrior' ? checkpoint.warriorCharge : type === 'wizard' && !expedition ? resourceCapacity : checkpoint.currentResources ?? 0,
   };
 }
 
-export function explorationItemReason(checkpoint: Checkpoint, id: ConsumableId): string | null {
-  return itemReason(checkpoint, readConsumable(id), explorationItemValues(checkpoint));
+export function explorationItemReason(checkpoint: Checkpoint, id: ConsumableId, expedition = false): string | null {
+  return itemReason(checkpoint, readConsumable(id), explorationItemValues(checkpoint, expedition));
 }
 
-export function applyExplorationItem(checkpoint: Checkpoint, id: ConsumableId): Checkpoint | null {
+export function applyExplorationItem(checkpoint: Checkpoint, id: ConsumableId, expedition = false): Checkpoint | null {
   const item = readConsumable(id);
-  const values = explorationItemValues(checkpoint);
+  const values = explorationItemValues(checkpoint, expedition);
   if (!item || itemReason(checkpoint, item, values)) return null;
   const next = { ...checkpoint, ...consumeItem(consumableState(checkpoint), item)! };
   if (item.kind === 'health-potion') return { ...next, hp: Math.min(values.maxHp, values.hp + item.amount) };

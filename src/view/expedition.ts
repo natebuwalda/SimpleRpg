@@ -1,0 +1,151 @@
+import { maximumExpeditionFortitude } from '../game/expedition';
+import type { ExpeditionProgress } from '../game/expedition-save';
+import { equippedCharacter } from '../game/gear';
+import { progressionSummary } from '../game/progression';
+import type { KitTier, RosterSlot } from '../game/roster';
+import type { ExpeditionUiAction } from '../game/types';
+import { advancementControls } from './advancement';
+import { gearDetail } from './equipment';
+
+export type ExpeditionPanel = {
+  slot: RosterSlot;
+  screen: 'overview' | 'preview' | 'route' | 'summary';
+  saveStatus: string;
+  canChange: boolean;
+  retry: boolean;
+};
+
+export type ExpeditionMapDisplay = { node: string; fortitude: number; maximumFortitude: number; afterBattle?: string };
+
+const statuses = {
+  hidden: 'Ahead', scouting: 'Scouting', bypassable: 'Optional', bypassed: 'Bypassed',
+  required: 'Required', cleared: 'Cleared',
+};
+const endings = {
+  cleared: 'Expedition cleared', bypassed: 'Final encounter bypassed',
+  defeated: 'Defeated in the encounter', retreated: 'Retreated from the trail',
+};
+
+const button = (command: ExpeditionUiAction['command'], label: string, disabled: boolean, primary = false, value?: number) =>
+  `<button type="button" data-expedition="${command}" data-value="${value ?? ''}" ${primary ? 'class="primary"' : ''} ${disabled ? 'disabled' : ''}>${label}</button>`;
+
+function kits(slot: RosterSlot, canChange: boolean) {
+  const hero = equippedCharacter(slot.shared);
+  const { equippedKitTier, ownedKitTiers } = slot.shared;
+  return `<details class="game-details" data-expedition-detail="kits"><summary>Exploration kits</summary>
+    <div class="detail-content"><ul class="expedition-list">${[...ownedKitTiers].sort().map(tier =>
+    `<li><strong>Kit (Tier ${tier})</strong><span>${maximumExpeditionFortitude(hero, tier)} maximum Fortitude</span>
+      ${tier === equippedKitTier ? '<span>Equipped</span>' : button('kit', `Equip Kit (Tier ${tier})`, !canChange, false, tier)}</li>`).join('')}</ul></div></details>`;
+}
+
+function routeMarkup(save: ExpeditionProgress, slot: RosterSlot, canChange: boolean) {
+  const { route, vitals } = save.run;
+  const current = route.nodes[route.cursor];
+  const final = route.cursor === route.finale;
+  const roll = save.lastScouting?.nodeId === current.id ? save.lastScouting : null;
+  const warning = route.bypassWarning;
+  return `<div class="expedition-stage">
+    <section class="expedition-panel" aria-label="Route"><h2>Route</h2><ol class="expedition-list">${route.nodes.map((node, index) => {
+      const revisit = node.status === 'bypassed' && route.fortitude > 0;
+      return `<li ${index === route.cursor ? 'aria-current="step"' : ''}><strong>${node.name}</strong>
+        <span>${statuses[node.status]} · Effective Wave ${node.effectiveWave}</span>
+        ${node.status !== 'hidden' && node.status !== 'scouting' ? `<details data-expedition-detail="${node.id}">
+          <summary>Inspect ${node.name}</summary><p>${node.id === 'moss-hollow' ? 'Map clear reward: Kit (Tier 2).' : 'Map clear rewards: material and quest lead placeholders.'}</p>
+          ${revisit ? button('enter', `Enter ${node.name}`, !canChange || warning, false, index) : ''}</details>` : ''}</li>`;
+    }).join('')}</ol></section>
+    <section class="expedition-panel" aria-labelledby="expedition-current">
+      <p class="eyebrow">${final ? 'FINAL ENCOUNTER' : 'CURRENT ENCOUNTER'}</p><h2 id="expedition-current">${current.name}</h2>
+      <p>${statuses[current.status]} · Encounter Health ${current.health} / ${current.maximumHealth}</p>
+      <p>Health ${vitals.hp} · Resources ${vitals.currentResources}</p>
+      ${roll ? `<div class="expedition-rolls" aria-label="Latest scouting rolls">
+        <p>Encounter pressure: ${roll.pressure.attack.successes} vs ${roll.pressure.defense.successes}. ${roll.pressure.damage} Fortitude damage.</p>
+        <p>Scouting: ${roll.scouting.attack.successes} vs ${roll.scouting.defense.successes}. ${roll.scouting.damage} encounter damage.</p></div>` : ''}
+      ${warning ? `<p role="alert">Bypassing the final encounter ends the expedition and closes earlier encounters. You keep the rewards you earned.</p>
+        <div class="actions">${button('cancelBypass', 'Keep exploring', !canChange)}${button('confirmBypass', 'End expedition', !canChange, true)}</div>`
+      : `<div class="actions">
+        ${current.status === 'scouting' ? button('scout', roll ? 'Scout again' : 'Scout', !canChange, true) : ''}
+        ${current.status === 'bypassable' ? button('bypass', 'Bypass', !canChange) : ''}
+        ${current.status === 'required' || current.status === 'bypassable' ? button('enter', 'Enter encounter', !canChange, true, route.cursor) : ''}
+        ${!final && (current.status === 'bypassed' || current.status === 'cleared') ? button('advance', 'Continue', !canChange, true) : ''}
+      </div>`}
+      ${button('retreat', 'Retreat', !canChange)}
+    </section>
+    <aside class="expedition-panel" aria-label="Expedition supplies">${kits(slot, canChange && !warning)}
+      <details class="game-details" data-expedition-detail="character"><summary>Character</summary>
+        <div class="detail-content"><p aria-label="Character progression">${progressionSummary(slot.shared.progression)}</p>
+        ${advancementControls(slot.shared, canChange && !warning)}</div></details></aside></div>`;
+}
+
+function summaryMarkup(save: ExpeditionProgress) {
+  const ending = save.run.route.endReason;
+  const rewards = save.rewards.flatMap(reward => {
+    if (reward.kind === 'clear') return reward.kitTier ? [`<li>Kit (Tier ${reward.kitTier})</li>`]
+      : ['<li>Material and quest lead (placeholders)</li>'];
+    return reward.award.loot.gear ? [`<li>${gearDetail(reward.award.loot.gear)}</li>`] : [];
+  });
+  let xp = 0, gold = 0;
+  for (const reward of save.rewards) {
+    if (reward.kind !== 'monster') continue;
+    xp += reward.xp;
+    gold += reward.award.loot.gold;
+  }
+  return `<p>${ending ? endings[ending] : ''}</p><section class="expedition-panel" aria-label="Earned rewards">
+    <h2>Earned rewards</h2><p><strong class="reward-xp">${xp} XP</strong> · <strong class="reward-gold">${gold} gold</strong></p>
+    ${rewards.length ? `<ul>${rewards.join('')}</ul>` : ''}</section>
+    <div class="actions">${button('overview', 'Back to Overview', false, true)}</div>`;
+}
+
+export function expeditionButton(button: HTMLButtonElement): ExpeditionUiAction | null {
+  const command = button.dataset.expedition as ExpeditionUiAction['command'] | undefined;
+  if (!command) return null;
+  const value = Number(button.dataset.value);
+  if (command === 'kit') return { type: 'expedition', command, tier: value as KitTier };
+  if (command === 'enter') return { type: 'expedition', command, node: value };
+  return { type: 'expedition', command };
+}
+
+export function renderExpeditionPanel(root: HTMLElement, { slot, screen, canChange, retry }: ExpeditionPanel) {
+  const save = slot.expedition;
+  const route = save?.kind === 'run' ? save.run.route : null;
+  const tier = slot.shared.equippedKitTier;
+  const activeRoute = screen === 'route' || screen === 'summary' ? route : null;
+  const maximum = activeRoute?.maximumFortitude ?? maximumExpeditionFortitude(equippedCharacter(slot.shared), tier);
+  const headings = { overview: 'Exploration Overview', preview: 'Trail Preview', route: 'Fernwood Trail', summary: 'Expedition Summary' };
+  const oldPage = root.querySelector<HTMLElement>('[data-expedition-screen]')?.dataset.expeditionScreen;
+  const open = oldPage === screen
+    ? Array.from(root.querySelectorAll<HTMLDetailsElement>('details[open]'), detail => detail.dataset.expeditionDetail) : [];
+  const active = document.activeElement;
+  const key = (control: HTMLElement) => [control.dataset.expedition, control.dataset.value, control.dataset.action,
+    control.dataset.rating, control.closest('details')?.dataset.expeditionDetail].join(':');
+  const focused = active instanceof HTMLElement && root.contains(active) && active.matches('button, summary') ? key(active) : null;
+  let content = '';
+  if (screen === 'overview') {
+    content = `<div class="expedition-difficulties">
+      <section class="expedition-panel"><h2>Easy</h2><p>Forest · Up to 2 encounters</p><p>Fernwood Trail</p>${button('preview', 'Preview Fernwood Trail', !canChange, true)}</section>
+      <section class="expedition-panel"><h2>Medium</h2><p>Swamp · Up to 3 encounters</p><p>Kit (Tier 3) · Coming later</p></section>
+      <section class="expedition-panel"><h2>Hard</h2><p>Badlands · Up to 4 encounters</p><p>Kit (Tier 4) · Coming later</p></section></div>`;
+  } else if (screen === 'preview' && save?.kind === 'offer') {
+    const { nodes, discovery } = save.offer;
+    content = `<section class="expedition-panel"><h2>Fernwood Trail</h2><p>Easy · Forest · ${nodes.length} encounters</p>
+      <p>Navigation: ${discovery.successes} successes. <strong aria-label="Final Effective Wave">Final Effective Wave ${nodes.at(-1)!.effectiveWave}</strong></p>
+      <ol class="expedition-list">${nodes.map(node => `<li><strong>${node.name}</strong><span>Effective Wave ${node.effectiveWave}</span></li>`).join('')}</ol>
+      ${kits(slot, canChange)}<div class="actions">${button('overview', 'Back to Overview', !canChange)}${button('start', 'Start expedition', !canChange, true)}</div></section>`;
+  } else if (screen === 'route' && save?.kind === 'run') content = routeMarkup(save, slot, canChange);
+  else if (screen === 'summary' && save?.kind === 'run') content = summaryMarkup(save);
+  root.innerHTML = `<div class="expedition-screen" data-expedition-screen="${screen}"><h1 tabindex="-1">${headings[screen]}</h1>
+    <p class="expedition-status"><strong data-expedition-leader></strong><span>Kit (Tier ${tier})</span>
+      <span aria-label="Fortitude">${activeRoute?.fortitude ?? maximum} / ${maximum} Fortitude</span></p>${content}
+    ${retry ? '<button type="button" class="primary" data-action="retrySave">Retry save</button>' : ''}
+    <button type="button" class="return-roster" data-action="returnToRoster">Return to characters</button></div>`;
+  root.querySelector('[data-expedition-leader]')!.textContent = slot.shared.character.name;
+  root.querySelectorAll<HTMLDetailsElement>('details').forEach(detail => { detail.open = open.includes(detail.dataset.expeditionDetail); });
+  const controls = Array.from(root.querySelectorAll<HTMLElement>('button:not(:disabled), summary'));
+  if (oldPage !== screen) root.querySelector<HTMLElement>('h1')?.focus();
+  else if (focused) {
+    const match = controls.find(control => key(control) === focused && !(control.matches('button') && control.closest('details:not([open])')));
+    const warning = root.querySelector<HTMLElement>('[data-expedition="cancelBypass"]:not(:disabled)');
+    const target = root.querySelector<HTMLElement>('[data-action="retrySave"]') ?? match ?? warning
+      ?? root.querySelector<HTMLElement>('.primary:not(:disabled), [aria-current="step"] summary, h1');
+    target?.focus({ preventScroll: !!match });
+  }
+}

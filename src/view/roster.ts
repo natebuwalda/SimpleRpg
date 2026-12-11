@@ -15,7 +15,7 @@ import { getRemainingMonsterCount } from '../game/world';
 import { getBossRoomState } from '../game/boss-room';
 import { progressionSummary } from '../game/progression';
 import type { ClassId } from '../game/combat-actions';
-type Callbacks={onCreate():void;onRespec(slot:RosterSlot):void;onResume(id:string):void;onRestart(id:string,revision:number):void;onDelete(id:string,revision:number):void;onReset(raw:string,source?:RosterObservation['source']):void};
+type Callbacks={onCreate():void;onExplore(id:string):void;onRespec(slot:RosterSlot):void;onResume(id:string):void;onRestart(id:string,revision:number):void;onDelete(id:string,revision:number):void;onReset(raw:string,source?:RosterObservation['source']):void};
 const title = (text: string) => text[0].toUpperCase() + text.slice(1);
 const classSprite = (id: ClassId) => `<img class="class-sprite class-${id}" src="${import.meta.env.BASE_URL}sprites/classes/${id}-battle.png" width="48" height="48" alt="">`;
 function waveProgress(checkpoint: Checkpoint): string {
@@ -42,7 +42,7 @@ export function mountRoster(root:HTMLElement,callbacks:Callbacks){
   const slot=find();if(selected&&!slot){mode='list';selected=null;message='This character is no longer available.';focus=true;}
   if(mode==='delete'&&slot){
    source=String(slot.revision);
-   confirmation=mountConfirmation(root,{title:'End this story?',message:`Delete ${slot.shared.character.name} and their saved adventure? This cannot be undone.`,cancel:'Keep character',confirm:'Delete permanently',onCancel(){mode='detail';render(false);root.querySelector<HTMLElement>('[data-roster="delete"]')?.focus();},onConfirm(){callbacks.onDelete(slot.id,slot.revision);}});
+   confirmation=mountConfirmation(root,{title:'End this story?',message:`Delete ${slot.shared.character.name} and their saved progress? This cannot be undone.`,cancel:'Keep character',confirm:'Delete permanently',onCancel(){mode='detail';render(false);root.querySelector<HTMLElement>('[data-roster="delete"]')?.focus();},onConfirm(){callbacks.onDelete(slot.id,slot.revision);}});
   }else if(mode==='reset'){
    source=observation.raw;
    resetSource=observation.source;
@@ -56,7 +56,7 @@ export function mountRoster(root:HTMLElement,callbacks:Callbacks){
      <p class="description" aria-label="Character progression">${progressionSummary(progression)}</p>
      <p class="description">${checkpoint ? `${slot.adventure?.status==='defeated'?'Defeated':`${checkpoint.hp} / ${stats.maxHp} Health`} · ${title(checkpoint.world.tileset)} · ${waveProgress(checkpoint)}` : 'Adventure ready to start'}</p>
      <div class="actions"><button class="primary" data-roster="play" data-focus="detail-play">${slot.needsSkillRespec?'Choose Skills':slot.adventure?.status==='defeated'?'Restart adventure':checkpoint?'Resume adventure':'New Adventure'}</button>
-     <button data-roster="back" data-focus="detail-back">Back</button></div>${equipmentSummary(equipment,gold)}
+     ${slot.needsSkillRespec ? '' : '<button data-roster="explore" data-focus="detail-explore">Explore</button>'}<button data-roster="back" data-focus="detail-back">Back</button></div>${equipmentSummary(equipment,gold)}
      <details class="game-details roster-details" ${detailsOpen ? 'open' : ''}><summary data-focus="detail-summary">Character details</summary><div class="detail-content">
      <div class="roster-sheet">${[...Object.entries(c.attributes),...(slot.needsSkillRespec ? [] : Object.entries(c.skills))].map(([key,value])=>`<p><span>${title(key)}${SKILL_DESCRIPTIONS[key as SkillKey] === 'No gameplay check yet' ? ' (unused)' : ''}</span><strong>${value}</strong></p>`).join('')}</div>
      ${slot.needsSkillRespec ? '<p class="description">Choose your new Skills to continue.</p>' : `<p class="description">Health ${stats.maxHp} · Initiative ${initiativeText(pools)} · Resource capacity ${stats.resourceCapacity}<br>${OFFENSIVE_ACTIONS[offense].label} ${pools.attack}d10 · Defense ${pools.defense}d10</p>`}
@@ -65,10 +65,12 @@ export function mountRoster(root:HTMLElement,callbacks:Callbacks){
      <p class="roster-message" role="status"></p>`;
    root.querySelector('[data-name]')!.textContent=c.name;
    root.querySelector<HTMLButtonElement>('[data-roster="play"]')!.disabled=(!slot.adventure || slot.needsSkillRespec || slot.adventure.status==='defeated')&&!canMutate;
+   const explore = root.querySelector<HTMLButtonElement>('[data-roster="explore"]');
+   if (explore) explore.disabled = !canMutate;
    root.querySelector<HTMLButtonElement>('[data-roster="delete"]')!.disabled=!canMutate;
   }else{
    const slots=observation.roster?.slots??[];
-   root.innerHTML=`<h1 tabindex="-1">Your adventures</h1><div class="roster-count"><strong>Characters</strong><span aria-label="Roster capacity">${slots.length} / 10 slots</span></div><button data-roster="create" data-focus="create" class="primary roster-wide" ${!canMutate||!observation.roster||slots.length>=MAX_CHARACTERS?'disabled':''}>New Character</button>${slots.length>=MAX_CHARACTERS?'<p class="creation-notice">All 10 slots are in use. Delete a character to make room for a new one.</p>':''}${observation.status==='invalid'?'<p class="creation-notice">Your roster could not be read.</p><button data-roster="reset" '+(!canMutate?'disabled':'')+'>Reset roster</button>':''}<div data-slots></div><p class="roster-message" role="status"></p><p class="save-status">Each character has their own adventure. Progress is saved in this browser.</p>`;
+   root.innerHTML=`<h1 tabindex="-1">Your adventures</h1><div class="roster-count"><strong>Characters</strong><span aria-label="Roster capacity">${slots.length} / 10 slots</span></div><button data-roster="create" data-focus="create" class="primary roster-wide" ${!canMutate||!observation.roster||slots.length>=MAX_CHARACTERS?'disabled':''}>New Character</button>${slots.length>=MAX_CHARACTERS?'<p class="creation-notice">All 10 slots are in use. Delete a character to make room for a new one.</p>':''}${observation.status==='invalid'?'<p class="creation-notice">Your roster could not be read.</p><button data-roster="reset" '+(!canMutate?'disabled':'')+'>Reset roster</button>':''}<div data-slots></div><p class="roster-message" role="status"></p><p class="save-status">Each character has their own Adventure and Exploration progress. Saves are stored in this browser.</p>`;
    const container=root.querySelector('[data-slots]')!;
    for(const s of slots){
     const article=document.createElement('article');article.className='roster-slot';article.setAttribute('aria-label',s.shared.character.name);
@@ -94,6 +96,7 @@ export function mountRoster(root:HTMLElement,callbacks:Callbacks){
   if(confirmation||pending)return;const button=(event.target as Element).closest<HTMLButtonElement>('button[data-roster]');if(!button||button.disabled)return;
   if(button.dataset.id)selected=button.dataset.id;
   switch(button.dataset.roster){
+   case 'explore': {const slot=find();if(slot)callbacks.onExplore(slot.id);break;}
    case 'create':callbacks.onCreate();break;
    case 'view':mode='detail';message='';detailsOpen=false;render();break;
    case 'slot-play':case 'play':{const slot=find();if(slot){if(slot.needsSkillRespec)callbacks.onRespec(slot);else if(slot.adventure?.status==='defeated')callbacks.onRestart(slot.id,slot.revision);else callbacks.onResume(slot.id);}break;}
@@ -104,6 +107,7 @@ export function mountRoster(root:HTMLElement,callbacks:Callbacks){
   }
  },{signal:controller.signal});
  return {
+  select(id:string){selected=id;mode='detail';detailsOpen=false;message='';render();},
   update(next:RosterObservation,allow:boolean){const before=observation,oldPermission=canMutate;observation=next;canMutate=allow;
    if(confirmation&&((mode==='delete'&&source===String(find()?.revision))||(mode==='reset'&&source===next.raw&&resetSource===next.source)))return;
    if(confirmation)message='Saved data changed. Review and confirm again.';

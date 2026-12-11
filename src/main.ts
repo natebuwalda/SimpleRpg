@@ -4,7 +4,7 @@ import Phaser from 'phaser';
 import {GameScene} from './view/GameScene';
 import {mountUi} from './view/ui';
 import { advanceEncounterLog, type EncounterLogEntry } from './view/encounter-log';
-import type {UiAction,Action,Direction} from './game/types';
+import type {UiAction,Action,Direction,GameState} from './game/types';
 import {createSession,transition} from './game/session';
 import {createRosterStore,type RosterResult} from './game/roster-store';
 import {projectAdventure, type RosterSlot} from './game/roster';
@@ -19,6 +19,9 @@ import { canReachShop } from './game/shop-placement';
 import type { VictoryAward } from './game/loot';
 import { isUnspentFloorTrapAt, type MapFeatureAction } from './game/map-features';
 import { moveAdventure } from './game/world';
+import { projectExpeditionMap, transitionExpeditionMap } from './game/expedition-session';
+import { resumeExpeditionFight, type ExpeditionStoreAction } from './game/expedition-transactions';
+import type { ExpeditionPanel } from './view/expedition';
 import { getBossRoomState, isBossRoomTile } from './game/boss-room';
 
 const lootRandom = Math.random;
@@ -36,15 +39,27 @@ const store=createRosterStore(storage,locks,ROSTER_KEY,{allowEarlyBiome});
 let canMutate=!!storage&&!!locks,dirty=false,stale=false,active=true,busy=false,pending=0,queue=Promise.resolve();
 const unsaved='Progress cannot be saved in this browser. You can still play.';
 let saveStatus='';
+let expeditionScreen:ExpeditionPanel['screen']|'map'|null=null;
+let pendingExpedition:{action:ExpeditionStoreAction;play?:GameState;log?:readonly EncounterLogEntry[]}|null=null;
 const messages:Record<Exclude<RosterResult['kind'],'saved'>,string>={full:'All 10 slots are in use. Return to characters and delete one to make room.',stale:'This adventure changed in another tab. Return to characters to load the latest save.',missing:'This character was deleted in another tab. Return to characters.',invalid:'Saved data could not be read or this change is invalid.',unavailable:unsaved,'write-failed':unsaved};
 function observation(){const o=store.read();ui.setRoster(o,canMutate&&o.status!=='unavailable');return o;}
 function bossUnlockPending(): boolean {
+ if(expeditionScreen)return false;
  const savedAdventure = selected && projectAdventure(selected);
  return !!savedAdventure && state.kind !== 'title' && getBossRoomState(savedAdventure) === 'sealed'
    && getBossRoomState(state.checkpoint) === 'open';
 }
-function render(){const gatePending=bossUnlockPending();ui.render(state,saveStatus,dirty||!!pendingFeature,canMutate&&!stale,!!pendingFeature,gatePending,history);scene.renderState(state,gatePending);ui.setBusy(busy||pending>0);}
-function refresh(){if(state.kind!=='title')return;const o=observation();saveStatus=o.status==='invalid'?'Your roster could not be read.':o.status==='unavailable'||!canMutate?unsaved:'';render();}
+function render(){
+ const gatePending=bossUnlockPending();
+ if(expeditionScreen&&expeditionScreen!=='map'&&selected){
+  ui.renderExpedition({slot:selected,screen:expeditionScreen,saveStatus,canChange:canMutate&&!stale&&!pendingExpedition,retry:!!pendingExpedition});
+ }else{
+  ui.render(state,saveStatus,dirty||!!pendingFeature||!!pendingExpedition,canMutate&&!stale,
+   !!pendingFeature||!!pendingExpedition,gatePending,history,expeditionScreen==='map'?expeditionMapDisplay():undefined);
+ }
+ scene.renderState(state,gatePending);ui.setBusy(busy||pending>0);
+}
+function refresh(){if(state.kind!=='title'||expeditionScreen)return;const o=observation();saveStatus=o.status==='invalid'?'Your roster could not be read.':o.status==='unavailable'||!canMutate?unsaved:'';render();}
 function failed(result:Exclude<RosterResult,{kind:'saved'}>){
  // A failed read can recover in this session; failed lock acquisition cannot.
  if(result.kind==='unavailable'&&result.observation.status!=='unavailable')canMutate=false;
@@ -59,7 +74,7 @@ function enter(slot:RosterSlot){
  scene.resetViewport();ui.completeCreation();saveStatus=canMutate?'Adventure ready.':unsaved;
 }
 function clearPendingOutcomes(){pendingAwards=[];pendingSettlements=[];pendingFeature=null;}
-function returnToRoster(){clearPendingOutcomes();history=[];state=createSession();selected=null;dirty=false;stale=false;refresh();}
+function returnToRoster(){expeditionScreen=null;pendingExpedition=null;clearPendingOutcomes();history=[];state=createSession();selected=null;dirty=false;stale=false;refresh();}
 async function persist(){
  if(!selected||state.kind==='title'||state.kind==='battle'||state.kind==='shopping')return;
  if(stale){dirty=true;return;}
@@ -89,7 +104,133 @@ async function useMapFeature(command: NonNullable<typeof pendingFeature>){
   if(pendingFeature)saveStatus='This action cannot be saved yet. Retry save or return to characters.';
  }
 }
+
+function showSavedExpedition() {
+ const save=selected?.expedition;
+ state=createSession();
+ history=[];
+ if(!save||save.kind==='offer'){expeditionScreen='overview';return;}
+ const {route}=save.run;
+ expeditionScreen=route.phase==='ended'?'summary':'route';
+ if(route.phase!=='map')return;
+ const checkpoint=projectExpeditionMap(save.run,selected!.shared);
+ if(!checkpoint)return;
+ state=resumeExpeditionFight(save,selected!.shared)??{kind:'exploring',checkpoint};
+ expeditionScreen='map';
+}
+
+function expeditionMapDisplay() {
+ const save=selected?.expedition;
+ if(save?.kind!=='run')return;
+ const {route}=save.run;
+ const afterBattle=state.kind==='defeat'||(state.kind==='victory'&&route.phase==='ended')?'View expedition summary'
+   :state.kind==='victory'&&route.phase==='route'?'Return to route':undefined;
+ return {
+  node:route.nodes[route.mapNode??route.cursor].name,
+  fortitude:route.fortitude,maximumFortitude:route.maximumFortitude,afterBattle,
+ };
+}
+
+const expeditionSeed=()=>Math.floor(Math.random()*0x100000000);
+
+async function saveExpedition(action:ExpeditionStoreAction, play?:GameState, log?:readonly EncounterLogEntry[]) {
+ if(!selected||!canMutate||stale)return;
+ const result=await store.transact({type:'updateExpedition',id:selected.id,expectedRevision:selected.revision,action});
+ if(result.kind==='saved'&&result.slot){
+  selected=result.slot;
+  pendingExpedition=null;
+  saveStatus='Expedition saved on this device.';
+  if(play){
+   state=play;
+   history=log??[];
+   return;
+  }
+  showSavedExpedition();
+  if(action.type==='offer'||action.type==='kit'&&selected.expedition?.kind==='offer')expeditionScreen='preview';
+  if(action.type==='enter'){
+   scene.resetViewport();
+   ui.focusMap();
+  }
+ }else if(result.kind!=='saved'){
+  failed(result);
+  if(result.kind==='stale'||result.kind==='missing')saveStatus='The saved character changed in another tab. Return to characters to reload it.';
+  if(canMutate&&(result.kind==='write-failed'||result.kind==='unavailable')){
+   pendingExpedition={action,play,log};
+   saveStatus='This expedition action cannot be saved yet. Retry save or return to characters.';
+  }
+ }
+}
+
+async function processExpedition(action:UiAction) {
+ if(action.type==='returnToRoster'||action.type==='discardProgress'){
+  if(state.kind!=='battle'||pendingExpedition||stale||!canMutate)returnToRoster();
+  return;
+ }
+ if(pendingExpedition){
+  if(action.type==='retrySave')await saveExpedition(pendingExpedition.action,pendingExpedition.play,pendingExpedition.log);
+  return;
+ }
+ if(!selected||stale)return;
+ const {expedition: save,shared}=selected;
+ const runId=save?.kind==='run'?save.run.route.runId:save?.runId;
+ if(action.type==='expedition'){
+  const {command}=action;
+  if(command==='overview'){expeditionScreen='overview';return;}
+  if(command==='preview'&&expeditionScreen==='overview'){
+   if(save?.kind==='offer')expeditionScreen='preview';
+   else await saveExpedition({type:'offer',runId:crypto.randomUUID(),seed:expeditionSeed()});
+   return;
+  }
+  if(!runId||command==='preview')return;
+  if(command==='scout')await saveExpedition({type:command,runId,seed:expeditionSeed()});
+  else if(command==='enter')await saveExpedition({type:command,runId,node:action.node,seed:expeditionSeed()});
+  else if(command==='kit')await saveExpedition({type:command,runId,tier:action.tier});
+  else await saveExpedition({type:command,runId});
+  return;
+ }
+ if(save?.kind!=='run'||!runId)return;
+ if(action.type==='acknowledgeVictory'&&(state.kind==='victory'||state.kind==='defeat')){
+  const stayingOnMap=save.run.route.phase==='map';
+  if(stayingOnMap&&state.kind==='victory')state={kind:'exploring',checkpoint:state.checkpoint};
+  else showSavedExpedition();
+  return;
+ }
+ if(action.type==='spendPoint'&&(state.kind==='exploring'||expeditionScreen==='route')){
+  await saveExpedition({type:'spend',runId,rating:action.rating});return;
+ }
+ if(state.kind==='exploring'){
+  if(action.type==='move'&&moveAdventure(state.checkpoint,action.direction)!==state.checkpoint.position)
+   await saveExpedition({type:'move',runId,direction:action.direction,seed:expeditionSeed()});
+  else if(action.type==='equip')await saveExpedition({type:'gear',runId,loadout:action.loadout});
+  else if(action.type==='useItem')await saveExpedition({type:'useItem',runId,item:action.item});
+  else if(action.type==='retreatExpedition')await saveExpedition({type:'retreat',runId});
+  return;
+ }
+ if(state.kind!=='battle'||!canMutate||(!isCombatCommand(action.type)&&action.type!=='useItem'))return;
+ const resolved=transitionExpeditionMap(save.run,shared,state,action as Action,Math.random,lootRandom);
+ if(!resolved)return;
+ const nextHistory=advanceEncounterLog(history,state,resolved.play,action as Action);
+ if(!resolved.settlement){state=resolved.play;history=nextHistory;return;}
+ const {hp,currentResources}=resolved.run.vitals;
+ await saveExpedition({type:'settle',runId,outcome:resolved.settlement.outcome,hp,currentResources,
+  loot:resolved.settlement.award?.loot},resolved.play,nextHistory);
+}
+
 async function process(action:UiAction){
+ if(expeditionScreen){await processExpedition(action);return;}
+ if(action.type==='exploreSlot'){
+  const slot=observation().roster?.slots.find(slot=>slot.id===action.id);
+  if(state.kind!=='title'||!slot||slot.needsSkillRespec||!canMutate)return;
+  selected=slot;saveStatus='';scene.resetViewport();showSavedExpedition();
+  if(expeditionScreen==='map'&&slot.expedition?.kind==='run'&&!slot.expedition.pendingFight)ui.focusMap();
+  return;
+ }
+ if(action.type==='saveCharacter'&&state.kind==='title'){
+  const result=await store.transact({type:'createCharacter',character:action.character});
+  if(result.kind==='saved'&&result.slot){ui.completeCreation(false);refresh();ui.selectCharacter(result.slot.id);}
+  else if(result.kind!=='saved'){observation();failed(result);}
+  return;
+ }
  if(pendingFeature){
   if(action.type==='retrySave')await useMapFeature(pendingFeature);
   else if(action.type==='returnToRoster'||action.type==='discardProgress')returnToRoster();

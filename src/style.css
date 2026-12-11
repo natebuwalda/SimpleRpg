@@ -356,3 +356,33 @@ footer { border-top: 1px solid #344a43; padding-top: 14px; font-size: 8px; }
   .desktop-hero { display: grid; gap: 2px; margin: 0 0 6px; font-size: 13px; color: var(--ui-muted); overflow-wrap: anywhere; }
   .desktop-hero strong { color: var(--ui-text); }
 }
+
+.game-shell[data-mode="expedition"] { width: min(100%, 1150px); }
+.game-shell[data-mode="expedition"] .play-area { display: block; }
+.game-shell[data-mode="expedition"] .world-frame { display: none; }
+.game-shell[data-mode="expedition"] .panel { padding-top: 0; }
+.expedition-screen { display: grid; gap: 12px; min-width: 0; }
+.expedition-screen > h1, .expedition-panel h2, .expedition-panel p { margin: 0; }
+.expedition-panel h2 { font-size: 1.35rem; }
+.expedition-status { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; }
+.expedition-panel { min-width: 0; display: grid; align-content: start; gap: 8px; padding: 12px; border: 1px solid var(--ui-edge); border-radius: 4px; overflow-wrap: anywhere; }
+.expedition-difficulties, .expedition-stage { display: grid; gap: 12px; align-items: start; }
+.expedition-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.expedition-list li { display: grid; gap: 4px; border-top: 1px solid var(--ui-divider); padding: 6px 0; }
+.expedition-list [aria-current="step"] > strong { color: var(--ui-focus); }
+.expedition-list summary { cursor: pointer; align-content: center; min-height: 48px; }
+.expedition-list details button { margin-top: 6px; }
+.expedition-screen .actions { margin: 4px 0 0; flex-wrap: wrap; }
+.expedition-rolls { border-inline-start: 2px solid var(--ui-divider); padding-inline-start: 8px; }
+.expedition-screen > button { justify-self: start; }
+@media (min-width: 560px) {
+  .expedition-difficulties, .expedition-stage { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .expedition-stage > aside { grid-column: 1 / -1; }
+}
+@media (min-width: 1000px) {
+  .expedition-difficulties { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .expedition-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); }
+  .expedition-stage > aside { grid-column: auto; }
+}
+
+.roster-visible .actions, .creating .actions { flex-wrap: wrap; }
