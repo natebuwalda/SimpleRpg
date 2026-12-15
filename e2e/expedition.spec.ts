@@ -139,6 +139,7 @@ async function fight(page: Page, outcome: 'win' | 'lose', checkLayout = false) {
       const result = page.getByRole('region', { name: 'Current turn' });
       await expect(result).toContainText('no damage');
       await expect(melee).toBeEnabled();
+      await page.addStyleTag({ content: '@media (max-width: 360px) { .wave-indicator { letter-spacing: 3px; } }' });
       await melee.focus();
       for (const [width, height] of [[320, 568], [640, 360], [1280, 720]]) {
         await page.setViewportSize({ width, height });
