@@ -63,10 +63,10 @@ jobs:
         run: |
           mkdir -p site/acceptance
           cp -a acceptance-source/dist/. site/acceptance/
-      - name: Check out Iteration 30 for Beta
+      - name: Check out Fernwood Trail for Beta
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: 0a9c3c1e7207ca7f2b91109468cb84962a4f114e # Iteration 30 approved in Acceptance
+          ref: 3e0137c1ef0e14dd63da962a26b89bc5520cd25a # Fernwood Trail approved in Acceptance
           path: beta-source
       - name: Isolate Beta saves
         working-directory: beta-source
