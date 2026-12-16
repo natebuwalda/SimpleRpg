@@ -8,7 +8,7 @@ import { equippedCharacter } from '../src/game/gear';
 import { featureRandom } from '../src/game/map-features';
 import { isWalkable, STEP_OFFSETS } from '../src/game/terrain';
 import type { Direction } from '../src/game/types';
-import { checkpoint, createCharacter, readRoster, setCombatFaces, wrapCheckpoint } from './helpers';
+import { checkpoint, createCharacter, readCheckpoint, readRoster, seed, setCombatFaces, steps, wrapCheckpoint } from './helpers';
 
 
 test('opens and resumes a Fernwood route through the character mode menu', async ({ page }) => {
@@ -185,7 +185,10 @@ for (const ending of ['clear', 'defeat', 'bypass'] as const) {
       }
     }
     await scoutForBypass(page);
-    await page.getByRole('button', { name: 'Bypass', exact: true }).click();
+    const decision = page.getByRole('region', { name: 'Moss Hollow' });
+    await expect(decision.getByText('Map clear reward: Kit (Tier 2).')).toBeVisible();
+    await expect(decision.getByRole('button', { name: 'Enter encounter' })).toBeVisible();
+    await decision.getByRole('button', { name: 'Bypass', exact: true }).click();
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await page.getByText('Inspect Moss Hollow', { exact: true }).click();
     await expect(page.getByText('Map clear reward: Kit (Tier 2).')).toBeVisible();
@@ -265,9 +268,59 @@ test('zero Fortitude makes the current map required and Retreat ends it', async 
   if (seed === undefined) throw new Error('No required map seed');
   await clickWithSeed(page, page.getByRole('button', { name: 'Scout', exact: true }), seed);
   await expect(page.getByLabel('Fortitude')).toHaveText('0 / 2 Fortitude');
+  await expect(page.getByText('You’re out of Fortitude. Clear Moss Hollow or retreat.')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Bypass', exact: true })).toHaveCount(0);
   await clickWithSeed(page, page.getByRole('button', { name: 'Enter encounter' }), 0);
   await page.getByRole('button', { name: 'Retreat', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Expedition Summary' })).toBeFocused();
   await expect(page.getByText('Retreated from the trail')).toBeVisible();
+});
+
+
+test('an injured Adventure resumes at its saved tile after earning Expedition rewards', async ({ page }) => {
+  await seed(page, {
+    ...checkpoint,
+    hp: 3,
+    gold: '17',
+    overextended: 1,
+    warriorCharge: 2,
+    completedEncounterIds: ['slime-1'],
+    equipment: { weapon: 'weapon:melee:prowess:3', armor: 'armor:resistance:2' },
+    progression: { ...checkpoint.progression, xp: 3 },
+  });
+  await steps(page, 'right', 2);
+  await expect(page.getByLabel('Position')).toHaveText('5, 3');
+  const before = (await readRoster(page)).slots[0];
+  const health = await page.getByLabel('Hero health').textContent();
+  await page.getByRole('button', { name: 'Return to characters' }).click();
+
+  await openExploration(page);
+  await startTrail(page);
+  await scoutForBypass(page);
+  await clickWithSeed(page, page.getByRole('button', { name: 'Enter encounter' }), 0);
+  const { expedition: started } = await runSave(page);
+  expect(started.run.vitals.hp).toBeGreaterThan(3);
+  expect(started.run.vitals.currentResources).toBe(0);
+  await nextFight(page);
+  await fight(page, 'win');
+  await page.getByRole('button', { name: 'Return to map' }).click();
+  await page.getByRole('button', { name: 'Retreat', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Expedition Summary' })).toBeVisible();
+  const { expedition, shared } = await runSave(page);
+  const reward = expedition.rewards[0];
+  if (reward?.kind !== 'monster') throw new Error('Expected a monster reward');
+  expect(reward.xp).toBeGreaterThan(0);
+  expect(BigInt(shared.gold)).toBe(17n + BigInt(reward.award.loot.gold));
+  expect(shared.progression).not.toEqual(before.shared.progression);
+
+  await page.reload();
+  await page.getByRole('button', { name: 'Resume', exact: true }).click();
+  await expect(page.getByLabel('Position')).toHaveText('5, 3');
+  await expect(page.getByLabel('Hero health')).toHaveText(health!);
+  const resumed = (await readRoster(page)).slots[0];
+  expect(resumed.adventure).toEqual(before.adventure);
+  expect(resumed.expedition).toEqual(expedition);
+  expect(await readCheckpoint(page)).toMatchObject({
+    overextended: 1, warriorCharge: 2, progression: shared.progression, gold: shared.gold, inventory: shared.inventory,
+  });
 });

@@ -1,5 +1,5 @@
 import { maximumExpeditionFortitude } from '../game/expedition';
-import type { ExpeditionProgress } from '../game/expedition-save';
+import { clearKitTier, type ExpeditionProgress } from '../game/expedition-save';
 import { equippedCharacter } from '../game/gear';
 import { progressionSummary } from '../game/progression';
 import type { KitTier, RosterSlot } from '../game/roster';
@@ -44,6 +44,8 @@ function routeMarkup(save: ExpeditionProgress, slot: RosterSlot, canChange: bool
   const final = route.cursor === route.finale;
   const roll = save.lastScouting?.nodeId === current.id ? save.lastScouting : null;
   const warning = route.bypassWarning;
+  const canEnter = current.status === 'required' || current.status === 'bypassable';
+  const kitRewardTier = clearKitTier(current.id);
   return `<div class="expedition-stage">
     <section class="expedition-panel" aria-label="Route"><h2>Route</h2><ol class="expedition-list">${route.nodes.map((node, index) => {
       const revisit = node.status === 'bypassed' && route.fortitude > 0;
@@ -60,12 +62,14 @@ function routeMarkup(save: ExpeditionProgress, slot: RosterSlot, canChange: bool
       ${roll ? `<div class="expedition-rolls" aria-label="Latest scouting rolls">
         <p>Encounter pressure: ${roll.pressure.attack.successes} vs ${roll.pressure.defense.successes}. ${roll.pressure.damage} Fortitude damage.</p>
         <p>Scouting: ${roll.scouting.attack.successes} vs ${roll.scouting.defense.successes}. ${roll.scouting.damage} encounter damage.</p></div>` : ''}
+      ${current.status === 'required' ? `<p role="status">You’re out of Fortitude. Clear ${current.name} or retreat.</p>` : ''}
+      ${canEnter && kitRewardTier ? `<p>Map clear reward: <strong>Kit (Tier ${kitRewardTier})</strong>.</p>` : ''}
       ${warning ? `<p role="alert">Bypassing the final encounter ends the expedition and closes earlier encounters. You keep the rewards you earned.</p>
         <div class="actions">${button('cancelBypass', 'Keep exploring', !canChange)}${button('confirmBypass', 'End expedition', !canChange, true)}</div>`
       : `<div class="actions">
         ${current.status === 'scouting' ? button('scout', roll ? 'Scout again' : 'Scout', !canChange, true) : ''}
         ${current.status === 'bypassable' ? button('bypass', 'Bypass', !canChange) : ''}
-        ${current.status === 'required' || current.status === 'bypassable' ? button('enter', 'Enter encounter', !canChange, true, route.cursor) : ''}
+        ${canEnter ? button('enter', 'Enter encounter', !canChange, true, route.cursor) : ''}
         ${!final && (current.status === 'bypassed' || current.status === 'cleared') ? button('advance', 'Continue', !canChange, true) : ''}
       </div>`}
       ${button('retreat', 'Retreat', !canChange)}
