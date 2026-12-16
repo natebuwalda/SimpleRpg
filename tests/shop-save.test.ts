@@ -12,7 +12,7 @@ import { findMoreMonsters, restartCheckpoint } from '../src/game/world';
 import type { Checkpoint } from '../src/game/types';
 import { makeCheckpoint, worldWithSpecies } from './fixtures';
 
-const key = 'game.save.v27';
+const key = 'game.save.v28';
 const id = '00000000-0000-4000-8000-000000000001';
 const item = 'weapon:melee:prowess:1';
 const shop = stockShop('general', { x: 4, y: 3 }, 2, () => 0);

@@ -13,7 +13,7 @@ import { checkpoint, createCharacter, readCheckpoint, readRoster, seed, setComba
 
 test('opens and resumes a Fernwood route through the character mode menu', async ({ page }) => {
   await page.goto('./');
-  await page.evaluate(save => localStorage.setItem('simple-rpg.save.v27', JSON.stringify(save)), wrapCheckpoint());
+  await page.evaluate(save => localStorage.setItem('simple-rpg.save.v28', JSON.stringify(save)), wrapCheckpoint());
   await page.reload();
   await page.getByRole('button', { name: 'View', exact: true }).click();
   await page.getByRole('button', { name: 'Explore', exact: true }).click();
@@ -21,9 +21,17 @@ test('opens and resumes a Fernwood route through the character mode menu', async
   await expect(page.getByText('Swamp · Up to 3 encounters')).toBeVisible();
   await page.getByRole('button', { name: 'Preview Fernwood Trail' }).click();
   const wave = await page.getByLabel('Final Effective Wave').textContent();
+  const reward = page.getByText(/Briar Crossing map clear reward:/);
+  await expect(reward).toContainText('Tier 1');
+  const offeredMaterial = await reward.textContent();
   await page.getByRole('button', { name: 'Back to Overview' }).click();
   await page.getByRole('button', { name: 'Preview Fernwood Trail' }).click();
   await expect(page.getByLabel('Final Effective Wave')).toHaveText(wave!);
+  await expect(reward).toHaveText(offeredMaterial!);
+  await page.reload();
+  await openExploration(page);
+  await page.getByRole('button', { name: 'Preview Fernwood Trail' }).click();
+  await expect(reward).toHaveText(offeredMaterial!);
   await page.getByRole('button', { name: 'Start expedition' }).click();
   await expect(page.getByRole('heading', { name: 'Moss Hollow' })).toBeVisible();
   await page.getByRole('button', { name: 'Retreat', exact: true }).click();
@@ -44,7 +52,7 @@ async function fixture(page: Page) {
     equipment: { weapon: 'weapon:melee:prowess:3', armor: 'armor:resistance:2' },
     progression: { ...checkpoint.progression, xp: 3 },
   });
-  await page.evaluate(save => localStorage.setItem('simple-rpg.save.v27', JSON.stringify(save)), save);
+  await page.evaluate(save => localStorage.setItem('simple-rpg.save.v28', JSON.stringify(save)), save);
   await page.reload();
   await openExploration(page);
 }
@@ -214,6 +222,17 @@ for (const ending of ['clear', 'defeat', 'bypass'] as const) {
       expect((await runSave(page)).shared.progression.investments.skills.navigation).toBe(1);
     }
     await scoutForBypass(page);
+    if (ending === 'clear') {
+      const briar = page.getByRole('region', { name: 'Briar Crossing' });
+      const enter = briar.getByRole('button', { name: 'Enter encounter' });
+      await enter.focus();
+      for (const [width, height] of [[320, 568], [640, 360], [1280, 720]]) {
+        await page.setViewportSize({ width, height });
+        await expect(briar.getByText(/Map clear reward: .* Material/)).toBeVisible();
+        await expect(enter).toBeFocused();
+        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      }
+    }
     if (ending !== 'defeat') {
       await page.getByRole('button', { name: 'Bypass', exact: true }).click();
       await expect(page.getByRole('alert')).toContainText('closes earlier encounters');
@@ -228,7 +247,8 @@ for (const ending of ['clear', 'defeat', 'bypass'] as const) {
       await clickWithSeed(page, page.getByRole('button', { name: 'Enter encounter' }), 0);
       if (ending === 'clear') {
         await clearMap(page);
-        await expect(page.getByText('Material and quest lead (placeholders)')).toBeVisible();
+        await expect(page.getByRole('region', { name: 'Earned rewards' }).getByText(/1 × (Weapon|Armor|Kit|Item) Material \(Tier 1\)/)).toBeVisible();
+        await expect(page.getByText('Quest lead (placeholder)')).toBeVisible();
       } else {
         await nextFight(page);
         await fight(page, 'lose');
@@ -239,8 +259,17 @@ for (const ending of ['clear', 'defeat', 'bypass'] as const) {
     }
     await expect(page.getByRole('heading', { name: 'Expedition Summary' })).toBeVisible();
     await expect(page.getByRole('region', { name: 'Earned rewards' }).getByText('Kit (Tier 2)')).toBeVisible();
+    if (ending !== 'clear') {
+      await expect(page.getByRole('region', { name: 'Earned rewards' }).getByText(/Material/)).toHaveCount(0);
+    }
     await page.getByRole('button', { name: 'Back to Overview' }).click();
     await expect(page.getByRole('heading', { name: 'Exploration Overview' })).toBeVisible();
+    if (ending === 'clear') {
+      await page.reload();
+      await page.getByRole('button', { name: 'View', exact: true }).click();
+      await page.getByText('Character details', { exact: true }).click();
+      await expect(page.getByRole('region', { name: 'Materials', exact: true })).toContainText(/1 × (Weapon|Armor|Kit|Item) Material/);
+    }
   });
 }
 

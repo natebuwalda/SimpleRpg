@@ -82,7 +82,7 @@ test('Restart restores the same three after partial progress and defeat',async({
 
 test('invalid v16 never resurrects valid older saves in the browser',async({page})=>{
  await page.addInitScript(()=>{
-  localStorage.setItem('simple-rpg.save.v27','{broken');
+  localStorage.setItem('simple-rpg.save.v28','{broken');
   localStorage.setItem('simple-rpg.save.v2',JSON.stringify({version:2,world:{version:1,layout:'woodland',width:20,height:20},position:{x:3,y:3},hp:12,completedEncounterIds:[]}));
   localStorage.setItem('simple-rpg.save.v1',JSON.stringify({version:1,position:{x:2,y:2},hp:12,completedEncounterIds:[]}));
  });

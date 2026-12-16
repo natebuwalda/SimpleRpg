@@ -9,7 +9,7 @@ import { createCheckpoint } from '../src/game/world';
 import { makeWorld } from './fixtures';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v27';
+const key = 'game.save.v28';
 
 test('current saves validate gear slots, quantities, canonical gold and equipped maxima', () => {
   const checkpoint = createCheckpoint(makeWorld());

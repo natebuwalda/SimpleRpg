@@ -50,9 +50,9 @@ test('acceptance reads and retains its Iteration 19 roster until a successful ne
     progression: { ...checkpoint.progression, level: 2, xp: 3 },
   });
   const { store, data, raw, block } = storageFixture(cleared);
-  expect(keys.current).toBe('simple-rpg.acceptance.save.v27');
+  expect(keys.current).toBe('simple-rpg.acceptance.save.v28');
   expect(source).toBe('simple-rpg.acceptance.save.v16');
-  expect(adventureSnapshot(store.read())).toMatchObject({ status: 'ready', source: 16, roster: { version: 27, slots: [
+  expect(adventureSnapshot(store.read())).toMatchObject({ status: 'ready', source: 16, roster: { version: 28, slots: [
     { checkpoint: { ...cleared, consumables: {} } }, { status: 'defeated', revision: 8, checkpoint: { currentResources: 2 } },
   ] } });
   const respec = { type: 'respecSkills', id, expectedRevision: 1, skills: checkpoint.character.skills } as const;

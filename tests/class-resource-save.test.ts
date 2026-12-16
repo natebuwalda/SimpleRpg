@@ -8,7 +8,7 @@ import { transition } from '../src/game/session';
 import { createCheckpoint, restartCheckpoint } from '../src/game/world';
 import { makeCheckpoint, makeWorld } from './fixtures';
 
-const current = 'game.save.v27';
+const current = 'game.save.v28';
 const id = (index: number) => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
 const locks = { request: async <T>(_name: string, run: () => Promise<T> | T) => run() };
 const miss = () => 0;

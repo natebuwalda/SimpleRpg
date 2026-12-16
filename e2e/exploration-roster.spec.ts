@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { checkpoint, readCheckpoint, readRoster, slotId, steps } from './helpers';
 
-test('a saved version 26 Adventure resumes and writes version 27 without replacing the old save', async ({ page }) => {
+test('a saved version 26 Adventure resumes and writes version 28 without replacing the old save', async ({ page }) => {
   const oldKey = 'simple-rpg.save.v26';
-  const newKey = 'simple-rpg.save.v27';
+  const newKey = 'simple-rpg.save.v28';
   const { navigation: _baseNavigation, ...skills } = checkpoint.character.skills;
   const { navigation: _investedNavigation, ...investedSkills } = checkpoint.progression.investments.skills;
   const old = JSON.stringify({ version: 26, slots: [{

@@ -1,7 +1,7 @@
 import { consumeItem, consumableState, finishConsumableEncounter, applyExplorationItem, type EncounterSettlement } from './consumable-effects';
 import { readConsumable, type ConsumableId } from './consumables';
 import { applyExpeditionAction, createOffer, equipExpeditionKit, resolveScouting } from './expedition';
-import { clearKitTier, clampExpeditionVitals, validExpeditionId, validExpeditionSeed, type ExpeditionProgress, type ExpeditionSave } from './expedition-save';
+import { clearKitTier, clearMaterialReward, clampExpeditionVitals, validExpeditionId, validExpeditionSeed, type ExpeditionProgress, type ExpeditionSave } from './expedition-save';
 import { createExpeditionRun, enterExpeditionMap, projectExpeditionMap, transitionExpeditionMap } from './expedition-session';
 import { equippedCharacter, swapGear, type GearLoadout } from './gear';
 import { applyVictoryLoot, isValidVictoryLoot, type VictoryAward } from './loot';
@@ -157,7 +157,13 @@ function settleFight(save: ExpeditionProgress, shared: SharedCharacterState, act
     if (completedEncounterIds.length === checkpoint.world.encounters.length) {
       nextRun = { ...nextRun, route: applyExpeditionAction(run.route, { type: 'mapCleared' })! };
       const kitTier = clearKitTier(node.id);
-      rewards.push({ kind: 'clear', nodeId: node.id, kitTier });
+      const materialReward = clearMaterialReward(node.id, run.route.offer);
+      rewards.push({ kind: 'clear', nodeId: node.id, kitTier, materialReward });
+      if (materialReward) {
+        const count = nextShared.materials[materialReward] ?? 0;
+        nextShared = { ...nextShared, materials: { ...nextShared.materials,
+          [materialReward]: Math.min(count + 1, Number.MAX_SAFE_INTEGER) } };
+      }
       if (kitTier && !nextShared.ownedKitTiers.includes(kitTier)) nextShared = { ...nextShared, ownedKitTiers: [...nextShared.ownedKitTiers, kitTier] };
     }
   } else {

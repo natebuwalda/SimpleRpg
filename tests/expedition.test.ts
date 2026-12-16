@@ -1,3 +1,4 @@
+import { materialLabel, parseMaterialInventory, rollFernwoodMaterial } from '../src/game/materials';
 import { expect, test } from 'vitest';
 import { createStarterCharacter } from '../src/game/character';
 import { MAX_WAVE } from '../src/game/waves';
@@ -121,4 +122,14 @@ test('clearing a final map or losing a revisited fight ends the run', () => {
   const map = applyExpeditionAction(bypassed, { type: 'enter', node: 0 })!;
   expect(map).toMatchObject({ phase: 'map', cursor: 0, mapNode: 0 });
   expect(applyExpeditionAction(map, { type: 'defeat' })).toMatchObject({ phase: 'ended', endReason: 'defeated', mapNode: null });
+});
+
+test('Fernwood offers one of four equally likely Tier 1 materials', () => {
+  const ids = [0, 0.25, 0.5, 0.75].map(face => rollFernwoodMaterial(() => face));
+  expect(ids).toEqual(['weapon:1', 'armor:1', 'kit:1', 'item:1']);
+  expect(ids.map(materialLabel)).toEqual(['Weapon Material (Tier 1)', 'Armor Material (Tier 1)', 'Kit Material (Tier 1)', 'Item Material (Tier 1)']);
+  expect(parseMaterialInventory({ 'weapon:1': 2, 'item:3': 1 })).toEqual({ 'weapon:1': 2, 'item:3': 1 });
+  for (const invalid of [{ 'ore:1': 1 }, { 'kit:0': 1 }, { 'kit:1': -1 }, { 'kit:1': 0.5 }, { 'kit:1': Number.MAX_SAFE_INTEGER + 1 }]) {
+    expect(parseMaterialInventory(invalid)).toBeNull();
+  }
 });

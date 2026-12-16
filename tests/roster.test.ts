@@ -16,12 +16,12 @@ describe('combined roster',()=>{
  it('returns canonical independent snapshots',()=>{const input:any=roster();input.extra='drop';const parsed=parseRoster(JSON.stringify(input))!;expect(parsed).toEqual(roster());parsed.slots[0].shared.character.name='changed';expect(input.slots[0].shared.character.name).not.toBe('changed');});
  it('checks the current key before the Forest pilot source',()=>{
   const storage={getItem:vi.fn((_key:string): string|null=>null)};
-  expect(loadRoster(storage).status).toBe('empty');expect(storage.getItem.mock.calls).toEqual([['simple-rpg.save.v27'], ['simple-rpg.save.v26'], ['simple-rpg.save.v25'], ['simple-rpg.save.v24'], ['simple-rpg.save.v23'], ['simple-rpg.save.v22'], ['simple-rpg.save.v21'], ['simple-rpg.save.v20'], ['simple-rpg.save.v19'], ['simple-rpg.save.v18'], ['simple-rpg.save.v17'], ['simple-rpg.save.v16']]);
+  expect(loadRoster(storage).status).toBe('empty');expect(storage.getItem.mock.calls).toEqual([['simple-rpg.save.v28'], ['simple-rpg.save.v27'], ['simple-rpg.save.v26'], ['simple-rpg.save.v25'], ['simple-rpg.save.v24'], ['simple-rpg.save.v23'], ['simple-rpg.save.v22'], ['simple-rpg.save.v21'], ['simple-rpg.save.v20'], ['simple-rpg.save.v19'], ['simple-rpg.save.v18'], ['simple-rpg.save.v17'], ['simple-rpg.save.v16']]);
   storage.getItem.mockImplementation(()=>'{');expect(loadRoster(storage).status).toBe('invalid');
   storage.getItem.mockImplementation(()=>{throw Error()});expect(loadRoster(storage).status).toBe('unavailable');
  });
  it('writes validated combined data only and isolates acceptance',()=>{
-  expect(getSaveKeys('/SimpleRpg/').current).toBe('simple-rpg.save.v27');expect(getSaveKeys('/SimpleRpg/acceptance/').current).toBe('simple-rpg.acceptance.save.v27');
+  expect(getSaveKeys('/SimpleRpg/').current).toBe('simple-rpg.save.v28');expect(getSaveKeys('/SimpleRpg/acceptance/').current).toBe('simple-rpg.acceptance.save.v28');
   const storage={setItem:vi.fn()};expect(writeRoster(storage,roster())).toBe(true);expect(storage.setItem).toHaveBeenCalledTimes(1);
   expect(writeRoster(storage,roster(11))).toBe(false);expect(storage.setItem).toHaveBeenCalledTimes(1);
  });

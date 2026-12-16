@@ -51,12 +51,12 @@ test('five wins across two waves unlock a spend and save the effective build', a
 
 test('failed wave generation and spending preserve the durable checkpoint', async ({ page }) => {
   await seed(page, { ...checkpoint, completedEncounterIds: checkpoint.world.encounters.map(s => s.id), progression: { ...checkpoint.progression, level: 2 } });
-  const read = () => page.evaluate(() => localStorage.getItem('simple-rpg.save.v27'));
+  const read = () => page.evaluate(() => localStorage.getItem('simple-rpg.save.v28'));
   const before = await read();
   await page.evaluate(() => {
     const original = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
-      if (key === 'simple-rpg.save.v27') throw Error('quota');
+      if (key === 'simple-rpg.save.v28') throw Error('quota');
       original.call(this, key, value);
     };
   });
@@ -106,7 +106,7 @@ test('Retry save commits two pending victories and their loot exactly once', asy
     const original = Storage.prototype.setItem;
     window.restoreProgressionTestWrites = () => { Storage.prototype.setItem = original; };
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.v27')) throw Error('quota');
+      if (key.endsWith('.v28')) throw Error('quota');
       original.call(this, key, value);
     };
   });

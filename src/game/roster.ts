@@ -4,12 +4,14 @@ import type { Checkpoint } from './types';
 import { starterConsumables } from './consumables';
 import { starterGear } from './gear';
 import { createProgression } from './progression';
+import type { MaterialInventory } from './materials';
+import type { CURRENT_ROSTER_VERSION } from './save-keys';
 import type { Character } from './character';
 
 export const MAX_CHARACTERS = 10;
 export type KitTier = 1 | 2 | 3 | 4;
 type SharedFields = Pick<Checkpoint, 'character' | 'progression' | 'gold' | 'equipment' | 'inventory' | 'consumables'>;
-export type SharedCharacterState = SharedFields & { ownedKitTiers: KitTier[]; equippedKitTier: KitTier };
+export type SharedCharacterState = SharedFields & { ownedKitTiers: KitTier[]; equippedKitTier: KitTier; materials: MaterialInventory };
 export type AdventureStatus = 'active' | 'defeated';
 export type AdventureSave = { status: AdventureStatus; checkpoint: Omit<Checkpoint, keyof SharedFields> };
 export type RosterSlot = {
@@ -20,7 +22,7 @@ export type RosterSlot = {
   expedition: ExpeditionSave | null;
   needsSkillRespec?: true;
 };
-export type RosterSave = { version: 27; slots: RosterSlot[] };
+export type RosterSave = { version: typeof CURRENT_ROSTER_VERSION; slots: RosterSlot[] };
 export type RosterObservation = {
   status: 'ready' | 'empty' | 'invalid' | 'unavailable';
   raw: string | null;
@@ -32,7 +34,7 @@ export function createSharedCharacter(character: Character): SharedCharacterStat
   return {
     character: structuredClone(character), progression: createProgression(), gold: '0',
     equipment: starterGear(character.classId), inventory: {}, consumables: starterConsumables(),
-    ownedKitTiers: [1], equippedKitTier: 1,
+    ownedKitTiers: [1], equippedKitTier: 1, materials: {},
   };
 }
 

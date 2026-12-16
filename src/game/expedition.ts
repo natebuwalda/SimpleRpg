@@ -1,3 +1,4 @@
+import { rollFernwoodMaterial, type MaterialId } from './materials';
 import type { Character } from './character';
 import { MAX_COMBAT_POOL, rollOpposed, rollPool, type OpposedRoll, type PoolRoll, type RandomSource } from './dice';
 import type { KitTier } from './roster';
@@ -22,6 +23,7 @@ export type ExpeditionOffer = {
   difficulty: 'easy';
   biome: 'forest';
   discovery: PoolRoll;
+  materialReward: MaterialId | null;
   nodes: readonly NodeDefinition[];
 };
 
@@ -77,16 +79,17 @@ function cappedPool(attribute: number, skill: number): number {
 }
 
 export function createOffer(hero: Character, rng: RandomSource = Math.random): ExpeditionOffer {
-  return offerFromDiscovery(rollPool(cappedPool(hero.attributes.cunning, hero.skills.navigation), rng));
+  const discovery = rollPool(cappedPool(hero.attributes.cunning, hero.skills.navigation), rng);
+  return offerFromDiscovery(discovery, rollFernwoodMaterial(rng));
 }
 
-export function offerFromDiscovery(discovery: PoolRoll): ExpeditionOffer {
+export function offerFromDiscovery(discovery: PoolRoll, materialReward: MaterialId | null): ExpeditionOffer {
   const waves = effectiveWaves(discovery.successes, FERNWOOD_NODES.length);
   const nodes = FERNWOOD_NODES.map((node, index) => {
     const effectiveWave = waves[index];
     return { ...node, effectiveWave, maximumHealth: effectiveWave + 1, defense: effectiveWave + 1, pressure: effectiveWave + 2 };
   });
-  return { difficulty: 'easy', biome: 'forest', discovery, nodes };
+  return { difficulty: 'easy', biome: 'forest', discovery, nodes, materialReward };
 }
 
 export function maximumExpeditionFortitude(hero: Character, tier: KitTier): number {
