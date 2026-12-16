@@ -1,3 +1,5 @@
+import { advancementControls } from './advancement';
+import { expeditionButton, renderExpeditionPanel, type ExpeditionPanel, type ExpeditionMapDisplay } from './expedition';
 import { projectAdventure } from '../game/roster';
 import { CURRENT_ROSTER_VERSION } from '../game/save-keys';
 import type { UiAction, Character, Checkpoint, Direction, GameState, BattleState, TurnRolls } from '../game/types';
@@ -33,10 +35,13 @@ import {mountRoster} from './roster';
 import {mountConfirmation} from './confirmation';
 import { SKILL_KEYS, SKILL_DESCRIPTIONS } from '../game/skills';
 import type {RosterObservation,RosterSlot} from '../game/roster';
-import {availablePoints,effectiveCharacter,hasSupportedCombatPools,progressionSummary,spendPoint,type Rating} from '../game/progression';
+import {progressionSummary} from '../game/progression';
 
 export interface Ui {
-  render(state: GameState, saveStatus: string, unsavedProgress?:boolean, canSave?:boolean, featurePending?: boolean, gatePending?: boolean, history?: readonly EncounterLogEntry[]): void;
+  render(state: GameState, saveStatus: string, unsavedProgress?:boolean, canSave?:boolean, featurePending?: boolean, gatePending?: boolean, history?: readonly EncounterLogEntry[], expedition?: ExpeditionMapDisplay): void;
+  renderExpedition(panel: ExpeditionPanel): void;
+  selectCharacter(id: string): void;
+  focusMap(): void;
   isConfirming():boolean;
   onAction(handler: (action: UiAction) => void): void;
   setBusy(busy: boolean): void;
@@ -45,21 +50,14 @@ export interface Ui {
   showCreationMessage(message:string):void;
   showRosterMessage(message:string):void;
   confirmDiscard():void;
-  completeCreation():void;
+  completeCreation(focusMap?: boolean):void;
 }
-
-const advancementRatings: Rating[] = SKILL_KEYS.map(key => ({ group: 'skills', key }));
 
 function characterDetails(checkpoint: Checkpoint, canSpend: boolean, open: boolean, equipmentDraft: GearLoadout | null, battle?: BattleState): string {
   const { progression, equipment } = checkpoint;
   const character = battle ? withElixir(battle.baseCharacter, battle.items.activeElixir) : adventureCharacter(checkpoint);
   const a = character.attributes, s = character.skills, stats = deriveStats(character), offense = battle?.offense ?? attackForLoadout(equipment), pools = getCappedCombatStats(character, offense, stats.initiative);
-  const points = availablePoints(progression);
-  const controls = canSpend && points > 0 ? `<div class="advancement-controls">${advancementRatings.map(rating => {
-    const {key} = rating;
-    const supported = hasSupportedCombatPools(effectiveCharacter(checkpoint.character, spendPoint(progression, rating)));
-    return `<button type="button" data-rating="${key}" ${supported?'':'disabled'}>Raise ${key[0].toUpperCase()+key.slice(1)}</button>`;
-  }).join('')}</div>` : '';
+  const controls = advancementControls(checkpoint, canSpend);
   return `<details class="game-details" data-character-sheet ${open ? 'open' : ''}><summary>Character</summary><div class="detail-content">
     <h2 aria-label="Character name"></h2>
     <p aria-label="Character progression">${progressionSummary(progression)}</p>
@@ -329,6 +327,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   let currentStatus = '';
   let currentDirty=false;
   let currentCanSave=true;
+  let currentExpedition=false;
   let busy = false;
   let active = true;
   let pointerAllowed = false;
@@ -371,6 +370,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         if(respec)handler({type:'respecSkills',id:respec.id,expectedRevision:respec.revision,skills:character.skills});
         else commitCharacter(character);
       },
+      onSave(character){if(active)handler({type:'saveCharacter',character});},
       onCancel(){closeCreation();api.render(currentState,currentStatus);root.querySelector<HTMLButtonElement>('[data-roster="create"]')?.focus();},
     }, respec ? projectAdventure(respec) ?? undefined : undefined);
   }
@@ -393,13 +393,13 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     const reasonText = root.querySelector<HTMLElement>('#item-reason');
     if (!select || !use || !reasonText || !chosenItem) return;
     const reason = currentState.kind === 'battle' ? itemUnavailableReason(currentState.battle, chosenItem)
-      : currentState.kind === 'exploring' && currentCanSave && !currentDirty ? explorationItemReason(currentState.checkpoint, chosenItem)
+      : currentState.kind === 'exploring' && currentCanSave && !currentDirty ? explorationItemReason(currentState.checkpoint, chosenItem, currentExpedition)
       : 'Using an item here requires a current saved adventure.';
     root.querySelector('[data-item-preview]')!.innerHTML = `<p>${consumableDetail(chosenItem)}</p><p>${consumableDescription(chosenItem, true)}</p>`;
     reasonText.textContent = reason ?? '';
     reasonText.hidden = !reason;
     select.disabled = busy;
-    use.disabled = busy || !!reason;
+    use.disabled = busy || !!reason || currentExpedition && (!currentCanSave || currentDirty);
     use.toggleAttribute('data-unavailable', !!reason);
   }
 
@@ -548,8 +548,10 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       refreshChitDisclosure(side);
       return;
     }
-    const rating = advancementRatings.find(rating => rating.key === button.dataset.rating);
-    if (rating) handler({ type: 'spendPoint', rating });
+    const routeCommand = expeditionButton(button);
+    if (routeCommand) { handler(routeCommand); return; }
+    const key = SKILL_KEYS.find(key => key === button.dataset.rating);
+    if (key) handler({ type: 'spendPoint', rating: { group: 'skills', key } });
     else if (button.dataset.direction) handler({ type: 'move', direction: button.dataset.direction as Direction });
     else if (button.dataset.action === 'openShop' && button.dataset.shop && Object.hasOwn(SHOP_LABELS, button.dataset.shop)) {
       handler({ type: 'openShop', shop: button.dataset.shop as ShopKind });
@@ -571,12 +573,30 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   });
   const api: Ui = {
     isConfirming(){return !!discard;},
+    renderExpedition(panel) {
+      currentState = { kind: 'title' };
+      currentDirty = false;
+      equipmentDraft = null;
+      announcedTurn = null;
+      turnNumber = 0;
+      roster?.destroy(); roster = null;
+      const shell = root.querySelector<HTMLElement>('.game-shell')!;
+      shell.dataset.mode = 'expedition';
+      shell.removeAttribute('data-recovering-expedition');
+      shell.classList.remove('roster-visible');
+      root.querySelector<HTMLElement>('.wave-indicator')!.hidden = true;
+      root.querySelector('#combat-announcement')!.textContent = '';
+      root.querySelector('[aria-label="Save status"]')!.textContent = panel.saveStatus;
+      renderExpeditionPanel(root.querySelector<HTMLElement>('#screen')!, panel);
+    },
+    selectCharacter(id) { roster?.select(id); },
+    focusMap() { focusNewAdventure=true; },
     setRoster(next,allow){observation=next;canMutate=allow;roster?.update(next,allow);},
     onAction(next) { handler = next; },
     setCreationPending(value){creation?.setPending(value);roster?.setPending(value);},
     showCreationMessage(message){creation?.showMessage(message);},
     showRosterMessage(message){roster?.showMessage(message);},
-    completeCreation(){closeCreation();focusNewAdventure=true;},
+    completeCreation(focusMap=true){closeCreation();focusNewAdventure=focusMap;},
     confirmDiscard(){
       if(discard)return;
       const screen = root.querySelector<HTMLElement>('#screen')!;
@@ -603,7 +623,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       shopView?.setBusy(busy);
       root.querySelectorAll<HTMLButtonElement>('[data-combat-command],[data-find-command],[data-action="useItem"],[data-action="openChest"]').forEach(button => {
         if (busy && document.activeElement === button) pendingFocus = button.dataset.action!;
-        button.disabled = busy || button.hasAttribute('data-unavailable');
+        button.disabled = busy || button.hasAttribute('data-unavailable') || !!root.querySelector('.game-shell[data-recovering-expedition]');
       });
       updateItemControls();
       root.querySelectorAll<HTMLInputElement>('#study-amount, #bind-amount').forEach(input => { input.disabled = busy; });
@@ -635,7 +655,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         pendingFocus = null;
       }
     },
-    render(state, saveStatus, unsavedProgress=false, canSave=true, featurePending=false, gatePending=false, history=[]) {
+    render(state, saveStatus, unsavedProgress=false, canSave=true, featurePending=false, gatePending=false, history=[], expedition) {
       const previousKind = currentState.kind;
       const recoveredSave = currentDirty && !unsavedProgress && document.activeElement instanceof HTMLElement
         && document.activeElement.dataset.action === 'retrySave';
@@ -657,9 +677,10 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       currentStatus = saveStatus;
       currentDirty=unsavedProgress;
       currentCanSave=canSave;
+      currentExpedition=!!expedition;
       const waveIndicator = root.querySelector<HTMLElement>('.wave-indicator')!;
       waveIndicator.hidden = state.kind === 'title';
-      waveIndicator.textContent = state.kind === 'title' ? '' : `Wave ${state.checkpoint.wave}`;
+      waveIndicator.textContent = state.kind === 'title' ? '' : `${expedition ? 'Effective Wave' : 'Wave'} ${state.checkpoint.wave}`;
       const canChange=canSave&&!unsavedProgress;
       const canRetrySave = unsavedProgress && saveStatus.includes('cannot be saved');
       const keepMonstersOpen = !!root.querySelector('[data-wave-monsters][open]');
@@ -677,7 +698,9 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       const saveMessage = root.querySelector('[role="status"][aria-label="Save status"]')!;
       if (saveMessage.textContent !== saveStatus) saveMessage.textContent = saveStatus;
       if(discard)return;
-      root.querySelector<HTMLElement>('.game-shell')!.dataset.mode = state.kind;
+      const shell = root.querySelector<HTMLElement>('.game-shell')!;
+      shell.dataset.mode = state.kind;
+      shell.toggleAttribute('data-recovering-expedition', !!expedition && (!canSave || featurePending));
       root.querySelector('.game-shell')!.classList.toggle('shop-visible', state.kind === 'shopping');
       if(state.kind==='shopping'){
         const merchant = state.checkpoint.shops.find(shop => shop.kind === state.shop)!;
@@ -690,7 +713,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       if(state.kind==='title'){
         root.querySelector('.game-shell')!.classList.add('roster-visible');
         if(creation)return;
-        if(!roster)roster=mountRoster(root.querySelector<HTMLElement>('#screen')!,{onCreate:openCreation,onRespec:openCreation,onResume(id){focusNewAdventure=true;handler({type:'resumeSlot',id});},onRestart(id,revision){focusNewAdventure=true;handler({type:'restartSlot',id,revision});},onDelete(id,revision){handler({type:'deleteSlot',id,revision});},onReset(raw,source){handler({type:'resetRoster',raw,source});}});
+        if(!roster)roster=mountRoster(root.querySelector<HTMLElement>('#screen')!,{onCreate:openCreation,onRespec:openCreation,onExplore(id){handler({type:'exploreSlot',id});},onResume(id){focusNewAdventure=true;handler({type:'resumeSlot',id});},onRestart(id,revision){focusNewAdventure=true;handler({type:'restartSlot',id,revision});},onDelete(id,revision){handler({type:'deleteSlot',id,revision});},onReset(raw,source){handler({type:'resetRoster',raw,source});}});
         roster.update(observation,canMutate);return;
       }
       roster?.destroy();roster=null;root.querySelector('.game-shell')!.classList.remove('roster-visible');
@@ -734,7 +757,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         : roomStatus === 'open' ? `Boss room unlocked. ${entranceLocation}${optionalBoss ? ` Fight Slymok or choose ${findLabel} to move on.` : ''}`
         : `${BOSSES[room.bossId].name} defeated.`;
       const bossNotice = roomNotice ? `<p class="boss-notice" role="status" aria-label="Boss room status">${roomNotice}</p>` : '';
-      const canFind = state.kind === 'exploring' && !gatePending && canFindMoreMonsters(state.checkpoint);
+      const canFind = state.kind === 'exploring' && !expedition && !gatePending && canFindMoreMonsters(state.checkpoint);
       const findControls = !canFind ? '' : `<div class="find-controls">
         <button class="roster-wide" data-find-command data-action="findMoreMonsters" ${canChange ? '' : 'disabled data-unavailable'}>${findLabel}</button>
         ${allowEarlyBiome ? `<button class="roster-wide" data-find-command data-action="findAndSpawnBoss" ${canChange ? '' : 'disabled data-unavailable'}>Find and Spawn Boss</button>` : ''}
@@ -743,10 +766,10 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       const mapNotice = 'mapNotice' in state ? state.mapNotice : undefined;
       const mapResult = mapNotice ? '<p class="map-result" role="status" aria-label="Map result" tabindex="-1"></p>' : '';
       if (state.kind === 'exploring') root.querySelector('#screen')!.innerHTML = `
-        <div class="hero-region"><div class="eyebrow">${state.checkpoint.world.tileset}</div><h1>Find your way.</h1>${heroIdentity}
+        <div class="hero-region"><div class="eyebrow">${expedition ? 'Fernwood Trail' : state.checkpoint.world.tileset}</div><h1>${expedition?.node ?? 'Find your way.'}</h1>${heroIdentity}
         <div class="stats"><div>HERO <strong aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</strong>${chitsFor('hero')}</div><span>POSITION <strong aria-label="Position">${state.checkpoint.position.x}, ${state.checkpoint.position.y}</strong></span></div>
-        ${checkpointResources}</div><div class="context-region"><p class="description"><span aria-label="Monsters remaining">${remainingText}</span><br>${remaining === 0 ? roomStatus === 'open' ? 'Ordinary monsters defeated.' : canFind ? 'The clearing is peaceful.' : 'There are no higher waves.' : 'Explore the clearing.'}</p>
-        <nav class="dpad" aria-label="Movement"><button data-direction="up" aria-label="Move up" ${featurePending ? 'disabled' : ''}>↑</button><button data-direction="left" aria-label="Move left" ${featurePending ? 'disabled' : ''}>←</button><button data-direction="down" aria-label="Move down" ${featurePending ? 'disabled' : ''}>↓</button><button data-direction="right" aria-label="Move right" ${featurePending ? 'disabled' : ''}>→</button></nav>${bossNotice}${chitDetail('hero')}</div>
+        ${checkpointResources}${expedition ? `<p aria-label="Fortitude">${expedition.fortitude} / ${expedition.maximumFortitude} Fortitude</p>` : ''}</div><div class="context-region"><p class="description"><span aria-label="Monsters remaining">${remainingText}</span><br>${remaining === 0 ? roomStatus === 'open' ? 'Ordinary monsters defeated.' : canFind ? 'The clearing is peaceful.' : 'There are no higher waves.' : expedition ? 'Clear the encounter to claim its rewards.' : 'Explore the clearing.'}</p>
+        <nav class="dpad" aria-label="Movement"><button data-direction="up" aria-label="Move up" ${featurePending || (expedition && !canSave) ? 'disabled' : ''}>↑</button><button data-direction="left" aria-label="Move left" ${featurePending || (expedition && !canSave) ? 'disabled' : ''}>←</button><button data-direction="down" aria-label="Move down" ${featurePending || (expedition && !canSave) ? 'disabled' : ''}>↓</button><button data-direction="right" aria-label="Move right" ${featurePending || (expedition && !canSave) ? 'disabled' : ''}>→</button></nav>${bossNotice}${chitDetail('hero')}${expedition ? `<button data-action="retreatExpedition" ${canChange ? '' : 'disabled'}>Retreat</button>` : ''}</div>
         <div class="detail-region"><details class="game-details map-details" data-map-details ${keepMapDetailsOpen ? 'open' : ''}><summary>${iconMarkup('map')}<span>Map details</span>${iconMarkup('chevron')}</summary>
         <div class="detail-content"><p aria-label="World size">${state.checkpoint.world.width} × ${state.checkpoint.world.height} tiles</p>
         ${roomNotice ? `<p>${roomNotice}</p>` : ''}<button type="button" data-close-map-details>Close map details</button></div></details></div>`;
@@ -804,11 +827,11 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         const won = state.kind === 'victory';
         root.querySelector('#screen')!.innerHTML = `<div class="hero-region outcome-status"><h1 tabindex="-1">${won ? 'Victory!' : 'Defeated'}</h1>
           <p class="description">${won ? `${enemyName} defeated.<br>${remainingText}<br><span aria-label="Battle rewards">${rewardText(gearDetail, true)}</span>`
-            : 'Restart at the original map with your character progression, gear, and gold.'}</p>
+            : expedition ? 'You keep the rewards earned before this defeat.' : 'Restart at the original map with your character progression, gear, and gold.'}</p>
           ${won ? `<p aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</p>${checkpointResources}` : ''}</div>
           <div class="result-region" role="region" aria-label="Current turn">${state.lastTurn ? turnResult(state.lastTurn, enemyName) : ''}</div>
-          <div class="context-region outcome-actions"><div class="actions"><button class="primary" data-action="${won ? 'acknowledgeVictory' : 'restart'}" ${!won&&!canChange?'disabled':''}>${won ? 'Return to map' : 'Restart adventure'}</button></div>
-          ${won ? `<p class="outcome-return">Return to ${state.checkpoint.position.x}, ${state.checkpoint.position.y}.</p>` : ''}
+          <div class="context-region outcome-actions"><div class="actions"><button class="primary" data-action="${won || expedition ? 'acknowledgeVictory' : 'restart'}" ${(!won || expedition)&&!canChange?'disabled':''}>${expedition?.afterBattle ?? (won ? 'Return to map' : 'Restart adventure')}</button></div>
+          ${won && (!expedition || !expedition.afterBattle) ? `<p class="outcome-return">Return to ${state.checkpoint.position.x}, ${state.checkpoint.position.y}.</p>` : ''}
           ${unsavedProgress ? `<p class="outcome-pending">${canRetrySave ? 'Progress is pending. Retry save to keep it on this device.' : 'This result has unsaved progress.'}</p>` : ''}</div>
           <div class="detail-region"></div>`;
       }
@@ -851,7 +874,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         if (state.kind === 'exploring') {
           const nearby = state.checkpoint.shops.filter(shop => canReachShop(state.checkpoint.position, shop));
           if (nearby.length) context.insertAdjacentHTML('beforeend', `<div class="nearby-shops" aria-label="Nearby shops">${nearby.map(shop =>
-            `<button type="button" data-action="openShop" data-shop="${shop.kind}" ${featurePending ? 'disabled' : ''}>Visit ${SHOP_LABELS[shop.kind]}</button>`).join('')}</div>`);
+            `<button type="button" data-action="openShop" data-shop="${shop.kind}" ${featurePending || (expedition && !canSave) ? 'disabled' : ''}>Visit ${SHOP_LABELS[shop.kind]}</button>`).join('')}</div>`);
           details.insertAdjacentHTML('beforeend', waveMonsters(state.checkpoint, keepMonstersOpen));
         }
         details.insertAdjacentHTML('beforeend', rollDetails(turn, enemyName) + characterDetails(state.checkpoint,state.kind==='exploring'&&canChange,keepSheetOpen,
@@ -860,8 +883,8 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         if (hasEncounter && (state.kind === 'battle' || history.length)) details.insertAdjacentHTML('beforeend', combatHistory(history, enemyName, keepHistoryOpen));
         if (keepRollsOpen) screen.querySelector('[data-roll-details]')?.setAttribute('open', '');
         arrangeBattleDetails();
-        if(state.kind!=='battle')details.insertAdjacentHTML('beforeend','<button class="roster-wide return-roster" data-action="returnToRoster">Return to characters</button>');
-        if(canRetrySave&&state.kind!=='battle')context.insertAdjacentHTML('beforeend','<button class="roster-wide" data-action="retrySave">Retry save</button>');
+        if(state.kind!=='battle'||(expedition&&(!canSave||featurePending)))details.insertAdjacentHTML('beforeend','<button class="roster-wide return-roster" data-action="returnToRoster">Return to characters</button>');
+        if(canRetrySave&&(state.kind!=='battle'||expedition))context.insertAdjacentHTML('beforeend','<button class="roster-wide" data-action="retrySave">Retry save</button>');
         screen.querySelector('[aria-label="Character name"]')!.textContent=state.checkpoint.character.name;
         const heroName = screen.querySelector('[data-hero-name]');
         if (heroName) heroName.textContent = character.name;

@@ -175,7 +175,7 @@ footer { border-top: 1px solid #344a43; padding-top: 14px; font-size: 8px; }
 .dpad button:first-child { grid-column: 2; }
 .dpad button:nth-child(2) { grid-column: 1; grid-row: 2; }
 .dpad button:nth-child(3), .dpad button:nth-child(4) { grid-row: 2; }
-@media (max-width: 360px) { .game-shell { padding: 14px 16px; } header { margin-bottom: 14px; } #canvas { max-width: 220px; } .panel { padding-top: 16px; } .description { margin: 8px 0 14px; } }
+@media (max-width: 360px) { .game-shell { padding: 14px 16px; } .wave-indicator { min-width: 0; white-space: normal; overflow-wrap: anywhere; text-align: center; } header { margin-bottom: 14px; } #canvas { max-width: 220px; } .panel { padding-top: 16px; } .description { margin: 8px 0 14px; } }
 @media (orientation: portrait) and (max-height: 650px) { #canvas { max-width: 180px; } .stats { margin: 12px 0; } }
 @media (orientation: landscape) and (max-height: 550px) { .game-shell { width: min(100%, 900px); padding-top: 12px; } header { margin-bottom: 10px; } .play-area { display: grid; grid-template-columns: minmax(0, 1fr) minmax(250px, 1fr); gap: 24px; align-items: center; } #canvas { max-width: min(240px, 65svh); } .panel { padding: 0; } footer { margin-top: 12px; } }
 .nearby-chest #chest-warning { color: #f0d69a; padding-inline: 4px; }
@@ -356,3 +356,33 @@ footer { border-top: 1px solid #344a43; padding-top: 14px; font-size: 8px; }
   .desktop-hero { display: grid; gap: 2px; margin: 0 0 6px; font-size: 13px; color: var(--ui-muted); overflow-wrap: anywhere; }
   .desktop-hero strong { color: var(--ui-text); }
 }
+
+.game-shell[data-mode="expedition"] { width: min(100%, 1150px); }
+.game-shell[data-mode="expedition"] .play-area { display: block; }
+.game-shell[data-mode="expedition"] .world-frame { display: none; }
+.game-shell[data-mode="expedition"] .panel { padding-top: 0; }
+.expedition-screen { display: grid; gap: 12px; min-width: 0; }
+.expedition-screen > h1, .expedition-panel h2, .expedition-panel p { margin: 0; }
+.expedition-panel h2 { font-size: 1.35rem; }
+.expedition-status { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; }
+.expedition-panel { min-width: 0; display: grid; align-content: start; gap: 8px; padding: 12px; border: 1px solid var(--ui-edge); border-radius: 4px; overflow-wrap: anywhere; }
+.expedition-difficulties, .expedition-stage { display: grid; gap: 12px; align-items: start; }
+.expedition-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.expedition-list li { display: grid; gap: 4px; border-top: 1px solid var(--ui-divider); padding: 6px 0; }
+.expedition-list [aria-current="step"] > strong { color: var(--ui-focus); }
+.expedition-list summary { cursor: pointer; align-content: center; min-height: 48px; }
+.expedition-list details button { margin-top: 6px; }
+.expedition-screen .actions { margin: 4px 0 0; flex-wrap: wrap; }
+.expedition-rolls { border-inline-start: 2px solid var(--ui-divider); padding-inline-start: 8px; }
+.expedition-screen > button { justify-self: start; }
+@media (min-width: 560px) {
+  .expedition-difficulties, .expedition-stage { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .expedition-stage > aside { grid-column: 1 / -1; }
+}
+@media (min-width: 1000px) {
+  .expedition-difficulties { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .expedition-stage { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) minmax(0, 1fr); }
+  .expedition-stage > aside { grid-column: auto; }
+}
+
+.roster-visible .actions, .creating .actions { flex-wrap: wrap; }

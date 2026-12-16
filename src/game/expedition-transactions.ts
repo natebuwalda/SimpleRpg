@@ -1,0 +1,170 @@
+import { consumeItem, consumableState, finishConsumableEncounter, applyExplorationItem, type EncounterSettlement } from './consumable-effects';
+import { readConsumable, type ConsumableId } from './consumables';
+import { applyExpeditionAction, createOffer, equipExpeditionKit, resolveScouting } from './expedition';
+import { clearKitTier, clampExpeditionVitals, validExpeditionId, validExpeditionSeed, type ExpeditionProgress, type ExpeditionSave } from './expedition-save';
+import { createExpeditionRun, enterExpeditionMap, projectExpeditionMap, transitionExpeditionMap } from './expedition-session';
+import { equippedCharacter, swapGear, type GearLoadout } from './gear';
+import { applyVictoryLoot, isValidVictoryLoot, type VictoryAward } from './loot';
+import { featureRandom } from './map-features';
+import { monsterThreat } from './monster-rarity';
+import { creditXp, effectiveCharacter, hasSupportedCombatPools, spendPoint, type Rating } from './progression';
+import type { KitTier, SharedCharacterState } from './roster';
+import { STEP_OFFSETS } from './terrain';
+import type { Direction, GameState } from './types';
+import { monsterStats } from './waves';
+
+export type ExpeditionStoreAction = { runId: string } & (
+  | { type: 'offer' | 'scout'; seed: number }
+  | { type: 'start' | 'bypass' | 'cancelBypass' | 'confirmBypass' | 'advance' | 'retreat' }
+  | { type: 'enter'; node: number; seed: number }
+  | { type: 'move'; direction: Direction; seed: number }
+  | { type: 'kit'; tier: KitTier }
+  | { type: 'useItem'; item: ConsumableId }
+  | { type: 'gear'; loadout: GearLoadout }
+  | { type: 'spend'; rating: Rating }
+  | { type: 'settle'; outcome: EncounterSettlement; hp: number; currentResources: number; loot?: VictoryAward['loot'] }
+);
+
+type ExpeditionChange = { expedition: ExpeditionSave; shared: SharedCharacterState };
+
+export function resumeExpeditionFight(save: ExpeditionProgress, shared: SharedCharacterState): Extract<GameState, { kind: 'battle' }> | null {
+  const checkpoint = projectExpeditionMap(save.run, shared);
+  if (!checkpoint || !save.pendingFight) return null;
+  const { seed, direction, encounterId } = save.pendingFight;
+  const resumed = transitionExpeditionMap(save.run, shared, { kind: 'exploring', checkpoint },
+    { type: 'move', direction }, featureRandom(seed));
+  return resumed?.play.kind === 'battle' && resumed.play.encounterId === encounterId ? resumed.play : null;
+}
+
+export function changeExpedition(save: ExpeditionSave | null, shared: SharedCharacterState, action: ExpeditionStoreAction): ExpeditionChange | null {
+  const hero = equippedCharacter(shared);
+  if (!validExpeditionId(action.runId)) return null;
+  if (action.type === 'offer') {
+    if (!validExpeditionSeed(action.seed) || (save && (save.kind === 'offer' || save.run.route.phase !== 'ended' || save.run.route.runId === action.runId))) return null;
+    return { shared, expedition: { kind: 'offer', runId: action.runId, offer: createOffer(hero, featureRandom(action.seed)) } };
+  }
+  if (!save || action.runId !== (save.kind === 'offer' ? save.runId : save.run.route.runId)) return null;
+  if (save.kind === 'offer') {
+    if (action.type === 'kit') {
+      return shared.ownedKitTiers.includes(action.tier) ? { shared: { ...shared, equippedKitTier: action.tier }, expedition: save } : null;
+    }
+    if (action.type !== 'start') return null;
+    return { shared, expedition: {
+      kind: 'run', run: createExpeditionRun(save.runId, save.offer, shared),
+      mapSeeds: {}, pendingFight: null, lastScouting: null, rewards: [],
+    } };
+  }
+  const { run, pendingFight } = save;
+  if (run.route.phase === 'ended') return null;
+  if (pendingFight) return action.type === 'settle' ? settleFight(save, shared, action) : null;
+  if (action.type === 'settle') return null;
+
+  switch (action.type) {
+    case 'scout': {
+      if (!validExpeditionSeed(action.seed)) return null;
+      const result = resolveScouting(run.route, hero, featureRandom(action.seed));
+      if (!result) return null;
+      const { pressure, scouting, state: route } = result;
+      return { shared, expedition: { ...save, run: { ...run, route }, lastScouting: { nodeId: route.nodes[route.cursor].id, pressure, scouting } } };
+    }
+    case 'enter': {
+      if (!validExpeditionSeed(action.seed)) return null;
+      const entered = enterExpeditionMap(run, action.node, featureRandom(action.seed));
+      if (!entered) return null;
+      const nodeId = entered.route.nodes[action.node].id;
+      return { shared, expedition: { ...save, run: entered, mapSeeds: { ...save.mapSeeds, [nodeId]: save.mapSeeds[nodeId] ?? action.seed } } };
+    }
+    case 'move': {
+      if (!validExpeditionSeed(action.seed) || !Object.hasOwn(STEP_OFFSETS, action.direction)) return null;
+      const checkpoint = projectExpeditionMap(run, shared);
+      if (!checkpoint) return null;
+      const moved = transitionExpeditionMap(run, shared, { kind: 'exploring', checkpoint },
+        { type: 'move', direction: action.direction }, featureRandom(action.seed));
+      if (!moved) return null;
+      const fight = moved.play.kind === 'battle' ? { encounterId: moved.play.encounterId, direction: action.direction, seed: action.seed } : null;
+      return { shared, expedition: { ...save, run: moved.run, pendingFight: fight } };
+    }
+    case 'useItem': {
+      const checkpoint = projectExpeditionMap(run, shared);
+      const used = checkpoint && applyExplorationItem(checkpoint, action.item, true);
+      if (!used) return null;
+      const { hp, currentResources, consumables, activeElixir, overextended, warriorCharge } = used;
+      return { shared: { ...shared, consumables }, expedition: { ...save, run: { ...run,
+        vitals: { hp, currentResources: currentResources ?? 0, activeElixir, overextended, warriorCharge } } } };
+    }
+    case 'kit': {
+      const route = equipExpeditionKit(run.route, action.tier, shared.ownedKitTiers, hero);
+      if (!route) return null;
+      return { shared: { ...shared, equippedKitTier: action.tier }, expedition: { ...save, run: { ...run, route } } };
+    }
+    case 'gear': {
+      const swapped = swapGear(shared.equipment, shared.inventory, action.loadout);
+      if (!swapped) return null;
+      const nextShared = { ...shared, ...swapped };
+      return { shared: nextShared, expedition: { ...save, run: clampExpeditionVitals(run, nextShared) } };
+    }
+    case 'spend': {
+      const progression = spendPoint(shared.progression, action.rating);
+      if (progression === shared.progression || !hasSupportedCombatPools(effectiveCharacter(shared.character, progression))) return null;
+      const nextShared = { ...shared, progression };
+      return { shared: nextShared, expedition: { ...save, run: clampExpeditionVitals(run, nextShared) } };
+    }
+    case 'start': return null;
+    case 'bypass':
+    case 'cancelBypass':
+    case 'confirmBypass':
+    case 'advance':
+    case 'retreat': {
+      const route = applyExpeditionAction(run.route, { type: action.type });
+      return route ? { shared, expedition: { ...save, run: { ...run, route } } } : null;
+    }
+  }
+}
+
+type FightSettlement = Extract<ExpeditionStoreAction, { type: 'settle' }>;
+
+function settleFight(save: ExpeditionProgress, shared: SharedCharacterState, action: FightSettlement): ExpeditionChange | null {
+  const { run, pendingFight } = save;
+  const { outcome, hp, currentResources, loot } = action;
+  const checkpoint = projectExpeditionMap(run, shared);
+  if (!pendingFight || !checkpoint || !outcome || outcome.encounterId !== pendingFight.encounterId || !Array.isArray(outcome.used)
+    || !Number.isSafeInteger(hp) || hp < 0 || !Number.isSafeInteger(currentResources) || currentResources < 0
+    || (outcome.result !== 'escaped' && outcome.result !== 'victory' && outcome.result !== 'defeat')
+    || (outcome.result === 'defeat' ? hp !== 0 : hp === 0)) return null;
+  const node = run.route.nodes[run.route.mapNode!];
+  const encounter = checkpoint.world.encounters.find(monster => monster.id === outcome.encounterId);
+  if (!encounter || checkpoint.completedEncounterIds.includes(encounter.id)) return null;
+
+  let items = consumableState(checkpoint);
+  for (const itemId of outcome.used) {
+    const item = readConsumable(itemId);
+    const used = item && consumeItem(items, item);
+    if (!used) return null;
+    items = used;
+  }
+  const { consumables, ...effects } = finishConsumableEncounter(items, outcome);
+  let nextShared = { ...shared, consumables };
+  let nextRun = { ...run, vitals: { hp, currentResources, ...effects } };
+  const rewards = [...save.rewards];
+  if (outcome.result === 'victory') {
+    if (!loot || !isValidVictoryLoot(loot, node.effectiveWave, monsterThreat(encounter), encounter.rarity)) return null;
+    const { progression, creditedXp } = creditXp(shared.progression, monsterStats(encounter, node.effectiveWave, 'rarity').xp);
+    const { gold, inventory } = applyVictoryLoot(checkpoint, loot);
+    nextShared = { ...nextShared, progression, gold, inventory };
+    const completedEncounterIds = [...checkpoint.completedEncounterIds, encounter.id];
+    nextRun = { ...nextRun, maps: { ...run.maps, [node.id]: { world: checkpoint.world, position: checkpoint.position, completedEncounterIds } } };
+    rewards.push({ kind: 'monster', nodeId: node.id, award: { encounterId: encounter.id, loot }, xp: creditedXp });
+    if (completedEncounterIds.length === checkpoint.world.encounters.length) {
+      nextRun = { ...nextRun, route: applyExpeditionAction(run.route, { type: 'mapCleared' })! };
+      const kitTier = clearKitTier(node.id);
+      rewards.push({ kind: 'clear', nodeId: node.id, kitTier });
+      if (kitTier && !nextShared.ownedKitTiers.includes(kitTier)) nextShared = { ...nextShared, ownedKitTiers: [...nextShared.ownedKitTiers, kitTier] };
+    }
+  } else {
+    if (loot !== undefined) return null;
+    if (outcome.result === 'defeat') nextRun = { ...nextRun, route: applyExpeditionAction(run.route, { type: 'defeat' })! };
+  }
+  const capped = clampExpeditionVitals(nextRun, nextShared);
+  if (capped.vitals.hp !== hp || capped.vitals.currentResources !== currentResources) return null;
+  return { shared: nextShared, expedition: { ...save, run: capped, pendingFight: null, rewards } };
+}

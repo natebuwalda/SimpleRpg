@@ -92,8 +92,13 @@ export type Action =
   | { type: 'move'; direction: Direction };
 
 
-export type UiAction = Exclude<Action, { type: 'newGame' }> | { type: 'newGame'; character: Character }
- |{type:'openChest'}|{type:'respecSkills';id:string;expectedRevision:number;skills:SkillRatings}
+export type ExpeditionUiAction =
+  | { type: 'expedition'; command: 'preview' | 'overview' | 'start' | 'scout' | 'bypass' | 'cancelBypass' | 'confirmBypass' | 'advance' | 'retreat' }
+  | { type: 'expedition'; command: 'enter'; node: number }
+  | { type: 'expedition'; command: 'kit'; tier: import('./roster').KitTier };
+
+export type UiAction = ExpeditionUiAction | { type: 'exploreSlot'; id: string } | { type: 'saveCharacter'; character: Character } | Exclude<Action, { type: 'newGame' }> | { type: 'newGame'; character: Character }
+ |{type:'openChest' | 'retreatExpedition'}|{type:'respecSkills';id:string;expectedRevision:number;skills:SkillRatings}
  |{type:'resumeSlot';id:string}|{type:'restartSlot'|'deleteSlot';id:string;revision:number}
  |{type:'resetRoster';raw:string;source?:PreviousRosterVersion}|{type:'discardProgress'|'retrySave'}
  |{type:'openShop';shop:ShopKind}|{type:'closeShop'}|ShopTrade

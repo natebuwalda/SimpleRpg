@@ -14,7 +14,7 @@ import { livingBossAt } from './boss-room';
 import { monsterStats } from './waves';
 
 export function createSession(): GameState { return { kind: 'title' }; }
-export function transition(state: GameState, action: Action, rng: RandomSource = Math.random, lootRng: RandomSource = Math.random): GameState {
+export function transition(state: GameState, action: Action, rng: RandomSource = Math.random, lootRng: RandomSource = Math.random, mode: 'adventure' | 'expedition' = 'adventure'): GameState {
   if(action.type==='returnToRoster'&&['exploring','victory','defeat'].includes(state.kind))return {kind:'title'};
   if(action.type==='resumeDefeat'&&state.kind==='title')return {kind:'defeat',checkpoint:action.checkpoint};
   if (action.type === 'newGame' && state.kind === 'title' && isValidCharacter(action.character)) return { kind: 'exploring', checkpoint: createCheckpoint(action.world, action.character, rng) };
@@ -33,13 +33,13 @@ export function transition(state: GameState, action: Action, rng: RandomSource =
       const enemy = encounter ? { species: encounter.species, rarity: encounter.rarity, affixes: encounter.affixes,
         affixTier: monsterAffixTier(wave), stats: monsterStats(encounter, wave, waveRules) }
         : { kind: 'boss' as const, bossId: boss!.bossId, stats: bossStats(boss!.bossId, wave) };
-      return { kind: 'battle', checkpoint: state.checkpoint, returnPosition: state.checkpoint.position, battle: createBattle(state.checkpoint.hp, hero, enemy, rng, state.checkpoint.currentResources, getGearActionTiers(state.checkpoint.equipment), consumableState(state.checkpoint), { offense, meleeWeapon: !!equipment.weapon && offense === 'melee' }), encounterId: encounter?.id ?? 'boss' };
+      return { kind: 'battle', checkpoint: state.checkpoint, returnPosition: state.checkpoint.position, battle: createBattle(state.checkpoint.hp, hero, enemy, rng, state.checkpoint.currentResources, getGearActionTiers(state.checkpoint.equipment), consumableState(state.checkpoint), { offense, meleeWeapon: !!equipment.weapon && offense === 'melee' }, mode), encounterId: encounter?.id ?? 'boss' };
     }
     return { kind: 'exploring', checkpoint: { ...state.checkpoint, position } };
   }
   if (state.kind === 'battle' && (action.type === 'useItem' || isCombatCommand(action.type))) {
     const command = action.type === 'useItem' ? action : action.type;
-    const battle = resolveTurn(state.battle, command, rng, action.type === 'study' || action.type === 'bind' ? action.amount : undefined);
+    const battle = resolveTurn(state.battle, command, rng, action.type === 'study' || action.type === 'bind' ? action.amount : undefined, mode);
     if (battle === state.battle) return state;
     if (battle.result === 'active') return { ...state, battle };
     const { enemy } = battle;
@@ -48,14 +48,16 @@ export function transition(state: GameState, action: Action, rng: RandomSource =
     const items = finishConsumableEncounter(battle.items, settlement);
     const changedItems = battle.consumed.length > 0 || state.checkpoint.warriorCharge > 0
       || (battle.result === 'defeat' && state.checkpoint.overextended > 0);
-    const resources = battle.classAction.kind === 'cleric' || battle.classAction.kind === 'exploit'
-      ? { currentResources: battle.classAction.currentResources } : {};
+    const { classAction } = battle;
+    const resources = mode === 'expedition' || classAction.kind === 'cleric' || classAction.kind === 'exploit'
+      ? { currentResources: classAction.currentResources + (mode === 'expedition' && classAction.kind === 'nuke' ? classAction.reservedResources : 0) }
+      : {};
     if (battle.result === 'escaped') {
       const lastTurn = enemy.kind === 'boss' || battle.lastTurn?.some(entry => entry.kind === 'stealth' || entry.kind === 'affixTick' || entry.kind === 'monsterRegenerating'
         || entry.kind === 'monsterGuarded' || entry.kind === 'monsterFrenzied') ? battle.lastTurn : null;
       return {
         kind: 'exploring', checkpoint: clampConsumableCaps({ ...state.checkpoint, ...items, ...resources, position: state.returnPosition, hp: battle.heroHp }),
-        ...(changedItems ? { settlement } : {}),
+        ...(changedItems || mode === 'expedition' ? { settlement } : {}),
         ...(lastTurn ? { lastTurn, ...identity } : {}),
       };
     }
@@ -78,7 +80,7 @@ export function transition(state: GameState, action: Action, rng: RandomSource =
         }),
       };
     }
-    return { kind: 'defeat', ...identity, ...(enemy.kind === 'boss' ? {} : { enemyVariant: enemy }), checkpoint: clampConsumableCaps({ ...state.checkpoint, ...items, ...resources }),
+    return { kind: 'defeat', ...identity, ...(enemy.kind === 'boss' ? {} : { enemyVariant: enemy }), checkpoint: clampConsumableCaps({ ...state.checkpoint, ...items, ...resources, ...(mode === 'expedition' ? { hp: battle.heroHp } : {}) }),
       settlement, lastTurn: battle.lastTurn };
   }
   if (state.kind === 'victory' && action.type === 'acknowledgeVictory') return { kind: 'exploring', checkpoint: state.checkpoint };
