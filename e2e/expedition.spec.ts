@@ -7,13 +7,14 @@ import { resumeExpeditionFight } from '../src/game/expedition-transactions';
 import { equippedCharacter } from '../src/game/gear';
 import { featureRandom } from '../src/game/map-features';
 import { isWalkable, STEP_OFFSETS } from '../src/game/terrain';
+import type { KitTier } from '../src/game/roster';
 import type { Direction } from '../src/game/types';
 import { checkpoint, createCharacter, readCheckpoint, readRoster, seed, setCombatFaces, steps, wrapCheckpoint } from './helpers';
 
 
 test('opens and resumes a Fernwood route through the character mode menu', async ({ page }) => {
   await page.goto('./');
-  await page.evaluate(save => localStorage.setItem('simple-rpg.save.v28', JSON.stringify(save)), wrapCheckpoint());
+  await page.evaluate(save => localStorage.setItem('simple-rpg.save.v29', JSON.stringify(save)), wrapCheckpoint());
   await page.reload();
   await page.getByRole('button', { name: 'View', exact: true }).click();
   await page.getByRole('button', { name: 'Explore', exact: true }).click();
@@ -45,14 +46,15 @@ async function openExploration(page: Page) {
   await page.getByRole('button', { name: 'Explore', exact: true }).click();
 }
 
-async function fixture(page: Page) {
+async function fixture(page: Page, ownedKitTiers: KitTier[] = [1]) {
   await page.goto('./');
   const save = wrapCheckpoint({
     ...checkpoint,
     equipment: { weapon: 'weapon:melee:prowess:3', armor: 'armor:resistance:2' },
     progression: { ...checkpoint.progression, xp: 3 },
   });
-  await page.evaluate(save => localStorage.setItem('simple-rpg.save.v28', JSON.stringify(save)), save);
+  save.slots[0].shared.ownedKitTiers = ownedKitTiers;
+  await page.evaluate(save => localStorage.setItem('simple-rpg.save.v29', JSON.stringify(save)), save);
   await page.reload();
   await openExploration(page);
 }
@@ -83,6 +85,8 @@ async function startTrail(page: Page) {
 }
 
 async function scoutForBypass(page: Page) {
+  const scout = page.getByRole('button', { name: 'Scout', exact: true });
+  await expect(scout).toBeEnabled();
   const { expedition, shared } = await runSave(page);
   const { route } = expedition.run;
   const hero = equippedCharacter(shared);
@@ -91,7 +95,7 @@ async function scoutForBypass(page: Page) {
     return next?.nodes[route.cursor].status === 'bypassable' && next.fortitude > 0;
   });
   if (seed === undefined) throw new Error('No bypass seed');
-  await clickWithSeed(page, page.getByRole('button', { name: 'Scout', exact: true }), seed);
+  await clickWithSeed(page, scout, seed);
   await expect(page.getByLabel('Latest scouting rolls')).toContainText('Encounter pressure');
   await expect(page.getByLabel('Latest scouting rolls')).toContainText('Scouting:');
 }
@@ -353,3 +357,71 @@ test('an injured Adventure resumes at its saved tile after earning Expedition re
     overextended: 1, warriorCharge: 2, progression: shared.progression, gold: shared.gold, inventory: shared.inventory,
   });
 });
+
+for (const [difficulty, name, biome, kit] of [
+  ['medium', 'Reedwater Reach', 'swamp', 3], ['hard', 'Redstone Pass', 'badlands', 4],
+] as const) {
+  test(`${name} restores its preview and awards its final kit`, async ({ page }) => {
+    await fixture(page, [1, 2]);
+    const action = (name: string) => page.getByRole('button', { name, exact: true });
+    await page.getByText('Exploration kits', { exact: true }).click();
+    await action('Equip Kit (Tier 2)').click();
+    await expect(page.getByLabel('Fortitude')).toHaveText('4 / 4 Fortitude');
+
+    await clickWithSeed(page, action(`Preview ${name}`), 0);
+    const offered = (await readRoster(page)).slots[0].expeditionOffers[difficulty];
+    if (!offered) throw new Error('Expected the saved route offer');
+    await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
+    await expect(page.getByText(new RegExp(`map clear reward: Kit \\(Tier ${kit}\\)`))).toBeVisible();
+    await action('Back to Overview').click();
+    await clickWithSeed(page, action('Preview Fernwood Trail'), 1);
+    await page.reload();
+    await openExploration(page);
+    await action(`Preview ${name}`).click();
+    expect((await readRoster(page)).slots[0].expeditionOffers[difficulty]).toEqual(offered);
+    await action('Start expedition').click();
+    await expect(page.getByRole('region', { name: 'Route', exact: true })).toBeVisible();
+    const started = await runSave(page);
+    expect(started.expedition.run.route.offer).toEqual(offered.offer);
+    expect((await readRoster(page)).slots[0].expeditionOffers).toEqual({});
+
+    for (const node of offered.offer.nodes.slice(0, -1)) {
+      await expect(page.getByRole('heading', { name: node.name, exact: true })).toBeVisible();
+      await scoutForBypass(page);
+      await action('Bypass').click();
+      await action('Continue').click();
+    }
+    await scoutForBypass(page);
+    const enter = action('Enter encounter');
+    await enter.focus();
+    for (const [width, height] of [[320, 568], [640, 360], [1280, 720]]) {
+      await page.setViewportSize({ width, height });
+      await expect(enter).toBeFocused();
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+    await clickWithSeed(page, enter, 0);
+    await expect(page.getByLabel('Position')).toBeVisible();
+    await page.reload();
+    await openExploration(page);
+    await expect(page.getByLabel('Position')).toBeVisible();
+    const entered = await runSave(page);
+    const final = offered.offer.nodes.at(-1)!;
+    expect(entered.expedition.run.maps[final.id]?.world.tileset).toBe(biome);
+    await clearMap(page);
+    await expect(page.getByRole('region', { name: 'Earned rewards' }).getByText(`Kit (Tier ${kit})`)).toBeVisible();
+    const ended = (await runSave(page)).expedition;
+    await action('Back to Overview').click();
+    await page.getByText('Exploration kits', { exact: true }).click();
+    await action(`Equip Kit (Tier ${kit})`).click();
+    await expect(page.getByLabel('Fortitude')).toHaveText(`${kit * 2} / ${kit * 2} Fortitude`);
+    expect((await runSave(page)).expedition).toEqual(ended);
+    await clickWithSeed(page, action('Preview Fernwood Trail'), 1);
+    const nextOffer = (await readRoster(page)).slots[0].expeditionOffers.easy;
+    await page.reload();
+    await openExploration(page);
+    await expect(page.getByRole('heading', { name: 'Exploration Overview' })).toBeVisible();
+    await action('Preview Fernwood Trail').click();
+    expect((await readRoster(page)).slots[0].expeditionOffers.easy).toEqual(nextOffer);
+
+  });
+}

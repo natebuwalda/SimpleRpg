@@ -71,7 +71,7 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
      if(!isValidCharacter(command.character))return fail('invalid');
      slot = {
       id: (dependencies.newId ?? (() => crypto.randomUUID()))(), revision: 1,
-      shared: createSharedCharacter(command.character), adventure: null, expedition: null,
+      shared: createSharedCharacter(command.character), adventure: null, expedition: null, expeditionOffers: {},
      };
      if (command.type === 'create') slot = withAdventure(slot, startAdventure(slot.shared), 'active');
      roster={...roster,slots:[...roster.slots,slot]};
@@ -82,7 +82,7 @@ export function createRosterStore(storage:Pick<Storage,'getItem'|'setItem'>|null
      if(command.type==='delete')roster={...roster,slots:roster.slots.filter(s=>s.id!==command.id)};
      else if (command.type === 'updateExpedition') {
       if (previous.needsSkillRespec || previous.revision === Number.MAX_SAFE_INTEGER) return fail('invalid');
-      const updated = changeExpedition(previous.expedition, previous.shared, command.action);
+      const updated = changeExpedition(previous.expedition, previous.shared, command.action, previous.expeditionOffers);
       if (!updated) return fail('invalid');
       slot = { ...previous, ...updated, revision: previous.revision + 1 };
       const adventure = projectAdventure(slot);

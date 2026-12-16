@@ -1,3 +1,4 @@
+import type { ExpeditionDifficulty } from './expedition-routes';
 import type { SkillRatings } from './skills';
 import type { ConsumableId } from './consumables';
 import type { ConsumableState, EncounterSettlement } from './consumable-effects';
@@ -93,7 +94,8 @@ export type Action =
 
 
 export type ExpeditionUiAction =
-  | { type: 'expedition'; command: 'preview' | 'overview' | 'start' | 'scout' | 'bypass' | 'cancelBypass' | 'confirmBypass' | 'advance' | 'retreat' }
+  | { type: 'expedition'; command: 'preview'; difficulty: ExpeditionDifficulty }
+  | { type: 'expedition'; command: 'overview' | 'start' | 'scout' | 'bypass' | 'cancelBypass' | 'confirmBypass' | 'advance' | 'retreat' }
   | { type: 'expedition'; command: 'enter'; node: number }
   | { type: 'expedition'; command: 'kit'; tier: import('./roster').KitTier };
 

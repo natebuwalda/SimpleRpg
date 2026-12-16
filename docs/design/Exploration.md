@@ -54,6 +54,26 @@ The player chooses the expedition difficulty here. Each difficulty defines a ran
 
 Easy opens Fernwood Trail as a two-node route and supports the full flow from route discovery to the Expedition Summary. The summary returns to the Exploration Overview. Medium and Hard appear as previews in this slice. Their biome assignments and encounter caps are illustrative values for review.
 
+### Iteration 31 expansion
+
+| Difficulty | Route | Biome | Encounters | Finished kit |
+| --- | --- | --- | --- | --- |
+| Easy | Fernwood Trail | Forest | 2 | Tier 2 at Moss Hollow |
+| Medium | Reedwater Reach | Swamp | 2–3 | Tier 3 at the planned final node |
+| Hard | Redstone Pass | Badlands | 2–4 | Tier 4 at the planned final node |
+
+Medium and Hard use authored maps in their respective biomes and the existing scouting rules and Effective Wave curve. Choose the route length uniformly from its range. Keep the first and final nodes fixed within each route. Shorter draws omit intermediate nodes. Navigation still determines the planned final Wave. If Fortitude runs out early, the required encounter keeps its advertised reward. An early required map does not inherit the kit from the planned final node.
+
+Start playtesting with one guaranteed material on the first Medium or Hard map. Give each intermediate map an independent 50% chance to offer one material. Draw the family with equal odds and use Tier 2 on Medium and Tier 3 on Hard. The planned final map awards the finished kit. Preview rewards before commitment and grant them on a full map clear. Easy retains the released Fernwood rewards and existing saved offers retain their original promises. Quest leads remain placeholders.
+
+Keep each difficulty’s preview stable when the player backs out, switches difficulty, or reloads. Starting any expedition clears the other outstanding previews and establishes one active route for the character. Returning after a partial run resumes that route.
+
+List owned kits and their Fortitude on the Overview, route preview, and active route. The player can equip any owned kit from these screens when no fight or final bypass confirmation is pending. A new expedition starts at the equipped kit’s full Fortitude. During an expedition, changing kits recalculates the maximum and caps current Fortitude at the new maximum. An upgrade leaves current Fortitude unchanged, and zero Fortitude stays zero.
+
+Display **Craft** under Combat and **Technique** under Subterfuge. Give both the **Unused** label wherever skills are shown. Treat them as display-only until Crafting has a playable recipe. They carry no rating or allocation control and use none of the skill point budget.
+
+Set the game header to **Iteration 31**. Keep Very Hard, Nightmare, Fortitude potions, playable quest chains, Crafting, and party mechanics deferred.
+
 ## Discovery and Effective Wave
 
 Roll **Cunning + Navigation** once when generating a route. The number of successes sets the planned final node's **Effective Wave**, subject to the minimum needed for the route curve. Navigation is an investable Lore skill and has no gameplay effect in Adventure in the first version. Describe it during character creation and advancement as **Exploration: helps discover higher-Wave expeditions.** Evasion is used in the later scouting exchanges.
@@ -103,7 +123,7 @@ The next Exploration iteration gives characters materials they can gather and ke
 
 Assign Briar Crossing one Tier 1 material reward when generating the Fernwood offer, with equal odds across the four families. List owned quantities under Materials in the roster’s Character details so players can check their stock between runs. Save the type and tier with the offer so reopening the preview or reloading preserves the result. Show the reward beside **Enter encounter** and **Bypass** when those choices are available. Clearing the map guarantees the displayed reward. Include earned materials in the Expedition Summary and keep them after retreat or defeat. On longer routes, vary the materials across nodes and allow some nodes to offer none. A route can offer only a subset of the four families.
 
-**Craft** belongs under Combat and **Technique** belongs under Subterfuge. Add them to the player-facing skill sheet when Crafting has its first playable recipe. Their effects, recipe costs, later material tiers and drop weights, and ways to target specific materials remain open. Quest leads remain placeholders.
+**Craft** belongs under Combat and **Technique** belongs under Subterfuge. Iteration 31 shows them as unused placeholders. Assign their effects and enable investment when Crafting has its first playable recipe. Their effects, recipe costs, later material tiers and drop weights, and ways to target specific materials remain open. Quest leads remain placeholders.
 
 ### Deferred Fortitude potions
 

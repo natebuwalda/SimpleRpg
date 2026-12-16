@@ -3,7 +3,7 @@ import { createRosterStore } from '../src/game/roster-store';
 import { spendPoint, awardXp } from '../src/game/progression';
 import { makeCheckpoint, makeWorld } from './fixtures';
 
-const key = 'test.save.v28';
+const key = 'test.save.v29';
 const oldKey = 'test.save.v26';
 const id = '00000000-0000-4000-8000-000000000001';
 const locks = { request: async <T>(_key: string, work: () => T | Promise<T>) => work() };
@@ -30,7 +30,7 @@ test('migrates v26 to a shared character without changing the saved Adventure or
   const result = await store.transact({ type: 'update', id, expectedRevision: 4, status: 'active', checkpoint, awards: [] });
   expect(result.kind).toBe('saved');
   const saved = JSON.parse(values.get(key)!);
-  expect(saved.version).toBe(28);
+  expect(saved.version).toBe(29);
   expect(saved.slots[0]).toMatchObject({
     id, revision: 5, expedition: null,
     shared: { character: { skills: { ...base, navigation: 0 } }, progression: { investments: { skills: { ...investments, navigation: 0 } } }, gold: '17', inventory: checkpoint.inventory, ownedKitTiers: [1], equippedKitTier: 1 },

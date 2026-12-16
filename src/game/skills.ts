@@ -4,6 +4,10 @@ export const SKILL_GROUPS = {
   Lore: ['medicine', 'arcana', 'diplomacy', 'willpower', 'navigation'],
 } as const;
 
+export const UNUSED_SKILLS: Record<keyof typeof SKILL_GROUPS, readonly string[]> = {
+  Combat: ['Craft'], Subterfuge: ['Technique'], Lore: [],
+};
+
 export type SkillKey = typeof SKILL_GROUPS[keyof typeof SKILL_GROUPS][number];
 export type SkillRatings = Record<SkillKey, number>;
 export const SKILL_KEYS = Object.values(SKILL_GROUPS).flat();

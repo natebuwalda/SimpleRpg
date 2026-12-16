@@ -5,7 +5,8 @@ import { allocatePoint, createCharacterDraft, finishCharacter, remainingPoints, 
 
 import { CLASS_ACTION_DEFINITIONS, CLASS_DEFINITIONS, OFFENSIVE_ACTIONS, getClericPool, getCombatPools, getNukeDamage, isClassId } from '../game/combat-actions';
 
-import { SKILL_GROUPS, SKILL_DESCRIPTIONS, STARTING_SKILL_POINTS, emptySkills } from '../game/skills';
+import { unusedSkillSummary } from './unused-skills';
+import { SKILL_GROUPS, SKILL_DESCRIPTIONS, UNUSED_SKILLS, STARTING_SKILL_POINTS, emptySkills } from '../game/skills';
 import type { Checkpoint } from '../game/types';
 import { withElixir } from '../game/consumable-effects';
 
@@ -52,9 +53,13 @@ export function mountCharacterCreation(root:HTMLElement,callbacks:Callbacks,resp
       return `<div class="allocation-row"><div><strong>${label(key)}</strong><small>${descriptions[key]}</small></div><button type="button" data-group="${group}" data-key="${key}" data-delta="-1" aria-label="Decrease ${key}">−</button><output aria-label="${label(key)} rating" data-rating="${key}">${value}</output><button type="button" data-group="${group}" data-key="${key}" data-delta="1" aria-label="Increase ${key}">+</button></div>`;
     };
     return group === 'attributes' ? Object.keys(draft.attributes).map(row).join('')
-      : Object.entries(SKILL_GROUPS).map(([name, keys]) => `<h3 class="creation-skill-group">${name}</h3>${keys.map(row).join('')}`).join('');
+      : Object.entries(SKILL_GROUPS).map(([name, keys]) => {
+        const unused = UNUSED_SKILLS[name as keyof typeof SKILL_GROUPS];
+        return `<section aria-label="${name}"><h3 class="creation-skill-group">${name}</h3>${keys.map(row).join('')}
+          ${unused.map(skill => `<div class="allocation-row"><div><strong>${skill}</strong><small>Unused</small></div></div>`).join('')}</section>`;
+      }).join('');
   }
-  function summary(group:AllocationGroup){return `<section class="creation-summary"><h2>${label(group)}</h2>${Object.entries(draft[group]).map(([key,value])=>`<p><span>${label(key)}</span><strong>${value}</strong></p>`).join('')}</section>`;}
+  function summary(group:AllocationGroup){return `<section class="creation-summary"><h2>${label(group)}</h2>${Object.entries(draft[group]).map(([key,value])=>`<p><span>${label(key)}</span><strong>${value}</strong></p>`).join('')}${group === 'skills' ? unusedSkillSummary() : ''}</section>`;}
   function updateAllocation(){
     const focused=document.activeElement;
     root.querySelectorAll<HTMLButtonElement>('button[data-delta]').forEach(button=>{

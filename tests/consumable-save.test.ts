@@ -10,7 +10,7 @@ import { createProgression, awardXp } from '../src/game/progression';
 import { makeCheckpoint, worldWithSpecies } from './fixtures';
 import type { Checkpoint } from '../src/game/types';
 
-const key = 'game.save.v28', prior = 'game.save.v21';
+const key = 'game.save.v29', prior = 'game.save.v21';
 const id = '00000000-0000-4000-8000-000000000001';
 const potion = 'health-potion:common:1';
 const resource = 'resource-potion:epic:3';

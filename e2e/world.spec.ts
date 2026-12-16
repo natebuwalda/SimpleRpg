@@ -40,13 +40,13 @@ test('real New Game saves generated dimensions and placements through reload',as
  const initial=await readCheckpoint(page);
  expect(initial.world).toMatchObject({version:6,tileset:'forest'});
  for(const size of [initial.world.width,initial.world.height]) {expect(Number.isInteger(size)).toBe(true);expect(size).toBeGreaterThanOrEqual(20);expect(size).toBeLessThanOrEqual(40);}
- const saved=await page.evaluate(()=>localStorage.getItem('simple-rpg.save.v28'));
+ const saved=await page.evaluate(()=>localStorage.getItem('simple-rpg.save.v29'));
  await page.reload();await page.getByRole('button',{name:'New Character',exact:true}).click();
  await page.getByRole('button',{name:'Cancel',exact:true}).tap();
- expect(await page.evaluate(()=>localStorage.getItem('simple-rpg.save.v28'))).toBe(saved);
+ expect(await page.evaluate(()=>localStorage.getItem('simple-rpg.save.v29'))).toBe(saved);
  await page.getByRole('button',{name:'Resume',exact:true}).tap();
  await expect(page.getByLabel('Position')).toHaveText(`${initial.world.spawn.x}, ${initial.world.spawn.y}`);
- expect(await page.evaluate(()=>localStorage.getItem('simple-rpg.save.v28'))).toBe(saved);
+ expect(await page.evaluate(()=>localStorage.getItem('simple-rpg.save.v29'))).toBe(saved);
  await page.reload();await startAdventure(page);
  const fresh=await readCheckpoint(page, undefined, 1);
  expect(fresh.position).toEqual(fresh.world.spawn);expect(fresh.hp).toBe(9);expect(fresh.completedEncounterIds).toEqual([]);expect(fresh.world.tileset).toBe('forest');

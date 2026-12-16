@@ -1,5 +1,5 @@
 import { parseMaterialInventory } from './materials';
-import { parseExpedition } from './expedition-save';
+import { parseExpedition, parseExpeditionOffers, parseExpeditionPreview } from './expedition-save';
 import { parseConsumables } from './consumable-save';
 import { emptyConsumableState, withElixir } from './consumable-effects';
 import { parseConsumableInventory, starterConsumables } from './consumables';
@@ -169,16 +169,22 @@ function parseVersionedRoster(raw: string | null, version: typeof CURRENT_ROSTER
       const checkpoint = parseVersionedCheckpoint(JSON.stringify(item.checkpoint), version);
       if (!checkpoint) return null;
       slots.push(withAdventure({
-        ...identity, shared: createSharedCharacter(checkpoint.character), adventure: null, expedition: null,
+        ...identity, shared: createSharedCharacter(checkpoint.character), adventure: null, expedition: null, expeditionOffers: {},
       }, checkpoint, item.status));
       continue;
     }
     const legacyMaterials = version === 27;
     const shared = parseShared(item.shared, legacyMaterials);
     if (!shared) return null;
-    const expedition = item.expedition === null ? null : parseExpedition(item.expedition, shared, legacyMaterials);
-    if (item.expedition !== null && (!expedition || pending)) return null;
-    const slot = { ...identity, shared, adventure: null, expedition };
+    const legacy = version === 27 || version === 28 ? version : undefined;
+    const oldPreview = legacy && isRecord(item.expedition) && item.expedition.kind === 'offer'
+      ? parseExpeditionPreview(item.expedition, legacy) : null;
+    const expedition = item.expedition === null || oldPreview ? null : parseExpedition(item.expedition, shared, legacy);
+    const expeditionOffers = legacy ? oldPreview ? { easy: oldPreview } : {} : parseExpeditionOffers(item.expeditionOffers);
+    if (!expeditionOffers || (expedition && expedition.run.route.phase !== 'ended' && Object.keys(expeditionOffers).length)
+      || Object.values(expeditionOffers).some(offer => offer.runId === expedition?.run.route.runId)) return null;
+    if ((item.expedition !== null && !expedition && !oldPreview) || (pending && (expedition || Object.keys(expeditionOffers).length))) return null;
+    const slot = { ...identity, shared, adventure: null, expedition, expeditionOffers };
     if (item.adventure === null) {
       if (pending) return null;
       slots.push(slot);

@@ -134,3 +134,23 @@ test('a Wizard carries available Resources into the next expedition fight', () =
   const attempt = transitionExpeditionMap(spent, wizard, play, { type: 'move', direction: 'right' }, zero, zero)!;
   expect(attempt.play).toMatchObject({ kind: 'battle', battle: { classAction: { kind: 'nuke', currentResources: 2 } } });
 });
+
+test('all Swamp and Badlands layouts are reachable and deterministic through the Wave cap', () => {
+  for (const difficulty of ['medium', 'hard'] as const) {
+    const { nodes, biome } = createOffer(base, () => 0.89, difficulty);
+    expect(nodes.length).toBe(difficulty === 'medium' ? 3 : 4);
+    for (const node of nodes) {
+      for (const effectiveWave of [2, MAX_WAVE]) {
+        const candidate = { ...node, effectiveWave, status: 'required' as const, health: node.maximumHealth };
+        const world = createEncounterMap(candidate, () => 0);
+        expect(world.tileset).toBe(biome);
+        expect(world).toEqual(createEncounterMap(candidate, () => 0));
+        const positions = world.encounters.map(encounter => encounter.position);
+        expect(isReachableLayout(world, positions)).toBe(true);
+        expect(new Set(positions.map(position => JSON.stringify(position))).size).toBe(positions.length);
+        expect(positions).not.toContainEqual(world.spawn);
+        expect(isValidRarityRoster(world.encounters, effectiveWave)).toBe(true);
+      }
+    }
+  }
+});

@@ -1,15 +1,13 @@
-import { rollFernwoodMaterial, type MaterialId } from './materials';
+import { rollMaterial, type MaterialId } from './materials';
+import { EXPEDITION_ROUTES, expeditionSites, type ExpeditionDifficulty, type ExpeditionSite } from './expedition-routes';
 import type { Character } from './character';
 import { MAX_COMBAT_POOL, rollOpposed, rollPool, type OpposedRoll, type PoolRoll, type RandomSource } from './dice';
 import type { KitTier } from './roster';
 import { MAX_WAVE } from './waves';
 
-const FERNWOOD_NODES = [
-  { id: 'moss-hollow', name: 'Moss Hollow' },
-  { id: 'briar-crossing', name: 'Briar Crossing' },
-] as const;
+type NodeReward = { kitTier: KitTier | null; materialReward: MaterialId | null };
 
-type NodeDefinition = (typeof FERNWOOD_NODES)[number] & {
+type NodeDefinition = ExpeditionSite & NodeReward & {
   effectiveWave: number;
   maximumHealth: number;
   defense: number;
@@ -20,10 +18,9 @@ type NodeStatus = 'hidden' | 'scouting' | 'bypassable' | 'bypassed' | 'required'
 
 export type ExpeditionNode = NodeDefinition & { health: number; status: NodeStatus };
 export type ExpeditionOffer = {
-  difficulty: 'easy';
-  biome: 'forest';
+  difficulty: ExpeditionDifficulty;
+  biome: (typeof EXPEDITION_ROUTES)[ExpeditionDifficulty]['biome'];
   discovery: PoolRoll;
-  materialReward: MaterialId | null;
   nodes: readonly NodeDefinition[];
 };
 
@@ -78,18 +75,32 @@ function cappedPool(attribute: number, skill: number): number {
   return Math.min(MAX_COMBAT_POOL, attribute + skill);
 }
 
-export function createOffer(hero: Character, rng: RandomSource = Math.random): ExpeditionOffer {
+export function createOffer(hero: Character, rng: RandomSource = Math.random, difficulty: ExpeditionDifficulty = 'easy'): ExpeditionOffer {
   const discovery = rollPool(cappedPool(hero.attributes.cunning, hero.skills.navigation), rng);
-  return offerFromDiscovery(discovery, rollFernwoodMaterial(rng));
+  const { nodes, kitTier, materialTier } = EXPEDITION_ROUTES[difficulty];
+  if (difficulty === 'easy') {
+    return offerFromDiscovery(discovery, difficulty, [
+      { kitTier, materialReward: null }, { kitTier: null, materialReward: rollMaterial(rng) },
+    ]);
+  }
+  const count = 2 + Math.floor(rng() * (nodes.length - 1));
+  const rewards = Array.from({ length: count }, (_, index): NodeReward => {
+    if (index === count - 1) return { kitTier, materialReward: null };
+    const materialReward = index === 0 || rng() < 0.5 ? rollMaterial(rng, materialTier) : null;
+    return { kitTier: null, materialReward };
+  });
+  return offerFromDiscovery(discovery, difficulty, rewards);
 }
 
-export function offerFromDiscovery(discovery: PoolRoll, materialReward: MaterialId | null): ExpeditionOffer {
-  const waves = effectiveWaves(discovery.successes, FERNWOOD_NODES.length);
-  const nodes = FERNWOOD_NODES.map((node, index) => {
+export function offerFromDiscovery(discovery: PoolRoll, difficulty: ExpeditionDifficulty, rewards: readonly NodeReward[]): ExpeditionOffer {
+  const waves = effectiveWaves(discovery.successes, rewards.length);
+  const nodes = expeditionSites(difficulty, rewards.length).map((site, index) => {
     const effectiveWave = waves[index];
-    return { ...node, effectiveWave, maximumHealth: effectiveWave + 1, defense: effectiveWave + 1, pressure: effectiveWave + 2 };
+    const { kitTier, materialReward } = rewards[index];
+    return { ...site, effectiveWave, maximumHealth: effectiveWave + 1, defense: effectiveWave + 1, pressure: effectiveWave + 2,
+      kitTier, materialReward };
   });
-  return { difficulty: 'easy', biome: 'forest', discovery, nodes, materialReward };
+  return { difficulty, biome: EXPEDITION_ROUTES[difficulty].biome, discovery, nodes };
 }
 
 export function maximumExpeditionFortitude(hero: Character, tier: KitTier): number {
