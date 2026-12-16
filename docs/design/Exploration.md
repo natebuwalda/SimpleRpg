@@ -90,6 +90,21 @@ The player can equip a newly earned kit from the Exploration stage during an exp
 
 Defeat ends the expedition. The player keeps all loot earned up to the point of defeat. Any pending map-clear reward still requires clearing the map.
 
+### Crafting foundations
+
+The next Exploration iteration gives characters materials they can gather and keep for future Crafting. Finished kits remain eligible as Exploration drops. Moss Hollow still awards **Kit (Tier 2)** for a full clear.
+
+| Material | Tentative use |
+| --- | --- |
+| Weapon Material (Tier N) | Craft weapons of the corresponding tier. A future recipe would specify the weapon type. |
+| Armor Material (Tier N) | Craft armor of the corresponding tier. A future recipe would specify the attribute bonuses. |
+| Kit Material (Tier N) | Craft Exploration kits of the corresponding tier. |
+| Item Material (Tier N) | Craft items such as potions and elixirs. |
+
+Assign Briar Crossing one Tier 1 material reward when generating the Fernwood offer, with equal odds across the four families. List owned quantities under Materials in the roster’s Character details so players can check their stock between runs. Save the type and tier with the offer so reopening the preview or reloading preserves the result. Show the reward beside **Enter encounter** and **Bypass** when those choices are available. Clearing the map guarantees the displayed reward. Include earned materials in the Expedition Summary and keep them after retreat or defeat. On longer routes, vary the materials across nodes and allow some nodes to offer none. A route can offer only a subset of the four families.
+
+**Craft** belongs under Combat and **Technique** belongs under Subterfuge. Add them to the player-facing skill sheet when Crafting has its first playable recipe. Their effects, recipe costs, later material tiers and drop weights, and ways to target specific materials remain open. Quest leads remain placeholders.
+
 ### Deferred Fortitude potions
 
 Playtest Fernwood Trail with kits and Willpower first. If expeditions feel too brittle, try a potion that restores a small, fixed amount of Fortitude between scouting exchanges, up to the current maximum. Potion use would close when Fortitude reaches zero so it cannot undo a final encounter already set by depletion. The amount and source remain open.

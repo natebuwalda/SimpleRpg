@@ -12,7 +12,7 @@ import { makeCheckpoint } from './fixtures';
 import { monsterThreat } from '../src/game/monster-rarity';
 import type { Checkpoint } from '../src/game/types';
 
-const rosterKey = 'game.save.v27';
+const rosterKey = 'game.save.v28';
 const id = '00000000-0000-4000-8000-000000000001';
 const order = [...BIOME_IDS.filter(biome => biome !== 'forest'), 'forest' as const];
 function capstone() {

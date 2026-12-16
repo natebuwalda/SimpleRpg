@@ -19,7 +19,7 @@ const migrated = { ...checkpoint, waveRules: 'bestiary' as const, earlyBlackMark
 const raw = (version: 16 | 17 | 18) => JSON.stringify({ version, slots: [{ id, revision: 1, status: 'active',
   checkpoint: { ...migrated, ...legacyIdentity(migrated), version: version === 16 ? 15 : 16, biomeRotation: version === 16 ? undefined : null,
     equipment: { unlockedTier: 1, weapon: null, armor: null }, inventory: undefined, gold: undefined } }] });
-const key = 'simple-rpg.save.v27', recent = 'simple-rpg.save.v17', old = 'simple-rpg.save.v16';
+const key = 'simple-rpg.save.v28', recent = 'simple-rpg.save.v17', old = 'simple-rpg.save.v16';
 
 test.each([false, true])('a saved side path with room=%s resumes and restores its original map', withRoom => {
   const world = sidePathWorld(withRoom);
@@ -44,9 +44,9 @@ test.each([false, true])('a saved side path with room=%s resumes and restores it
 test('first present version is authoritative, including corrupt newer data', () => {
   const data = new Map([[old, raw(16)]]);
   const storage = { getItem: (key: string) => data.get(key) ?? null };
-  expect(adventureSnapshot(loadRoster(storage, key))).toMatchObject({ status:'ready', source:16, roster:{ version:27, slots: [{ checkpoint: migrated }] } });
+  expect(adventureSnapshot(loadRoster(storage, key))).toMatchObject({ status:'ready', source:16, roster:{ version:28, slots: [{ checkpoint: migrated }] } });
   data.set(recent, raw(17));
-  expect(adventureSnapshot(loadRoster(storage, key))).toMatchObject({ status:'ready', source:17, roster:{ version:27, slots: [{ checkpoint: migrated }] } });
+  expect(adventureSnapshot(loadRoster(storage, key))).toMatchObject({ status:'ready', source:17, roster:{ version:28, slots: [{ checkpoint: migrated }] } });
   data.set(recent, 'bad');
   expect(adventureSnapshot(loadRoster(storage, key))).toMatchObject({ status:'invalid', source:17, raw:'bad' });
   data.set(key, 'bad current');
@@ -82,7 +82,7 @@ test('two first writes produce one current record and preserve both older source
   expect(data.get(old)).toBe(raw(16));
   data.set(recent, 'late v17');
   data.set(old, 'late v16');
-  expect(adventureSnapshot(store.read().roster)).toMatchObject({ version:27, slots: [{ revision: 2, checkpoint: migrated }] });
+  expect(adventureSnapshot(store.read().roster)).toMatchObject({ version:28, slots: [{ revision: 2, checkpoint: migrated }] });
 });
 
 test('identical unreadable bytes from a different key require fresh confirmation', async () => {
@@ -94,7 +94,7 @@ test('identical unreadable bytes from a different key require fresh confirmation
   expect((await store.transact({ type:'reset', expectedRaw:'broken', source:16 })).kind).toBe('stale');
   expect(data.has(key)).toBe(false);
   expect((await store.transact({ type:'reset', expectedRaw:'broken', source:17 })).kind).toBe('saved');
-  expect(store.read().roster).toEqual({ version:27, slots:[] });
+  expect(store.read().roster).toEqual({ version:28, slots:[] });
   expect(data.get(recent)).toBe('broken');
   expect(data.get(old)).toBe('broken');
 });

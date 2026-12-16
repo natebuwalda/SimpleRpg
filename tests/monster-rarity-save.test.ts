@@ -26,8 +26,8 @@ test('v24 keeps a late wave and only its previously pending Skill respecs', () =
     { id: id.replace(/1$/, '2'), revision: 3, status: 'defeated', needsSkillRespec: true, checkpoint: old },
   ] });
   const storage = { getItem: (key: string) => key === 'test.save.v24' ? bytes : null };
-  const loaded = loadRoster(storage, 'test.save.v27');
-  expect(loaded).toMatchObject({ status: 'ready', source: 24, roster: { version: 27 } });
+  const loaded = loadRoster(storage, 'test.save.v28');
+  expect(loaded).toMatchObject({ status: 'ready', source: 24, roster: { version: 28 } });
   const [active, defeated] = loaded.roster!.slots;
   expect(active.needsSkillRespec).toBeUndefined();
   expect(defeated.needsSkillRespec).toBe(true);
@@ -69,7 +69,7 @@ test('an Epic award saves exactly once and rejects missing, downgraded or oversi
   const checkpoint = { ...base, wave: 13, waveRules: 'rarity' as const, world: { ...base.world,
     encounters: monsters.map((monster, index) => ({ ...monster, id: RARITY_ENCOUNTER_IDS[index], position: { x: 4 + index, y: 3 } })),
   } };
-  const key = 'test.save.v27';
+  const key = 'test.save.v28';
   const original = JSON.stringify(currentRosterFixture({ version: 26, slots: [{ id, revision: 1, status: 'active', checkpoint }] }));
   let raw = original;
   let quota = true;

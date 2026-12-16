@@ -7,7 +7,7 @@ import { createRosterStore } from '../src/game/roster-store';
 import { restartCheckpoint } from '../src/game/world';
 import { makeCheckpoint, worldWithSpecies } from './fixtures';
 
-const key = 'game.save.v27';
+const key = 'game.save.v28';
 const id = '00000000-0000-4000-8000-000000000001';
 
 

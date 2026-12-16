@@ -27,7 +27,7 @@ function blockOneWrite(page: Page) {
   return page.evaluate(() => {
     const write = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v27')) {
+      if (key.endsWith('.save.v28')) {
         Storage.prototype.setItem = write;
         throw Error('Quota');
       }
@@ -230,7 +230,7 @@ test('Find and Spawn Boss is Acceptance-only and the saved boss map can be clear
     await server.listen();
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto(server.resolvedUrls!.local[0]);
-    const key = 'simple-rpg.acceptance.save.v27';
+    const key = 'simple-rpg.acceptance.save.v28';
     await page.evaluate(({ key, save }) => localStorage.setItem(key, JSON.stringify(save)), { key, save: wrapCheckpoint(cleared) });
     const resume = () => page.getByRole('button', { name: 'Resume', exact: true }).click();
     await page.reload();

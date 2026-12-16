@@ -1,5 +1,6 @@
 import { maximumExpeditionFortitude } from '../game/expedition';
-import { clearKitTier, type ExpeditionProgress } from '../game/expedition-save';
+import { clearKitTier, clearMaterialReward, type ExpeditionProgress } from '../game/expedition-save';
+import { materialLabel } from '../game/materials';
 import { equippedCharacter } from '../game/gear';
 import { progressionSummary } from '../game/progression';
 import type { KitTier, RosterSlot } from '../game/roster';
@@ -46,13 +47,15 @@ function routeMarkup(save: ExpeditionProgress, slot: RosterSlot, canChange: bool
   const warning = route.bypassWarning;
   const canEnter = current.status === 'required' || current.status === 'bypassable';
   const kitRewardTier = clearKitTier(current.id);
+  const material = clearMaterialReward(current.id, route.offer);
   return `<div class="expedition-stage">
     <section class="expedition-panel" aria-label="Route"><h2>Route</h2><ol class="expedition-list">${route.nodes.map((node, index) => {
+      const nodeMaterial = clearMaterialReward(node.id, route.offer);
       const revisit = node.status === 'bypassed' && route.fortitude > 0;
       return `<li ${index === route.cursor ? 'aria-current="step"' : ''}><strong>${node.name}</strong>
         <span>${statuses[node.status]} · Effective Wave ${node.effectiveWave}</span>
         ${node.status !== 'hidden' && node.status !== 'scouting' ? `<details data-expedition-detail="${node.id}">
-          <summary>Inspect ${node.name}</summary><p>${node.id === 'moss-hollow' ? 'Map clear reward: Kit (Tier 2).' : 'Map clear rewards: material and quest lead placeholders.'}</p>
+          <summary>Inspect ${node.name}</summary><p>${node.id === 'moss-hollow' ? 'Map clear reward: Kit (Tier 2).' : nodeMaterial ? `Map clear rewards: ${materialLabel(nodeMaterial)} and a quest lead placeholder.` : 'Map clear rewards: material and quest lead placeholders.'}</p>
           ${revisit ? button('enter', `Enter ${node.name}`, !canChange || warning, false, index) : ''}</details>` : ''}</li>`;
     }).join('')}</ol></section>
     <section class="expedition-panel" aria-labelledby="expedition-current">
@@ -64,6 +67,7 @@ function routeMarkup(save: ExpeditionProgress, slot: RosterSlot, canChange: bool
         <p>Scouting: ${roll.scouting.attack.successes} vs ${roll.scouting.defense.successes}. ${roll.scouting.damage} encounter damage.</p></div>` : ''}
       ${current.status === 'required' ? `<p role="status">You’re out of Fortitude. Clear ${current.name} or retreat.</p>` : ''}
       ${canEnter && kitRewardTier ? `<p>Map clear reward: <strong>Kit (Tier ${kitRewardTier})</strong>.</p>` : ''}
+      ${canEnter && material ? `<p>Map clear reward: <strong>${materialLabel(material)}</strong>.</p>` : ''}
       ${warning ? `<p role="alert">Bypassing the final encounter ends the expedition and closes earlier encounters. You keep the rewards you earned.</p>
         <div class="actions">${button('cancelBypass', 'Keep exploring', !canChange)}${button('confirmBypass', 'End expedition', !canChange, true)}</div>`
       : `<div class="actions">
@@ -83,8 +87,12 @@ function routeMarkup(save: ExpeditionProgress, slot: RosterSlot, canChange: bool
 function summaryMarkup(save: ExpeditionProgress) {
   const ending = save.run.route.endReason;
   const rewards = save.rewards.flatMap(reward => {
-    if (reward.kind === 'clear') return reward.kitTier ? [`<li>Kit (Tier ${reward.kitTier})</li>`]
-      : ['<li>Material and quest lead (placeholders)</li>'];
+    if (reward.kind === 'clear') {
+      if (reward.kitTier) return [`<li>Kit (Tier ${reward.kitTier})</li>`];
+      return reward.materialReward
+        ? [`<li>1 × ${materialLabel(reward.materialReward)}</li>`, '<li>Quest lead (placeholder)</li>']
+        : ['<li>Material and quest lead (placeholders)</li>'];
+    }
     return reward.award.loot.gear ? [`<li>${gearDetail(reward.award.loot.gear)}</li>`] : [];
   });
   let xp = 0, gold = 0;
@@ -129,10 +137,11 @@ export function renderExpeditionPanel(root: HTMLElement, { slot, screen, canChan
       <section class="expedition-panel"><h2>Medium</h2><p>Swamp · Up to 3 encounters</p><p>Kit (Tier 3) · Coming later</p></section>
       <section class="expedition-panel"><h2>Hard</h2><p>Badlands · Up to 4 encounters</p><p>Kit (Tier 4) · Coming later</p></section></div>`;
   } else if (screen === 'preview' && save?.kind === 'offer') {
-    const { nodes, discovery } = save.offer;
+    const { nodes, discovery, materialReward } = save.offer;
     content = `<section class="expedition-panel"><h2>Fernwood Trail</h2><p>Easy · Forest · ${nodes.length} encounters</p>
       <p>Navigation: ${discovery.successes} successes. <strong aria-label="Final Effective Wave">Final Effective Wave ${nodes.at(-1)!.effectiveWave}</strong></p>
       <ol class="expedition-list">${nodes.map(node => `<li><strong>${node.name}</strong><span>Effective Wave ${node.effectiveWave}</span></li>`).join('')}</ol>
+      ${materialReward ? `<p>Briar Crossing map clear reward: <strong>${materialLabel(materialReward)}</strong>.</p>` : ''}
       ${kits(slot, canChange)}<div class="actions">${button('overview', 'Back to Overview', !canChange)}${button('start', 'Start expedition', !canChange, true)}</div></section>`;
   } else if (screen === 'route' && save?.kind === 'run') content = routeMarkup(save, slot, canChange);
   else if (screen === 'summary' && save?.kind === 'run') content = summaryMarkup(save);

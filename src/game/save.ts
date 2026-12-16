@@ -1,3 +1,4 @@
+import { parseMaterialInventory } from './materials';
 import { parseExpedition } from './expedition-save';
 import { parseConsumables } from './consumable-save';
 import { emptyConsumableState, withElixir } from './consumable-effects';
@@ -129,7 +130,7 @@ function readKitTier(value: unknown): value is KitTier {
   return value === 1 || value === 2 || value === 3 || value === 4;
 }
 
-function parseShared(value: unknown): SharedCharacterState | null {
+function parseShared(value: unknown, legacyMaterials: boolean): SharedCharacterState | null {
   if (!isRecord(value)) return null;
   const { character, gold, ownedKitTiers, equippedKitTier } = value;
   if (!isValidCharacter(character) || typeof gold !== 'string' || !/^(?:0|[1-9][0-9]*)$/.test(gold)) return null;
@@ -137,13 +138,14 @@ function parseShared(value: unknown): SharedCharacterState | null {
   const equipment = parseGearLoadout(value.equipment);
   const inventory = parseGearInventory(value.inventory);
   const consumables = parseConsumableInventory(value.consumables);
+  const materials = legacyMaterials ? {} : parseMaterialInventory(value.materials);
   if (!progression || Object.values(progression.investments.attributes).some(Boolean)
     || !hasSupportedCombatPools(effectiveCharacter(character, progression))
-    || !equipment || !inventory || !consumables
+    || !equipment || !inventory || !consumables || !materials
     || !Array.isArray(ownedKitTiers) || !ownedKitTiers.every(readKitTier)
     || new Set(ownedKitTiers).size !== ownedKitTiers.length || !readKitTier(equippedKitTier)
     || !ownedKitTiers.includes(equippedKitTier)) return null;
-  return { character, progression, gold, equipment, inventory, consumables, ownedKitTiers: [...ownedKitTiers], equippedKitTier };
+  return { character, progression, gold, equipment, inventory, consumables, ownedKitTiers: [...ownedKitTiers], equippedKitTier, materials };
 }
 
 export function parseRoster(raw:string|null):RosterSave|null{
@@ -162,7 +164,7 @@ function parseVersionedRoster(raw: string | null, version: typeof CURRENT_ROSTER
     const pending = version < 24 || item.needsSkillRespec === true;
     const identity = { id: item.id, revision: item.revision, ...(pending ? { needsSkillRespec: true as const } : {}) };
     ids.add(item.id);
-    if (version !== CURRENT_ROSTER_VERSION) {
+    if (version < 27) {
       if (item.status !== 'active' && item.status !== 'defeated') return null;
       const checkpoint = parseVersionedCheckpoint(JSON.stringify(item.checkpoint), version);
       if (!checkpoint) return null;
@@ -171,9 +173,10 @@ function parseVersionedRoster(raw: string | null, version: typeof CURRENT_ROSTER
       }, checkpoint, item.status));
       continue;
     }
-    const shared = parseShared(item.shared);
+    const legacyMaterials = version === 27;
+    const shared = parseShared(item.shared, legacyMaterials);
     if (!shared) return null;
-    const expedition = item.expedition === null ? null : parseExpedition(item.expedition, shared);
+    const expedition = item.expedition === null ? null : parseExpedition(item.expedition, shared, legacyMaterials);
     if (item.expedition !== null && (!expedition || pending)) return null;
     const slot = { ...identity, shared, adventure: null, expedition };
     if (item.adventure === null) {

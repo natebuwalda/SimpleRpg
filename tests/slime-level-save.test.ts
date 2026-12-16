@@ -9,7 +9,7 @@ import { makeCheckpoint, worldWithSpecies } from './fixtures';
 import type { Checkpoint } from '../src/game/types';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v27';
+const key = 'game.save.v28';
 const locks: SaveLocks = { request: async (_name, run) => run() };
 
 function fixture(checkpoint: Checkpoint) {

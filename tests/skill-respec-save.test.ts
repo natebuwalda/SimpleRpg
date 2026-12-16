@@ -7,7 +7,7 @@ import { createCheckpoint, findMoreMonsters, generateWorld, placeMonsters } from
 import { legacyWorld, sampleSkills } from './skill-fixtures';
 
 const oldKey = 'test.save.v23';
-const key = 'test.save.v27';
+const key = 'test.save.v28';
 const id = '00000000-0000-4000-8000-000000000001';
 const wizardId = '00000000-0000-4000-8000-000000000002';
 const hiddenId = '00000000-0000-4000-8000-000000000003';
