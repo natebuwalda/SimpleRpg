@@ -310,6 +310,49 @@ test('zero Fortitude makes the current map required and Retreat ends it', async 
 });
 
 
+test('the roster lists Exploration skills as active and Craft and Technique as unused', async ({ page }) => {
+  await seed(page);
+  await page.getByRole('button', { name: 'Return to characters' }).click();
+  await page.getByRole('button', { name: 'View', exact: true }).click();
+  await page.getByText('Character details', { exact: true }).click();
+  await expect(page.getByText('Evasion', { exact: true })).toBeVisible();
+  await expect(page.getByText('Willpower', { exact: true })).toBeVisible();
+  await expect(page.getByText('Combat · Craft Unused', { exact: true })).toBeVisible();
+  await expect(page.getByText('Subterfuge · Technique Unused', { exact: true })).toBeVisible();
+});
+
+test('an early Redstone finale warns that clearing Dust Gate closes later stops', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const action = (name: string) => page.getByRole('button', { name, exact: true });
+  await fixture(page);
+  await clickWithSeed(page, action('Preview Redstone Pass'), 0);
+  await action('Start expedition').click();
+
+  const routeList = page.getByRole('region', { name: 'Route', exact: true });
+  const summit = routeList.getByRole('listitem').filter({ hasText: 'Redstone Summit' });
+  await expect(summit).toContainText('Ahead');
+  const { expedition, shared } = await runSave(page);
+  const { route } = expedition.run;
+  const hero = equippedCharacter(shared);
+  const seed = Array.from({ length: 2000 }, (_, seed) => seed).find(seed =>
+    resolveScouting(route, hero, featureRandom(seed))?.state.nodes[0].status === 'required');
+  if (seed === undefined) throw new Error('No required map seed');
+  await clickWithSeed(page, action('Scout'), seed);
+
+  const current = page.getByRole('region', { name: 'Dust Gate', exact: true });
+  await expect(current.getByText('Clearing Dust Gate ends the expedition. Redstone Summit is closed.')).toBeVisible();
+  await expect(summit).toContainText('Closed');
+  await expect(current.getByText(/Map clear reward: .*Material \(Tier 3\)/)).toBeVisible();
+  await expect(current.getByRole('button', { name: 'Enter encounter' })).toBeEnabled();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+
+  await clickWithSeed(page, action('Enter encounter'), 0);
+  await clearMap(page);
+  const rewards = page.getByRole('region', { name: 'Earned rewards' });
+  await expect(rewards.getByText(/1 × .*Material \(Tier 3\)/)).toBeVisible();
+  await expect(rewards.getByText('Kit (Tier 4)', { exact: true })).toHaveCount(0);
+});
+
 test('an injured Adventure resumes at its saved tile after earning Expedition rewards', async ({ page }) => {
   await seed(page, {
     ...checkpoint,

@@ -16,8 +16,6 @@ const descriptions: Record<string, string> = {
   prowess: 'Attack · Health · Initiative',
   cunning: 'Initiative · Nuke · Resource capacity',
   resistance: 'Health · Defense · Heal and Smite · Resource capacity',
-  evasion: 'AoE defense and Exploration success',
-  willpower: 'Magic defense and Exploration fortitude',
 };
 const label=(key:string)=>key[0].toUpperCase()+key.slice(1);
 

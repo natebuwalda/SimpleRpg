@@ -50,6 +50,12 @@ function routeMarkup(save: ExpeditionProgress, slot: RosterSlot, canChange: bool
   const { route, vitals } = save.run;
   const current = route.nodes[route.cursor];
   const final = route.cursor === route.finale;
+  const laterStops = route.nodes.slice(route.finale + 1);
+  const lastStop = laterStops.at(-1);
+  const earlyFinaleNotice = final && lastStop
+    ? `Clearing ${current.name} ends the expedition. ${laterStops.length === 1
+      ? `${lastStop.name} is closed.` : `Later stops, including ${lastStop.name}, are closed.`}`
+    : null;
   const roll = save.lastScouting?.nodeId === current.id ? save.lastScouting : null;
   const warning = route.bypassWarning;
   const canEnter = current.status === 'required' || current.status === 'bypassable';
@@ -59,7 +65,7 @@ function routeMarkup(save: ExpeditionProgress, slot: RosterSlot, canChange: bool
       const nodeReward = rewardLabel(node);
       const revisit = node.status === 'bypassed' && route.fortitude > 0;
       return `<li ${index === route.cursor ? 'aria-current="step"' : ''}><strong>${node.name}</strong>
-        <span>${statuses[node.status]} · Effective Wave ${node.effectiveWave}</span>
+        <span>${index > route.finale ? 'Closed' : statuses[node.status]} · Effective Wave ${node.effectiveWave}</span>
         ${node.status !== 'hidden' && node.status !== 'scouting' ? `<details data-expedition-detail="${node.id}">
           <summary>Inspect ${node.name}</summary><p>${nodeReward ? `Map clear reward: ${nodeReward}.` : node.id === 'briar-crossing' ? 'Map clear rewards: material and quest lead placeholders.' : 'Earn ordinary rewards for each monster defeated.'}</p>
           ${revisit ? button('enter', `Enter ${node.name}`, !canChange || warning, false, index) : ''}</details>` : ''}</li>`;
@@ -71,7 +77,9 @@ function routeMarkup(save: ExpeditionProgress, slot: RosterSlot, canChange: bool
       ${roll ? `<div class="expedition-rolls" aria-label="Latest scouting rolls">
         <p>Encounter pressure: ${roll.pressure.attack.successes} vs ${roll.pressure.defense.successes}. ${roll.pressure.damage} Fortitude damage.</p>
         <p>Scouting: ${roll.scouting.attack.successes} vs ${roll.scouting.defense.successes}. ${roll.scouting.damage} encounter damage.</p></div>` : ''}
-      ${current.status === 'required' ? `<p role="status">You’re out of Fortitude. Clear ${current.name} or retreat.</p>` : ''}
+      ${current.status === 'required' || earlyFinaleNotice ? `<div role="status">
+        ${current.status === 'required' ? `<p>You’re out of Fortitude. Clear ${current.name} or retreat.</p>` : ''}
+        ${earlyFinaleNotice ? `<p>${earlyFinaleNotice}</p>` : ''}</div>` : ''}
       ${canEnter && reward ? `<p>Map clear reward: <strong>${reward}</strong>.</p>` : ''}
       ${warning ? `<p role="alert">Bypassing the final encounter ends the expedition and closes earlier encounters. You keep the rewards you earned.</p>
         <div class="actions">${button('cancelBypass', 'Keep exploring', !canChange)}${button('confirmBypass', 'End expedition', !canChange, true)}</div>`
