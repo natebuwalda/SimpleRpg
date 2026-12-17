@@ -14,7 +14,7 @@ function failNextSave(page: Page) {
     const write = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
       Storage.prototype.setItem = write;
-      if (key.endsWith('.save.v28')) throw Error('quota');
+      if (key.endsWith('.save.v29')) throw Error('quota');
       write.call(this, key, value);
     };
   });

@@ -40,10 +40,10 @@ export function currentRosterFixture(input: {
   slots: Array<{ id: string; revision: number; status: AdventureStatus; checkpoint: Checkpoint; needsSkillRespec?: true }>;
 }): RosterSave {
   return {
-    version: 28,
+    version: 29,
     slots: input.slots.map(({ id, revision, status, checkpoint, needsSkillRespec }) =>
       withAdventure({
-        id, revision, adventure: null, expedition: null, shared: createSharedCharacter(checkpoint.character),
+        id, revision, adventure: null, expedition: null, expeditionOffers: {}, shared: createSharedCharacter(checkpoint.character),
         ...(needsSkillRespec ? { needsSkillRespec } : {}),
       }, checkpoint, status)),
   };

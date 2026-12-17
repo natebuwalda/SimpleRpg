@@ -52,7 +52,7 @@ export async function startAdventure(page:Page,build=checkpoint.character) {
 }
 export async function seed(page:Page, value: BrowserCheckpoint | Checkpoint = checkpoint) {
   await page.goto('./');
-  await page.evaluate(value => localStorage.setItem('simple-rpg.save.v28',JSON.stringify(value)), wrapCheckpoint(value));
+  await page.evaluate(value => localStorage.setItem('simple-rpg.save.v29',JSON.stringify(value)), wrapCheckpoint(value));
   await page.reload();
   await page.getByRole('button',{name:'Resume',exact:true}).tap();
   await expect(page.getByLabel('Position')).toBeVisible();
@@ -69,7 +69,7 @@ export async function steps(page:Page, direction:string, count=1, initiativeFace
     await random.dispose();
   }
 }
-export const readRoster = (page: Page, key = 'simple-rpg.save.v28') =>
+export const readRoster = (page: Page, key = 'simple-rpg.save.v29') =>
   page.evaluate(key => JSON.parse(localStorage.getItem(key)!) as RosterSave, key);
 
 export async function readCheckpoint(page: Page, key?: string, index = 0) {

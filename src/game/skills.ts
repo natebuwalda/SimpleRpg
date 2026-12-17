@@ -4,6 +4,10 @@ export const SKILL_GROUPS = {
   Lore: ['medicine', 'arcana', 'diplomacy', 'willpower', 'navigation'],
 } as const;
 
+export const UNUSED_SKILLS: Record<keyof typeof SKILL_GROUPS, readonly string[]> = {
+  Combat: ['Craft'], Subterfuge: ['Technique'], Lore: [],
+};
+
 export type SkillKey = typeof SKILL_GROUPS[keyof typeof SKILL_GROUPS][number];
 export type SkillRatings = Record<SkillKey, number>;
 export const SKILL_KEYS = Object.values(SKILL_GROUPS).flat();
@@ -14,8 +18,8 @@ export const LEGACY_SKILL_KEYS = ['combat', 'subterfuge', 'lore'] as const;
 
 export const SKILL_DESCRIPTIONS: Record<SkillKey, string> = {
   melee: 'Melee attack', magic: 'Magic attack', ranged: 'Ranged attack', defense: 'Defense against attacks and traps',
-  stealth: 'Hide after Prepare', detection: 'Reveal traps', speed: 'Initiative', evasion: 'No gameplay check yet',
-  medicine: 'Heal', arcana: 'Nuke and Smite', diplomacy: 'No gameplay check yet', willpower: 'No gameplay check yet',
+  stealth: 'Hide after Prepare', detection: 'Reveal traps', speed: 'Initiative', evasion: 'AoE defense and Exploration success',
+  medicine: 'Heal', arcana: 'Nuke and Smite', diplomacy: 'No gameplay check yet', willpower: 'Magic defense and Exploration fortitude',
   navigation: 'Exploration: helps discover higher-Wave expeditions.',
 };
 

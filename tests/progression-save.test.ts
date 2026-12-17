@@ -7,7 +7,7 @@ import { awardXp, createProgression } from '../src/game/progression';
 import { makeCheckpoint } from './fixtures';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v28';
+const key = 'game.save.v29';
 
 
 test('only modern checkpoints read curve identifiers and each curve bounds its XP remainder', () => {

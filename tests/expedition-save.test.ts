@@ -2,6 +2,7 @@ import { expect, test } from 'vitest';
 import { createRosterStore, type RosterCommand } from '../src/game/roster-store';
 import { createStarterCharacter } from '../src/game/character';
 import { featureRandom } from '../src/game/map-features';
+import type { NodeId } from '../src/game/expedition-save';
 import { loadRoster, parseRoster } from '../src/game/save';
 import { resolveScouting } from '../src/game/expedition';
 import { equippedCharacter } from '../src/game/gear';
@@ -9,7 +10,7 @@ import { isWalkable, STEP_OFFSETS } from '../src/game/terrain';
 import type { Direction, Position } from '../src/game/types';
 import { makeWorld } from './fixtures';
 
-const key = 'fernwood.save.v28';
+const key = 'fernwood.save.v29';
 const id = '00000000-0000-4000-8000-000000000001';
 const runId = '00000000-0000-4000-8000-000000000002';
 const locks = { request: async <T>(_key: string, work: () => T | Promise<T>) => work() };
@@ -44,7 +45,7 @@ async function fixture() {
     await send({ type: 'scout', runId, seed });
     return send({ type: 'enter', runId, node: 0, seed: 4 });
   }
-  async function nextFight(node: 'moss-hollow' | 'briar-crossing' = 'moss-hollow') {
+  async function nextFight(node: NodeId = 'moss-hollow') {
     const slot = read();
     if (slot.expedition?.kind !== 'run') throw new Error('Expected expedition map');
     const map = slot.expedition.run.maps[node]!;
@@ -74,13 +75,13 @@ async function fixture() {
 test('a declined preview and its discovery draw reload without advancing the offer', async () => {
   const f = await fixture();
   const saved = await f.send({ type: 'offer', runId, seed: 42 });
-  expect(saved.expedition).toMatchObject({ kind: 'offer', runId, offer: { difficulty: 'easy' } });
+  expect(saved.expeditionOffers.easy).toMatchObject({ kind: 'offer', runId, offer: { difficulty: 'easy' } });
   const retry = await fixture();
   const offer = { type: 'offer', runId, seed: 42 } as const;
   retry.block(true);
   expect((await retry.store.transact(retry.command(offer))).kind).toBe('write-failed');
   retry.block(false);
-  expect((await retry.send(offer)).expedition).toEqual(saved.expedition);
+  expect((await retry.send(offer)).expeditionOffers).toEqual(saved.expeditionOffers);
   const repeat = await f.store.transact(f.command({ type: 'offer', runId, seed: 2 }));
   expect(repeat.kind).toBe('invalid');
   expect(f.read()).toEqual(saved);
@@ -242,7 +243,7 @@ test('a failed or duplicated Briar clear grants its stored material exactly once
   }
   const entered = await f.send({ type: 'enter', runId, node: 1, seed: 9 });
   if (entered.expedition?.kind !== 'run') throw new Error('Expected Briar Crossing');
-  const offered = entered.expedition.run.route.offer.materialReward;
+  const offered = entered.expedition.run.route.nodes[1].materialReward;
   expect(offered).toMatch(/^(weapon|armor|kit|item):1$/);
   const { world } = entered.expedition.run.maps['briar-crossing']!;
   for (let index = 0; index < world.encounters.length; index++) {
@@ -286,22 +287,28 @@ test('a failed or duplicated Briar clear grants its stored material exactly once
 test('v27 offers, pending fights, and completed routes retain their original rewards', async () => {
   const legacyKey = 'fernwood.save.v27';
   function migrate(slot: ReturnType<Awaited<ReturnType<typeof fixture>>['read']>) {
-    const raw = JSON.stringify({ version: 27, slots: [slot] }, (key, value) =>
-      key === 'materials' || key === 'materialReward' ? undefined : value);
+    const { expeditionOffers, ...legacySlot } = slot;
+    const expedition = slot.expedition ?? expeditionOffers.easy ?? null;
+    const old = { ...legacySlot, expedition };
+    const raw = JSON.stringify({ version: 27, slots: [old] }, (key, value) => {
+      if (key === 'materials' || key === 'materialReward') return undefined;
+      if (key === 'nodes') return value.map(({ kitTier, ...node }: Record<string, unknown>) => node);
+      return value;
+    });
     const storage = new Map([[legacyKey, raw]]);
     const loaded = loadRoster({ getItem: key => storage.get(key) ?? null }, key);
-    expect(loaded).toMatchObject({ status: 'ready', source: 27, roster: { version: 28 } });
+    expect(loaded).toMatchObject({ status: 'ready', source: 27, roster: { version: 29 } });
     expect(storage.get(legacyKey)).toBe(raw);
     expect(storage.has(key)).toBe(false);
     const migrated = loaded.roster!.slots[0];
     expect(migrated.adventure).toEqual(slot.adventure);
     expect(migrated.shared).toEqual({ ...slot.shared, materials: {} });
-    return migrated.expedition;
+    return migrated.expedition ?? migrated.expeditionOffers.easy;
   }
 
   const offered = await fixture();
   const offer = await offered.send({ type: 'offer', runId, seed: 1 });
-  expect(migrate(offer)).toMatchObject({ kind: 'offer', offer: { materialReward: null } });
+  expect(migrate(offer)).toMatchObject({ kind: 'offer', offer: { nodes: expect.arrayContaining([{ id: 'briar-crossing', name: 'Briar Crossing', effectiveWave: 2, maximumHealth: 3, defense: 3, pressure: 4, kitTier: null, materialReward: null }]) } });
 
   const active = await fixture();
   const entered = await active.enterRequired();
@@ -311,13 +318,133 @@ test('v27 offers, pending fights, and completed routes retain their original rew
     const fighting = active.read();
     if (fighting.expedition?.kind !== 'run') throw new Error('Expected a pending fight');
     const expected = structuredClone(fighting.expedition);
-    expected.run.route.offer.materialReward = null;
+    expected.run.route.offer = { ...expected.run.route.offer, nodes: expected.run.route.offer.nodes.map(node => ({ ...node, materialReward: null })) };
+    expected.run.route.nodes = expected.run.route.nodes.map(node => ({ ...node, materialReward: null }));
     expect(migrate(fighting)).toEqual(expected);
     await active.send({ type: 'settle', runId, outcome: { result: 'victory', encounterId, used: [] },
       hp: 3, currentResources: 0, loot: { gold: 1, gear: 'armor:resistance:1' } });
   }
   expect(migrate(active.read())).toMatchObject({
-    kind: 'run', run: { route: { endReason: 'cleared', offer: { materialReward: null } } },
+    kind: 'run', run: { route: { endReason: 'cleared', offer: { nodes: expect.arrayContaining([expect.objectContaining({ id: 'briar-crossing', materialReward: null })]) } } },
     rewards: expect.arrayContaining([{ kind: 'clear', nodeId: 'moss-hollow', kitTier: 2, materialReward: null }]),
   });
+});
+
+test('previews all difficulties independently and starts one saved offer', async () => {
+  const f = await fixture();
+  const mediumId = '00000000-0000-4000-8000-000000000003';
+  const hardId = '00000000-0000-4000-8000-000000000004';
+  const first = await f.send({ type: 'offer', difficulty: 'easy', runId, seed: 1 });
+  const mediumAction = { type: 'offer', difficulty: 'medium', runId: mediumId, seed: 2 } as const;
+  const pending = f.command(mediumAction);
+  f.block(true);
+  expect((await f.store.transact(pending)).kind).toBe('write-failed');
+  expect(f.read()).toEqual(first);
+  f.block(false);
+  const medium = await f.send(mediumAction);
+  const all = await f.send({ type: 'offer', difficulty: 'hard', runId: hardId, seed: 3 });
+  expect((await f.store.transact(pending)).kind).toBe('stale');
+  expect(all.expeditionOffers).toMatchObject({
+    easy: first.expeditionOffers.easy, medium: medium.expeditionOffers.medium,
+    hard: { runId: hardId, offer: { biome: 'badlands' } },
+  });
+  const started = await f.send({ type: 'start', runId: hardId });
+  expect(started.expeditionOffers).toEqual({});
+  expect(started.expedition?.run.route.offer).toEqual(all.expeditionOffers.hard?.offer);
+});
+
+for (const [difficulty, kitTier] of [['medium', 3], ['hard', 4]] as const) {
+  test(`the ${difficulty} finale awards its kit and equipping it preserves the ended summary`, async () => {
+    const f = await fixture();
+    await f.send({ type: 'offer', runId, difficulty, seed: 0 });
+    await f.send({ type: 'start', runId });
+    const kit = f.command({ type: 'kit', tier: kitTier });
+    expect((await f.store.transact(kit)).kind).toBe('invalid');
+    const first = f.read().expedition!.run.route;
+    for (let node = 0; node < first.nodes.length; node++) {
+      const slot = f.read();
+      const route = slot.expedition!.run.route;
+      const hero = equippedCharacter(slot.shared);
+      const seed = Array.from({length: 3000}, (_, seed) => seed).find(seed => {
+        const next = resolveScouting(route, hero, featureRandom(seed))?.state;
+        return next?.nodes[node].status === 'bypassable' && next.fortitude > 0;
+      });
+      if (seed === undefined) throw new Error('No scouting seed for finale fixture');
+      await f.send({ type: 'scout', runId, seed });
+      if (node < first.finale) {
+        await f.send({ type: 'bypass', runId });
+        await f.send({ type: 'advance', runId });
+      }
+    }
+    const entered = await f.send({ type: 'enter', runId, node: first.finale, seed: 4 });
+    const finale = entered.expedition!.run.route.nodes[first.finale];
+    const map = entered.expedition!.run.maps[finale.id]!;
+    for (let count = 0; count < map.world.encounters.length; count++) {
+      const encounterId = await f.nextFight(finale.id);
+      const settle = f.command({ type: 'settle', runId, outcome: { result: 'victory', encounterId, used: [] },
+        hp: 3, currentResources: 0, loot: { gold: 1, gear: 'armor:resistance:1' } });
+      if (count === map.world.encounters.length - 1) {
+        f.block(true);
+        expect((await f.store.transact(settle)).kind).toBe('write-failed');
+        expect(f.read().shared.ownedKitTiers).toEqual([1]);
+        f.block(false);
+      }
+      expect((await f.store.transact(settle)).kind).toBe('saved');
+      expect((await f.store.transact(settle)).kind).toBe('stale');
+    }
+    const ended = f.read();
+    expect(ended.shared.ownedKitTiers).toEqual([1, kitTier]);
+    expect(ended.expedition).toMatchObject({ run: { route: { phase: 'ended' } },
+      rewards: expect.arrayContaining([{ kind: 'clear', nodeId: finale.id, kitTier, materialReward: null }]) });
+    const equipped = await f.send({ type: 'kit', tier: kitTier });
+    expect(equipped.shared.equippedKitTier).toBe(kitTier);
+    expect(equipped.expedition).toEqual(ended.expedition);
+    const nextId = '00000000-0000-4000-8000-000000000003';
+    await f.send({ type: 'offer', runId: nextId, difficulty, seed: 1 });
+    const next = await f.send({ type: 'start', runId: nextId });
+    expect(next.expedition!.run.route.fortitude).toBe(next.expedition!.run.route.maximumFortitude);
+    expect(next.expedition!.run.route.equippedKitTier).toBe(kitTier);
+  });
+}
+
+test('a v28 saved preview keeps its material when moved into the Easy cache', async () => {
+  const f = await fixture();
+  const saved = await f.send({ type: 'offer', runId, seed: 1 });
+  const preview = saved.expeditionOffers.easy!;
+  const { expeditionOffers, ...slot } = saved;
+  const materialReward = preview.offer.nodes[1].materialReward;
+  const nodes = preview.offer.nodes.map(({ kitTier, materialReward, ...node }) => node);
+  const raw = JSON.stringify({ version: 28, slots: [{ ...slot, expedition: { ...preview,
+    offer: { ...preview.offer, nodes, materialReward } } }] });
+  const legacyKey = 'fernwood.save.v28';
+  const storage = { getItem: (requested: string) => requested === legacyKey ? raw : null };
+  expect(loadRoster(storage, key)).toMatchObject({
+    status: 'ready', source: 28, raw,
+    roster: { version: 29, slots: [{ ...slot, expedition: null, expeditionOffers }] },
+  });
+});
+
+test('an early required Badlands map pays its material and leaves the Tier 4 kit on the planned finale', async () => {
+  const f = await fixture();
+  await f.send({ type: 'offer', runId, difficulty: 'hard', seed: 0 });
+  const started = await f.send({ type: 'start', runId });
+  const { route } = started.expedition!.run;
+  const hero = equippedCharacter(started.shared);
+  const seed = Array.from({ length: 1500 }, (_, seed) => seed).find(seed =>
+    resolveScouting(route, hero, featureRandom(seed))?.state.nodes[0].status === 'required');
+  if (seed === undefined) throw new Error('Expected an early required map');
+  const scouted = await f.send({ type: 'scout', runId, seed });
+  expect(scouted.expedition!.run.route.finale).toBe(0);
+  const entered = await f.send({ type: 'enter', runId, node: 0, seed: 4 });
+  const node = entered.expedition!.run.route.nodes[0];
+  for (const _ of entered.expedition!.run.maps[node.id]!.world.encounters) {
+    const encounterId = await f.nextFight(node.id);
+    await f.send({ type: 'settle', runId, outcome: { result: 'victory', encounterId, used: [] },
+      hp: 3, currentResources: 0, loot: { gold: 1, gear: 'armor:resistance:1' } });
+  }
+  const ended = f.read();
+  expect(ended.expedition!.run.route.endReason).toBe('cleared');
+  expect(ended.shared.ownedKitTiers).toEqual([1]);
+  expect(ended.shared.materials).toEqual({ [node.materialReward!]: 1 });
+  expect(ended.expedition!.run.route.nodes.at(-1)?.kitTier).toBe(4);
 });

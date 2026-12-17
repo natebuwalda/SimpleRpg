@@ -11,7 +11,7 @@ import { transition } from '../src/game/session';
 import type { WorldDefinition } from '../src/game/types';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'simple-rpg.save.v28';
+const key = 'simple-rpg.save.v29';
 const slot = (checkpoint = createCheckpoint(generateWorld(() => 0))) => ({
   id, revision: 1, status: 'active' as const, checkpoint,
 });
@@ -20,10 +20,10 @@ test('pre-pilot saves are ignored and the two site keys are separate', () => {
   for (const base of ['/SimpleRpg/', '/SimpleRpg/acceptance/']) {
     const current = getSaveKeys(base).current;
     const reads: string[] = [];
-    const old = current.replace(/\.v28$/, '.v15');
+    const old = current.replace(/\.v29$/, '.v15');
     const storage = { getItem(name: string) { reads.push(name); return name === old ? 'previous roster' : null; } };
-    expect(current).toMatch(/\.save\.v28$/);
-    expect(loadRoster(storage, current)).toMatchObject({ status: 'empty', roster: { version: 28, slots: [] } });
+    expect(current).toMatch(/\.save\.v29$/);
+    expect(loadRoster(storage, current)).toMatchObject({ status: 'empty', roster: { version: 29, slots: [] } });
     expect(reads).toEqual([current, ...getSaveKeys(base).previous.map(entry => entry.key)]);
   }
   expect(getSaveKeys('/SimpleRpg/').current).not.toBe(getSaveKeys('/SimpleRpg/acceptance/').current);

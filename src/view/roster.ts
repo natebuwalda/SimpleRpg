@@ -1,4 +1,5 @@
 import { isMaterialId, materialLabel, type MaterialInventory } from '../game/materials';
+import { unusedSkillSummary } from './unused-skills';
 import { CURRENT_ROSTER_VERSION } from '../game/save-keys';
 import type { Checkpoint } from '../game/types';
 import {deriveStats} from '../game/character';
@@ -67,7 +68,7 @@ export function mountRoster(root:HTMLElement,callbacks:Callbacks){
      <div class="roster-sheet">${[...Object.entries(c.attributes),...(slot.needsSkillRespec ? [] : Object.entries(c.skills))].map(([key,value])=>`<p><span>${title(key)}${SKILL_DESCRIPTIONS[key as SkillKey] === 'No gameplay check yet' ? ' (unused)' : ''}</span><strong>${value}</strong></p>`).join('')}</div>
      ${slot.needsSkillRespec ? '<p class="description">Choose your new Skills to continue.</p>' : `<p class="description">Health ${stats.maxHp} · Initiative ${initiativeText(pools)} · Resource capacity ${stats.resourceCapacity}<br>${OFFENSIVE_ACTIONS[offense].label} ${pools.attack}d10 · Defense ${pools.defense}d10</p>`}
      ${checkpoint?.currentResources === undefined ? '' : `<p aria-label="Resources">${resourceText(checkpoint.currentResources, stats.resourceCapacity)}</p>`}
-     ${slot.needsSkillRespec ? '' : classActionDetails(c)}${materialsDetails(slot.shared.materials)}<button class="danger" data-roster="delete" data-focus="detail-delete">Delete character</button></div></details>
+     ${slot.needsSkillRespec ? '' : classActionDetails(c)}${unusedSkillSummary()}${materialsDetails(slot.shared.materials)}<button class="danger" data-roster="delete" data-focus="detail-delete">Delete character</button></div></details>
      <p class="roster-message" role="status"></p>`;
    root.querySelector('[data-name]')!.textContent=c.name;
    root.querySelector<HTMLButtonElement>('[data-roster="play"]')!.disabled=(!slot.adventure || slot.needsSkillRespec || slot.adventure.status==='defeated')&&!canMutate;

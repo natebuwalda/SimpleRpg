@@ -19,8 +19,8 @@ export function materialLabel(id: MaterialId): string {
   return `${labels[family as MaterialFamily]} Material (Tier ${tier})`;
 }
 
-export function rollFernwoodMaterial(rng: RandomSource): MaterialId {
-  return `${families[Math.floor(rng() * families.length)]}:1`;
+export function rollMaterial(rng: RandomSource, tier = 1): MaterialId {
+  return `${families[Math.floor(rng() * families.length)]}:${tier}`;
 }
 
 export function parseMaterialInventory(value: unknown): MaterialInventory | null {

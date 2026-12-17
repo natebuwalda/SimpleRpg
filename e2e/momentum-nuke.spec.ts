@@ -63,7 +63,7 @@ test('a slime can defend against Nuke and the later Wizard victory persists', as
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
   await expect(result).toContainText('Nuke: 4 damage. Slime blocked 0 of 4 with Defense.');
   const stored = await readCheckpoint(page);
-  expect((await readRoster(page)).version).toBe(28);
+  expect((await readRoster(page)).version).toBe(29);
   expect(stored).toMatchObject({
     ...checkpoint, inventory: expect.any(Object), gold: '1', position: adjacent, character: wizard, hp: 2, completedEncounterIds: ['slime-1'],
     progression: { ...checkpoint.progression, xp: 1 },

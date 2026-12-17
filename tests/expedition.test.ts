@@ -1,4 +1,4 @@
-import { materialLabel, parseMaterialInventory, rollFernwoodMaterial } from '../src/game/materials';
+import { materialLabel, parseMaterialInventory, rollMaterial } from '../src/game/materials';
 import { expect, test } from 'vitest';
 import { createStarterCharacter } from '../src/game/character';
 import { MAX_WAVE } from '../src/game/waves';
@@ -125,11 +125,43 @@ test('clearing a final map or losing a revisited fight ends the run', () => {
 });
 
 test('Fernwood offers one of four equally likely Tier 1 materials', () => {
-  const ids = [0, 0.25, 0.5, 0.75].map(face => rollFernwoodMaterial(() => face));
+  const ids = [0, 0.25, 0.5, 0.75].map(face => rollMaterial(() => face));
   expect(ids).toEqual(['weapon:1', 'armor:1', 'kit:1', 'item:1']);
   expect(ids.map(materialLabel)).toEqual(['Weapon Material (Tier 1)', 'Armor Material (Tier 1)', 'Kit Material (Tier 1)', 'Item Material (Tier 1)']);
   expect(parseMaterialInventory({ 'weapon:1': 2, 'item:3': 1 })).toEqual({ 'weapon:1': 2, 'item:3': 1 });
   for (const invalid of [{ 'ore:1': 1 }, { 'kit:0': 1 }, { 'kit:1': -1 }, { 'kit:1': 0.5 }, { 'kit:1': Number.MAX_SAFE_INTEGER + 1 }]) {
     expect(parseMaterialInventory(invalid)).toBeNull();
   }
+});
+
+test('Medium and Hard keep their endpoints and draw the advertised route lengths', () => {
+  const warrior = createStarterCharacter();
+  for (const [difficulty, biome, lengths, kit] of [
+    ['medium', 'swamp', [2, 3], 3], ['hard', 'badlands', [2, 3, 4], 4],
+  ] as const) {
+    const offers = lengths.map((length, index) => {
+      const rolls = [0, 0, 0].slice(0, warrior.attributes.cunning + warrior.skills.navigation);
+      const next = [...rolls, (index + 0.1) / lengths.length];
+      const offer = createOffer(warrior, () => next.shift() ?? 0.51, difficulty);
+      expect(offer).toMatchObject({ difficulty, biome });
+      expect(offer.nodes).toHaveLength(length);
+      expect(offer.nodes.map(node => node.effectiveWave)).toEqual(Array(length).fill(2));
+      expect(offer.nodes[0].materialReward).toMatch(new RegExp(':' + (kit - 1) + '$'));
+      expect(offer.nodes.at(-1)?.kitTier).toBe(kit);
+      return offer;
+    });
+    expect(new Set(offers.map(offer => offer.nodes[0].id)).size).toBe(1);
+    expect(new Set(offers.map(offer => offer.nodes.at(-1)?.id)).size).toBe(1);
+  }
+});
+
+test('intermediate reward odds apply independently of the first reward and final kit', () => {
+  const hero = createStarterCharacter();
+  const discoveryDice = hero.attributes.cunning + hero.skills.navigation;
+  const prefix = [...Array(discoveryDice).fill(0), 0.99, 0.1];
+  const rolls = [...prefix, 0.49, 0.8, 0.5];
+  const offer = createOffer(hero, () => rolls.shift()!, 'hard');
+  expect(offer.nodes.map(node => [node.kitTier, node.materialReward])).toEqual([
+    [null, 'weapon:3'], [null, 'item:3'], [null, null], [4, null],
+  ]);
 });

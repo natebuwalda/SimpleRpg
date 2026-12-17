@@ -11,7 +11,7 @@ const warrior:Character={classId:'warrior',name:'Fern',attributes:{prowess:5,cun
 test.each([[scholar,3],[warrior,7]] as const)('retains allocated character and its Health range %j', (character,maxHp)=>{
   for(let hp=1;hp<=maxHp;hp++){
     const cp={...makeCheckpoint(),version:24 as const,character,hp,completedEncounterIds:['slime-2' as const]};
-    let value='';expect(writeRoster({setItem(key,raw){expect(key).toBe('simple-rpg.save.v28');value=raw;}},currentRosterFixture({slots:[{id:'00000000-0000-4000-8000-000000000001',revision:1,status:'active',checkpoint:cp}]}))).toBe(true);
+    let value='';expect(writeRoster({setItem(key,raw){expect(key).toBe('simple-rpg.save.v29');value=raw;}},currentRosterFixture({slots:[{id:'00000000-0000-4000-8000-000000000001',revision:1,status:'active',checkpoint:cp}]}))).toBe(true);
     expect(parseSave(JSON.stringify(projectAdventure(parseRoster(value)!.slots[0])))).toEqual(cp);
   }
   for(const hp of [0,maxHp+1,1.5])expect(parseSave(JSON.stringify({...makeCheckpoint(),version:24,character,hp}))).toBeNull();

@@ -10,7 +10,7 @@ import { makeCheckpoint, makeWorld } from './fixtures';
 import { scriptedFaces } from './rolls';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v28';
+const key = 'game.save.v29';
 const cleric = { ...makeCheckpoint().character, classId: 'cleric' as const };
 const locks = { request: async <T>(_name: string, run: () => Promise<T> | T) => run() };
 const roster = (checkpoint = makeCheckpoint()) => currentRosterFixture({ slots: [{ id, revision: 1, status: "active", checkpoint }] });

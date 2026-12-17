@@ -21,6 +21,7 @@ import { isUnspentFloorTrapAt, type MapFeatureAction } from './game/map-features
 import { moveAdventure } from './game/world';
 import { projectExpeditionMap, transitionExpeditionMap } from './game/expedition-session';
 import { resumeExpeditionFight, type ExpeditionStoreAction } from './game/expedition-transactions';
+import { EXPEDITION_ROUTES, type ExpeditionDifficulty } from './game/expedition-routes';
 import type { ExpeditionPanel } from './view/expedition';
 import { getBossRoomState, isBossRoomTile } from './game/boss-room';
 
@@ -40,6 +41,7 @@ let canMutate=!!storage&&!!locks,dirty=false,stale=false,active=true,busy=false,
 const unsaved='Progress cannot be saved in this browser. You can still play.';
 let saveStatus='';
 let expeditionScreen:ExpeditionPanel['screen']|'map'|null=null;
+let previewDifficulty:ExpeditionDifficulty='easy';
 let pendingExpedition:{action:ExpeditionStoreAction;play?:GameState;log?:readonly EncounterLogEntry[]}|null=null;
 const messages:Record<Exclude<RosterResult['kind'],'saved'>,string>={full:'All 10 slots are in use. Return to characters and delete one to make room.',stale:'This adventure changed in another tab. Return to characters to load the latest save.',missing:'This character was deleted in another tab. Return to characters.',invalid:'Saved data could not be read or this change is invalid.',unavailable:unsaved,'write-failed':unsaved};
 function observation(){const o=store.read();ui.setRoster(o,canMutate&&o.status!=='unavailable');return o;}
@@ -52,7 +54,7 @@ function bossUnlockPending(): boolean {
 function render(){
  const gatePending=bossUnlockPending();
  if(expeditionScreen&&expeditionScreen!=='map'&&selected){
-  ui.renderExpedition({slot:selected,screen:expeditionScreen,saveStatus,canChange:canMutate&&!stale&&!pendingExpedition,retry:!!pendingExpedition});
+  ui.renderExpedition({slot:selected,screen:expeditionScreen,previewDifficulty,saveStatus,canChange:canMutate&&!stale&&!pendingExpedition,retry:!!pendingExpedition});
  }else{
   ui.render(state,saveStatus,dirty||!!pendingFeature||!!pendingExpedition,canMutate&&!stale,
    !!pendingFeature||!!pendingExpedition,gatePending,history,expeditionScreen==='map'?expeditionMapDisplay():undefined);
@@ -109,7 +111,9 @@ function showSavedExpedition() {
  const save=selected?.expedition;
  state=createSession();
  history=[];
- if(!save||save.kind==='offer'){expeditionScreen='overview';return;}
+ if(!save||(save.run.route.phase==='ended'&&Object.keys(selected!.expeditionOffers).length)){
+  expeditionScreen='overview';return;
+ }
  const {route}=save.run;
  expeditionScreen=route.phase==='ended'?'summary':'route';
  if(route.phase!=='map')return;
@@ -126,7 +130,7 @@ function expeditionMapDisplay() {
  const afterBattle=state.kind==='defeat'||(state.kind==='victory'&&route.phase==='ended')?'View expedition summary'
    :state.kind==='victory'&&route.phase==='route'?'Return to route':undefined;
  return {
-  node:route.nodes[route.mapNode??route.cursor].name,
+  node:route.nodes[route.mapNode??route.cursor].name, routeName:EXPEDITION_ROUTES[route.offer.difficulty].name,
   fortitude:route.fortitude,maximumFortitude:route.maximumFortitude,afterBattle,
  };
 }
@@ -135,6 +139,7 @@ const expeditionSeed=()=>Math.floor(Math.random()*0x100000000);
 
 async function saveExpedition(action:ExpeditionStoreAction, play?:GameState, log?:readonly EncounterLogEntry[]) {
  if(!selected||!canMutate||stale)return;
+ const previousScreen=expeditionScreen;
  const result=await store.transact({type:'updateExpedition',id:selected.id,expectedRevision:selected.revision,action});
  if(result.kind==='saved'&&result.slot){
   selected=result.slot;
@@ -146,7 +151,10 @@ async function saveExpedition(action:ExpeditionStoreAction, play?:GameState, log
    return;
   }
   showSavedExpedition();
-  if(action.type==='offer'||action.type==='kit'&&selected.expedition?.kind==='offer')expeditionScreen='preview';
+  if(action.type==='offer'){
+   previewDifficulty=action.difficulty??'easy';expeditionScreen='preview';
+  }
+  if(action.type==='kit')expeditionScreen=previousScreen;
   if(action.type==='enter'){
    scene.resetViewport();
    ui.focusMap();
@@ -172,19 +180,25 @@ async function processExpedition(action:UiAction) {
  }
  if(!selected||stale)return;
  const {expedition: save,shared}=selected;
- const runId=save?.kind==='run'?save.run.route.runId:save?.runId;
+ const runId=save?.run.route.runId;
  if(action.type==='expedition'){
   const {command}=action;
   if(command==='overview'){expeditionScreen='overview';return;}
   if(command==='preview'&&expeditionScreen==='overview'){
-   if(save?.kind==='offer')expeditionScreen='preview';
-   else await saveExpedition({type:'offer',runId:crypto.randomUUID(),seed:expeditionSeed()});
+   const {difficulty}=action;
+   if(selected.expeditionOffers[difficulty]){previewDifficulty=difficulty;expeditionScreen='preview';}
+   else await saveExpedition({type:'offer',runId:crypto.randomUUID(),seed:expeditionSeed(),difficulty});
+   return;
+  }
+  if(command==='kit'){await saveExpedition({type:command,tier:action.tier,runId});return;}
+  if(command==='start'){
+   const preview=selected.expeditionOffers[previewDifficulty];
+   if(expeditionScreen==='preview'&&preview)await saveExpedition({type:'start',runId:preview.runId});
    return;
   }
   if(!runId||command==='preview')return;
   if(command==='scout')await saveExpedition({type:command,runId,seed:expeditionSeed()});
   else if(command==='enter')await saveExpedition({type:command,runId,node:action.node,seed:expeditionSeed()});
-  else if(command==='kit')await saveExpedition({type:command,runId,tier:action.tier});
   else await saveExpedition({type:command,runId});
   return;
  }

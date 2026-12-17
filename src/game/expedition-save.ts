@@ -3,6 +3,7 @@ import { withElixir } from './consumable-effects';
 import { parseConsumables } from './consumable-save';
 import { MAX_COMBAT_POOL, type OpposedRoll, type PoolRoll } from './dice';
 import { maximumExpeditionFortitude, offerFromDiscovery, type ExpeditionNode, type ExpeditionOffer } from './expedition';
+import { EXPEDITION_ROUTES, isExpeditionDifficulty, type ExpeditionDifficulty } from './expedition-routes';
 import { createEncounterMap } from './expedition-maps';
 import type { ExpeditionRun } from './expedition-session';
 import { equippedCharacter } from './gear';
@@ -10,7 +11,7 @@ import { isValidVictoryLoot, type VictoryAward } from './loot';
 import { featureRandom } from './map-features';
 import { isMaterialId, type MaterialId } from './materials';
 import { monsterThreat } from './monster-rarity';
-import type { SharedCharacterState } from './roster';
+import type { KitTier, SharedCharacterState } from './roster';
 import { isWalkable, STEP_OFFSETS } from './terrain';
 import type { Direction, EncounterId } from './types';
 import { monsterStats } from './waves';
@@ -18,7 +19,7 @@ import { monsterStats } from './waves';
 export type NodeId = ExpeditionNode['id'];
 type Reward =
   | { kind: 'monster'; nodeId: NodeId; award: VictoryAward; xp: number }
-  | { kind: 'clear'; nodeId: NodeId; kitTier: 2 | null; materialReward: MaterialId | null };
+  | { kind: 'clear'; nodeId: NodeId; kitTier: KitTier | null; materialReward: MaterialId | null };
 
 export type ExpeditionProgress = {
   kind: 'run';
@@ -28,7 +29,8 @@ export type ExpeditionProgress = {
   lastScouting: { nodeId: NodeId; pressure: OpposedRoll; scouting: OpposedRoll } | null;
   rewards: Reward[];
 };
-export type ExpeditionSave = { kind: 'offer'; runId: string; offer: ExpeditionOffer } | ExpeditionProgress;
+export type ExpeditionPreview = { kind: 'offer'; runId: string; offer: ExpeditionOffer };
+export type ExpeditionOffers = Partial<Record<ExpeditionDifficulty, ExpeditionPreview>>;
 
 const nodeStatuses = new Set(['hidden', 'scouting', 'bypassable', 'bypassed', 'required', 'cleared']);
 const endings = new Set(['cleared', 'bypassed', 'defeated', 'retreated']);
@@ -68,9 +70,54 @@ function opposed(value: unknown): value is OpposedRoll {
 }
 
 function validOffer(value: unknown): value is ExpeditionOffer {
-  return record(value) && pool(value.discovery)
-    && (value.materialReward === null || isMaterialId(value.materialReward) && value.materialReward.endsWith(':1'))
-    && same(value, offerFromDiscovery(value.discovery, value.materialReward));
+  if (!record(value) || !isExpeditionDifficulty(value.difficulty) || !pool(value.discovery) || !Array.isArray(value.nodes)) return false;
+  const { difficulty, discovery, nodes } = value;
+  const definition = EXPEDITION_ROUTES[difficulty];
+  if (nodes.length < 2 || nodes.length > definition.nodes.length) return false;
+  const rewards = nodes.map((node, index) => {
+    if (!record(node)) return null;
+    const { kitTier, materialReward } = node;
+    const kitIndex = difficulty === 'easy' ? 0 : nodes.length - 1;
+    const expectedKit = index === kitIndex ? definition.kitTier : null;
+    const materialRequired = difficulty !== 'easy' && index === 0;
+    const validMaterial = materialReward === null ? !materialRequired
+      : index !== kitIndex && isMaterialId(materialReward) && materialReward.endsWith(':' + definition.materialTier);
+    if (kitTier !== expectedKit || !validMaterial) return null;
+    return { kitTier: expectedKit, materialReward: materialReward as MaterialId | null };
+  });
+  return rewards.every(reward => reward !== null) && same(value, offerFromDiscovery(discovery, difficulty, rewards));
+}
+
+function upgradeEasyOffer(raw: unknown, version: 27 | 28): unknown {
+  if (!record(raw) || raw.difficulty !== 'easy' || !Array.isArray(raw.nodes)) return null;
+  const { materialReward, ...offer } = raw;
+  return { ...offer, nodes: raw.nodes.map(node => upgradeEasyNode(node, version === 27 ? null : materialReward)) };
+}
+
+function upgradeEasyNode(raw: unknown, materialReward: unknown): unknown {
+  if (!record(raw)) return raw;
+  return { ...raw, kitTier: raw.id === 'moss-hollow' ? 2 : null,
+    materialReward: raw.id === 'briar-crossing' ? materialReward : null };
+}
+
+export function parseExpeditionPreview(value: unknown, legacy?: 27 | 28): ExpeditionPreview | null {
+  if (!record(value) || value.kind !== 'offer' || !validExpeditionId(value.runId)) return null;
+  const offer = legacy ? upgradeEasyOffer(value.offer, legacy) : value.offer;
+  return validOffer(offer) ? { kind: 'offer', runId: value.runId, offer } : null;
+}
+
+export function parseExpeditionOffers(value: unknown): ExpeditionOffers | null {
+  if (!record(value)) return null;
+  const offers: ExpeditionOffers = {};
+  const ids = new Set<string>();
+  for (const [difficulty, raw] of Object.entries(value)) {
+    if (!isExpeditionDifficulty(difficulty)) return null;
+    const preview = parseExpeditionPreview(raw);
+    if (!preview || preview.offer.difficulty !== difficulty || ids.has(preview.runId)) return null;
+    offers[difficulty] = preview;
+    ids.add(preview.runId);
+  }
+  return offers;
 }
 
 export function clampExpeditionVitals(run: ExpeditionRun, shared: SharedCharacterState): ExpeditionRun {
@@ -79,7 +126,7 @@ export function clampExpeditionVitals(run: ExpeditionRun, shared: SharedCharacte
   const maximumFortitude = maximumExpeditionFortitude(equipped, shared.equippedKitTier);
   return {
     ...run,
-    route: {
+    route: run.route.phase === 'ended' ? run.route : {
       ...run.route, equippedKitTier: shared.equippedKitTier, maximumFortitude,
       fortitude: Math.min(run.route.fortitude, maximumFortitude),
     },
@@ -91,34 +138,22 @@ export function clampExpeditionVitals(run: ExpeditionRun, shared: SharedCharacte
   };
 }
 
-export function clampSavedExpedition(expedition: ExpeditionSave | null, shared: SharedCharacterState): ExpeditionSave | null {
-  return expedition?.kind === 'run' ? { ...expedition, run: clampExpeditionVitals(expedition.run, shared) } : expedition;
+export function clampSavedExpedition(expedition: ExpeditionProgress | null, shared: SharedCharacterState): ExpeditionProgress | null {
+  return expedition && expedition.run.route.phase !== 'ended' ? { ...expedition, run: clampExpeditionVitals(expedition.run, shared) } : expedition;
 }
 
-export function clearKitTier(nodeId: NodeId): 2 | null {
-  return nodeId === 'moss-hollow' ? 2 : null;
-}
-
-export function clearMaterialReward(nodeId: NodeId, offer: ExpeditionOffer): MaterialId | null {
-  return nodeId === 'briar-crossing' ? offer.materialReward : null;
-}
-
-export function parseExpedition(value: unknown, shared: SharedCharacterState, legacyMaterials = false): ExpeditionSave | null {
-  if (!record(value)) return null;
-  if (value.kind === 'offer') {
-    const offer = legacyMaterials && record(value.offer) ? { ...value.offer, materialReward: null } : value.offer;
-    return validExpeditionId(value.runId) && validOffer(offer)
-      ? { kind: 'offer', runId: value.runId, offer } : null;
-  }
-  if (value.kind !== 'run' || !record(value.run) || !record(value.run.route) || !record(value.run.vitals)
+export function parseExpedition(value: unknown, shared: SharedCharacterState, legacy?: 27 | 28): ExpeditionProgress | null {
+  if (!record(value) || value.kind !== 'run' || !record(value.run) || !record(value.run.route) || !record(value.run.vitals)
     || !record(value.run.maps) || !record(value.mapSeeds) || !Array.isArray(value.rewards)) return null;
 
-  if (legacyMaterials) {
+  if (legacy) {
     const { run, rewards } = value;
     const route = run.route as Record<string, unknown>;
-    const offer = record(route.offer) ? { ...route.offer, materialReward: null } : route.offer;
-    return parseExpedition({ ...value, run: { ...run, route: { ...route, offer } }, rewards: rewards.map(reward =>
-      record(reward) && reward.kind === 'clear' ? { ...reward, materialReward: null } : reward) }, shared);
+    const offer = upgradeEasyOffer(route.offer, legacy);
+    const rawMaterial = legacy === 28 && record(route.offer) ? route.offer.materialReward : null;
+    const nodes = Array.isArray(route.nodes) ? route.nodes.map(node => upgradeEasyNode(node, rawMaterial)) : route.nodes;
+    return parseExpedition({ ...value, run: { ...run, route: { ...route, offer, nodes } }, rewards: rewards.map(reward =>
+      legacy === 27 && record(reward) && reward.kind === 'clear' ? { ...reward, materialReward: null } : reward) }, shared);
   }
 
   const { route, vitals, maps } = value.run;
@@ -126,7 +161,8 @@ export function parseExpedition(value: unknown, shared: SharedCharacterState, le
     || !natural(route.cursor) || !natural(route.finale) || route.cursor > route.finale || route.finale >= route.nodes.length
     || (route.phase !== 'route' && route.phase !== 'map' && route.phase !== 'ended')
     || typeof route.bypassWarning !== 'boolean' || !natural(route.fortitude) || !natural(route.maximumFortitude)
-    || route.equippedKitTier !== shared.equippedKitTier || route.fortitude > route.maximumFortitude
+    || !shared.ownedKitTiers.includes(route.equippedKitTier as KitTier) || route.maximumFortitude < Number(route.equippedKitTier) * 2
+    || (route.phase !== 'ended' && route.equippedKitTier !== shared.equippedKitTier) || route.fortitude > route.maximumFortitude
     || (route.phase === 'ended' ? !endings.has(route.endReason as string) : route.endReason !== null)
     || (route.phase === 'map' ? !natural(route.mapNode) || route.mapNode > route.cursor : route.mapNode !== null)) return null;
   const offerNodes = route.offer.nodes;
@@ -149,7 +185,7 @@ export function parseExpedition(value: unknown, shared: SharedCharacterState, le
 
   const typed = value as unknown as ExpeditionProgress;
   const capped = clampExpeditionVitals(typed.run, shared);
-  if (!same(capped.vitals, vitals) || capped.route.maximumFortitude !== route.maximumFortitude) return null;
+  if (route.phase !== 'ended' && (!same(capped.vitals, vitals) || capped.route.maximumFortitude !== route.maximumFortitude)) return null;
   for (const [id, entry] of Object.entries(maps)) {
     const node = typed.run.route.nodes.find(candidate => candidate.id === id);
     const seed = value.mapSeeds[id];
@@ -195,10 +231,10 @@ export function parseExpedition(value: unknown, shared: SharedCharacterState, le
     if (!node || !map) return null;
     let key: string;
     if (reward.kind === 'clear') {
-      const materialReward = clearMaterialReward(node.id, typed.run.route.offer);
-      if (node.status !== 'cleared' || reward.kitTier !== clearKitTier(node.id)
+      const { materialReward, kitTier } = node;
+      if (node.status !== 'cleared' || reward.kitTier !== kitTier
         || reward.materialReward !== materialReward || (materialReward && !shared.materials[materialReward])
-        || (reward.kitTier !== null && !shared.ownedKitTiers.includes(reward.kitTier as 2))) return null;
+        || (reward.kitTier !== null && !shared.ownedKitTiers.includes(reward.kitTier as KitTier))) return null;
       key = node.id + '/clear';
     } else if (reward.kind === 'monster' && record(reward.award)) {
       const monster = map.world.encounters.find(entry => entry.id === (reward.award as VictoryAward).encounterId);
