@@ -63,10 +63,10 @@ jobs:
         run: |
           mkdir -p site/acceptance
           cp -a acceptance-source/dist/. site/acceptance/
-      - name: Check out Exploration Materials for Beta
+      - name: Check out Iteration 31 Exploration for Beta
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: a151a6be084ee4e7425a3042b877a4656c9ef43f # Exploration Materials approved in Acceptance
+          ref: c4d995d403200337f12c1d1430e88fe98b20cf45 # Iteration 31 Exploration approved in Acceptance
           path: beta-source
       - name: Isolate Beta saves
         working-directory: beta-source
