@@ -6,7 +6,7 @@ import { monsterStats, selectWaveMonsters } from '../src/game/waves';
 import { RARITY_ENCOUNTER_IDS } from '../src/game/types';
 import { isWalkable, STEP_OFFSETS } from '../src/game/terrain';
 import { attack, checkpoint, fixtureGeometry, readCheckpoint, seed, steps, wrapCheckpoint } from './helpers';
-import { captureStage, mapSpriteOrigin, spritePixelMismatches } from './sprite-pixels';
+import { battleSpritePixelOrigin, captureStage, mapSpriteOrigin, spritePixelMismatches } from './sprite-pixels';
 
 const potion = 'health-potion:common:1';
 const origin = { x: 9, y: 12 };
@@ -45,7 +45,7 @@ async function expectBattleSprite(page: Page, bossId: string, size: number, feet
     return [image.naturalWidth, image.naturalHeight];
   }, sprite);
   expect(dimensions).toEqual([size, size]);
-  const origin = { x: 264 - size / 2, y: 186 - feet };
+  const origin = battleSpritePixelOrigin(page, 'enemy', size, feet);
   expect(await spritePixelMismatches(page, sprite, origin)).toBeLessThanOrEqual(1);
 }
 
@@ -153,7 +153,7 @@ test('a phone player can fight Slymok after the three Slimes and earn one Tier 1
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
-for (const [width, height] of [[360, 640], [640, 360]]) {
+for (const [width, height] of [[320, 568], [360, 640], [640, 360]]) {
   test(`Slymok’s turn, tell, and next command fit at ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const ready = slymokTutorial();

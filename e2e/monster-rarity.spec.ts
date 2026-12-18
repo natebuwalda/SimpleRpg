@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { attack, checkpoint, seed, steps } from './helpers';
-import { mapSpriteOrigin, spritePixelMismatches, glowPixels } from './sprite-pixels';
+import { battleSpritePixelOrigin, mapSpriteOrigin, spritePixelMismatches, glowPixels } from './sprite-pixels';
 
 test('six monsters fit a phone and show rarity in text and sprite glows', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
@@ -28,7 +28,7 @@ test('six monsters fit a phone and show rarity in text and sprite glows', async 
   await steps(page, 'right');
   await expect(page.getByLabel('Monster rarity')).toHaveText('Rare');
   await expect(page.getByLabel('Monster affixes')).toContainText('Guarded');
-  expect(await glowPixels(page, { x: 216, y: 95 }, 96, 'blue')).toBeGreaterThan(4);
+  expect(await glowPixels(page, battleSpritePixelOrigin(page, 'enemy', 96, 91), 96, 'blue')).toBeGreaterThan(4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.getByLabel('Position')).toHaveText('4, 4');
@@ -47,6 +47,6 @@ test('six monsters fit a phone and show rarity in text and sprite glows', async 
   await steps(page, 'right', 2);
   await steps(page, 'down');
   await expect(page.getByLabel('Monster rarity')).toHaveText('Epic');
-  expect(await glowPixels(page, { x: 216, y: 95 }, 96, 'purple')).toBeGreaterThan(4);
-  expect(await glowPixels(page, { x: 216, y: 95 }, 96, 'blue')).toBe(0);
+  expect(await glowPixels(page, battleSpritePixelOrigin(page, 'enemy', 96, 91), 96, 'purple')).toBeGreaterThan(4);
+  expect(await glowPixels(page, battleSpritePixelOrigin(page, 'enemy', 96, 91), 96, 'blue')).toBe(0);
 });

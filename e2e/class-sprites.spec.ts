@@ -1,11 +1,10 @@
 import { expect, test, type Page } from '@playwright/test';
 import { attack, checkpoint, losingFaces, seed, startAdventure, steps, wrapCheckpoint, readCheckpoint } from './helpers';
 
-import { mapSpriteOrigin, nativeScreenshot, spritePixelMismatches } from './sprite-pixels';
+import { battleSpritePixelOrigin, mapSpriteOrigin, nativeScreenshot, spritePixelMismatches } from './sprite-pixels';
 
-const battleOrigin = { x: 72, y: 126 };
 async function expectSprite(page: Page, file: string, frame?: number) {
-  let origin = battleOrigin;
+  let origin = battleSpritePixelOrigin(page, 'hero', 64, 62);
   if (frame === undefined) {
     await expect(page.locator('#canvas')).toHaveAttribute('aria-description', 'Battle scene.');
   } else {

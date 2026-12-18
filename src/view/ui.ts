@@ -1,7 +1,7 @@
 import { unusedSkillSummary } from './unused-skills';
 import { advancementControls } from './advancement';
 import { uiArtIcon } from './ui-art';
-import { DESKTOP_BATTLE_QUERY } from './stage-layout';
+import { DESKTOP_BATTLE_QUERY, PORTRAIT_BATTLE_QUERY } from './stage-layout';
 import { expeditionButton, renderExpeditionPanel, type ExpeditionPanel, type ExpeditionMapDisplay } from './expedition';
 import { projectAdventure } from '../game/roster';
 import { CURRENT_ROSTER_VERSION } from '../game/save-keys';
@@ -426,6 +426,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   root.addEventListener('pointerdown', event => { pointerAllowed = active && (!busy || !isBattleCommand(event.target)); }, true);
   root.addEventListener('pointercancel', () => { pointerAllowed = false; }, true);
   const desktopCombat = window.matchMedia(DESKTOP_BATTLE_QUERY);
+  const portraitCombat = window.matchMedia(PORTRAIT_BATTLE_QUERY);
   function arrangeBattleDetails(): void {
     if (currentState.kind !== 'battle') return;
     const screen = root.querySelector('#screen')!;
@@ -437,9 +438,16 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
 
     const detailParent = desktopCombat.matches ? commandInfo : screen;
     const characterParent = desktopCombat.matches ? hero : details;
-    if (details.parentNode === detailParent && character.parentNode === characterParent) return;
+    const items = screen.querySelector('[data-items-panel]');
+    const phoneTools = screen.querySelector('.phone-combat-tools');
+    const itemParent = portraitCombat.matches && phoneTools ? phoneTools : details;
+    if (details.parentNode === detailParent && character.parentNode === characterParent && (!items || items.parentNode === itemParent)) return;
     const focused = document.activeElement;
     if (details.parentNode !== detailParent) detailParent.append(details);
+    if (items && items.parentNode !== itemParent) {
+      const before = itemParent === phoneTools ? phoneTools?.querySelector('button') : details.querySelector('[data-roll-details], [data-character-sheet], [data-combat-log]');
+      itemParent.insertBefore(items, before ?? null);
+    }
     if (character.parentNode !== characterParent) {
       characterParent.insertBefore(character, desktopCombat.matches ? null : details.querySelector('[data-combat-log]'));
     }
@@ -551,6 +559,21 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     const mapDetails = button.closest<HTMLDetailsElement>('[data-map-details]');
     if (mapDetails && button.hasAttribute('data-close-map-details')) {
       closeMapDetails(mapDetails);
+      return;
+    }
+    if (button.hasAttribute('data-open-phone-log')) {
+      const dialog = root.querySelector<HTMLDialogElement>('#phone-combat-log')!;
+      const body = dialog.querySelector('.phone-log-content')!;
+      body.replaceChildren();
+      for (const selector of ['[data-roll-details] .detail-content', '[data-combat-log] .detail-content']) {
+        const content = root.querySelector(selector);
+        if (content) body.append(content.cloneNode(true));
+      }
+      dialog.addEventListener('close', () => {
+        const fallback = root.querySelector<HTMLElement>('[data-combat-log] summary');
+        (portraitCombat.matches ? button : fallback)?.focus({ preventScroll: true });
+      }, { once: true });
+      dialog.showModal();
       return;
     }
     const side = button.dataset.statusSide;
@@ -748,7 +771,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       const loot = state.kind === 'victory' ? state.award?.loot : undefined;
       const rewardText = (format: typeof gearLabel, highlight = false) => {
         if (state.kind !== 'victory') return '';
-        const amount = (kind: 'gold' | 'xp', label: string) => highlight ? `<strong class="reward-${kind}">${label}</strong>` : label;
+        const amount = (kind: 'gold' | 'xp', label: string) => highlight ? `<strong class="reward-${kind}">${uiArtIcon(kind)}${label}</strong>` : label;
         const xp = amount('xp', `+${state.xpAwarded} XP`);
         const gold = loot ? ` ${amount('gold', `+${loot.gold} gold`)}.` : '';
         const gear = loot?.gear ? ` Found ${format(loot.gear)}${highlight ? '' : '.'}` : '';
@@ -829,8 +852,8 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
           <section class="combatant combat-enemy" aria-labelledby="combat-enemy-name">
             <h1 id="combat-enemy-name" class="combatant-name">${enemyName}</h1>
             <p class="combatant-meta">${encounter.classification}</p>
-            <strong class="combatant-health" aria-label="Enemy health">${battle.enemyHp} / ${battle.enemy.stats.maxHp} HP</strong>
-            ${battleMeter(battle.enemyHp, battle.enemy.stats.maxHp, 'health')}
+            <div class="battle-vital">${uiArtIcon('health')}<strong class="combatant-health" aria-label="Enemy health">${battle.enemyHp} / ${battle.enemy.stats.maxHp} HP</strong>
+            ${battleMeter(battle.enemyHp, battle.enemy.stats.maxHp, 'health')}</div>
             ${chitsFor('enemy')}${chitDetail('enemy')}
           </section>
         </div>${encounter.cue ?? ''}${turnOrderDetails(battle, enemyName, heroPortrait)}
@@ -838,6 +861,11 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         <p class="battle-nameplate" data-hero-name aria-hidden="true"></p></div>
         <div class="context-region"><div class="actions four-combat-actions"><button class="primary" data-combat-command data-action="${battle.offense}">${OFFENSIVE_ACTIONS[battle.offense].label}</button>
           ${actionButtons}<button data-combat-command data-action="run">Run</button></div>
+        <div class="phone-combat-tools"><button type="button" data-open-phone-log aria-haspopup="dialog" aria-controls="phone-combat-log">Log &amp; rolls</button></div>
+        <dialog id="phone-combat-log" class="phone-combat-log" aria-labelledby="phone-log-title">
+          <div class="phone-log-header"><h2 id="phone-log-title">Combat log</h2><form method="dialog"><button autofocus>Close</button></form></div>
+          <div class="phone-log-content"></div>
+        </dialog>
         <div class="combat-command-info"><div class="combat-command-options"><div class="basic-attack"><h2>${OFFENSIVE_ACTIONS[battle.offense].label}</h2><p>Attack pool <strong>${pools.attack}d10</strong> · Resource cost <strong>0</strong></p></div>${canSelectAmount ? `<label class="study-amount">Resources to reserve <input id="study-amount" type="number" inputmode="numeric" min="1" max="${projectedResources}" step="1"></label>` : ''}
         ${actionReasons}</div></div></div></div>
         <div class="detail-region"><div class="battle-extra">${encounter.mechanics}${classBattleDetails(battle)}
@@ -850,10 +878,10 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       }
       if (state.kind === 'victory' || state.kind === 'defeat') {
         const won = state.kind === 'victory';
-        root.querySelector('#screen')!.innerHTML = `<div class="hero-region outcome-status"><img class="battle-hero-portrait" src="${heroPortrait}" width="128" height="128" alt=""><div><h1 tabindex="-1">${won ? 'Victory!' : 'Defeated'}</h1>
-          <p class="description">${won ? `${enemyName} defeated.<br>${remainingText}`
+        root.querySelector('#screen')!.innerHTML = `<div class="hero-region outcome-status"><img class="battle-hero-portrait" src="${heroPortrait}" width="128" height="128" alt=""><div class="outcome-heading"><h1 tabindex="-1">${won ? 'Victory!' : 'Defeated'}</h1>
+          <p class="description">${won ? `${enemyName} defeated.<br> ${remainingText}`
             : expedition ? 'You keep the rewards earned before this defeat.' : 'Restart at the original map with your character progression, gear, and gold.'}</p>
-          ${won ? `<p aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</p>${checkpointResources}` : ''}</div></div>
+          </div>${won ? `<div class="outcome-vitals"><strong data-hero-name></strong><p aria-label="Hero health">${uiArtIcon('health')}${state.checkpoint.hp} / ${maxHp} HP</p>${checkpointResources}</div>` : ''}</div>
           <div class="result-region" role="region" aria-label="Current turn" ${state.lastTurn?.length ? 'tabindex="0"' : 'hidden'}><h2 class="current-turn-title">Current turn</h2>${state.lastTurn ? turnResult(state.lastTurn, enemyName) : ''}</div>
           <div class="context-region outcome-actions">${won ? `<section class="outcome-rewards"><h2>Rewards</h2><p class="description" aria-label="Battle rewards">${rewardText(gearDetail, true)}</p></section>` : ''}<div class="actions"><button class="primary" data-action="${won || expedition ? 'acknowledgeVictory' : 'restart'}" ${(!won || expedition)&&!canChange?'disabled':''}>${expedition?.afterBattle ?? (won ? 'Return to map' : 'Restart adventure')}</button></div>
           ${won && (!expedition || !expedition.afterBattle) ? `<p class="outcome-return">Return to ${state.checkpoint.position.x}, ${state.checkpoint.position.y}.</p>` : ''}

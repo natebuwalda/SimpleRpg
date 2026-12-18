@@ -10,7 +10,7 @@ import type { MonsterRarity } from '../game/monster-rarity';
 import { MAX_WAVE_MONSTERS } from '../game/waves';
 import { generateWorld } from '../game/world';
 import { VIEWPORT_TILES, TILE_SIZE, updateViewport, worldToScreen } from '../game/viewport';
-import { BATTLE_GROUND, BATTLE_STAGE, DESKTOP_BATTLE_QUERY, RENDER_SCALE, WIDE_BATTLE_GROUND, WIDE_BATTLE_STAGE, WORLD_STAGE, battleSpriteOrigin } from './stage-layout';
+import { BATTLE_GROUND, BATTLE_STAGE, DESKTOP_BATTLE_QUERY, PORTRAIT_BATTLE_GROUND, PORTRAIT_BATTLE_QUERY, PORTRAIT_BATTLE_STAGE, RENDER_SCALE, TALL_PORTRAIT_BATTLE_GROUND, TALL_PORTRAIT_BATTLE_QUERY, TALL_PORTRAIT_BATTLE_STAGE, WIDE_BATTLE_GROUND, WIDE_BATTLE_STAGE, WORLD_STAGE, battleSpriteOrigin } from './stage-layout';
 const PREVIEW_WORLD = generateWorld(() => 0);
 const FALLBACK_TERRAIN = [0x294b3b, 0x2d503e, 0x806c4b, 0x776445, 0x142f2d, 0x193630, 0x434f49, 0x4d5851];
 const FOREST_TINTS = [0xedf1e8, 0xedf1e8, 0xffefda, 0xffefda, 0xbfc8cb, 0xbfc8cb, 0xbfc8cb, 0xbfc8cb];
@@ -48,6 +48,8 @@ export class GameScene extends Phaser.Scene {
   private bossSprite?: Phaser.GameObjects.Image;
   private gatePending = false;
   private readonly desktopBattle = window.matchMedia(DESKTOP_BATTLE_QUERY);
+  private readonly portraitBattle = window.matchMedia(PORTRAIT_BATTLE_QUERY);
+  private readonly tallPortraitBattle = window.matchMedia(TALL_PORTRAIT_BATTLE_QUERY);
   private merchantSprites: Phaser.GameObjects.Image[] = [];
   private monsterSprites: Phaser.GameObjects.Image[] = [];
   private current: GameState = { kind: 'title' };
@@ -99,8 +101,10 @@ export class GameScene extends Phaser.Scene {
         this.renderState(this.current, this.gatePending);
       }
     };
-    this.desktopBattle.addEventListener('change', resizeBattle);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.desktopBattle.removeEventListener('change', resizeBattle));
+    for (const layout of [this.desktopBattle, this.portraitBattle, this.tallPortraitBattle]) {
+      layout.addEventListener('change', resizeBattle);
+      this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => layout.removeEventListener('change', resizeBattle));
+    }
     this.renderState(this.current, this.gatePending);
   }
 
@@ -190,7 +194,22 @@ export class GameScene extends Phaser.Scene {
     const canvas = document.querySelector<HTMLElement>('#canvas');
     const inBattle = state.kind === 'battle' || state.kind === 'defeat' || state.kind === 'victory';
     const wideBattle = inBattle && this.desktopBattle.matches;
-    const stage = !inBattle ? WORLD_STAGE : wideBattle ? WIDE_BATTLE_STAGE : BATTLE_STAGE;
+    const portraitBattle = inBattle && this.portraitBattle.matches;
+    const tallPortrait = portraitBattle && this.tallPortraitBattle.matches;
+    let stage: { width: number; height: number } = WORLD_STAGE;
+    let ground: Record<'hero' | 'enemy', Position> = BATTLE_GROUND;
+    if (wideBattle) {
+      stage = WIDE_BATTLE_STAGE;
+      ground = WIDE_BATTLE_GROUND;
+    } else if (tallPortrait) {
+      stage = TALL_PORTRAIT_BATTLE_STAGE;
+      ground = TALL_PORTRAIT_BATTLE_GROUND;
+    } else if (portraitBattle) {
+      stage = PORTRAIT_BATTLE_STAGE;
+      ground = PORTRAIT_BATTLE_GROUND;
+    } else if (inBattle) {
+      stage = BATTLE_STAGE;
+    }
     if (canvas) canvas.dataset.stage = inBattle ? 'battle' : 'world';
     const width = stage.width * RENDER_SCALE;
     const height = stage.height * RENDER_SCALE;
@@ -201,7 +220,7 @@ export class GameScene extends Phaser.Scene {
       for (const sprite of this.terrainTiles) sprite.setVisible(false);
       canvas?.setAttribute('aria-label', 'Battle stage');
       canvas?.setAttribute('aria-description', 'Battle scene.');
-      const { hero: heroGround, enemy: enemyGround } = wideBattle ? WIDE_BATTLE_GROUND : BATTLE_GROUND;
+      const { hero: heroGround, enemy: enemyGround } = ground;
       const background = `background-${state.checkpoint.world.tileset}`;
       if (this.battleBackground && this.textures.exists(background)) {
         const frame = this.textures.getFrame(background);

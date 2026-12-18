@@ -19,6 +19,16 @@ export async function captureStage(page: Page) {
   return { width, height, shot: screenshot.toString('base64') };
 }
 
+export function battleSpritePixelOrigin(page: Page, side: 'hero' | 'enemy', width: number, feet: number): Position {
+  const viewport = page.viewportSize()!;
+  const portrait = viewport.width <= 600 && viewport.width < viewport.height;
+  const tallPortrait = portrait && viewport.width >= 360 && viewport.height >= 700;
+  const anchors = tallPortrait ? { hero: [106, 214], enemy: [278, 214] }
+    : portrait ? { hero: [98, 166], enemy: [250, 166] } : { hero: [104, 188], enemy: [264, 186] };
+  const [x, y] = anchors[side];
+  return { x: x - width / 2, y: y - feet };
+}
+
 export async function mapSpriteOrigin(page: Page, position: Position): Promise<Position> {
   const stage = page.locator('#canvas');
   await expect(stage).toHaveAttribute('aria-description', /^World columns /);
