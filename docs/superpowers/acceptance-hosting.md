@@ -4,7 +4,7 @@ Owner request: deploy Iteration 3 at a different URI from the main game. Use the
 
 Production stays at `https://natebuwalda.github.io/SimpleRpg/`. The latest acceptance build lives at `https://natebuwalda.github.io/SimpleRpg/acceptance/`. Both are public. Acceptance has separate browser save and migration keys, so testing cannot overwrite or migrate production progress.
 
-Pages deploys one complete artifact. The Publish game workflow therefore builds `main` at the root and a pinned acceptance commit under `acceptance/`. The `ACCEPTANCE_REF` repository variable remembers the acceptance commit for subsequent releases; manual workflow input can select a revision for that deployment. Pin the variable to a tested full commit SHA, so deleting a feature branch after merge does not break the preview. Future main deployments retain that pinned acceptance build once this workflow change is merged.
+Pages deploys one complete artifact. The current workflow builds the explicitly pinned `PRODUCTION_REF`, `BETA_REF`, and `ACCEPTANCE_REF` in separate jobs, then assembles them at the root, `beta/`, and `acceptance/`. All three immutable commit SHAs live together at the top of `.github/workflows/pages.yml`; advancing a lane requires changing its ref through a pull request. Manual dispatch reruns the declared versions but cannot override them. Deleting a feature branch after merge therefore cannot break a deployed revision.
 
 The previous main workflow published only one build and would remove an acceptance directory on its next deployment. The updated workflow packages both builds, so subsequent main releases retain the pinned acceptance build. The initial acceptance deployment was separate from the application PR merge.
 

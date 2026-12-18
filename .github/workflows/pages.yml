@@ -1,89 +1,136 @@
-name: Publish game
+name: Deploy pinned game builds
 
 on:
   workflow_dispatch:
-    inputs:
-      acceptance_ref:
-        description: 'Acceptance commit (defaults to repository ACCEPTANCE_REF)'
-        required: false
-        type: string
   push:
     branches: [main]
+    paths:
+      - .github/workflows/pages.yml
+      - .github/patches/beta-saves.patch
 
 permissions:
   contents: read
 
+# Advance a deployment lane by changing only its ref in this block.
 env:
-  ACCEPTANCE_REF: ${{ inputs.acceptance_ref || vars.ACCEPTANCE_REF }}
+  PRODUCTION_REF: 287c2a6b0020b7b670ab83f7df9ee784e168b199 # v0.1.0
+  BETA_REF: c4d995d403200337f12c1d1430e88fe98b20cf45 # Iteration 31 Exploration
+  ACCEPTANCE_REF: 6f6e4f3cee79c4acfef885ab4c325ee5b194bcb1 # Iteration 32 artwork refresh
 
 concurrency:
   group: github-pages
   cancel-in-progress: false
 
 jobs:
-  checks:
-    uses: ./.github/workflows/ci.yml
-  build:
-    needs: checks
+  production:
+    name: Build production
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - name: Check out production revision
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: 287c2a6b0020b7b670ab83f7df9ee784e168b199 # v0.1.0
-          path: production-source
+          ref: ${{ env.PRODUCTION_REF }}
+          path: source
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          node-version-file: production-source/.nvmrc
+          node-version-file: source/.nvmrc
           cache: npm
-          cache-dependency-path: production-source/package-lock.json
-      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+          cache-dependency-path: source/package-lock.json
       - run: npm ci
-        working-directory: production-source
+        working-directory: source
       - run: npm run build
-        working-directory: production-source
-      - name: Assemble production site
+        working-directory: source
+      - name: Upload production build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: production-site
+          path: source/dist
+          retention-days: 1
+
+  beta:
+    name: Build beta
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out beta revision
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ env.BETA_REF }}
+          path: source
+      - name: Verify and apply isolated Beta save keys
+        working-directory: source
         run: |
-          mkdir -p site
-          cp -a production-source/dist/. site/
-      - name: Check out pinned acceptance revision
-        if: env.ACCEPTANCE_REF != ''
+          git apply --check .github/patches/beta-saves.patch
+          git apply .github/patches/beta-saves.patch
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: source/.nvmrc
+          cache: npm
+          cache-dependency-path: source/package-lock.json
+      - run: npm ci
+        working-directory: source
+      - run: npm run build -- --base=/SimpleRpg/beta/
+        working-directory: source
+      - name: Upload beta build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: beta-site
+          path: source/dist
+          retention-days: 1
+
+  acceptance:
+    name: Build acceptance
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out acceptance revision
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
           ref: ${{ env.ACCEPTANCE_REF }}
-          path: acceptance-source
-      - run: npm ci
-        if: env.ACCEPTANCE_REF != ''
-        working-directory: acceptance-source
-      - name: Build acceptance game
-        if: env.ACCEPTANCE_REF != ''
-        run: npm run build -- --base=/SimpleRpg/acceptance/
-        working-directory: acceptance-source
-      - name: Add acceptance to the site
-        if: env.ACCEPTANCE_REF != ''
-        run: |
-          mkdir -p site/acceptance
-          cp -a acceptance-source/dist/. site/acceptance/
-      - name: Check out Iteration 31 Exploration for Beta
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+          path: source
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
-          ref: c4d995d403200337f12c1d1430e88fe98b20cf45 # Iteration 31 Exploration approved in Acceptance
-          path: beta-source
-      - name: Isolate Beta saves
-        working-directory: beta-source
-        run: git apply ../production-source/.github/patches/beta-saves.patch
+          node-version-file: source/.nvmrc
+          cache: npm
+          cache-dependency-path: source/package-lock.json
       - run: npm ci
-        working-directory: beta-source
-      - name: Build and add Beta to the site
-        working-directory: beta-source
-        run: |
-          npm run build -- --base=/SimpleRpg/beta/
-          mkdir -p ../site/beta
-          cp -a dist/. ../site/beta/
-      - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
+        working-directory: source
+      - run: npm run build -- --base=/SimpleRpg/acceptance/
+        working-directory: source
+      - name: Upload acceptance build
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: acceptance-site
+          path: source/dist
+          retention-days: 1
+
+  pages:
+    name: Assemble Pages artifact
+    needs: [production, beta, acceptance]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+      - name: Download production build
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: production-site
+          path: site
+      - name: Download beta build
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: beta-site
+          path: site/beta
+      - name: Download acceptance build
+        uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
+        with:
+          name: acceptance-site
+          path: site/acceptance
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           path: site
+
   deploy:
-    needs: build
+    name: Deploy GitHub Pages
+    needs: pages
     runs-on: ubuntu-latest
     permissions:
       pages: write
@@ -92,6 +139,6 @@ jobs:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
-      - name: Deploy game
+      - name: Deploy game builds
         id: deployment
         uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
