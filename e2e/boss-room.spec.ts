@@ -231,6 +231,17 @@ for (const biome of BIOME_IDS) {
     if (biome === 'swamp' || biome === 'grass' || biome === 'badlands') {
       await attack(page, Array(50).fill(1));
       await expect(cue).toContainText(biome === 'swamp' ? 'Murk' : biome === 'grass' ? 'Parry stance' : 'Warning');
+      if (biome === 'badlands') {
+        const melee = page.getByRole('button', { name: 'Melee', exact: true });
+        const turn = page.getByRole('region', { name: 'Current turn' });
+        for (const locator of [cue, turn, melee]) await expect(locator).toBeInViewport({ ratio: 1 });
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        const stage = (await page.locator('#canvas').boundingBox())!;
+        expect((await cue.boundingBox())!.y).toBeLessThan(stage.y);
+        await expect(melee).toBeInViewport({ ratio: 1 });
+        await page.setViewportSize({ width: 320, height: 568 });
+      }
     }
     if (biome === 'crypt') {
       const begin = await readCheckpoint(page);

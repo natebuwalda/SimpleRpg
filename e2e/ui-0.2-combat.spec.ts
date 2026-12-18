@@ -16,8 +16,13 @@ test('desktop combat groups health, Resources, and initiative by ownership', asy
   await expect(enemy.getByRole('heading')).toHaveCSS('font-size', await hero.getByRole('heading').evaluate(heading => getComputedStyle(heading).fontSize));
   const [heroBox, enemyBox, orderBox] = await Promise.all([hero.boundingBox(), enemy.boundingBox(), page.getByRole('list', { name: 'Turn Order' }).boundingBox()]);
   expect(heroBox!.x).toBeLessThan(enemyBox!.x);
-  expect(orderBox!.y).toBeGreaterThan(heroBox!.y + heroBox!.height);
-  expect(orderBox!.y).toBeGreaterThan(enemyBox!.y + enemyBox!.height);
+  expect(orderBox!.x).toBeGreaterThan(enemyBox!.x + enemyBox!.width);
+  const stage = (await page.locator('#canvas').boundingBox())!;
+  expect(stage.width).toBeGreaterThan(750);
+  expect(stage.y).toBeGreaterThan(heroBox!.y + heroBox!.height);
+  for (const selector of ['.context-region', '.result-region']) {
+    expect((await page.locator(selector).boundingBox())!.y).toBeGreaterThan(stage.y + stage.height);
+  }
 });
 
 test('desktop combat keeps supporting panes in their columns and shares outcome styling', async ({ page }) => {

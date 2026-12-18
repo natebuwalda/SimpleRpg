@@ -22,7 +22,10 @@ test('play shell changes composition without duplicating the map or controls', a
       expect(sceneBox!.x).toBeLessThan(heroBox!.x);
       expect(sceneBox!.x).toBeLessThan(contextBox!.x);
     } else {
-      expect(heroBox!.x).toBeLessThan(sceneBox!.x);
+      const portrait = page.locator('.map-rail-portrait');
+      await expect(portrait).toBeVisible();
+      expect((await portrait.boundingBox())!.x).toBeLessThan(sceneBox!.x);
+      expect(heroBox!.y + heroBox!.height).toBeLessThan(sceneBox!.y);
       expect(sceneBox!.x).toBeLessThan(contextBox!.x);
     }
     await expect(scene).toHaveCSS('border-image-source', /panel-major\.png/);

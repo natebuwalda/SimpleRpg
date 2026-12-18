@@ -197,6 +197,11 @@ function combatHistory(history: readonly EncounterLogEntry[], enemyName: string,
   ).join('') : '<p>Resolved turns will appear here.</p>'}</div></details>`;
 }
 
+function battleMeter(value: number, maximum: number, kind: 'health' | 'resources') {
+  const fill = maximum > 0 ? Math.max(0, Math.min(100, 100 * value / maximum)) : 0;
+  return `<span class="battle-meter battle-meter-${kind}" aria-hidden="true" style="--battle-meter-fill:${fill}%"></span>`;
+}
+
 function turnOrderDetails(battle: BattleState, enemyName: string): string {
   const { turnOrder } = battle;
   const afterOpening = previewOpeningPrepare(battle);
@@ -302,10 +307,10 @@ function classBattleDetails(battle: BattleState): string {
 export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   root.innerHTML = `
     <main class="game-shell" data-mode="title">
-      <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 32</span></header>
+      <header><span class="wordmark">SIMPLE RPG</span><span class="map-mode-title"></span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 32</span></header>
       <p id="combat-announcement" class="sr-only" role="status" aria-label="Combat result" aria-atomic="true"></p>
       <section class="play-area">
-        <div class="world-frame scene-region"><div id="canvas" role="img" aria-label="Forest overworld"></div></div>
+        <div class="world-frame scene-region"><p class="map-scene-caption" aria-hidden="true"></p><div id="canvas" role="img" aria-label="Forest overworld"></div></div>
         <section class="panel" aria-label="Game controls">
           <div id="screen">
           <div class="eyebrow">A LITTLE ADVENTURE</div>
@@ -767,14 +772,19 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       </div>`;
       const mapNotice = 'mapNotice' in state ? state.mapNotice : undefined;
       const mapResult = mapNotice ? '<p class="map-result" role="status" aria-label="Map result" tabindex="-1"></p>' : '';
-      if (state.kind === 'exploring') root.querySelector('#screen')!.innerHTML = `
+      if (state.kind === 'exploring') {
+        const biome = state.checkpoint.world.tileset;
+        root.querySelector('.map-mode-title')!.textContent = expedition ? 'Exploration' : 'Adventure Mode';
+        root.querySelector('.map-scene-caption')!.textContent = `${biome[0].toUpperCase() + biome.slice(1)} · ${expedition ? 'Effective Wave' : 'Wave'} ${state.checkpoint.wave}`;
+        root.querySelector('#screen')!.innerHTML = `
         <div class="hero-region"><div class="eyebrow">${expedition?.routeName ?? state.checkpoint.world.tileset}</div><h1>${expedition?.node ?? 'Find your way.'}</h1>${heroIdentity}
         <div class="stats"><div>${uiArtIcon('health')}HERO <strong aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</strong>${chitsFor('hero')}</div><span>POSITION <strong aria-label="Position">${state.checkpoint.position.x}, ${state.checkpoint.position.y}</strong></span></div>
         ${checkpointResources}${expedition ? `<p aria-label="Fortitude">${uiArtIcon('fortitude')}${expedition.fortitude} / ${expedition.maximumFortitude} Fortitude</p>` : ''}</div><div class="context-region"><p class="description"><span aria-label="Monsters remaining">${remainingText}</span><br>${remaining === 0 ? roomStatus === 'open' ? 'Ordinary monsters defeated.' : canFind ? 'The clearing is peaceful.' : 'There are no higher waves.' : expedition ? 'Clear the encounter to claim its rewards.' : 'Explore the clearing.'}</p>
         <nav class="dpad" aria-label="Movement"><button data-direction="up" aria-label="Move up" ${featurePending || (expedition && !canSave) ? 'disabled' : ''}>↑</button><button data-direction="left" aria-label="Move left" ${featurePending || (expedition && !canSave) ? 'disabled' : ''}>←</button><button data-direction="down" aria-label="Move down" ${featurePending || (expedition && !canSave) ? 'disabled' : ''}>↓</button><button data-direction="right" aria-label="Move right" ${featurePending || (expedition && !canSave) ? 'disabled' : ''}>→</button></nav>${bossNotice}${chitDetail('hero')}${expedition ? `<button data-action="retreatExpedition" ${canChange ? '' : 'disabled'}>Retreat</button>` : ''}</div>
-        <div class="detail-region"><details class="game-details map-details" data-map-details ${keepMapDetailsOpen ? 'open' : ''}><summary>${uiArtIcon('map-details')}<span>Map details</span>${iconMarkup('chevron')}</summary>
+        <div class="detail-region"><img class="map-rail-portrait" src="${import.meta.env.BASE_URL}sprites/classes/${character.classId}-portrait.png" width="128" height="128" alt=""><details class="game-details map-details" data-map-details ${keepMapDetailsOpen ? 'open' : ''}><summary>${uiArtIcon('map-details')}<span>Map details</span>${iconMarkup('chevron')}</summary>
         <div class="detail-content"><p aria-label="World size">${state.checkpoint.world.width} × ${state.checkpoint.world.height} tiles</p>
         ${roomNotice ? `<p>${roomNotice}</p>` : ''}<button type="button" data-close-map-details>Close map details</button></div></details></div>`;
+      }
       if (state.kind === 'battle') {
         const { battle } = state;
         const actionState = battle.classAction;
@@ -799,24 +809,28 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         <div class="result-region" role="region" aria-label="Current turn" tabindex="0"><h2 class="current-turn-title">Current turn</h2>${battle.lastTurn ? turnResult(battle.lastTurn, enemyName) : `<p class="description combat-result">${OFFENSIVE_ACTIONS[battle.offense].label} ${pools.attack}d10 vs ${bossCombatPools(battle).defense}d10 defense.</p>`}</div>
         <div class="combat-sidebar"><div class="hero-region">
         <div class="combat-stats">
-          <section class="combatant" aria-labelledby="combat-hero-name">
+          <section class="combatant combat-hero" aria-labelledby="combat-hero-name">
+            <img class="battle-hero-portrait" src="${import.meta.env.BASE_URL}sprites/classes/${character.classId}-portrait.png" width="128" height="128" alt="">
             <h2 id="combat-hero-name" class="combatant-name" data-hero-name></h2>
             <p class="combatant-meta">${CLASS_DEFINITIONS[character.classId].label} · Level ${progression.level}</p>
             <strong class="combatant-health" aria-label="Hero health">${battle.heroHp} / ${battle.maxHeroHp} HP</strong>
+            ${battleMeter(battle.heroHp, battle.maxHeroHp, 'health')}
             <p class="combatant-meta" aria-label="Resources">${resourceText(actionState.currentResources, actionState.maxResources)}</p>
+            ${battleMeter(actionState.currentResources, actionState.maxResources, 'resources')}
             ${chitsFor('hero')}${chitDetail('hero')}
           </section>
           <section class="combatant" aria-labelledby="combat-enemy-name">
             <h1 id="combat-enemy-name" class="combatant-name">${enemyName}</h1>
             <p class="combatant-meta">${encounter.classification}</p>
             <strong class="combatant-health" aria-label="Enemy health">${battle.enemyHp} / ${battle.enemy.stats.maxHp} HP</strong>
+            ${battleMeter(battle.enemyHp, battle.enemy.stats.maxHp, 'health')}
             ${chitsFor('enemy')}${chitDetail('enemy')}
           </section>
         </div>${encounter.cue ?? ''}${turnOrderDetails(battle, enemyName)}</div>
         <div class="context-region"><div class="actions four-combat-actions"><button class="primary" data-combat-command data-action="${battle.offense}">${OFFENSIVE_ACTIONS[battle.offense].label}</button>
           ${actionButtons}<button data-combat-command data-action="run">Run</button></div>
-        ${canSelectAmount ? `<label class="study-amount">Resources to reserve <input id="study-amount" type="number" inputmode="numeric" min="1" max="${projectedResources}" step="1"></label>` : ''}
-        ${actionReasons}</div></div>
+        <div class="combat-command-options">${canSelectAmount ? `<label class="study-amount">Resources to reserve <input id="study-amount" type="number" inputmode="numeric" min="1" max="${projectedResources}" step="1"></label>` : ''}
+        ${actionReasons}</div></div></div>
         <div class="detail-region"><div class="battle-extra">${encounter.mechanics}${classBattleDetails(battle)}
         ${battle.heroPending ? '<p class="action-reason">Choose another action to finish this turn.</p>' : ''}
         ${gearActionsPanel(battle, bindDraft, enemyName)}</div></div>`;
