@@ -8,14 +8,14 @@ test('play shell changes composition without duplicating the map or controls', a
   const hero = page.locator('.hero-region');
   const scene = page.locator('.scene-region');
   const context = page.locator('.context-region');
-  for (const [width, height] of [[360, 640], [640, 360], [1280, 720]]) {
+  for (const [width, height] of [[320, 568], [360, 640], [640, 360], [1280, 720]]) {
     await page.setViewportSize({ width, height });
     await expect(page.locator('#canvas canvas')).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Move up' })).toHaveCount(1);
     await expect(hero).toBeVisible();
     const [heroBox, sceneBox, contextBox] = await Promise.all([hero.boundingBox(), scene.boundingBox(), context.boundingBox()]);
     expect(heroBox && sceneBox && contextBox).not.toBeNull();
-    if (width === 360) {
+    if (width <= 360) {
       expect(heroBox!.y).toBeLessThan(sceneBox!.y);
       expect(sceneBox!.y).toBeLessThan(contextBox!.y);
     } else if (width === 640) {
@@ -25,6 +25,23 @@ test('play shell changes composition without duplicating the map or controls', a
       expect(heroBox!.x).toBeLessThan(sceneBox!.x);
       expect(sceneBox!.x).toBeLessThan(contextBox!.x);
     }
+    await expect(scene).toHaveCSS('border-image-source', /panel-major\.png/);
+    await expect(context).toHaveCSS('border-image-source', /panel-inner\.png/);
+    const move = page.getByRole('button', { name: 'Move up' });
+    await move.evaluate(button => button.focus({ preventScroll: true }));
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Shift+Tab');
+    await expect(move).toBeFocused();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    expect(await move.evaluate(button => getComputedStyle(button, '::before').borderImageSource)).toMatch(/button-focus\.png/);
+    for (const control of await page.getByRole('navigation', { name: 'Movement' }).getByRole('button').all()) {
+      const bounds = (await control.boundingBox())!;
+      expect(bounds.width).toBeGreaterThanOrEqual(48);
+      expect(bounds.height).toBeGreaterThanOrEqual(48);
+      await expect(control).toBeInViewport({ ratio: 1 });
+    }
+    await expect(page.locator('[data-map-details] summary')).toHaveCSS('border-image-source', /panel-inner\.png/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     expect(await readCheckpoint(page)).toEqual(beforeResize);
   }
   await expect(page.getByRole('heading', { name: 'Find your way.' })).toHaveCSS('font-family', /^Georgia/);
