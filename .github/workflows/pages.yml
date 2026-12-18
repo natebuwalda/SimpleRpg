@@ -15,7 +15,7 @@ permissions:
 env:
   PRODUCTION_REF: 287c2a6b0020b7b670ab83f7df9ee784e168b199 # v0.1.0
   BETA_REF: c4d995d403200337f12c1d1430e88fe98b20cf45 # Iteration 31 Exploration
-  ACCEPTANCE_REF: 6f6e4f3cee79c4acfef885ab4c325ee5b194bcb1 # Iteration 32 artwork refresh
+  ACCEPTANCE_REF: b8b493b523b137747da29c5ea5698a8e4e63164c # Iteration 32 Adventure and combat UI
 
 concurrency:
   group: github-pages
