@@ -19,7 +19,7 @@ import { progressionSummary } from '../game/progression';
 import type { ClassId } from '../game/combat-actions';
 type Callbacks={onCreate():void;onExplore(id:string):void;onRespec(slot:RosterSlot):void;onResume(id:string):void;onRestart(id:string,revision:number):void;onDelete(id:string,revision:number):void;onReset(raw:string,source?:RosterObservation['source']):void};
 const title = (text: string) => text[0].toUpperCase() + text.slice(1);
-const classSprite = (id: ClassId) => `<img class="class-sprite class-${id}" src="${import.meta.env.BASE_URL}sprites/classes/${id}-battle.png" width="48" height="48" alt="">`;
+const classSprite = (id: ClassId) => `<img class="class-sprite class-${id}" src="${import.meta.env.BASE_URL}sprites/classes/${id}-portrait.png" width="48" height="48" alt="">`;
 function waveProgress(checkpoint: Checkpoint): string {
  const count = checkpoint.world.encounters.length;
  const room = getBossRoomState(checkpoint);

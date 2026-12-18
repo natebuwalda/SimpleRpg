@@ -15,7 +15,7 @@ test('six monsters fit a phone and show rarity in text and sprite glows', async 
   await seed(page, { ...checkpoint, wave: 6, waveRules: 'rarity', position: { x: 4, y: 4 },
     world: { ...checkpoint.world, encounters } });
   const inTile = async (index: number, color: 'blue' | 'purple') =>
-    glowPixels(page, await mapSpriteOrigin(page, encounters[index].position), 16, color);
+    glowPixels(page, await mapSpriteOrigin(page, encounters[index].position), 32, color);
   await expect(page.getByLabel('Monsters remaining')).toContainText('6 monsters');
   await page.getByText('Monsters', { exact: true }).click();
   const list = page.locator('[data-wave-monsters]');
@@ -28,7 +28,7 @@ test('six monsters fit a phone and show rarity in text and sprite glows', async 
   await steps(page, 'right');
   await expect(page.getByLabel('Monster rarity')).toHaveText('Rare');
   await expect(page.getByLabel('Monster affixes')).toContainText('Guarded');
-  expect(await glowPixels(page, { x: 112, y: 53 }, 40, 'blue')).toBeGreaterThan(4);
+  expect(await glowPixels(page, { x: 216, y: 95 }, 96, 'blue')).toBeGreaterThan(4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.getByLabel('Position')).toHaveText('4, 4');
@@ -47,6 +47,6 @@ test('six monsters fit a phone and show rarity in text and sprite glows', async 
   await steps(page, 'right', 2);
   await steps(page, 'down');
   await expect(page.getByLabel('Monster rarity')).toHaveText('Epic');
-  expect(await glowPixels(page, { x: 112, y: 53 }, 40, 'purple')).toBeGreaterThan(4);
-  expect(await glowPixels(page, { x: 112, y: 53 }, 40, 'blue')).toBe(0);
+  expect(await glowPixels(page, { x: 216, y: 95 }, 96, 'purple')).toBeGreaterThan(4);
+  expect(await glowPixels(page, { x: 216, y: 95 }, 96, 'blue')).toBe(0);
 });

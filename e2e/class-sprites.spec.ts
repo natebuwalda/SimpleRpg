@@ -3,7 +3,7 @@ import { attack, checkpoint, losingFaces, seed, startAdventure, steps, wrapCheck
 
 import { mapSpriteOrigin, nativeScreenshot, spritePixelMismatches } from './sprite-pixels';
 
-const battleOrigin = { x: 36, y: 62 };
+const battleOrigin = { x: 72, y: 126 };
 async function expectSprite(page: Page, file: string, frame?: number) {
   let origin = battleOrigin;
   if (frame === undefined) {
@@ -136,7 +136,7 @@ test('a missing class sprite still leaves a visible fallback hero', async ({ pag
     canvas.height = image.height;
     const context = canvas.getContext('2d')!;
     context.drawImage(image, 0, 0);
-    return [...context.getImageData(origin.x + 5, origin.y + 4, 1, 1).data];
+    return [...context.getImageData(origin.x + 10, origin.y + 8, 1, 1).data];
   }, {shot:screenshot.toString('base64'),origin});
   expect(pixel).toEqual([0xe4, 0xc6, 0x9a, 255]);
 });

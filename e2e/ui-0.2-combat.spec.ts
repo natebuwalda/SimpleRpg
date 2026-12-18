@@ -69,8 +69,8 @@ test('short landscape fits the turn and next attack and keeps the open roll deta
     equipment: { weapon: 'weapon:melee:cunning:2:epic:harm,growth', armor: 'armor:resistance:2:epic:aid,bind' } });
   await steps(page, 'right');
   const canvas = page.locator('#canvas canvas');
-  await expect(canvas).toHaveAttribute('width', '192');
-  await expect(canvas).toHaveAttribute('height', '112');
+  await expect(canvas).toHaveAttribute('width', '384');
+  await expect(canvas).toHaveAttribute('height', '224');
   await attack(page, Array(60).fill(1));
   const current = page.locator('.combat-result');
   const next = page.getByRole('button', { name: 'Melee', exact: true });
@@ -93,8 +93,8 @@ test('short landscape fits the turn and next attack and keeps the open roll deta
     expect(await readCheckpoint(page)).toEqual(beforeResize);
   }
   await page.getByRole('button', { name: 'Run', exact: true }).click();
-  await expect(canvas).toHaveAttribute('width', '160');
-  await expect(canvas).toHaveAttribute('height', '160');
+  await expect(canvas).toHaveAttribute('width', '320');
+  await expect(canvas).toHaveAttribute('height', '320');
   await expect(page.getByLabel('Position')).toHaveText('14, 15');
 });
 

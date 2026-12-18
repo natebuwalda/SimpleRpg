@@ -5,14 +5,14 @@ import type { Position } from '../src/game/types';
 const nativeScreenshotFor = (width: number, height: number) => ({
   scale: 'css',
   style: `#canvas {
-    position: fixed !important; top: 0 !important; left: 0 !important; margin: 0 !important;
+    position: absolute !important; top: 0 !important; left: 0 !important; margin: 0 !important;
     width: ${width}px !important; height: ${height}px !important; max-width: none !important;
     border-radius: 0 !important; z-index: 100 !important;
   }`,
 } as const);
-export const nativeScreenshot = nativeScreenshotFor(160, 160);
+export const nativeScreenshot = nativeScreenshotFor(320, 320);
 
-async function captureStage(page: Page) {
+export async function captureStage(page: Page) {
   const canvas = page.locator('#canvas canvas');
   const { width, height } = await canvas.evaluate((element: HTMLCanvasElement) => ({ width: element.width, height: element.height }));
   const screenshot = await canvas.screenshot(nativeScreenshotFor(width, height));
@@ -25,7 +25,7 @@ export async function mapSpriteOrigin(page: Page, position: Position): Promise<P
   const description = await stage.getAttribute('aria-description');
   const bounds = description?.match(/World columns (\d+)–\d+, rows (\d+)–\d+/);
   if (!bounds) throw Error('Expected the overworld');
-  return { x: (position.x - Number(bounds[1])) * 16, y: (position.y - Number(bounds[2])) * 16 };
+  return { x: (position.x - Number(bounds[1])) * 32, y: (position.y - Number(bounds[2])) * 32 };
 }
 
 export async function spritePixelMismatches(page: Page, file: string, origin: Position, frame?: number, tint = [255, 255, 255]): Promise<number> {
@@ -45,7 +45,7 @@ export async function spritePixelMismatches(page: Page, file: string, origin: Po
     const source = await decode(file);
     const actual = await decode(`data:image/png;base64,${shot}`);
     if (actual.width !== width || actual.height !== height) throw Error(`Expected a ${width}×${height} canvas screenshot, received ${actual.width}×${actual.height}`);
-    const size = frame === undefined ? source.width : 16;
+    const size = frame === undefined ? source.width : 32;
     const sx = frame === undefined ? 0 : frame % 4 * size;
     const sy = frame === undefined ? 0 : Math.floor(frame / 4) * size;
     let differences = 0;
