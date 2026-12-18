@@ -1,4 +1,4 @@
-import { materialArt, uiArtIcon, uiArtPath } from './ui-art';
+import { materialArt, modeCardArt, uiArtIcon, uiArtPath } from './ui-art';
 import { isMaterialId, materialLabel, type MaterialInventory } from '../game/materials';
 import { unusedSkillSummary } from './unused-skills';
 import { CURRENT_ROSTER_VERSION } from '../game/save-keys';
@@ -64,8 +64,12 @@ export function mountRoster(root:HTMLElement,callbacks:Callbacks){
      <p class="roster-class" aria-label="Character class">${CLASS_DEFINITIONS[c.classId].label}</p></div></div>
      <p class="description" aria-label="Character progression">${progressionSummary(progression)}</p>
      <p class="description">${checkpoint ? `${slot.adventure?.status==='defeated'?'Defeated':`${checkpoint.hp} / ${stats.maxHp} Health`} · ${title(checkpoint.world.tileset)} · ${waveProgress(checkpoint)}` : 'Adventure ready to start'}</p>
-     <div class="actions"><button class="primary" data-roster="play" data-focus="detail-play">${slot.needsSkillRespec?'Choose Skills':slot.adventure?.status==='defeated'?'Restart adventure':checkpoint?'Resume adventure':'New Adventure'}</button>
-     ${slot.needsSkillRespec ? '' : '<button data-roster="explore" data-focus="detail-explore">Explore</button>'}<button data-roster="back" data-focus="detail-back">Back</button></div>${equipmentSummary(equipment,gold)}
+     <div class="actions roster-mode-actions"><div class="mode-choices">
+       <button class="primary${slot.needsSkillRespec ? '' : ' mode-choice'}" data-roster="play" data-focus="detail-play">
+         ${slot.needsSkillRespec ? 'Choose Skills' : `${modeCardArt('adventure')}<span>${slot.adventure?.status === 'defeated' ? 'Restart adventure' : checkpoint ? 'Resume adventure' : 'New Adventure'}</span>`}
+       </button>
+       ${slot.needsSkillRespec ? '' : `<button class="mode-choice" data-roster="explore" data-focus="detail-explore">${modeCardArt('exploration')}<span>Explore</span></button>`}
+     </div><button data-roster="back" data-focus="detail-back">Back</button></div>${equipmentSummary(equipment,gold)}
      <details class="game-details roster-details" ${detailsOpen ? 'open' : ''}><summary data-focus="detail-summary">${uiArtIcon('character')}Character details</summary><div class="detail-content">
      <div class="roster-sheet">${[...Object.entries(c.attributes),...(slot.needsSkillRespec ? [] : Object.entries(c.skills))].map(([key,value])=>`<p><span>${title(key)}${SKILL_DESCRIPTIONS[key as SkillKey] === 'No gameplay check yet' ? ' (unused)' : ''}</span><strong>${value}</strong></p>`).join('')}</div>
      ${slot.needsSkillRespec ? '<p class="description">Choose your new Skills to continue.</p>' : `<p class="description">Health ${stats.maxHp} · Initiative ${initiativeText(pools)} · Resource capacity ${stats.resourceCapacity}<br>${OFFENSIVE_ACTIONS[offense].label} ${pools.attack}d10 · Defense ${pools.defense}d10</p>`}

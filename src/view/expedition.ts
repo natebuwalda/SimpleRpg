@@ -1,4 +1,4 @@
-import { materialArt, uiArtIcon } from './ui-art';
+import { encounterCardArt, materialArt, routeCardArt, uiArtIcon } from './ui-art';
 import { maximumExpeditionFortitude } from '../game/expedition';
 import { EXPEDITION_DIFFICULTIES, EXPEDITION_ROUTES, isExpeditionDifficulty, type ExpeditionDifficulty } from '../game/expedition-routes';
 import type { ExpeditionProgress } from '../game/expedition-save';
@@ -65,8 +65,9 @@ function routeMarkup(save: ExpeditionProgress, slot: RosterSlot, canChange: bool
     <section class="expedition-panel" aria-label="Route"><h2>Route</h2><ol class="expedition-list">${route.nodes.map((node, index) => {
       const nodeReward = rewardLabel(node);
       const revisit = node.status === 'bypassed' && route.fortitude > 0;
-      return `<li ${index === route.cursor ? 'aria-current="step"' : ''}><strong>${node.name}</strong>
-        <span>${index > route.finale ? 'Closed' : statuses[node.status]} · Effective Wave ${node.effectiveWave}</span>
+      return `<li ${index === route.cursor ? 'aria-current="step"' : ''}>
+        <div class="expedition-site">${encounterCardArt(node.id)}<div class="expedition-site-copy"><strong>${node.name}</strong>
+          <span>${index > route.finale ? 'Closed' : statuses[node.status]} · Effective Wave ${node.effectiveWave}</span></div></div>
         ${node.status !== 'hidden' && node.status !== 'scouting' ? `<details data-expedition-detail="${node.id}">
           <summary>Inspect ${node.name}</summary><p>${nodeReward ? `Map clear reward: ${nodeReward}.` : node.id === 'briar-crossing' ? 'Map clear rewards: material and quest lead placeholders.' : 'Earn ordinary rewards for each monster defeated.'}</p>
           ${revisit ? button('enter', `Enter ${node.name}`, !canChange || warning, false, index) : ''}</details>` : ''}</li>`;
@@ -74,6 +75,7 @@ function routeMarkup(save: ExpeditionProgress, slot: RosterSlot, canChange: bool
     <section class="expedition-panel" aria-labelledby="expedition-current">
       <p class="eyebrow">${final ? 'FINAL ENCOUNTER' : 'CURRENT ENCOUNTER'}</p><h2 id="expedition-current">${current.name}</h2>
       <p>${statuses[current.status]} · Encounter Health ${current.health} / ${current.maximumHealth}</p>
+      ${encounterCardArt(current.id)}
       <p>${uiArtIcon('health')}Health ${vitals.hp} · ${uiArtIcon('resources')}Resources ${vitals.currentResources}</p>
       ${roll ? `<div class="expedition-rolls" aria-label="Latest scouting rolls">
         <p>Encounter pressure: ${roll.pressure.attack.successes} vs ${roll.pressure.defense.successes}. ${roll.pressure.damage} Fortitude damage.</p>
@@ -152,16 +154,19 @@ export function renderExpeditionPanel(root: HTMLElement, { slot, screen, preview
   if (screen === 'overview') {
     content = `<div class="expedition-difficulties">${EXPEDITION_DIFFICULTIES.map(difficulty => {
       const route = EXPEDITION_ROUTES[difficulty];
-      return `<section class="expedition-panel"><h2>${route.label}</h2><p>${route.biomeLabel} · Up to ${route.nodes.length} encounters</p><p>${route.name}</p>
-        <p>${uiArtIcon('exploration-kit')}Kit (Tier ${route.kitTier})</p>${button('preview', `Preview ${route.name}`, !canChange, true, difficulty)}</section>`;
+      return `<section class="expedition-panel expedition-route-card">${routeCardArt(difficulty)}<div class="expedition-route-copy">
+        <h2>${route.name}</h2><p>${route.label} · ${route.biomeLabel} · Up to ${route.nodes.length} encounters</p>
+        <p>${uiArtIcon('exploration-kit')}Kit (Tier ${route.kitTier})</p></div>
+        ${button('preview', `Preview ${route.name}`, !canChange, true, difficulty)}</section>`;
     }).join('')}</div>${kits(slot, canChange)}`;
   } else if (screen === 'preview' && preview) {
     const { nodes, discovery, difficulty } = preview.offer;
     const route = EXPEDITION_ROUTES[difficulty];
     content = `<section class="expedition-panel"><h2>${route.name}</h2><p>${route.label} · ${route.biomeLabel} · ${nodes.length} encounters</p>
       <p>Navigation: ${discovery.successes} successes. <strong aria-label="Final Effective Wave">Final Effective Wave ${nodes.at(-1)!.effectiveWave}</strong></p>
-      <ol class="expedition-list">${nodes.map(node => `<li><strong>${node.name}</strong><span>Effective Wave ${node.effectiveWave}</span>
-        ${rewardLabel(node) ? `<span>${node.name} map clear reward: <strong>${rewardLabel(node)}</strong>.</span>` : ''}</li>`).join('')}</ol>
+      <ol class="expedition-list expedition-preview-sites">${nodes.map(node => `<li class="expedition-site">${encounterCardArt(node.id)}
+        <div class="expedition-site-copy"><strong>${node.name}</strong><span>Effective Wave ${node.effectiveWave}</span>
+        ${rewardLabel(node) ? `<span>${node.name} map clear reward: <strong>${rewardLabel(node)}</strong>.</span>` : ''}</div></li>`).join('')}</ol>
       ${kits(slot, canChange)}<div class="actions">${button('overview', 'Back to Overview', !canChange)}${button('start', 'Start expedition', !canChange, true)}</div></section>`;
   } else if (screen === 'route' && save?.kind === 'run') content = routeMarkup(save, slot, canChange);
   else if (screen === 'summary' && save?.kind === 'run') content = summaryMarkup(save);

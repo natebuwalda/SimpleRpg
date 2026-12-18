@@ -192,3 +192,102 @@ body:has(.game-shell[data-mode="title"] #screen[data-roster-welcome])::before {
   .game-shell:is([data-mode="title"], [data-mode="expedition"]) button:focus-visible { outline-color: Highlight; }
   .game-shell[data-mode="expedition"] .expedition-screen > h1, .welcome-brand p { border-image: none; }
 }
+
+.ui-card-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  image-rendering: auto;
+  border-radius: 3px;
+}
+
+.game-shell:has(.mode-choice) { width: min(100%, 690px); }
+
+.roster-mode-actions {
+  display: grid;
+  margin-block: 12px;
+}
+
+.roster-mode-actions > button { justify-self: start; }
+
+.mode-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 10px;
+}
+
+.mode-choice {
+  display: grid;
+  gap: 8px;
+  padding-block: 8px 12px;
+  align-content: start;
+  font: 700 1rem/1.25 var(--ui-heading-font);
+}
+
+.mode-choice > span { float: none; }
+
+.expedition-difficulties { align-items: stretch; }
+
+.expedition-route-card {
+  grid-template-rows: auto 1fr auto;
+}
+
+.expedition-route-copy, .expedition-site-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.expedition-list [aria-current="step"] .expedition-site-copy > strong { color: var(--ui-focus); }
+
+.expedition-site:has(> .ui-card-art) {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+}
+
+.expedition-site > .ui-card-art { aspect-ratio: 1; }
+
+.expedition-stage section[aria-labelledby="expedition-current"] > .ui-card-art {
+  max-height: clamp(108px, 24svh, 210px);
+}
+
+.expedition-preview-sites > .expedition-site { padding-block: 8px; }
+
+@media (min-width: 1000px) {
+  .expedition-preview-sites:has(> li > .ui-card-art) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .expedition-preview-sites > .expedition-site:has(> .ui-card-art) { grid-template-columns: minmax(0, 1fr); }
+  .expedition-preview-sites > .expedition-site > .ui-card-art {
+    aspect-ratio: 16 / 9;
+    max-height: 168px;
+  }
+}
+
+@media (max-width: 559px) {
+  .mode-choice > .ui-card-art { aspect-ratio: 5 / 2; }
+
+  .expedition-route-card {
+    grid-template: auto auto / 76px minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+  }
+
+  .expedition-route-card > .ui-card-art { aspect-ratio: 1; }
+  .expedition-route-card > button { grid-column: 1 / -1; }
+  .expedition-stage section[aria-labelledby="expedition-current"] > .ui-card-art { aspect-ratio: 5 / 2; }
+}
+
+@media (orientation: landscape) and (max-height: 440px) {
+  .mode-choice > .ui-card-art, .expedition-route-card > .ui-card-art { aspect-ratio: 2 / 1; }
+  .expedition-route-card > .ui-card-art { max-height: 64px; }
+  .game-shell[data-mode="expedition"] [data-expedition-screen="overview"] > h1 { font-size: 24px; }
+  .expedition-screen[data-expedition-screen="overview"] { gap: 6px; }
+  .expedition-difficulties > .expedition-panel button { padding-block: 6px; }
+  .expedition-route-card h2 { font-size: 1.05rem; }
+  .expedition-route-copy, .expedition-site-copy { gap: 2px; }
+  .expedition-route-copy p { font-size: 13px; }
+  .expedition-stage section[aria-labelledby="expedition-current"] > .ui-card-art { max-height: 106px; }
+}
