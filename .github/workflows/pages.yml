@@ -15,7 +15,7 @@ permissions:
 env:
   PRODUCTION_REF: 287c2a6b0020b7b670ab83f7df9ee784e168b199 # v0.1.0
   BETA_REF: c4d995d403200337f12c1d1430e88fe98b20cf45 # Iteration 31 Exploration
-  ACCEPTANCE_REF: f3e5515596a0fd562576ba6dd3cc3053fa692307 # Iteration 32 combat stage and results
+  ACCEPTANCE_REF: 40f5428c116a06af8e5b87a3ec126ae19de121dc # Iteration 32 portrait combat and victory
 
 concurrency:
   group: github-pages
