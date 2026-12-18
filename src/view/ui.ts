@@ -302,7 +302,7 @@ function classBattleDetails(battle: BattleState): string {
 export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   root.innerHTML = `
     <main class="game-shell" data-mode="title">
-      <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 31</span></header>
+      <header><span class="wordmark">SIMPLE RPG</span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 32</span></header>
       <p id="combat-announcement" class="sr-only" role="status" aria-label="Combat result" aria-atomic="true"></p>
       <section class="play-area">
         <div class="world-frame scene-region"><div id="canvas" role="img" aria-label="Forest overworld"></div></div>
