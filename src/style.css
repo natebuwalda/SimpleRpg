@@ -284,8 +284,9 @@ footer { border-top: 1px solid #344a43; padding-top: 14px; font-size: 8px; }
 
 @media (orientation: portrait) and (max-height: 650px) {
   .game-shell[data-mode="battle"] > header { margin-bottom: 8px; }
-  .game-shell[data-mode="battle"] .play-area:has(.combat-sidebar) { gap: 8px; }
-  .game-shell[data-mode="battle"] .hero-region .boss-notice { margin-block: 6px; }
+  .game-shell[data-mode="battle"] .play-area:has(.combat-sidebar) { gap: 6px; }
+  .game-shell[data-mode="battle"] .hero-region .boss-notice { margin-block: 3px; padding-block: 4px; }
+  .game-shell[data-mode="battle"] .turn-order { margin-block: 4px 0; padding-block-start: 3px; }
   .game-shell[data-mode="battle"] .world-frame { padding-block: 4px; }
   .game-shell[data-mode="battle"] .turn-order ol {
     display: grid;
