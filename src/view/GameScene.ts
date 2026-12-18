@@ -10,7 +10,7 @@ import type { MonsterRarity } from '../game/monster-rarity';
 import { MAX_WAVE_MONSTERS } from '../game/waves';
 import { generateWorld } from '../game/world';
 import { VIEWPORT_TILES, TILE_SIZE, updateViewport, worldToScreen } from '../game/viewport';
-import { BATTLE_GROUND, BATTLE_STAGE, RENDER_SCALE, WORLD_STAGE, battleSpriteOrigin } from './stage-layout';
+import { BATTLE_GROUND, BATTLE_STAGE, DESKTOP_BATTLE_QUERY, RENDER_SCALE, WIDE_BATTLE_GROUND, WIDE_BATTLE_STAGE, WORLD_STAGE, battleSpriteOrigin } from './stage-layout';
 const PREVIEW_WORLD = generateWorld(() => 0);
 const FALLBACK_TERRAIN = [0x294b3b, 0x2d503e, 0x806c4b, 0x776445, 0x142f2d, 0x193630, 0x434f49, 0x4d5851];
 const FOREST_TINTS = [0xedf1e8, 0xedf1e8, 0xffefda, 0xffefda, 0xbfc8cb, 0xbfc8cb, 0xbfc8cb, 0xbfc8cb];
@@ -47,6 +47,7 @@ export class GameScene extends Phaser.Scene {
   private heroSprite?: Phaser.GameObjects.Image;
   private bossSprite?: Phaser.GameObjects.Image;
   private gatePending = false;
+  private readonly desktopBattle = window.matchMedia(DESKTOP_BATTLE_QUERY);
   private merchantSprites: Phaser.GameObjects.Image[] = [];
   private monsterSprites: Phaser.GameObjects.Image[] = [];
   private current: GameState = { kind: 'title' };
@@ -93,6 +94,13 @@ export class GameScene extends Phaser.Scene {
     this.heroSprite = this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false);
     this.monsterSprites = Array.from({ length: MAX_WAVE_MONSTERS }, () => this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false));
     this.bossSprite = this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false);
+    const resizeBattle = () => {
+      if (this.current.kind === 'battle' || this.current.kind === 'victory' || this.current.kind === 'defeat') {
+        this.renderState(this.current, this.gatePending);
+      }
+    };
+    this.desktopBattle.addEventListener('change', resizeBattle);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.desktopBattle.removeEventListener('change', resizeBattle));
     this.renderState(this.current, this.gatePending);
   }
 
@@ -181,7 +189,8 @@ export class GameScene extends Phaser.Scene {
     const classId = state.kind === 'title' ? 'warrior' : state.checkpoint.character.classId;
     const canvas = document.querySelector<HTMLElement>('#canvas');
     const inBattle = state.kind === 'battle' || state.kind === 'defeat' || state.kind === 'victory';
-    const stage = inBattle ? BATTLE_STAGE : WORLD_STAGE;
+    const wideBattle = inBattle && this.desktopBattle.matches;
+    const stage = !inBattle ? WORLD_STAGE : wideBattle ? WIDE_BATTLE_STAGE : BATTLE_STAGE;
     if (canvas) canvas.dataset.stage = inBattle ? 'battle' : 'world';
     const width = stage.width * RENDER_SCALE;
     const height = stage.height * RENDER_SCALE;
@@ -192,14 +201,16 @@ export class GameScene extends Phaser.Scene {
       for (const sprite of this.terrainTiles) sprite.setVisible(false);
       canvas?.setAttribute('aria-label', 'Battle stage');
       canvas?.setAttribute('aria-description', 'Battle scene.');
-      const ground = BATTLE_GROUND.enemy;
+      const { hero: heroGround, enemy: enemyGround } = wideBattle ? WIDE_BATTLE_GROUND : BATTLE_GROUND;
       const background = `background-${state.checkpoint.world.tileset}`;
       if (this.battleBackground && this.textures.exists(background)) {
         const frame = this.textures.getFrame(background);
         const cover = Math.max(width / frame.width, height / frame.height);
-        this.battleBackground.setTexture(background).setScale(cover).setPosition(width / 2, height / 2).setVisible(true);
+        const extraHeight = frame.height * cover - height;
+        const centerY = height / 2 + (wideBattle ? extraHeight * .075 : 0);
+        this.battleBackground.setTexture(background).setScale(cover).setPosition(width / 2, centerY).setVisible(true);
       } else {
-        const horizon = 64;
+        const horizon = wideBattle ? 40 : 64;
         g.fillStyle(0x213732).fillRect(0, 0, stage.width, stage.height);
         g.fillStyle(0x365344).fillRect(0, horizon, stage.width, stage.height - horizon);
         g.lineStyle(1, 0x648268).lineBetween(0, horizon, stage.width, horizon);
@@ -216,15 +227,15 @@ export class GameScene extends Phaser.Scene {
         const bossWidth = frame ? frame.realWidth / RENDER_SCALE : BATTLE_ENEMY_SIZE;
         const bossFeet = frame ? BOSS_BATTLE_FEET[bossId] / RENDER_SCALE : BATTLE_ENEMY_SIZE;
         const shadowWidth = 44 + Math.round((bossWidth - BATTLE_ENEMY_SIZE) / 3);
-        const origin = battleSpriteOrigin('enemy', bossWidth, bossFeet);
-        g.fillStyle(0x152c29, .55).fillEllipse(ground.x, ground.y - 2, shadowWidth, 8);
+        const origin = battleSpriteOrigin(enemyGround, bossWidth, bossFeet);
+        g.fillStyle(0x152c29, .55).fillEllipse(enemyGround.x, enemyGround.y - 2, shadowWidth, 8);
         if (!this.showSprite(this.bossSprite, texture, origin.x, origin.y)) {
           g.fillStyle(0x94623c).fillRoundedRect(origin.x, origin.y + 9, 39, 26, 5);
           g.fillStyle(0xffdf9d).fillRect(origin.x, origin.y + 23, 8, 3);
         }
       } else if (species) {
-        const { x, y } = battleSpriteOrigin('enemy', BATTLE_ENEMY_SIZE, MONSTER_BATTLE_FEET);
-        g.fillStyle(0x152c29, .55).fillEllipse(ground.x, ground.y - 2, 38, 7);
+        const { x, y } = battleSpriteOrigin(enemyGround, BATTLE_ENEMY_SIZE, MONSTER_BATTLE_FEET);
+        g.fillStyle(0x152c29, .55).fillEllipse(enemyGround.x, enemyGround.y - 2, 38, 7);
         if (!this.showMonster(0, `monster-battle-${species}`, rarity, x, y)) {
           if (rarity !== 'common') g.lineStyle(2, GLOW_COLORS[rarity]).strokeRoundedRect(x - 1, y + 7, 42, 29, 9);
           g.fillStyle(0xa6c777).fillRoundedRect(x, y + 8, 40, 27, 9);
@@ -232,8 +243,8 @@ export class GameScene extends Phaser.Scene {
           g.fillStyle(0x243f33).fillRect(x + 11, y + 21, 3, 4).fillRect(x + 27, y + 21, 3, 4);
         }
       }
-      const { x, y } = battleSpriteOrigin('hero', BATTLE_HERO_SIZE, HERO_BATTLE_FEET);
-      g.fillStyle(0x152c29, .55).fillEllipse(BATTLE_GROUND.hero.x, BATTLE_GROUND.hero.y - 2, 27, 6);
+      const { x, y } = battleSpriteOrigin(heroGround, BATTLE_HERO_SIZE, HERO_BATTLE_FEET);
+      g.fillStyle(0x152c29, .55).fillEllipse(heroGround.x, heroGround.y - 2, 27, 6);
       if (!this.showSprite(this.heroSprite, `battle-${classId}`, x, y)) {
         g.fillStyle(0xe4c69a).fillRect(x + 8, y, 12, 12);
         g.fillStyle(0x79b8bf).fillRect(x + 5, y + 12, 18, 16);

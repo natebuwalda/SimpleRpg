@@ -7,9 +7,16 @@ for (const [width, height] of [[360, 640], [640, 360], [1280, 720]]) {
     await seed(page, { ...checkpoint, position: { x: 14, y: 15 } });
     const before = await readCheckpoint(page);
     await steps(page, 'right');
+    const stage = page.locator('#canvas');
+    const activeStage = await stage.boundingBox();
     await attack(page, [8,8,8,8,8,1,1,1,1]);
     const returnToMap = page.getByRole('button', { name: 'Return to map', exact: true });
     await expect(returnToMap).toBeFocused();
+    if (width === 1280) {
+      const outcomeStage = await stage.boundingBox();
+      expect(outcomeStage!.width).toBe(activeStage!.width);
+      expect(outcomeStage!.height).toBe(activeStage!.height);
+    }
     await expect(returnToMap).toBeInViewport();
     const rewards = page.getByLabel('Battle rewards');
     await expect(rewards.locator('.reward-xp')).toHaveText('+1 XP');

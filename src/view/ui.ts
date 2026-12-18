@@ -1,6 +1,7 @@
 import { unusedSkillSummary } from './unused-skills';
 import { advancementControls } from './advancement';
 import { uiArtIcon } from './ui-art';
+import { DESKTOP_BATTLE_QUERY } from './stage-layout';
 import { expeditionButton, renderExpeditionPanel, type ExpeditionPanel, type ExpeditionMapDisplay } from './expedition';
 import { projectAdventure } from '../game/roster';
 import { CURRENT_ROSTER_VERSION } from '../game/save-keys';
@@ -148,8 +149,10 @@ function describeTurnEntry(entry: TurnRolls[number], enemyName: string, format: 
       const applied = health(attacker === 'hero' ? 'player-damage' : 'monster-damage', damage, compact && !damage ? 'no damage' : `${damage} damage`);
       const outcome = compact ? applied : `${roll.attack.successes} vs ${roll.defense.successes} → ${applied}`;
       const { attack, defense } = roll;
-      const opposed = compact ? ` ${attack.successes} attack ${attack.successes === 1 ? 'success' : 'successes'} vs ${defense.successes} defense ${defense.successes === 1 ? 'success' : 'successes'}.` : '';
-      return `${name}: ${outcome}.${opposed}${effects ? ' ' + effects : ''}`;
+      if (!compact) return `${name}: ${outcome}.${effects ? ' ' + effects : ''}`;
+      const attackText = `${attack.successes} attack ${attack.successes === 1 ? 'success' : 'successes'}`;
+      const defenseText = `${defense.successes} defense ${defense.successes === 1 ? 'success' : 'successes'}`;
+      return `<span class="turn-attacker">${name}:</span> <span class="turn-damage">${outcome}.</span> <span class="turn-rolls"><span>${attackText}</span> <span class="turn-versus">vs</span> <span>${defenseText}</span><span class="turn-roll-period">.</span></span>${effects ? ` <span class="turn-effects">${effects}</span>` : ''}`;
     }
   }
 }
@@ -202,14 +205,17 @@ function battleMeter(value: number, maximum: number, kind: 'health' | 'resources
   return `<span class="battle-meter battle-meter-${kind}" aria-hidden="true" style="--battle-meter-fill:${fill}%"></span>`;
 }
 
-function turnOrderDetails(battle: BattleState, enemyName: string): string {
+function turnOrderDetails(battle: BattleState, enemyName: string, heroPortrait: string): string {
   const { turnOrder } = battle;
   const afterOpening = previewOpeningPrepare(battle);
   const opening = afterOpening
     ? `<div class="opening-prepare"><button type="button" data-combat-command data-action="openingPrepare" aria-describedby="opening-prepare-effect">Opening Prepare</button>
       <p id="opening-prepare-effect">1 Resource · +1 initiative success and Stealth. ${afterOpening[0].combatant === 'hero' ? 'You' : enemyName} would act first. ${enemyName} acts on a Stealth tie.</p></div>` : '';
+  const enemy = battle.enemy;
+  const spritePath = enemy.kind === 'boss' ? `bosses/${enemy.bossId}-map.png` : `monsters/${enemy.species}-map.png`;
+  const enemyPortrait = `${import.meta.env.BASE_URL}sprites/${spritePath}`;
   return `<section class="turn-order"><h2 id="turn-order-label">Turn Order</h2><ol aria-labelledby="turn-order-label">
-    ${turnOrder.map(({ combatant, successes }) => `<li>${combatant === 'hero' ? 'You' : enemyName} · ${successes} ${successes === 1 ? 'success' : 'successes'}</li>`).join('')}
+    ${turnOrder.map(({ combatant, successes }) => `<li><img src="${combatant === 'hero' ? heroPortrait : enemyPortrait}" width="36" height="36" alt=""><span>${combatant === 'hero' ? 'You' : enemyName} · ${successes} ${successes === 1 ? 'success' : 'successes'}</span></li>`).join('')}
   </ol>${opening}</section>`;
 }
 
@@ -419,17 +425,17 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   }
   root.addEventListener('pointerdown', event => { pointerAllowed = active && (!busy || !isBattleCommand(event.target)); }, true);
   root.addEventListener('pointercancel', () => { pointerAllowed = false; }, true);
-  const desktopCombat = window.matchMedia('(min-width: 980px) and (min-height: 601px)');
+  const desktopCombat = window.matchMedia(DESKTOP_BATTLE_QUERY);
   function arrangeBattleDetails(): void {
     if (currentState.kind !== 'battle') return;
     const screen = root.querySelector('#screen')!;
     const details = screen.querySelector('.detail-region');
     const character = screen.querySelector('[data-character-sheet]');
-    const actions = screen.querySelector('.context-region');
+    const commandInfo = screen.querySelector('.combat-command-info');
     const hero = screen.querySelector('.hero-region');
-    if (!details || !character || !actions || !hero) return;
+    if (!details || !character || !commandInfo || !hero) return;
 
-    const detailParent = desktopCombat.matches ? actions : screen;
+    const detailParent = desktopCombat.matches ? commandInfo : screen;
     const characterParent = desktopCombat.matches ? hero : details;
     if (details.parentNode === detailParent && character.parentNode === characterParent) return;
     const focused = document.activeElement;
@@ -734,6 +740,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       const chitDetail = (side: StatusSide) => visibleChits[side].length ? `<p id="${side}-effect-detail" class="status-detail" hidden></p>` : '';
       const { maxHp, resourceCapacity } = deriveStats(adventureCharacter(state.checkpoint));
       const { character, progression } = state.checkpoint;
+      const heroPortrait = `${import.meta.env.BASE_URL}sprites/classes/${character.classId}-portrait.png`;
       const heroIdentity = `<p class="desktop-hero"><strong data-hero-name></strong><span>${CLASS_DEFINITIONS[character.classId].label} · Level ${progression.level}</span></p>`;
       const { currentResources } = state.checkpoint;
       const checkpointResources = currentResources === undefined ? ''
@@ -810,27 +817,29 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         <div class="combat-sidebar"><div class="hero-region">
         <div class="combat-stats">
           <section class="combatant combat-hero" aria-labelledby="combat-hero-name">
-            <img class="battle-hero-portrait" src="${import.meta.env.BASE_URL}sprites/classes/${character.classId}-portrait.png" width="128" height="128" alt="">
+            <img class="battle-hero-portrait" src="${heroPortrait}" width="128" height="128" alt="">
             <h2 id="combat-hero-name" class="combatant-name" data-hero-name></h2>
             <p class="combatant-meta">${CLASS_DEFINITIONS[character.classId].label} · Level ${progression.level}</p>
-            <strong class="combatant-health" aria-label="Hero health">${battle.heroHp} / ${battle.maxHeroHp} HP</strong>
-            ${battleMeter(battle.heroHp, battle.maxHeroHp, 'health')}
-            <p class="combatant-meta" aria-label="Resources">${resourceText(actionState.currentResources, actionState.maxResources)}</p>
-            ${battleMeter(actionState.currentResources, actionState.maxResources, 'resources')}
+            <div class="battle-vital">${uiArtIcon('health')}<strong class="combatant-health" aria-label="Hero health">${battle.heroHp} / ${battle.maxHeroHp} HP</strong>
+            ${battleMeter(battle.heroHp, battle.maxHeroHp, 'health')}</div>
+            <div class="battle-vital">${uiArtIcon('resources')}<p class="combatant-meta" aria-label="Resources">${resourceText(actionState.currentResources, actionState.maxResources)}</p>
+            ${battleMeter(actionState.currentResources, actionState.maxResources, 'resources')}</div>
             ${chitsFor('hero')}${chitDetail('hero')}
           </section>
-          <section class="combatant" aria-labelledby="combat-enemy-name">
+          <section class="combatant combat-enemy" aria-labelledby="combat-enemy-name">
             <h1 id="combat-enemy-name" class="combatant-name">${enemyName}</h1>
             <p class="combatant-meta">${encounter.classification}</p>
             <strong class="combatant-health" aria-label="Enemy health">${battle.enemyHp} / ${battle.enemy.stats.maxHp} HP</strong>
             ${battleMeter(battle.enemyHp, battle.enemy.stats.maxHp, 'health')}
             ${chitsFor('enemy')}${chitDetail('enemy')}
           </section>
-        </div>${encounter.cue ?? ''}${turnOrderDetails(battle, enemyName)}</div>
+        </div>${encounter.cue ?? ''}${turnOrderDetails(battle, enemyName, heroPortrait)}
+        <p class="battle-location"><strong>${state.checkpoint.world.tileset}</strong><span>${waveIndicator.textContent}</span></p>
+        <p class="battle-nameplate" data-hero-name aria-hidden="true"></p></div>
         <div class="context-region"><div class="actions four-combat-actions"><button class="primary" data-combat-command data-action="${battle.offense}">${OFFENSIVE_ACTIONS[battle.offense].label}</button>
           ${actionButtons}<button data-combat-command data-action="run">Run</button></div>
-        <div class="combat-command-options">${canSelectAmount ? `<label class="study-amount">Resources to reserve <input id="study-amount" type="number" inputmode="numeric" min="1" max="${projectedResources}" step="1"></label>` : ''}
-        ${actionReasons}</div></div></div>
+        <div class="combat-command-info"><div class="combat-command-options"><div class="basic-attack"><h2>${OFFENSIVE_ACTIONS[battle.offense].label}</h2><p>Attack pool <strong>${pools.attack}d10</strong> · Resource cost <strong>0</strong></p></div>${canSelectAmount ? `<label class="study-amount">Resources to reserve <input id="study-amount" type="number" inputmode="numeric" min="1" max="${projectedResources}" step="1"></label>` : ''}
+        ${actionReasons}</div></div></div></div>
         <div class="detail-region"><div class="battle-extra">${encounter.mechanics}${classBattleDetails(battle)}
         ${battle.heroPending ? '<p class="action-reason">Choose another action to finish this turn.</p>' : ''}
         ${gearActionsPanel(battle, bindDraft, enemyName)}</div></div>`;
@@ -841,12 +850,12 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       }
       if (state.kind === 'victory' || state.kind === 'defeat') {
         const won = state.kind === 'victory';
-        root.querySelector('#screen')!.innerHTML = `<div class="hero-region outcome-status"><h1 tabindex="-1">${won ? 'Victory!' : 'Defeated'}</h1>
-          <p class="description">${won ? `${enemyName} defeated.<br>${remainingText}<br><span aria-label="Battle rewards">${rewardText(gearDetail, true)}</span>`
+        root.querySelector('#screen')!.innerHTML = `<div class="hero-region outcome-status"><img class="battle-hero-portrait" src="${heroPortrait}" width="128" height="128" alt=""><div><h1 tabindex="-1">${won ? 'Victory!' : 'Defeated'}</h1>
+          <p class="description">${won ? `${enemyName} defeated.<br>${remainingText}`
             : expedition ? 'You keep the rewards earned before this defeat.' : 'Restart at the original map with your character progression, gear, and gold.'}</p>
-          ${won ? `<p aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</p>${checkpointResources}` : ''}</div>
-          <div class="result-region" role="region" aria-label="Current turn">${state.lastTurn ? turnResult(state.lastTurn, enemyName) : ''}</div>
-          <div class="context-region outcome-actions"><div class="actions"><button class="primary" data-action="${won || expedition ? 'acknowledgeVictory' : 'restart'}" ${(!won || expedition)&&!canChange?'disabled':''}>${expedition?.afterBattle ?? (won ? 'Return to map' : 'Restart adventure')}</button></div>
+          ${won ? `<p aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</p>${checkpointResources}` : ''}</div></div>
+          <div class="result-region" role="region" aria-label="Current turn" ${state.lastTurn?.length ? 'tabindex="0"' : 'hidden'}><h2 class="current-turn-title">Current turn</h2>${state.lastTurn ? turnResult(state.lastTurn, enemyName) : ''}</div>
+          <div class="context-region outcome-actions">${won ? `<section class="outcome-rewards"><h2>Rewards</h2><p class="description" aria-label="Battle rewards">${rewardText(gearDetail, true)}</p></section>` : ''}<div class="actions"><button class="primary" data-action="${won || expedition ? 'acknowledgeVictory' : 'restart'}" ${(!won || expedition)&&!canChange?'disabled':''}>${expedition?.afterBattle ?? (won ? 'Return to map' : 'Restart adventure')}</button></div>
           ${won && (!expedition || !expedition.afterBattle) ? `<p class="outcome-return">Return to ${state.checkpoint.position.x}, ${state.checkpoint.position.y}.</p>` : ''}
           ${unsavedProgress ? `<p class="outcome-pending">${canRetrySave ? 'Progress is pending. Retry save to keep it on this device.' : 'This result has unsaved progress.'}</p>` : ''}</div>
           <div class="detail-region"></div>`;
@@ -902,8 +911,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         if(state.kind!=='battle'||(expedition&&(!canSave||featurePending)))details.insertAdjacentHTML('beforeend','<button class="roster-wide return-roster" data-action="returnToRoster">Return to characters</button>');
         if(canRetrySave&&(state.kind!=='battle'||expedition))context.insertAdjacentHTML('beforeend','<button class="roster-wide" data-action="retrySave">Retry save</button>');
         screen.querySelector('[aria-label="Character name"]')!.textContent=state.checkpoint.character.name;
-        const heroName = screen.querySelector('[data-hero-name]');
-        if (heroName) heroName.textContent = character.name;
+        for (const name of screen.querySelectorAll('[data-hero-name]')) name.textContent = character.name;
         const announcement = root.querySelector('#combat-announcement')!;
         if (turn && turn !== announcedTurn) {
           announcedTurn = turn;
