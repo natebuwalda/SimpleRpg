@@ -6,7 +6,7 @@ import { monsterStats, selectWaveMonsters } from '../src/game/waves';
 import { RARITY_ENCOUNTER_IDS } from '../src/game/types';
 import { isWalkable, STEP_OFFSETS } from '../src/game/terrain';
 import { attack, checkpoint, fixtureGeometry, readCheckpoint, seed, steps, wrapCheckpoint } from './helpers';
-import { mapSpriteOrigin, spritePixelMismatches } from './sprite-pixels';
+import { captureStage, mapSpriteOrigin, spritePixelMismatches } from './sprite-pixels';
 
 const potion = 'health-potion:common:1';
 const origin = { x: 9, y: 12 };
@@ -36,7 +36,7 @@ function blockOneWrite(page: Page) {
   });
 }
 
-async function expectBattleSprite(page: Page, bossId: string, size: number) {
+async function expectBattleSprite(page: Page, bossId: string, size: number, feet: number) {
   const sprite = `./sprites/bosses/${bossId}-battle.png`;
   const dimensions = await page.evaluate(async src => {
     const image = new Image();
@@ -45,8 +45,43 @@ async function expectBattleSprite(page: Page, bossId: string, size: number) {
     return [image.naturalWidth, image.naturalHeight];
   }, sprite);
   expect(dimensions).toEqual([size, size]);
-  const origin = { x: 132 - size / 2, y: 93 - size };
+  const origin = { x: 264 - size / 2, y: 186 - feet };
   expect(await spritePixelMismatches(page, sprite, origin)).toBeLessThanOrEqual(1);
+}
+
+async function expectBackdrop(page: Page, biome: string) {
+  const stage = await captureStage(page);
+  const matches = await page.evaluate(async ({ biome, width, height, shot }) => {
+    const readPixels = async (src: string, crop: boolean) => {
+      const image = new Image();
+      image.src = src;
+      await image.decode();
+      const canvas = document.createElement('canvas');
+      canvas.width = width;
+      canvas.height = height;
+      const context = canvas.getContext('2d')!;
+      context.imageSmoothingEnabled = false;
+      if (crop) {
+        const scale = Math.max(width / image.width, height / image.height);
+        const scaledWidth = image.width * scale;
+        const scaledHeight = image.height * scale;
+        context.drawImage(image, (width - scaledWidth) / 2, (height - scaledHeight) / 2, scaledWidth, scaledHeight);
+      } else {
+        context.drawImage(image, 0, 0);
+      }
+      return context.getImageData(0, 0, width, 32).data;
+    };
+    const [expected, rendered] = await Promise.all([
+      readPixels('./sprites/backgrounds/' + biome + '.png', true),
+      readPixels('data:image/png;base64,' + shot, false),
+    ]);
+    let matches = 0;
+    for (let pixel = 0; pixel < expected.length; pixel += 4) {
+      if ([0, 1, 2].every(channel => Math.abs(expected[pixel + channel] - rendered[pixel + channel]) <= 2)) matches++;
+    }
+    return matches / (expected.length / 4);
+  }, { biome, ...stage });
+  expect(matches, biome + ' backdrop with its aspect ratio preserved').toBeGreaterThan(.8);
 }
 
 function slymokTutorial() {
@@ -88,7 +123,8 @@ test('a phone player can fight Slymok after the three Slimes and earn one Tier 1
   expect(await spritePixelMismatches(page, './sprites/bosses/slymok-map.png', sprite)).toBeLessThanOrEqual(1);
   await steps(page, 'right', 3);
   await expect(page.getByRole('heading', { name: 'Slymok' })).toBeVisible();
-  await expectBattleSprite(page, 'slymok', 40);
+  await expectBattleSprite(page, 'slymok', 80, 74);
+  await expectBackdrop(page, 'forest');
   const cue = page.getByLabel('Next boss action');
   await expect(cue).toContainText('Attack');
   await attack(page, Array(40).fill(1));
@@ -161,7 +197,10 @@ const openings = {
   dungeon: 'Break Chains',
 } as const;
 
-const battleSizes = { swamp: 64, grass: 56, cave: 64, desert: 56, badlands: 64, crypt: 64, dungeon: 64 } as const;
+const battleArt = {
+  swamp: [128, 120], grass: [112, 106], cave: [128, 122], desert: [112, 106],
+  badlands: [128, 122], crypt: [128, 126], dungeon: [128, 122],
+} as const;
 
 for (const biome of BIOME_IDS) {
   if (biome === 'forest') continue;
@@ -183,13 +222,26 @@ for (const biome of BIOME_IDS) {
     expect(await spritePixelMismatches(page, `./sprites/bosses/${bossId}-map.png`, sprite)).toBeLessThanOrEqual(1);
     await steps(page, 'right', 3);
     await expect(page.getByRole('heading', { name: BOSSES[bossId].name })).toBeVisible();
-    await expectBattleSprite(page, bossId, battleSizes[biome]);
+    const [size, feet] = battleArt[biome];
+    await expectBattleSprite(page, bossId, size, feet);
+    await expectBackdrop(page, biome);
     const cue = page.getByLabel('Next boss action');
 
     await expect(page.locator('#screen')).toContainText(openings[biome]);
     if (biome === 'swamp' || biome === 'grass' || biome === 'badlands') {
       await attack(page, Array(50).fill(1));
       await expect(cue).toContainText(biome === 'swamp' ? 'Murk' : biome === 'grass' ? 'Parry stance' : 'Warning');
+      if (biome === 'badlands') {
+        const melee = page.getByRole('button', { name: 'Melee', exact: true });
+        const turn = page.getByRole('region', { name: 'Current turn' });
+        for (const locator of [cue, turn, melee]) await expect(locator).toBeInViewport({ ratio: 1 });
+        await page.setViewportSize({ width: 1280, height: 720 });
+        await page.evaluate(() => window.scrollTo(0, 0));
+        const stage = (await page.locator('#canvas').boundingBox())!;
+        expect((await cue.boundingBox())!.y).toBeLessThan(stage.y);
+        await expect(melee).toBeInViewport({ ratio: 1 });
+        await page.setViewportSize({ width: 320, height: 568 });
+      }
     }
     if (biome === 'crypt') {
       const begin = await readCheckpoint(page);
@@ -352,7 +404,7 @@ test('a phone player unlocks the boss room durably, reads Charge, and retries on
   await expect(page.getByLabel('Position')).toHaveText('9, 12');
   await steps(page, 'right', 3);
   await expect(page.getByRole('heading', { name: 'Dire Boar' })).toBeVisible();
-  await expectBattleSprite(page, 'dire-boar', 56);
+  await expectBattleSprite(page, 'dire-boar', 112, 106);
   const cue = page.getByLabel('Next boss action');
   await expect(cue).toContainText('Attack');
   await attack(page, Array(34).fill(1));

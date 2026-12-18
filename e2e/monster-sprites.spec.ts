@@ -3,7 +3,7 @@ import type { MonsterId } from '../src/game/monsters';
 import { attack, checkpoint, seed, steps } from './helpers';
 import { mapSpriteOrigin, spritePixelMismatches } from './sprite-pixels';
 
-const battleOrigin = { x: 112, y: 53 };
+const battleOrigin = { x: 216, y: 95 };
 const neighborTiles = [{ x: 7, y: 6 }, { x: 6, y: 7 }, { x: 5, y: 6 }];
 const directions = ['right', 'down', 'left'];
 const families = {

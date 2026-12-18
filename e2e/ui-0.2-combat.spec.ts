@@ -16,8 +16,13 @@ test('desktop combat groups health, Resources, and initiative by ownership', asy
   await expect(enemy.getByRole('heading')).toHaveCSS('font-size', await hero.getByRole('heading').evaluate(heading => getComputedStyle(heading).fontSize));
   const [heroBox, enemyBox, orderBox] = await Promise.all([hero.boundingBox(), enemy.boundingBox(), page.getByRole('list', { name: 'Turn Order' }).boundingBox()]);
   expect(heroBox!.x).toBeLessThan(enemyBox!.x);
-  expect(orderBox!.y).toBeGreaterThan(heroBox!.y + heroBox!.height);
-  expect(orderBox!.y).toBeGreaterThan(enemyBox!.y + enemyBox!.height);
+  expect(orderBox!.x).toBeGreaterThan(enemyBox!.x + enemyBox!.width);
+  const stage = (await page.locator('#canvas').boundingBox())!;
+  expect(stage.width).toBeGreaterThan(750);
+  expect(stage.y).toBeGreaterThan(heroBox!.y + heroBox!.height);
+  for (const selector of ['.context-region', '.result-region']) {
+    expect((await page.locator(selector).boundingBox())!.y).toBeGreaterThan(stage.y + stage.height);
+  }
 });
 
 test('desktop combat keeps supporting panes in their columns and shares outcome styling', async ({ page }) => {
@@ -69,8 +74,8 @@ test('short landscape fits the turn and next attack and keeps the open roll deta
     equipment: { weapon: 'weapon:melee:cunning:2:epic:harm,growth', armor: 'armor:resistance:2:epic:aid,bind' } });
   await steps(page, 'right');
   const canvas = page.locator('#canvas canvas');
-  await expect(canvas).toHaveAttribute('width', '192');
-  await expect(canvas).toHaveAttribute('height', '112');
+  await expect(canvas).toHaveAttribute('width', '384');
+  await expect(canvas).toHaveAttribute('height', '224');
   await attack(page, Array(60).fill(1));
   const current = page.locator('.combat-result');
   const next = page.getByRole('button', { name: 'Melee', exact: true });
@@ -93,8 +98,8 @@ test('short landscape fits the turn and next attack and keeps the open roll deta
     expect(await readCheckpoint(page)).toEqual(beforeResize);
   }
   await page.getByRole('button', { name: 'Run', exact: true }).click();
-  await expect(canvas).toHaveAttribute('width', '160');
-  await expect(canvas).toHaveAttribute('height', '160');
+  await expect(canvas).toHaveAttribute('width', '320');
+  await expect(canvas).toHaveAttribute('height', '320');
   await expect(page.getByLabel('Position')).toHaveText('14, 15');
 });
 

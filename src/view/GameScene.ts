@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 import { CLASS_DEFINITIONS } from '../game/combat-actions';
 import { BIOME_IDS } from '../game/biomes';
 import { SHOP_LABELS, type ShopKind } from '../game/shops';
-import { BOSSES } from '../game/bosses';
+import { BOSSES, type BossId } from '../game/bosses';
 import { getBossRoomState } from '../game/boss-room';
 import { BESTIARY } from '../game/monsters';
 import type { GameState, Position } from '../game/types';
@@ -10,13 +10,20 @@ import type { MonsterRarity } from '../game/monster-rarity';
 import { MAX_WAVE_MONSTERS } from '../game/waves';
 import { generateWorld } from '../game/world';
 import { VIEWPORT_TILES, TILE_SIZE, updateViewport, worldToScreen } from '../game/viewport';
-import { BATTLE_GROUND, BATTLE_STAGE, WORLD_STAGE, battleSpriteOrigin } from './stage-layout';
+import { BATTLE_GROUND, BATTLE_STAGE, RENDER_SCALE, WORLD_STAGE, battleSpriteOrigin } from './stage-layout';
 const PREVIEW_WORLD = generateWorld(() => 0);
 const FALLBACK_TERRAIN = [0x294b3b, 0x2d503e, 0x806c4b, 0x776445, 0x142f2d, 0x193630, 0x434f49, 0x4d5851];
 const FOREST_TINTS = [0xedf1e8, 0xedf1e8, 0xffefda, 0xffefda, 0xbfc8cb, 0xbfc8cb, 0xbfc8cb, 0xbfc8cb];
 const FACING_COUNT = 4;
+const MAP_FRAME_SIZE = TILE_SIZE * RENDER_SCALE;
 const BATTLE_HERO_SIZE = 32;
-const BATTLE_ENEMY_SIZE = 40;
+const BATTLE_ENEMY_SIZE = 48;
+const HERO_BATTLE_FEET = 62 / RENDER_SCALE;
+const MONSTER_BATTLE_FEET = 91 / RENDER_SCALE;
+const BOSS_BATTLE_FEET: Record<BossId, number> = {
+  'bandit-lord': 106, 'black-dragon': 120, 'cave-bear': 122, 'dire-boar': 106,
+  'flesh-golem': 126, 'ogre-hulk': 122, slymok: 74, 'stone-basilisk': 122, 'toxic-scorpion': 106,
+};
 const GLOW_COLORS = { rare: 0x529bff, epic: 0x9a63d8 } as const;
 const GLOW_PADDING = 2;
 
@@ -35,6 +42,7 @@ function drawFallbackShop(g: Phaser.GameObjects.Graphics, kind: ShopKind, x: num
 
 export class GameScene extends Phaser.Scene {
   private terrainTiles: Phaser.GameObjects.Image[] = [];
+  private battleBackground?: Phaser.GameObjects.Image;
   private drawing?: Phaser.GameObjects.Graphics;
   private heroSprite?: Phaser.GameObjects.Image;
   private bossSprite?: Phaser.GameObjects.Image;
@@ -57,10 +65,11 @@ export class GameScene extends Phaser.Scene {
   preload() {
     const path = `${import.meta.env.BASE_URL}sprites/`;
     for (const biome of BIOME_IDS) {
-      this.load.spritesheet(`terrain-${biome}`, `${path}terrain/${biome}.png`, { frameWidth: TILE_SIZE, frameHeight: TILE_SIZE });
+      this.load.image(`background-${biome}`, `${path}backgrounds/${biome}.png`);
+      this.load.spritesheet(`terrain-${biome}`, `${path}terrain/${biome}.png`, { frameWidth: MAP_FRAME_SIZE, frameHeight: MAP_FRAME_SIZE });
     }
     for (const classId of Object.keys(CLASS_DEFINITIONS)) {
-      this.load.spritesheet(`walk-${classId}`, `${path}classes/${classId}.png`, { frameWidth: TILE_SIZE, frameHeight: TILE_SIZE });
+      this.load.spritesheet(`walk-${classId}`, `${path}classes/${classId}.png`, { frameWidth: MAP_FRAME_SIZE, frameHeight: MAP_FRAME_SIZE });
       this.load.image(`battle-${classId}`, `${path}classes/${classId}-battle.png`);
     }
     for (const kind of Object.keys(SHOP_LABELS)) this.load.image(`shop-${kind}`, `${path}shops/${kind}.png`);
@@ -78,7 +87,8 @@ export class GameScene extends Phaser.Scene {
     this.prepareForestTiles();
     this.terrainTiles = Array.from({ length: VIEWPORT_TILES ** 2 }, (_, index) =>
       this.add.image(index % VIEWPORT_TILES * TILE_SIZE, Math.floor(index / VIEWPORT_TILES) * TILE_SIZE, '__MISSING').setOrigin(0).setVisible(false));
-    this.drawing = this.add.graphics();
+    this.battleBackground = this.add.image(0, 0, '__MISSING').setVisible(false);
+    this.drawing = this.add.graphics().setScale(RENDER_SCALE);
     this.merchantSprites = Object.keys(SHOP_LABELS).map(() => this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false));
     this.heroSprite = this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false);
     this.monsterSprites = Array.from({ length: MAX_WAVE_MONSTERS }, () => this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false));
@@ -92,11 +102,11 @@ export class GameScene extends Phaser.Scene {
       const key = `terrain-forest-shaded-${index}`;
       if (this.textures.exists(key)) continue;
       const frame = this.textures.getFrame('terrain-forest', index);
-      const texture = this.textures.createCanvas(key, TILE_SIZE, TILE_SIZE);
+      const texture = this.textures.createCanvas(key, MAP_FRAME_SIZE, MAP_FRAME_SIZE);
       if (!frame || !texture) continue;
       const context = texture.context;
-      context.drawImage(frame.source.image as HTMLImageElement, frame.cutX, frame.cutY, TILE_SIZE, TILE_SIZE, 0, 0, TILE_SIZE, TILE_SIZE);
-      const pixels = context.getImageData(0, 0, TILE_SIZE, TILE_SIZE);
+      context.drawImage(frame.source.image as HTMLImageElement, frame.cutX, frame.cutY, MAP_FRAME_SIZE, MAP_FRAME_SIZE, 0, 0, MAP_FRAME_SIZE, MAP_FRAME_SIZE);
+      const pixels = context.getImageData(0, 0, MAP_FRAME_SIZE, MAP_FRAME_SIZE);
       const red = (tint >> 16) / 255, green = ((tint >> 8) & 255) / 255, blue = (tint & 255) / 255;
       for (let pixel = 0; pixel < pixels.data.length; pixel += 4) {
         pixels.data[pixel] *= red;
@@ -111,7 +121,7 @@ export class GameScene extends Phaser.Scene {
 
   private showSprite(sprite: Phaser.GameObjects.Image | undefined, texture: string, x: number, y: number, frame?: number): boolean {
     if (!sprite || !this.textures.exists(texture)) return false;
-    sprite.setTexture(texture, frame).setPosition(x, y).setVisible(true);
+    sprite.setTexture(texture, frame).setPosition(x * RENDER_SCALE, y * RENDER_SCALE).setVisible(true);
     return true;
   }
 
@@ -121,14 +131,14 @@ export class GameScene extends Phaser.Scene {
     if (!this.textures.exists(glowKey)) {
       const frame = this.textures.getFrame(key);
       const source = frame.source.image as HTMLImageElement;
-      const pad = GLOW_PADDING;
+      const pad = GLOW_PADDING * RENDER_SCALE;
       const texture = this.textures.createCanvas(glowKey, frame.width + pad * 2, frame.height + pad * 2);
       if (!texture) return this.showSprite(this.monsterSprites[index], key, x, y);
       const { context } = texture;
       for (let dy = -pad; dy <= pad; dy++) for (let dx = -pad; dx <= pad; dx++) {
         const distance = Math.abs(dx) + Math.abs(dy);
         if (distance === 0 || distance > pad) continue;
-        context.globalAlpha = distance === 1 ? 1 : .32;
+        context.globalAlpha = distance <= RENDER_SCALE ? 1 : .32;
         context.drawImage(source, dx + pad, dy + pad);
       }
       context.globalAlpha = 1;
@@ -164,6 +174,7 @@ export class GameScene extends Phaser.Scene {
     const g = this.drawing;
     if (!g) return;
     g.clear();
+    this.battleBackground?.setVisible(false);
     this.heroSprite?.setVisible(false);
     this.bossSprite?.setVisible(false);
     for (const sprite of [...this.monsterSprites, ...this.merchantSprites]) sprite.setVisible(false);
@@ -172,19 +183,27 @@ export class GameScene extends Phaser.Scene {
     const inBattle = state.kind === 'battle' || state.kind === 'defeat' || state.kind === 'victory';
     const stage = inBattle ? BATTLE_STAGE : WORLD_STAGE;
     if (canvas) canvas.dataset.stage = inBattle ? 'battle' : 'world';
-    if (this.scale.gameSize.width !== stage.width || this.scale.gameSize.height !== stage.height) {
-      this.scale.resize(stage.width, stage.height);
+    const width = stage.width * RENDER_SCALE;
+    const height = stage.height * RENDER_SCALE;
+    if (this.scale.gameSize.width !== width || this.scale.gameSize.height !== height) {
+      this.scale.resize(width, height);
     }
     if (inBattle) {
       for (const sprite of this.terrainTiles) sprite.setVisible(false);
       canvas?.setAttribute('aria-label', 'Battle stage');
       canvas?.setAttribute('aria-description', 'Battle scene.');
-      const horizon = 64;
       const ground = BATTLE_GROUND.enemy;
-      g.fillStyle(0x213732).fillRect(0, 0, stage.width, stage.height);
-      g.fillStyle(0x365344).fillRect(0, horizon, stage.width, stage.height - horizon);
-      g.lineStyle(1, 0x648268).lineBetween(0, horizon, stage.width, horizon);
-      for (let i = 0; i < 8; i++) g.fillStyle(0x789371, .3).fillRect(i * 23, 94 + i % 3 * 7, 10, 1);
+      const background = `background-${state.checkpoint.world.tileset}`;
+      if (this.battleBackground && this.textures.exists(background)) {
+        const frame = this.textures.getFrame(background);
+        const cover = Math.max(width / frame.width, height / frame.height);
+        this.battleBackground.setTexture(background).setScale(cover).setPosition(width / 2, height / 2).setVisible(true);
+      } else {
+        const horizon = 64;
+        g.fillStyle(0x213732).fillRect(0, 0, stage.width, stage.height);
+        g.fillStyle(0x365344).fillRect(0, horizon, stage.width, stage.height - horizon);
+        g.lineStyle(1, 0x648268).lineBetween(0, horizon, stage.width, horizon);
+      }
       const enemy = state.kind === 'battle' ? state.battle.enemy : undefined;
       const variant = enemy?.kind !== 'boss' ? enemy ?? (state.kind === 'defeat' ? state.enemyVariant : undefined) : undefined;
       const bossId = enemy?.kind === 'boss' ? enemy.bossId : state.kind === 'defeat' ? state.enemyBossId : undefined;
@@ -194,18 +213,18 @@ export class GameScene extends Phaser.Scene {
         canvas?.setAttribute('aria-description', `Battle scene. Boss: ${BOSSES[bossId].name}.`);
         const texture = `boss-battle-${bossId}`;
         const frame = this.textures.exists(texture) ? this.textures.getFrame(texture) : undefined;
-        const width = frame?.realWidth ?? BATTLE_ENEMY_SIZE;
-        const height = frame?.realHeight ?? BATTLE_ENEMY_SIZE;
-        const shadowWidth = 44 + Math.round((width - BATTLE_ENEMY_SIZE) / 3);
-        const origin = battleSpriteOrigin('enemy', width, height);
-        g.fillStyle(0x152c29).fillEllipse(ground.x, ground.y - 3, shadowWidth, 10);
+        const bossWidth = frame ? frame.realWidth / RENDER_SCALE : BATTLE_ENEMY_SIZE;
+        const bossFeet = frame ? BOSS_BATTLE_FEET[bossId] / RENDER_SCALE : BATTLE_ENEMY_SIZE;
+        const shadowWidth = 44 + Math.round((bossWidth - BATTLE_ENEMY_SIZE) / 3);
+        const origin = battleSpriteOrigin('enemy', bossWidth, bossFeet);
+        g.fillStyle(0x152c29, .55).fillEllipse(ground.x, ground.y - 2, shadowWidth, 8);
         if (!this.showSprite(this.bossSprite, texture, origin.x, origin.y)) {
           g.fillStyle(0x94623c).fillRoundedRect(origin.x, origin.y + 9, 39, 26, 5);
           g.fillStyle(0xffdf9d).fillRect(origin.x, origin.y + 23, 8, 3);
         }
       } else if (species) {
-        const { x, y } = battleSpriteOrigin('enemy', BATTLE_ENEMY_SIZE, BATTLE_ENEMY_SIZE);
-        g.fillStyle(0x152c29).fillEllipse(ground.x, ground.y - 3, 44, 10);
+        const { x, y } = battleSpriteOrigin('enemy', BATTLE_ENEMY_SIZE, MONSTER_BATTLE_FEET);
+        g.fillStyle(0x152c29, .55).fillEllipse(ground.x, ground.y - 2, 38, 7);
         if (!this.showMonster(0, `monster-battle-${species}`, rarity, x, y)) {
           if (rarity !== 'common') g.lineStyle(2, GLOW_COLORS[rarity]).strokeRoundedRect(x - 1, y + 7, 42, 29, 9);
           g.fillStyle(0xa6c777).fillRoundedRect(x, y + 8, 40, 27, 9);
@@ -213,7 +232,8 @@ export class GameScene extends Phaser.Scene {
           g.fillStyle(0x243f33).fillRect(x + 11, y + 21, 3, 4).fillRect(x + 27, y + 21, 3, 4);
         }
       }
-      const { x, y } = battleSpriteOrigin('hero', BATTLE_HERO_SIZE, BATTLE_HERO_SIZE);
+      const { x, y } = battleSpriteOrigin('hero', BATTLE_HERO_SIZE, HERO_BATTLE_FEET);
+      g.fillStyle(0x152c29, .55).fillEllipse(BATTLE_GROUND.hero.x, BATTLE_GROUND.hero.y - 2, 27, 6);
       if (!this.showSprite(this.heroSprite, `battle-${classId}`, x, y)) {
         g.fillStyle(0xe4c69a).fillRect(x + 8, y, 12, 12);
         g.fillStyle(0x79b8bf).fillRect(x + 5, y + 12, 18, 16);

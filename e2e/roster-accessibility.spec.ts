@@ -17,7 +17,9 @@ test('defeated roster slots offer Restart and keep deletion behind character det
  await expect(active.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
  await expect(defeated.getByRole('button', { name: 'Restart', exact: true })).toBeVisible();
  await expect(defeated.getByRole('button', { name: 'Resume', exact: true })).toHaveCount(0);
- await expect(defeated.locator('img')).toHaveAttribute('src', /warrior-battle\.png$/);
+ const portrait = defeated.locator('img');
+ await expect(portrait).toHaveAttribute('src', /warrior-portrait\.png$/);
+ await expect.poll(() => portrait.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(128);
  await expect(page.getByRole('button', { name: 'Delete character' })).toHaveCount(0);
  await defeated.getByRole('button', { name: 'View' }).click();
  const remove = page.getByRole('button', { name: 'Delete character' });

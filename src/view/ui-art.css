@@ -1,0 +1,563 @@
+.ui-art-icon {
+  display: inline-block;
+  vertical-align: -.2em;
+  margin-inline-end: .28em;
+  image-rendering: pixelated;
+}
+
+.map-details .ui-art-icon { margin-inline-end: 0; }
+
+body:has(.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="exploring"], [data-mode="battle"])) {
+  isolation: isolate;
+  --menu-art: url('/sprites/ui/backgrounds/menu-wide.png');
+  --title-art: url('/sprites/ui/backgrounds/title-wide.png');
+}
+
+body:has(.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="exploring"], [data-mode="battle"]))::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  background: #101d32 var(--menu-art) center / cover no-repeat;
+}
+
+body:has(.game-shell:is([data-mode="exploring"], [data-mode="battle"]))::before {
+  background-image: linear-gradient(#0c1626a6, #0c1626d9), var(--menu-art);
+}
+
+body:has(.game-shell[data-mode="title"] #screen[data-roster-welcome])::before {
+  background-image: var(--title-art);
+}
+
+.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="exploring"], [data-mode="battle"]) {
+  --panel-art: url('/sprites/ui/frames/panel-major.png');
+  --inner-panel-art: url('/sprites/ui/frames/panel-inner.png');
+  --button-art: url('/sprites/ui/frames/button-default.png');
+  --button-pressed-art: url('/sprites/ui/frames/button-pressed.png');
+  --button-disabled-art: url('/sprites/ui/frames/button-disabled.png');
+  --button-focus-art: url('/sprites/ui/frames/button-focus.png');
+}
+
+.game-shell:has(#screen[data-roster-welcome]) { width: min(100%, 760px); }
+.game-shell:has(#screen[data-roster-welcome]) > header { justify-content: flex-end; margin-bottom: 0; }
+.game-shell:has(#screen[data-roster-welcome]) > header .wordmark { display: none; }
+.game-shell:has(#screen[data-roster-welcome]) > footer span:first-child { display: none; }
+
+.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="exploring"], [data-mode="battle"]) > :is(header, footer) {
+  color: #fff2ce;
+  text-shadow: 0 1px 4px #080f20, 0 1px 4px #080f20;
+}
+
+.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="exploring"], [data-mode="battle"]) .edition {
+  color: #fff2ce;
+  background: #111b30;
+  border-color: #9c814d;
+}
+
+.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="exploring"], [data-mode="battle"]) .save-status { color: #c8d4e4; }
+
+.game-shell:is([data-mode="title"], [data-mode="expedition"]) > .play-area > .panel {
+  position: relative;
+  isolation: isolate;
+  padding: 16px;
+}
+
+.game-shell:is([data-mode="title"], [data-mode="expedition"]) > .play-area > .panel::before,
+#screen[data-roster-welcome] .roster-list::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 18px solid transparent;
+  border-image: var(--panel-art) 36 fill stretch;
+}
+
+.game-shell:has(#screen[data-roster-welcome]) > .play-area > .panel { padding: 0; }
+.game-shell:has(#screen[data-roster-welcome]) > .play-area > .panel::before { content: none; }
+
+#screen[data-roster-welcome] .roster-list {
+  width: min(100%, 400px);
+  margin-inline: auto;
+  position: relative;
+  isolation: isolate;
+  padding: 16px 18px 8px;
+}
+
+#screen[data-roster-welcome] .roster-count { margin-block: 12px 4px; }
+
+.welcome-brand {
+  text-align: center;
+  padding-block-end: clamp(16px, 7svh, 58px);
+}
+
+.welcome-brand img {
+  display: block;
+  width: min(94%, 610px);
+  max-height: 31svh;
+  margin: auto;
+  object-fit: contain;
+}
+
+.welcome-brand p {
+  display: table;
+  margin: 0 auto;
+  padding: 6px 24px;
+  border-image: url('/sprites/ui/branding/subtitle-plaque.png') 18 38 fill stretch;
+  border-image-width: 9px 19px;
+  color: #fff2ce;
+  font: 700 clamp(.85rem, 2.5vw, 1rem)/1.35 var(--ui-heading-font);
+}
+
+.game-shell:is([data-mode="title"], [data-mode="expedition"]) :is(.roster-slot, .expedition-panel) {
+  border-color: transparent;
+  border-image: var(--inner-panel-art) 16 fill stretch;
+  border-image-width: 8px;
+  border-radius: 0;
+  background: none;
+}
+
+.game-shell[data-mode="expedition"] .expedition-screen > h1 {
+  justify-self: center;
+  text-align: center;
+  padding: 4px 28px;
+  border-image: url('/sprites/ui/frames/title-ribbon.png') 16 42 fill stretch;
+  border-image-width: 8px 21px;
+  color: #301e14;
+}
+
+:is(.game-shell:is([data-mode="title"], [data-mode="expedition"]) :is(.roster-list button, [data-roster], .creation-actions button, .expedition-screen button), .game-shell:is([data-mode="exploring"], [data-mode="battle"]) :is(.context-region, .detail-region) button) {
+  position: relative;
+  isolation: isolate;
+  background: none;
+  border-color: transparent;
+  color: #f5edde;
+  padding-inline: 10px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
+
+:is(.game-shell:is([data-mode="title"], [data-mode="expedition"]) :is(.roster-list button, [data-roster], .creation-actions button, .expedition-screen button), .game-shell:is([data-mode="exploring"], [data-mode="battle"]) :is(.context-region, .detail-region) button)::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  z-index: -1;
+  border: 10px solid transparent;
+  border-image: var(--control-art, var(--button-art)) 20 fill stretch;
+}
+
+:is(.game-shell:is([data-mode="title"], [data-mode="expedition"]) :is(.roster-list button, [data-roster], .creation-actions button, .expedition-screen button), .game-shell:is([data-mode="exploring"], [data-mode="battle"]) :is(.context-region, .detail-region) button).primary::before {
+  filter: brightness(1.24);
+}
+
+.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="exploring"], [data-mode="battle"]) button:focus-visible { --control-art: var(--button-focus-art); }
+.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="exploring"], [data-mode="battle"]) button:active:not(:disabled) { --control-art: var(--button-pressed-art); }
+.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="exploring"], [data-mode="battle"]) button:disabled {
+  --control-art: var(--button-disabled-art);
+}
+
+@media (orientation: portrait) {
+  body:has(.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="exploring"], [data-mode="battle"])) {
+    --menu-art: url('/sprites/ui/backgrounds/menu-portrait.png');
+    --title-art: url('/sprites/ui/backgrounds/title-portrait.png');
+  }
+  .welcome-brand { padding-block-end: clamp(100px, 29svh, 240px); }
+  .welcome-brand img { max-height: 18svh; }
+}
+
+@media (orientation: landscape) and (max-height: 440px) {
+  .welcome-brand { padding-block-end: 4px; }
+  .welcome-brand img { max-height: 22svh; }
+  #screen[data-roster-welcome] .roster-list { width: min(100%, 248px); }
+  #screen[data-roster-welcome] .roster-list h1 { font-size: 24px; }
+  #screen[data-roster-welcome] .roster-count { margin-block-start: 6px; }
+  .game-shell:is([data-mode="title"], [data-mode="expedition"]) > .play-area > .panel { padding: 12px; }
+}
+
+@media (orientation: landscape) and (min-width: 600px) and (max-height: 440px) {
+  .expedition-screen[data-expedition-screen="overview"] { gap: 8px; }
+  .expedition-difficulties > .expedition-panel { gap: 4px; padding: 9px; }
+  .expedition-difficulties > .expedition-panel button { padding-block: 8px; }
+
+  .game-shell[data-mode="expedition"] .expedition-difficulties {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+}
+
+@media (forced-colors: active) {
+  body::before, .game-shell button::before,
+  .game-shell:is([data-mode="title"], [data-mode="expedition"]) > .play-area > .panel::before,
+  #screen[data-roster-welcome] .roster-list::before { display: none; }
+  :is(.game-shell:is([data-mode="title"], [data-mode="expedition"]) :is(.roster-list button, [data-roster], .creation-actions button, .expedition-screen button), .game-shell:is([data-mode="exploring"], [data-mode="battle"]) :is(.context-region, .detail-region) button) {
+    background: ButtonFace;
+    border-color: ButtonText;
+    color: ButtonText;
+  }
+  .game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="exploring"], [data-mode="battle"]) button:focus-visible { outline-color: Highlight; }
+  .game-shell[data-mode="expedition"] .expedition-screen > h1, .welcome-brand p { border-image: none; }
+}
+
+.ui-card-art {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+  image-rendering: auto;
+  border-radius: 3px;
+}
+
+.game-shell:has(.mode-choice) { width: min(100%, 690px); }
+
+.roster-mode-actions {
+  display: grid;
+  margin-block: 12px;
+}
+
+.roster-mode-actions > button { justify-self: start; }
+
+.mode-choices {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 10px;
+}
+
+.mode-choice {
+  display: grid;
+  gap: 8px;
+  padding-block: 8px 12px;
+  align-content: start;
+  font: 700 1rem/1.25 var(--ui-heading-font);
+}
+
+.mode-choice > span { float: none; }
+
+.expedition-difficulties { align-items: stretch; }
+
+.expedition-route-card {
+  grid-template-rows: auto 1fr auto;
+}
+
+.expedition-route-copy, .expedition-site-copy {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.expedition-list [aria-current="step"] .expedition-site-copy > strong { color: var(--ui-focus); }
+
+.expedition-site:has(> .ui-card-art) {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  align-items: start;
+  gap: 8px;
+}
+
+.expedition-site > .ui-card-art { aspect-ratio: 1; }
+
+.expedition-stage section[aria-labelledby="expedition-current"] > .ui-card-art {
+  max-height: clamp(108px, 24svh, 210px);
+}
+
+.expedition-preview-sites > .expedition-site { padding-block: 8px; }
+
+@media (min-width: 1000px) {
+  .expedition-preview-sites:has(> li > .ui-card-art) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .expedition-preview-sites > .expedition-site:has(> .ui-card-art) { grid-template-columns: minmax(0, 1fr); }
+  .expedition-preview-sites > .expedition-site > .ui-card-art {
+    aspect-ratio: 16 / 9;
+    max-height: 168px;
+  }
+}
+
+@media (max-width: 559px) {
+  .mode-choice > .ui-card-art { aspect-ratio: 5 / 2; }
+
+  .expedition-route-card {
+    grid-template: auto auto / 76px minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+  }
+
+  .expedition-route-card > .ui-card-art { aspect-ratio: 1; }
+  .expedition-route-card > button { grid-column: 1 / -1; }
+  .expedition-stage section[aria-labelledby="expedition-current"] > .ui-card-art { aspect-ratio: 5 / 2; }
+}
+
+@media (orientation: landscape) and (max-height: 440px) {
+  .mode-choice > .ui-card-art, .expedition-route-card > .ui-card-art { aspect-ratio: 2 / 1; }
+  .expedition-route-card > .ui-card-art { max-height: 64px; }
+  .game-shell[data-mode="expedition"] [data-expedition-screen="overview"] > h1 { font-size: 24px; }
+  .expedition-screen[data-expedition-screen="overview"] { gap: 6px; }
+  .expedition-difficulties > .expedition-panel button { padding-block: 6px; }
+  .expedition-route-card h2 { font-size: 1.05rem; }
+  .expedition-route-copy, .expedition-site-copy { gap: 2px; }
+  .expedition-route-copy p { font-size: 13px; }
+  .expedition-stage section[aria-labelledby="expedition-current"] > .ui-card-art { max-height: 106px; }
+}
+
+/* The world canvas and its surrounding controls stay in the existing responsive grid. */
+.game-shell[data-mode="exploring"] > header,
+.game-shell[data-mode="exploring"] :where(.hero-region, .context-region, .world-frame, .detail-region .game-details > summary) {
+  border: 1px solid transparent;
+  border-image: var(--inner-panel-art) 16 fill stretch;
+  border-image-width: 8px;
+  border-radius: 0;
+  background: #101b30;
+}
+
+.game-shell[data-mode="exploring"] > header,
+.game-shell[data-mode="exploring"] .world-frame {
+  border-image-source: var(--panel-art);
+  border-image-slice: 36 fill;
+  border-image-width: 14px;
+}
+
+.game-shell[data-mode="exploring"] > header {
+  padding: 6px 10px;
+  margin-bottom: 10px;
+}
+
+.game-shell[data-mode="exploring"] :is(.hero-region, .context-region) { padding: 8px 10px; }
+.game-shell[data-mode="exploring"] .hero-region h1 { margin-block: 3px 5px; }
+
+.game-shell[data-mode="exploring"] .detail-region .game-details {
+  border-block-start: 0;
+  background: #101b30;
+}
+
+.game-shell[data-mode="exploring"] .detail-region .game-details > summary { padding-inline: 10px; }
+
+.game-shell[data-mode="exploring"] .detail-region .detail-content { padding: 8px 10px; }
+
+.game-shell[data-mode="exploring"] .boss-notice { margin-block-end: 0; }
+
+@media (max-width: 360px) {
+  .game-shell[data-mode="exploring"] > header { gap: 6px; padding-inline: 8px; }
+  .game-shell[data-mode="exploring"] .wordmark { font-size: 14px; white-space: nowrap; }
+  .game-shell[data-mode="exploring"] .edition { padding-inline: 7px; letter-spacing: .08em; }
+}
+
+@media (orientation: portrait) and (max-height: 650px) {
+  .game-shell[data-mode="exploring"] .play-area:has(.hero-region) { gap: 6px; }
+  .game-shell[data-mode="exploring"] :is(.hero-region, .context-region) { padding-block: 6px; }
+}
+
+@media (forced-colors: active) {
+  .game-shell[data-mode="exploring"] > header,
+  .game-shell[data-mode="exploring"] :where(.hero-region, .context-region, .world-frame, .detail-region .game-details > summary) {
+    border-image: none;
+    border-color: CanvasText;
+    background: Canvas;
+  }
+}
+
+.map-mode-title, .map-rail-portrait, .map-scene-caption, .battle-hero-portrait, .battle-meter { display: none; }
+
+.game-shell[data-mode="battle"] .world-frame,
+.game-shell[data-mode="battle"] .hero-region,
+.game-shell[data-mode="battle"] .result-region {
+  border: 1px solid transparent;
+  border-image: var(--inner-panel-art) 16 fill stretch;
+  border-image-width: 8px;
+  border-radius: 0;
+  background: #101b30;
+}
+
+.game-shell[data-mode="battle"] .world-frame {
+  border-image: var(--panel-art) 36 fill stretch;
+  border-image-width: 14px;
+}
+
+.game-shell[data-mode="battle"] .hero-region { padding: 4px 6px 0; }
+.game-shell[data-mode="battle"] .result-region { padding-inline: 6px; }
+.combat-command-options:empty { display: none; }
+
+@media (min-width: 980px) and (min-height: 601px) {
+  .game-shell[data-mode="exploring"] .play-area:has(.hero-region) {
+    grid-template: "hero hero hero" auto "detail scene context" auto "save save save" auto /
+      minmax(180px, 1fr) minmax(320px, 1.75fr) minmax(220px, 1.12fr);
+    align-items: start;
+  }
+
+  .game-shell[data-mode="exploring"] .hero-region {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 20px;
+  }
+
+  .game-shell[data-mode="exploring"] .hero-region .eyebrow { display: none; }
+  .game-shell[data-mode="exploring"] .hero-region h1 { font-size: 20px; }
+  .game-shell[data-mode="exploring"] .hero-region .desktop-hero { margin: 0; }
+  .game-shell[data-mode="exploring"] .hero-region .stats { margin: 0; }
+  .game-shell[data-mode="exploring"] .hero-region :is(.battle-pools, [aria-label="Fortitude"]) { margin-block: 2px; }
+
+  .game-shell[data-mode="exploring"] .detail-region {
+    border: 1px solid transparent;
+    border-image: var(--inner-panel-art) 16 fill stretch;
+    border-image-width: 8px;
+    background: #101b30;
+    padding: 10px;
+  }
+
+  .game-shell[data-mode="exploring"] > header { position: relative; }
+  .game-shell[data-mode="exploring"] .wave-indicator { margin-inline-start: auto; }
+  .game-shell[data-mode="exploring"] .map-mode-title {
+    display: block;
+    position: absolute;
+    inset-inline-start: 50%;
+    translate: -50%;
+    padding: 3px 24px;
+    text-shadow: none;
+    color: #301e14;
+    font: 700 18px/1.15 var(--ui-heading-font);
+    border-image: url('/sprites/ui/frames/title-ribbon.png') 16 42 fill stretch;
+    border-image-width: 8px 21px;
+  }
+
+  .map-rail-portrait {
+    display: block;
+    width: min(100%, 148px);
+    height: auto;
+    margin-inline: auto;
+    image-rendering: pixelated;
+  }
+
+  .game-shell[data-mode="exploring"] .map-scene-caption {
+    display: block;
+    text-align: center;
+    font: 700 21px/1.2 var(--ui-heading-font);
+    margin: 2px 0 8px;
+  }
+
+  .game-shell[data-mode="exploring"] #canvas[data-stage="world"] { width: min(100%, 400px); }
+
+  .game-shell[data-mode="exploring"] .context-region {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+  }
+
+  .game-shell[data-mode="exploring"] .dpad {
+    grid-template-rows: repeat(3, 52px);
+    margin-block: auto;
+  }
+
+  .game-shell[data-mode="exploring"] .dpad [data-direction="down"] { grid-area: 3 / 2; }
+  .game-shell[data-mode="exploring"] .dpad [data-direction="right"] { grid-area: 2 / 3; }
+
+  .game-shell[data-mode="battle"] .play-area:has(.combat-sidebar) {
+    grid-template: "hero hero" auto "scene scene" auto "context result" auto "save save" auto /
+      minmax(0, 1.5fr) minmax(270px, 1fr);
+  }
+
+  .game-shell[data-mode="battle"] .hero-region {
+    display: grid;
+    grid-template-columns: minmax(0, 2.1fr) minmax(165px, .95fr) minmax(130px, .55fr);
+    gap: 6px 14px;
+    padding: 9px 12px;
+  }
+
+  .game-shell[data-mode="battle"] .hero-region > :not(.combat-stats, .turn-order) { grid-column: 1 / -1; }
+  .game-shell[data-mode="battle"] .hero-region:has(> .boss-notice) > .combat-stats {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+  }
+
+  .game-shell[data-mode="battle"] .hero-region > .boss-notice {
+    grid-column: 2 / -1;
+    grid-row: 2;
+    margin: 0;
+  }
+
+  .game-shell[data-mode="battle"] .hero-region > [data-character-sheet] {
+    grid-column: 3;
+    grid-row: 1;
+    margin-top: 0;
+  }
+  .game-shell[data-mode="battle"] .hero-region > [data-character-sheet][open] {
+    grid-column: 1 / -1;
+    grid-row: auto;
+  }
+  .game-shell[data-mode="battle"] .hero-region > .turn-order {
+    grid-column: 2;
+    grid-row: 1;
+    border: 0;
+    border-inline-start: 1px solid var(--ui-divider);
+    margin: 0;
+    padding: 0 0 0 12px;
+  }
+
+  .combat-hero { grid-template-columns: auto minmax(0, 1fr); column-gap: 10px; }
+  .combat-hero > :not(.battle-hero-portrait) { grid-column: 2; }
+
+  .battle-hero-portrait {
+    display: block;
+    grid-area: 1 / 1 / span 6;
+    width: 72px;
+    height: 72px;
+    image-rendering: pixelated;
+  }
+
+  .battle-meter {
+    display: block;
+    max-width: 12rem;
+    height: 4px;
+    border-radius: 3px;
+    background: #242f43;
+    overflow: hidden;
+  }
+
+  .battle-meter::before {
+    content: '';
+    display: block;
+    height: 100%;
+    width: var(--battle-meter-fill);
+    background: #9adb70;
+  }
+
+  .battle-meter-resources::before { background: #6abff5; }
+
+  .game-shell[data-mode="battle"] .world-frame { padding: 7px; }
+  .game-shell[data-mode="battle"] #canvas[data-stage="battle"] {
+    width: min(100%, 900px);
+    aspect-ratio: 5 / 2;
+  }
+
+  .game-shell[data-mode="battle"] #canvas[data-stage="battle"] canvas {
+    object-fit: cover;
+    object-position: center 64%;
+  }
+
+  .game-shell[data-mode="battle"] .context-region {
+    display: grid;
+    grid-template-columns: minmax(170px, 1fr) minmax(0, 1.6fr);
+    gap: 6px 12px;
+    padding: 10px;
+    background: #101b30;
+    border: 1px solid transparent;
+    border-image: var(--inner-panel-art) 16 fill stretch;
+    border-image-width: 8px;
+  }
+
+  .game-shell[data-mode="battle"] .four-combat-actions {
+    grid-column: 1;
+    grid-row: 1 / span 2;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+  }
+
+  .game-shell[data-mode="battle"] .context-region > :is(.combat-command-options, .detail-region) { grid-column: 2; }
+  .game-shell[data-mode="battle"] .context-region .battle-extra { order: -1; }
+  .game-shell[data-mode="battle"] .result-region { padding: 10px 12px; }
+}
+
+@media (forced-colors: active) {
+  .game-shell[data-mode="battle"] :is(.world-frame, .hero-region, .result-region, .context-region),
+  .game-shell[data-mode="exploring"] .detail-region {
+    border-image: none;
+    border-color: CanvasText;
+    background: Canvas;
+  }
+}

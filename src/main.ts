@@ -11,8 +11,9 @@ import {projectAdventure, type RosterSlot} from './game/roster';
 import {ROSTER_KEY} from './game/save';
 import {isAcceptanceBase} from './game/save-keys';
 import type {SaveLocks} from './game/save-coordinator';
-import {VIEWPORT_TILES,TILE_SIZE} from './game/viewport';
+import { RENDER_SCALE, WORLD_STAGE } from './view/stage-layout';
 import './style.css';
+import './view/ui-art.css';
 import { availablePoints, effectiveCharacter } from './game/progression';
 
 import { canReachShop } from './game/shop-placement';
@@ -391,4 +392,4 @@ window.addEventListener('keydown',event=>{
  const direction=directions[event.key];const readingDetails=event.target instanceof Element&&event.target.closest('details');
  if(direction&&state.kind==='exploring'&&!readingDetails){event.preventDefault();if(!event.repeat)dispatch({type:'move',direction});}
 });
-new Phaser.Game({type:Phaser.AUTO,parent:'canvas',width:VIEWPORT_TILES*TILE_SIZE,height:VIEWPORT_TILES*TILE_SIZE,pixelArt:true,backgroundColor:'#223f35',banner:false,scene:[scene],audio:{noAudio:true}});
+new Phaser.Game({type:Phaser.AUTO,parent:'canvas',width:WORLD_STAGE.width*RENDER_SCALE,height:WORLD_STAGE.height*RENDER_SCALE,pixelArt:true,backgroundColor:'#223f35',banner:false,scene:[scene],audio:{noAudio:true}});

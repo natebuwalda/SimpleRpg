@@ -59,10 +59,10 @@ test('a missing Black Market sprite leaves a visible marker and usable merchant'
     picture.src = 'data:image/png;base64,' + source;
     await picture.decode();
     const canvas = document.createElement('canvas');
-    canvas.width = canvas.height = 160;
+    canvas.width = canvas.height = 320;
     const context = canvas.getContext('2d')!;
     context.drawImage(picture, 0, 0);
-    return [...context.getImageData(x + 8, y + 7, 1, 1).data].slice(0,3);
+    return [...context.getImageData(x + 16, y + 14, 1, 1).data].slice(0,3);
   }, { source: image.toString('base64'), ...origin });
   expect(pixel).toEqual([157,112,168]);
   await page.getByRole('button', { name: 'Visit Black Market' }).tap();
