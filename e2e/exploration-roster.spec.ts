@@ -19,7 +19,7 @@ test('a saved version 26 Adventure resumes and writes version 29 without replaci
   await page.goto('./');
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
   await expect(page.getByLabel('Position')).toHaveText('4, 3');
-  await expect(page.getByLabel('Hero health')).toHaveText('3 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('3 / 5 Health');
   expect(await page.evaluate(key => localStorage.getItem(key), newKey)).toBeNull();
 
   await steps(page, 'right');

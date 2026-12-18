@@ -26,7 +26,7 @@ test('a saved Warrior builds Momentum, keeps it through Melee, and starts fresh 
   await expect(pools).toHaveText('Melee 5d10 · Defense 4d10');
   await setCombatFaces(page, [8,1,1, 1,1,1,1,8]);
   await momentum.tap();
-  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 Health');
   await expect(stacks).toHaveAccessibleName('Momentum ×1');
   await expect(pools).toHaveText('Melee 6d10 · Defense 5d10');
   await page.getByText('Roll details', { exact: true }).click();
@@ -54,7 +54,7 @@ test('a slime can defend against Nuke and the later Wizard victory persists', as
   await setCombatFaces(page, [10,1,1,1, 8, ...Array(7).fill(1)]);
   await nuke.tap();
   await expect(result).toContainText('Nuke: 2 damage. Slime blocked 2 of 4 with Defense.');
-  await expect(page.getByLabel('Enemy health')).toHaveText('2 / 4 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('2 / 4 Health');
   await page.getByText('Roll details', { exact: true }).click();
   await expect(page.getByLabel('Slime defense dice')).toContainText('Original: 10, 1, 1, 1. Bonus: 8. Successes: 2.');
   await expect(page.getByLabel('Your attack dice')).toHaveCount(0);
@@ -70,7 +70,7 @@ test('a slime can defend against Nuke and the later Wizard victory persists', as
   });
   await page.reload();
   await page.getByRole('button', { name: 'Resume', exact: true }).tap();
-  await expect(page.getByLabel('Hero health')).toHaveText('2 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('2 / 5 Health');
   await page.getByText('Character', { exact: true }).click();
   await expect(page.getByLabel('Character Nuke damage', { exact: true })).toHaveText('Nuke · 4 base damage');
 });
@@ -118,7 +118,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
       await expect(name === 'Momentum' ? page.getByRole('button', { name: 'Melee', exact: true }) : action).toBeFocused();
       await expect(page.getByRole('status', { name: 'Combat result' })).toHaveText(/^Turn 1\./);
       if (name === 'Momentum') await expect(page.getByRole('button', { name: /^Momentum ×/ })).toHaveAccessibleName('Momentum ×1');
-      else await expect(page.getByLabel('Enemy health')).toHaveText('1 / 5 HP');
+      else await expect(page.getByLabel('Enemy health')).toHaveText('1 / 5 Health');
     });
   }
 }

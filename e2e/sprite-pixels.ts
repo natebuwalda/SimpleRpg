@@ -38,9 +38,9 @@ export async function mapSpriteOrigin(page: Page, position: Position): Promise<P
   return { x: (position.x - Number(bounds[1])) * 32, y: (position.y - Number(bounds[2])) * 32 };
 }
 
-export async function spritePixelMismatches(page: Page, file: string, origin: Position, frame?: number, tint = [255, 255, 255]): Promise<number> {
+export async function spritePixelMismatches(page: Page, file: string, origin: Position, frame?: number, tint = [255, 255, 255], scale = 1): Promise<number> {
   const stage = await captureStage(page);
-  return page.evaluate(async ({ file, frame, origin, shot, width, height, tint }) => {
+  return page.evaluate(async ({ file, frame, origin, shot, width, height, tint, scale }) => {
     const decode = async (src: string) => {
       const image = new Image();
       image.src = src;
@@ -59,16 +59,19 @@ export async function spritePixelMismatches(page: Page, file: string, origin: Po
     const sx = frame === undefined ? 0 : frame % 4 * size;
     const sy = frame === undefined ? 0 : Math.floor(frame / 4) * size;
     let differences = 0;
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const expected = ((sy + y) * source.width + sx + x) * 4;
+    const renderedSize = Math.round(size * scale);
+    for (let y = 0; y < renderedSize; y++) {
+      for (let x = 0; x < renderedSize; x++) {
+        const sourceX = Math.floor((x + .5) / scale);
+        const sourceY = Math.floor((y + .5) / scale);
+        const expected = ((sy + sourceY) * source.width + sx + sourceX) * 4;
         if (source.data[expected + 3] !== 255) continue;
         const observed = ((origin.y + y) * actual.width + origin.x + x) * 4;
         if ([0, 1, 2].some(channel => Math.abs(source.data[expected + channel] * tint[channel] / 255 - actual.data[observed + channel]) > 2)) differences++;
       }
     }
     return differences;
-  }, { file, frame, origin, tint, ...stage });
+  }, { file, frame, origin, tint, scale, ...stage });
 }
 
 

@@ -7,13 +7,13 @@
 
 .map-details .ui-art-icon { margin-inline-end: 0; }
 
-body:has(.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"])) {
+body:has(.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="shopping"], [data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"])) {
   isolation: isolate;
   --menu-art: url('/sprites/ui/backgrounds/menu-wide.png');
   --title-art: url('/sprites/ui/backgrounds/title-wide.png');
 }
 
-body:has(.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]))::before {
+body:has(.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="shopping"], [data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]))::before {
   content: '';
   position: fixed;
   inset: 0;
@@ -29,7 +29,7 @@ body:has(.game-shell[data-mode="title"] #screen[data-roster-welcome])::before {
   background-image: var(--title-art);
 }
 
-.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) {
+.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="shopping"], [data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) {
   --panel-art: url('/sprites/ui/frames/panel-major.png');
   --inner-panel-art: url('/sprites/ui/frames/panel-inner.png');
   --button-art: url('/sprites/ui/frames/button-default.png');
@@ -43,18 +43,18 @@ body:has(.game-shell[data-mode="title"] #screen[data-roster-welcome])::before {
 .game-shell:has(#screen[data-roster-welcome]) > header .wordmark { display: none; }
 .game-shell:has(#screen[data-roster-welcome]) > footer span:first-child { display: none; }
 
-.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) > :is(header, footer) {
+.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="shopping"], [data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) > :is(header, footer) {
   color: #fff2ce;
   text-shadow: 0 1px 4px #080f20, 0 1px 4px #080f20;
 }
 
-.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) .edition {
+.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="shopping"], [data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) .edition {
   color: #fff2ce;
   background: #111b30;
   border-color: #9c814d;
 }
 
-.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) .save-status { color: #c8d4e4; }
+.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="shopping"], [data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) .save-status { color: #c8d4e4; }
 
 .game-shell:is([data-mode="title"], [data-mode="expedition"]) > .play-area > .panel {
   position: relative;
@@ -125,7 +125,7 @@ body:has(.game-shell[data-mode="title"] #screen[data-roster-welcome])::before {
   color: #301e14;
 }
 
-:is(.game-shell:is([data-mode="title"], [data-mode="expedition"]) :is(.roster-list button, [data-roster], .creation-actions button, .expedition-screen button), .game-shell:is([data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) :is(.context-region, .detail-region) button) {
+:is(.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="shopping"]) :is(.roster-list button, [data-roster], .creation-actions button, .expedition-screen button, .shop-screen button, .confirmation button), .game-shell:is([data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) :is(.context-region, .detail-region, .confirmation) button) {
   position: relative;
   isolation: isolate;
   background: none;
@@ -136,7 +136,7 @@ body:has(.game-shell[data-mode="title"] #screen[data-roster-welcome])::before {
   overflow-wrap: anywhere;
 }
 
-:is(.game-shell:is([data-mode="title"], [data-mode="expedition"]) :is(.roster-list button, [data-roster], .creation-actions button, .expedition-screen button), .game-shell:is([data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) :is(.context-region, .detail-region) button)::before {
+:is(.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="shopping"]) :is(.roster-list button, [data-roster], .creation-actions button, .expedition-screen button, .shop-screen button, .confirmation button), .game-shell:is([data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) :is(.context-region, .detail-region, .confirmation) button)::before {
   content: '';
   position: absolute;
   inset: -1px;
@@ -145,18 +145,18 @@ body:has(.game-shell[data-mode="title"] #screen[data-roster-welcome])::before {
   border-image: var(--control-art, var(--button-art)) 20 fill stretch;
 }
 
-:is(.game-shell:is([data-mode="title"], [data-mode="expedition"]) :is(.roster-list button, [data-roster], .creation-actions button, .expedition-screen button), .game-shell:is([data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) :is(.context-region, .detail-region) button).primary::before {
+:is(.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="shopping"]) :is(.roster-list button, [data-roster], .creation-actions button, .expedition-screen button, .shop-screen button, .confirmation button), .game-shell:is([data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) :is(.context-region, .detail-region, .confirmation) button).primary::before {
   filter: brightness(1.24);
 }
 
-.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) button:focus-visible { --control-art: var(--button-focus-art); }
-.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) button:active:not(:disabled) { --control-art: var(--button-pressed-art); }
-.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) button:disabled {
+.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="shopping"], [data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) button:focus-visible { --control-art: var(--button-focus-art); }
+.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="shopping"], [data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) button:active:not(:disabled) { --control-art: var(--button-pressed-art); }
+.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="shopping"], [data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) button:disabled {
   --control-art: var(--button-disabled-art);
 }
 
 @media (orientation: portrait) {
-  body:has(.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"])) {
+  body:has(.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="shopping"], [data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"])) {
     --menu-art: url('/sprites/ui/backgrounds/menu-portrait.png');
     --title-art: url('/sprites/ui/backgrounds/title-portrait.png');
   }
@@ -188,12 +188,12 @@ body:has(.game-shell[data-mode="title"] #screen[data-roster-welcome])::before {
   body::before, .game-shell button::before,
   .game-shell:is([data-mode="title"], [data-mode="expedition"]) > .play-area > .panel::before,
   #screen[data-roster-welcome] .roster-list::before { display: none; }
-  :is(.game-shell:is([data-mode="title"], [data-mode="expedition"]) :is(.roster-list button, [data-roster], .creation-actions button, .expedition-screen button), .game-shell:is([data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) :is(.context-region, .detail-region) button) {
+  :is(.game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="shopping"]) :is(.roster-list button, [data-roster], .creation-actions button, .expedition-screen button, .shop-screen button, .confirmation button), .game-shell:is([data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) :is(.context-region, .detail-region, .confirmation) button) {
     background: ButtonFace;
     border-color: ButtonText;
     color: ButtonText;
   }
-  .game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) button:focus-visible { outline-color: Highlight; }
+  .game-shell:is([data-mode="title"], [data-mode="expedition"], [data-mode="shopping"], [data-mode="exploring"], [data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) button:focus-visible { outline-color: Highlight; }
   .game-shell[data-mode="expedition"] .expedition-screen > h1, .welcome-brand p { border-image: none; }
 }
 
@@ -382,6 +382,13 @@ body:has(.game-shell[data-mode="title"] #screen[data-roster-welcome])::before {
 .game-shell :is(.outcome-status, .outcome-actions) { padding: 8px 10px; }
 
 .outcome-vitals > [data-hero-name], .phone-combat-tools { display: none; }
+
+.game-shell[data-mode="battle"] .four-combat-actions .primary:enabled:not(:active) {
+  --control-art: var(--button-focus-art);
+}
+
+.combatant[data-acts-first] { box-shadow: inset 0 0 0 1px #649ed9; }
+.turn-order [aria-current="step"] { color: #bbdcff; font-weight: 700; }
 
 .phone-combat-log {
   position: fixed;

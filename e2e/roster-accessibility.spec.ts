@@ -1,7 +1,7 @@
 import {test,expect} from '@playwright/test';
 import {checkpoint,seed,wrapCheckpoint} from './helpers';
 
-test('defeated roster slots offer Restart and keep deletion behind character details', async ({ page }) => {
+test('defeated roster slots offer Restart and keep deletion behind Manage character', async ({ page }) => {
  await seed(page);
  await page.evaluate(() => {
   const key = 'simple-rpg.save.v29';
@@ -24,7 +24,7 @@ test('defeated roster slots offer Restart and keep deletion behind character det
  await defeated.getByRole('button', { name: 'View' }).click();
  const remove = page.getByRole('button', { name: 'Delete character' });
  await expect(remove).toBeHidden();
- await page.getByText('Character details', { exact: true }).click();
+ await page.getByText('Manage character', { exact: true }).click();
  await remove.click();
  await expect(page.getByRole('button', { name: 'Keep character' })).toBeFocused();
  await page.keyboard.press('Escape');
@@ -37,7 +37,7 @@ test('focus refresh does not replace a focused character detail action',async({p
 });
 test('physical double click and held pointer cannot click through deletion confirmation',async({page})=>{
  await seed(page);await page.reload();await page.getByRole('button',{name:'View',exact:true}).click();
- await page.getByText('Character details', { exact: true }).click();
+ await page.getByText('Manage character', { exact: true }).click();
  await page.getByRole('button',{name:'Delete character',exact:true}).dblclick();
  await expect(page.getByRole('heading',{name:'End this story?'})).toBeVisible();
  const confirm=page.getByRole('button',{name:'Delete permanently',exact:true});
@@ -49,7 +49,7 @@ test('physical double click and held pointer cannot click through deletion confi
 });
 test('keyboard held before confirmation cannot delete and focus remains usable',async({page})=>{
  await seed(page);await page.reload();await page.getByRole('button',{name:'View',exact:true}).click();
- await page.getByText('Character details', { exact: true }).click();
+ await page.getByText('Manage character', { exact: true }).click();
  await page.getByRole('button',{name:'Delete character',exact:true}).focus();await page.keyboard.down('Enter');await expect(page.getByRole('button',{name:'Keep character',exact:true})).toBeFocused();
  await page.getByRole('button',{name:'Delete permanently',exact:true}).focus();await page.keyboard.down('Enter');await page.keyboard.up('Enter');
  await expect(page.getByRole('heading',{name:'End this story?'})).toBeVisible();await page.getByRole('button',{name:'Keep character',exact:true}).click();await page.getByRole('button',{name:'Back',exact:true}).click();

@@ -1,10 +1,9 @@
-import { uiArtIcon } from './ui-art';
+import { itemArtIcon, uiArtIcon } from './ui-art';
 import { readConsumable, type ConsumableId } from '../game/consumables';
 
 import type { ConsumableInventory } from '../game/consumables';
 import type { ConsumableState } from '../game/consumable-effects';
 import { rarityFrameClass, rarityTextMarkup } from './rarity';
-import { iconMarkup } from './icons';
 import { healthOutcome } from './health-outcome';
 
 export function ownedConsumables(bag: ConsumableInventory): ConsumableId[] {
@@ -21,8 +20,8 @@ export function consumableLabel(id: ConsumableId): string {
 }
 
 export function consumableDetail(id: ConsumableId): string {
-  const { rarity } = readConsumable(id)!;
-  return `<span class="${rarityFrameClass(rarity)}">${iconMarkup('flask')}${rarityTextMarkup(consumableLabel(id), rarity)}</span>`;
+  const { kind, rarity } = readConsumable(id)!;
+  return `<span class="${rarityFrameClass(rarity)}">${itemArtIcon(kind)}${rarityTextMarkup(consumableLabel(id), rarity)}</span>`;
 }
 
 export function consumableDescription(id: ConsumableId, highlightHealing = false): string {

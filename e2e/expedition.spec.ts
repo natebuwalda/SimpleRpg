@@ -251,27 +251,47 @@ for (const ending of ['clear', 'defeat', 'bypass'] as const) {
       await clickWithSeed(page, page.getByRole('button', { name: 'Enter encounter' }), 0);
       if (ending === 'clear') {
         await clearMap(page);
-        await expect(page.getByRole('region', { name: 'Earned rewards' }).getByText(/1 × (Weapon|Armor|Kit|Item) Material \(Tier 1\)/)).toBeVisible();
+        await expect(page.getByRole('region', { name: /Rewards (earned|kept)/ }).getByText(/1 × (Weapon|Armor|Kit|Item) Material \(Tier 1\)/)).toBeVisible();
         await expect(page.getByText('Quest lead (placeholder)')).toBeVisible();
       } else {
         await nextFight(page);
         await fight(page, 'lose');
         await page.getByRole('button', { name: 'View expedition summary' }).click();
-        await expect(page.getByText('Defeated in the encounter')).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Defeated at Briar Crossing' })).toBeVisible();
+        await expect(page.getByText('You kept the rewards earned before defeat.')).toBeVisible();
         expect((await runSave(page)).expedition.rewards).toEqual(expedition.rewards);
       }
     }
     await expect(page.getByRole('heading', { name: 'Expedition Summary' })).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Earned rewards' }).getByText('Kit (Tier 2)')).toBeVisible();
+    await expect(page.getByRole('region', { name: /Rewards (earned|kept)/ }).getByText('Kit (Tier 2)')).toBeVisible();
     if (ending !== 'clear') {
-      await expect(page.getByRole('region', { name: 'Earned rewards' }).getByText(/Material/)).toHaveCount(0);
+      await expect(page.getByRole('region', { name: /Rewards (earned|kept)/ }).getByText(/Material/)).toHaveCount(0);
     }
-    await page.getByRole('button', { name: 'Back to Overview' }).click();
-    await expect(page.getByRole('heading', { name: 'Exploration Overview' })).toBeVisible();
+    if (ending === 'clear') await expect(page.getByRole('heading', { name: 'Trail cleared' })).toBeVisible();
+    const rewards = (await runSave(page)).expedition.rewards;
+    const monsterRewards = rewards.filter(reward => reward.kind === 'monster');
+    const xp = monsterRewards.reduce((sum, reward) => sum + reward.xp, 0);
+    const gold = monsterRewards.reduce((sum, reward) => sum + reward.award.loot.gold, 0);
+    await expect(page.getByLabel('XP from expedition')).toHaveText(`+${xp}`);
+    await expect(page.getByLabel('Gold from expedition')).toHaveText(`+${gold}`);
+    await page.setViewportSize({ width: 320, height: 568 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+    const back = page.getByRole('button', { name: 'Back to Overview' });
+    await expect(back).toBeInViewport({ ratio: 1 });
+    expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(48);
+    if (ending === 'clear') {
+      const loot = page.getByRole('region', { name: 'Reward items' });
+      await loot.evaluate(element => { element.scrollTop = element.scrollHeight; });
+      await expect(loot.getByText('Quest lead (placeholder)')).toBeInViewport({ ratio: 1 });
+      await expect(back).toBeInViewport({ ratio: 1 });
+    }
+    await back.click();
+    await expect(page.getByRole('heading', { name: 'Exploration Overview' })).toBeFocused();
     if (ending === 'clear') {
       await page.reload();
       await page.getByRole('button', { name: 'View', exact: true }).click();
-      await page.getByText('Character details', { exact: true }).click();
+      await page.getByRole('tab', { name: 'Inventory', exact: true }).click();
       await expect(page.getByRole('region', { name: 'Materials', exact: true })).toContainText(/1 × (Weapon|Armor|Kit|Item) Material/);
     }
   });
@@ -314,11 +334,11 @@ test('the roster lists Exploration skills as active and Craft and Technique as u
   await seed(page);
   await page.getByRole('button', { name: 'Return to characters' }).click();
   await page.getByRole('button', { name: 'View', exact: true }).click();
-  await page.getByText('Character details', { exact: true }).click();
+  await page.getByRole('tab', { name: 'Skills', exact: true }).click();
   await expect(page.getByText('Evasion', { exact: true })).toBeVisible();
   await expect(page.getByText('Willpower', { exact: true })).toBeVisible();
-  await expect(page.getByText('Combat · Craft Unused', { exact: true })).toBeVisible();
-  await expect(page.getByText('Subterfuge · Technique Unused', { exact: true })).toBeVisible();
+  await expect(page.getByText('Craft', { exact: true }).locator('..')).toContainText('Unused');
+  await expect(page.getByText('Technique', { exact: true }).locator('..')).toContainText('Unused');
 });
 
 test('an early Redstone finale warns that clearing Dust Gate closes later stops', async ({ page }) => {
@@ -348,7 +368,7 @@ test('an early Redstone finale warns that clearing Dust Gate closes later stops'
 
   await clickWithSeed(page, action('Enter encounter'), 0);
   await clearMap(page);
-  const rewards = page.getByRole('region', { name: 'Earned rewards' });
+  const rewards = page.getByRole('region', { name: /Rewards (earned|kept)/ });
   await expect(rewards.getByText(/1 × .*Material \(Tier 3\)/)).toBeVisible();
   await expect(rewards.getByText('Kit (Tier 4)', { exact: true })).toHaveCount(0);
 });
@@ -451,7 +471,7 @@ for (const [difficulty, name, biome, kit] of [
     const final = offered.offer.nodes.at(-1)!;
     expect(entered.expedition.run.maps[final.id]?.world.tileset).toBe(biome);
     await clearMap(page);
-    await expect(page.getByRole('region', { name: 'Earned rewards' }).getByText(`Kit (Tier ${kit})`)).toBeVisible();
+    await expect(page.getByRole('region', { name: /Rewards (earned|kept)/ }).getByText(`Kit (Tier ${kit})`)).toBeVisible();
     const ended = (await runSave(page)).expedition;
     await action('Back to Overview').click();
     await page.getByText('Exploration kits', { exact: true }).click();

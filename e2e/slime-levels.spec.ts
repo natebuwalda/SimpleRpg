@@ -29,7 +29,7 @@ test('Find saves named monsters and pays their individual threat as XP', async (
   const { prior } = await walkToEncounter(page, 'thug');
   await expect(page.getByRole('heading', { name: 'Thug', exact: true })).toBeVisible();
   await expect(page.getByRole('list', { name: 'Turn Order' })).toContainText('Thug');
-  await expect(page.getByLabel('Enemy health')).toHaveText('4 / 4 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('4 / 4 Health');
   await expect(page.locator('.combat-result')).toContainText('vs 4d10 defense');
   await page.getByRole('button', {name:'Run', exact:true}).click();
   await expect(page.getByLabel('Position')).toHaveText(`${prior.x}, ${prior.y}`);
@@ -60,7 +60,7 @@ test('Restart after a boosted defeat preserves advancement and restores level on
   await expect(page.getByRole('heading',{name:'Defeated',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Restart adventure',exact:true}).click();
   await expect(waveLabel(page)).toHaveText('Wave 1');
-  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 Health');
   await page.getByText('Monsters', { exact: true }).click();
   await expect(page.locator('[data-wave-monsters] li')).toHaveText(['Slime · Easy · Common · (15, 15)', 'Slime · Easy · Common · (8, 8)', 'Slime · Easy · Common · (10, 10)']);
   await page.getByText('Character',{exact:true}).click();

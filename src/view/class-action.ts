@@ -1,5 +1,6 @@
 import type { Character } from '../game/character';
 import { CLASS_ACTION_DEFINITIONS, CLASS_DEFINITIONS, getClericPool, getNukeDamage } from '../game/combat-actions';
+import { actionArtIcon } from './ui-art';
 import { healthOutcome } from './health-outcome';
 
 export function resourceText(current: number, maximum: number): string {
@@ -14,6 +15,6 @@ export function classActionDetails(character: Character): string {
     : action === 'heal' ? `<p aria-label="Heal and Smite pool">Heal · ${healthOutcome('player-healing', `${getClericPool(character)}d10`)} · Smite · ${healthOutcome('player-damage', `${getClericPool(character, 'smite')}d10`)}</p>` : '';
   return values + actions.map(action => {
     const { label, description } = CLASS_ACTION_DEFINITIONS[action];
-    return `<p class="class-action-description"><strong>${label}</strong> · ${description}</p>`;
+    return `<p class="class-action-description"><strong>${actionArtIcon(action)}${label}</strong> · ${description}</p>`;
   }).join('');
 }

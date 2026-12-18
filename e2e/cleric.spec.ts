@@ -21,8 +21,8 @@ test('a Cleric starts with half Resources and can spend or restore one on a turn
   await setCombatFaces(page, Array(14).fill(1));
   await command(page, 'Heal').tap();
   await expect(balance(page)).toHaveText('4 / 10 Resources');
-  await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Heal: 0 HP restored. Spent 1 Resource.');
-  const healRow = page.getByRole('list', { name: 'Last turn' }).getByRole('listitem').filter({ hasText: 'Heal: 0 HP restored.' });
+  await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Heal: 0 Health restored. Spent 1 Resource.');
+  const healRow = page.getByRole('list', { name: 'Last turn' }).getByRole('listitem').filter({ hasText: 'Heal: 0 Health restored.' });
   await expect(healRow).toBeVisible();
   await expect(healRow.locator('.player-healing')).toHaveCount(0);
   await expect(command(page, 'Smite')).toBeEnabled();
@@ -44,7 +44,7 @@ test('Heal stops at zero and a failed Smite victory save retries Health, XP and 
   await setCombatFaces(page, [8,8,8, 1,1,1, 1,1,1,1]);
   await command(page, 'Heal').focus();
   await page.keyboard.press('Enter');
-  await expect(page.getByLabel('Hero health')).toHaveText('3 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('3 / 5 Health');
   await expect(balance(page)).toHaveText('0 / 5 Resources');
   await expect(command(page, 'Heal')).toBeDisabled();
   await expect(command(page, 'Heal')).toHaveAccessibleDescription('Heal requires at least one Resource.');
@@ -67,7 +67,7 @@ test('Heal stops at zero and a failed Smite victory save retries Health, XP and 
   await expect(command(page, 'Retry save')).toHaveCount(0);
   await page.reload();
   await command(page, 'Resume').tap();
-  await expect(page.getByLabel('Hero health')).toHaveText('3 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('3 / 5 Health');
   await expect(balance(page)).toHaveText('1 / 5 Resources');
   await page.getByText('Character', { exact: true }).click();
   await expect(page.getByLabel('Character progression')).toContainText('1 / 5 total XP');
@@ -88,7 +88,7 @@ test('full Resources disables Smite and Run carries the live balance into Resume
   await command(page, 'View').tap();
   await expect(balance(page)).toHaveText('5 / 5 Resources');
   await command(page, 'Resume adventure').tap();
-  await expect(page.getByLabel('Hero health')).toHaveText('2 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('2 / 5 Health');
   await expect(balance(page)).toHaveText('5 / 5 Resources');
 });
 

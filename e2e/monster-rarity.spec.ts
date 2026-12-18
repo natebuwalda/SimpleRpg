@@ -27,7 +27,7 @@ test('six monsters fit a phone and show rarity in text and sprite glows', async 
   expect(await spritePixelMismatches(page, './sprites/monsters/slime-map.png', await mapSpriteOrigin(page, encounters[0].position))).toBeLessThanOrEqual(1);
   await steps(page, 'right');
   await expect(page.getByLabel('Monster rarity')).toHaveText('Rare');
-  await expect(page.getByLabel('Monster affixes')).toContainText('Guarded');
+  await expect(page.locator('.combat-enemy').getByRole('button', { name: 'Guarded', exact: true })).toBeVisible();
   expect(await glowPixels(page, battleSpritePixelOrigin(page, 'enemy', 96, 91), 96, 'blue')).toBeGreaterThan(4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.getByRole('button', { name: 'Run', exact: true }).click();
@@ -47,6 +47,18 @@ test('six monsters fit a phone and show rarity in text and sprite glows', async 
   await steps(page, 'right', 2);
   await steps(page, 'down');
   await expect(page.getByLabel('Monster rarity')).toHaveText('Epic');
+  const enemy = page.locator('.combat-enemy');
+  const swift = enemy.getByRole('button', { name: 'Swift', exact: true });
+  const frenzied = enemy.getByRole('button', { name: 'Frenzied', exact: true });
+  await expect(swift).toBeInViewport({ ratio: 1 });
+  await expect(frenzied).toBeInViewport({ ratio: 1 });
+  await swift.click();
+  await expect(enemy.locator('#enemy-effect-detail')).toContainText('opening initiative dice');
+  await frenzied.click();
+  await expect(enemy.locator('#enemy-effect-detail')).toContainText('at half Health or lower');
+  await frenzied.click();
+  const melee = page.getByRole('button', { name: 'Melee', exact: true });
+  expect(await melee.evaluate(button => getComputedStyle(button, '::before').borderImageSource)).toContain('button-focus.png');
   expect(await glowPixels(page, battleSpritePixelOrigin(page, 'enemy', 96, 91), 96, 'purple')).toBeGreaterThan(4);
   expect(await glowPixels(page, battleSpritePixelOrigin(page, 'enemy', 96, 91), 96, 'blue')).toBe(0);
 });

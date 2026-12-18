@@ -6,6 +6,7 @@ import { SHOP_LABELS, buyPrice, sellPrice, type Shop } from '../game/shops';
 import type { Checkpoint, UiAction } from '../game/types';
 import { compareLoadouts, equipmentPreview, equipmentStats, gearDetail, gearLabel } from './equipment';
 import { affixDescription } from './gear-actions';
+import { itemArtIcon } from './ui-art';
 
 export function mountShop(root: HTMLElement, dispatch: (action: UiAction) => void, claimClick: (event: MouseEvent) => boolean) {
   let mode: 'buy' | 'sell' = 'buy';
@@ -27,9 +28,12 @@ export function mountShop(root: HTMLElement, dispatch: (action: UiAction) => voi
     const gear = readGear(id);
     const consumable = readConsumable(id);
     const preview = query('[aria-label="Item preview"]')!;
+    const overview = query('[data-shop-preview-overview]')!;
+    const details = query('[data-shop-preview-details]')!;
     const button = query<HTMLButtonElement>('[data-shop-trade]')!;
     if (!gear && !consumable) {
-      preview.innerHTML = '<p>Your bag is empty.</p>';
+      overview.innerHTML = '<p>Your bag is empty.</p>';
+      details.replaceChildren();
       button.textContent = 'Sell';
       button.disabled = true;
       return;
@@ -46,11 +50,11 @@ export function mountShop(root: HTMLElement, dispatch: (action: UiAction) => voi
     const comparison = gear && mode === 'buy' ? compareLoadouts(checkpoint, { ...checkpoint.equipment, [gear.slot]: gear.id }) : null;
     const equipped = gear ? checkpoint.equipment[gear.slot] : null;
     const wasOpen = statsOpen ?? !!preview.querySelector('.equipment-stats[open]');
-    preview.innerHTML = `<p><strong>${consumable ? consumableDetail(consumable.id) : gearDetail(gear!.id)}</strong></p>
+    overview.innerHTML = `<p><strong>${consumable ? consumableDetail(consumable.id) : gearDetail(gear!.id)}</strong></p>
       ${mode === 'buy' && !consumableOffer && shop.discountIndex === offerIndex ? '<p class="shop-deal">25% off</p>' : ''}
       ${mode === 'sell' ? `<p>In your bag · ${consumable ? checkpoint.consumables[consumable.id] : checkpoint.inventory[gear!.id]}</p>` : ''}
-      ${!sold ? `<p class="trade-balance ${affordable ? '' : 'trade-shortfall'}">${balanceText}</p>` : ''}
-      ${comparison ? `<p>Equipped ${gear!.slot} · ${equipped ? gearDetail(equipped) : 'None'}</p>
+      ${!sold ? `<p class="trade-balance ${affordable ? '' : 'trade-shortfall'}">${balanceText}</p>` : ''}`;
+    details.innerHTML = `${comparison ? `<p>Equipped ${gear!.slot} · ${equipped ? gearDetail(equipped) : 'None'}</p>
         <h2 class="shop-comparison-heading">If equipped</h2><p class="equipment-preview">${equipmentPreview(comparison)}</p>
         <details class="equipment-stats" ${wasOpen ? 'open' : ''}><summary>Effective stats</summary><ul>${equipmentStats(comparison)}</ul></details>` : ''}
       ${consumable ? `<p>${consumableDescription(consumable.id)}</p>` : gear!.affixes.map(affix => `<p><strong>${AFFIX_LABELS[affix]}</strong> · ${affixDescription(affix, gear!.tier)}</p>`).join('')}`;
@@ -74,18 +78,29 @@ export function mountShop(root: HTMLElement, dispatch: (action: UiAction) => voi
     const choices = mode === 'buy' ? buyOptions : sellOptions;
     const label = mode === 'buy' ? 'Offer' : 'Item to sell';
     root.innerHTML = `<section class="shop-screen" aria-labelledby="shop-heading">
-      <h1 id="shop-heading" tabindex="-1">${SHOP_LABELS[shop.kind]}</h1>
-      <p class="shop-gold" aria-label="Shop gold">${checkpoint.gold} gold</p>
-      <div class="actions shop-modes" role="group" aria-label="Trade type">
-        <button type="button" data-shop-mode="buy" aria-pressed="${mode === 'buy'}">Buy</button>
-        <button type="button" data-shop-mode="sell" aria-pressed="${mode === 'sell'}">Sell</button>
+      <header class="shop-heading">
+        <h1 id="shop-heading" tabindex="-1">${SHOP_LABELS[shop.kind]}</h1>
+        <p class="shop-gold" aria-label="Shop gold">${itemArtIcon('gold')}${checkpoint.gold} gold</p>
+      </header>
+      <div class="shop-scene" aria-hidden="true">
+        <img class="shop-backdrop" src="${import.meta.env.BASE_URL}sprites/shops/scenes/${shop.kind}-background.jpg" width="1120" height="630" alt="">
+        <img class="shop-merchant" src="${import.meta.env.BASE_URL}sprites/shops/scenes/${shop.kind}-merchant.png" width="420" height="560" alt="">
       </div>
-      ${choices.length ? `<label class="shop-selection">${label}<select data-shop-choice>${choices.join('')}</select></label>` : ''}
-      <section class="shop-preview" aria-label="Item preview" aria-live="polite"></section>
-      ${!canTrade ? '<p class="action-reason">Trades require a current saved adventure.</p>' : ''}
-      <div class="actions shop-controls">
-        <button class="primary" type="button" data-shop-trade></button>
-        <button type="button" data-shop-close>Back to map</button>
+      <div class="shop-stock">
+        <div class="actions shop-modes" role="group" aria-label="Trade type">
+          <button type="button" data-shop-mode="buy" aria-pressed="${mode === 'buy'}">Buy</button>
+          <button type="button" data-shop-mode="sell" aria-pressed="${mode === 'sell'}">Sell</button>
+        </div>
+        ${choices.length ? `<label class="shop-selection">${label}<select data-shop-choice>${choices.join('')}</select></label>` : ''}
+        <section class="shop-preview" aria-label="Item preview">
+          <div data-shop-preview-overview aria-live="polite"></div>
+          ${!canTrade ? '<p class="action-reason">Trades require a current saved adventure.</p>' : ''}
+          <div class="actions shop-controls">
+            <button class="primary" type="button" data-shop-trade></button>
+            <button type="button" data-shop-close>Back to map</button>
+          </div>
+          <div class="shop-preview-details" data-shop-preview-details></div>
+        </section>
       </div>
     </section>`;
     for (const control of root.querySelectorAll<HTMLButtonElement | HTMLSelectElement>('[data-shop-mode], [data-shop-close], [data-shop-choice]')) {

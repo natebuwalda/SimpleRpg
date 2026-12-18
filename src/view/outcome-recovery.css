@@ -1,0 +1,105 @@
+.defeat-next {
+  margin: 0 0 7px;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ui-muted);
+}
+
+.restart-pending {
+  margin: 6px 0;
+  color: #f1d094;
+  font-size: 13px;
+}
+
+.save-recovery {
+  min-width: 0;
+  margin: 0 0 8px;
+  padding: 8px 10px;
+  background: #302637;
+  border: 1px solid #8e6f59;
+  border-inline-start: 3px solid #e5bc75;
+  overflow-wrap: anywhere;
+}
+
+.save-recovery h2 {
+  margin: 0 0 4px;
+  font-size: 17px;
+  color: #ffe2aa;
+}
+
+.save-recovery .outcome-pending {
+  margin: 0;
+  color: #eaddd3;
+  font-size: 13px;
+}
+
+.save-recovery .actions { flex-wrap: wrap; gap: 6px; margin: 7px 0 0; }
+.save-recovery .actions button { flex: 1 1 auto; }
+
+.game-shell[data-mode="defeat"] .outcome-roster { margin-top: 6px; }
+.game-shell[data-mode="defeat"] .outcome-heading .description { color: #efbac0; }
+.game-shell[data-mode="defeat"] .outcome-actions .actions > .primary { width: 100%; }
+
+.game-shell:has(#screen > .confirmation) .world-frame { display: none; }
+.game-shell:has(#screen > .confirmation) .play-area { display: block; }
+.game-shell:has(#screen > .confirmation) .panel { width: min(100%, 520px); margin-inline: auto; }
+.confirmation {
+  display: grid;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid transparent;
+  border-image: var(--panel-art) 36 fill stretch;
+  border-image-width: 12px;
+  background: #121b32;
+}
+.confirmation h1 { margin: 0; font-size: clamp(22px, 5vw, 28px); line-height: 1.15; }
+.confirmation :is(.description, [aria-label="Confirmation status"]) { margin: 0; }
+.confirmation [aria-label="Confirmation status"]:empty { display: none; }
+.confirmation [aria-label="Confirmation status"] { color: #ffd1a9; }
+.confirmation .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+
+@media (orientation: portrait) and (max-width: 600px) {
+  .game-shell[data-mode="defeat"] .play-area:has(.result-region) {
+    grid-template: "hero" "scene" "vitals" "context" "result" "detail" "save" / minmax(0, 1fr);
+    gap: 7px;
+  }
+  .game-shell[data-mode="defeat"] .outcome-status { display: contents; }
+  .game-shell[data-mode="defeat"] .outcome-heading { grid-area: hero; text-align: center; }
+  .game-shell[data-mode="defeat"] .outcome-heading h1 {
+    margin: 0;
+    padding: 3px 18px;
+    border-image: url('/sprites/ui/frames/title-ribbon.png') 16 42 fill stretch;
+    border-image-width: 9px 20px;
+    color: #562631;
+  }
+  .game-shell[data-mode="defeat"] .outcome-heading .description { margin-block: 3px 0; }
+  .game-shell[data-mode="defeat"] .outcome-vitals {
+    grid-area: vitals;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    min-height: 38px;
+    padding: 5px 8px;
+    border: 1px solid transparent;
+    border-image: var(--inner-panel-art) 16 fill stretch;
+    border-image-width: 8px;
+    background: #101b30;
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+  .game-shell[data-mode="defeat"] .outcome-actions { border-image: var(--panel-art) 36 fill stretch; border-image-width: 12px; }
+  .game-shell[data-mode="defeat"] .outcome-roster { width: 100%; }
+  .game-shell[data-mode="defeat"] .result-region { padding: 5px 8px; }
+}
+
+@media (forced-colors: active) {
+  .save-recovery, .confirmation, .game-shell[data-mode="defeat"] .outcome-heading h1,
+  .game-shell[data-mode="defeat"] .outcome-vitals {
+    border: 1px solid CanvasText;
+    border-image: none;
+    color: CanvasText;
+    background: Canvas;
+  }
+}

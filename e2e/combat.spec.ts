@@ -14,8 +14,8 @@ test('fixed character and exact bonus dice are understandable through victory', 
   await steps(page, 'down');
   // One original ten and a bonus ten: two successes; defense gets one.
   await attack(page, [10,1,1,1,1, 10, 8,1,1,1, 1,1,1, 1,1,1,1]);
-  await expect(page.getByLabel('Enemy health')).toHaveText('3 / 4 HP');
-  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('3 / 4 Health');
+  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 Health');
   await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('You: 2 vs 1 → 1 damage.');
   await page.getByText('Roll details', { exact: true }).click();
   await expect(page.getByLabel('Your attack dice')).toContainText('Original: 10, 1, 1, 1, 1. Bonus: 10. Successes: 2.');
@@ -32,16 +32,16 @@ test('fixed character and exact bonus dice are understandable through victory', 
 test('zero-success ties cause no damage and Run preserves prior damage', async ({ page }) => {
   await seed(page, { ...checkpoint, position: { x: 15, y: 14 } }); await steps(page, 'down');
   await attack(page, Array(16).fill(1));
-  await expect(page.getByLabel('Enemy health')).toHaveText('4 / 4 HP');
-  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('4 / 4 Health');
+  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 Health');
   await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('You: 0 vs 0 → 0 damage.');
   await attack(page);
-  await expect(page.getByLabel('Hero health')).toHaveText('3 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('3 / 5 Health');
   await page.getByRole('button', { name: 'Run', exact: true }).tap();
   await expect(page.getByLabel('Position')).toHaveText('15, 14');
-  await expect(page.getByLabel('Hero health')).toHaveText('3 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('3 / 5 Health');
   await page.reload(); await page.getByRole('button', { name: 'Resume', exact: true }).tap();
-  await expect(page.getByLabel('Hero health')).toHaveText('3 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('3 / 5 Health');
 });
 
 test('defeat explains the finishing counterattack', async ({ page }) => {

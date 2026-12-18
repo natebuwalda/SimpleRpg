@@ -1,6 +1,7 @@
 import { AFFIX_LABELS, GEAR_AFFIXES, type GearAffix } from '../game/affixes';
 import { combatCommandUnavailableReason, previewBind, projectHeroStart } from '../game/battle';
 import { gazeInBindPreview } from '../game/boss-combat';
+import { actionArtIcon } from './ui-art';
 import type { BattleState } from '../game/types';
 
 export function affixDescription(affix: GearAffix, tier: number): string {
@@ -33,7 +34,7 @@ export function gearActionsPanel(battle: BattleState, bindDraft: string, enemyNa
   const bindReason = combatCommandUnavailableReason(battle, 'bind', amount);
   const entries = actions.map(affix => {
     const reason = combatCommandUnavailableReason(battle, affix, amount);
-    return `<div><button type="button" data-combat-command data-action="${affix}" aria-describedby="${affix}-effect ${affix}-reason" ${reason ? 'disabled data-unavailable' : ''}>${AFFIX_LABELS[affix]}</button>
+    return `<div><button type="button" data-combat-command data-action="${affix}" aria-describedby="${affix}-effect ${affix}-reason" ${reason ? 'disabled data-unavailable' : ''}>${actionArtIcon(affix)}${AFFIX_LABELS[affix]}</button>
       <p id="${affix}-effect">${affixDescription(affix, gearActions[affix]!)}</p>
       <p id="${affix}-reason" class="action-reason" ${reason ? '' : 'hidden'}>${reason ?? ''}</p></div>`;
   });

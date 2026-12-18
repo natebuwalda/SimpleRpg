@@ -10,6 +10,7 @@ import type { ExpeditionUiAction } from '../game/types';
 import { unusedSkillSummary } from './unused-skills';
 import { advancementControls } from './advancement';
 import { gearDetail } from './equipment';
+import { saveRecovery } from './save-recovery';
 
 export type ExpeditionPanel = {
   slot: RosterSlot;
@@ -27,7 +28,7 @@ const statuses = {
   required: 'Required', cleared: 'Cleared',
 };
 const endings = {
-  cleared: 'Expedition cleared', bypassed: 'Final encounter bypassed',
+  cleared: 'Trail cleared', bypassed: 'Final encounter bypassed',
   defeated: 'Defeated in the encounter', retreated: 'Retreated from the trail',
 };
 
@@ -100,28 +101,58 @@ function routeMarkup(save: ExpeditionProgress, slot: RosterSlot, canChange: bool
         ${advancementControls(slot.shared, canChange && !warning)}${unusedSkillSummary()}</div></details></aside></div>`;
 }
 
-function summaryMarkup(save: ExpeditionProgress) {
-  const ending = save.run.route.endReason;
-  const rewards = save.rewards.flatMap(reward => {
-    if (reward.kind === 'clear') {
-      if (reward.kitTier) return [`<li>${uiArtIcon('exploration-kit')}Kit (Tier ${reward.kitTier})</li>`];
-      const items = reward.materialReward ? [`<li>${materialArt(reward.materialReward)}1 × ${materialLabel(reward.materialReward)}</li>`] : [];
-      if (reward.nodeId === 'briar-crossing') items.push(reward.materialReward
-        ? '<li>Quest lead (placeholder)</li>' : '<li>Material and quest lead (placeholders)</li>');
-      return items;
+function summaryMarkup({ run: { route }, rewards, defeatedAt }: ExpeditionProgress) {
+  const { endReason, nodes, offer } = route;
+  const trail = EXPEDITION_ROUTES[offer.difficulty];
+  const defeat = endReason === 'defeated';
+  const retained = defeat || endReason === 'retreated' || endReason === 'bypassed';
+  const site = defeatedAt ? nodes.find(node => node.id === defeatedAt)?.name : undefined;
+  const heading = defeat && site ? `Defeated at ${site}` : endReason ? endings[endReason] : 'Expedition ended';
+  const cleared = nodes.filter(node => node.status === 'cleared').map(node => node.name);
+  const detail = defeat ? rewards.length ? 'You kept the rewards earned before defeat.' : ''
+    : retained ? rewards.length ? 'You kept the rewards you earned.' : ''
+    : cleared.length ? `${new Intl.ListFormat('en').format(cleared)} cleared.` : '';
+  const rewardHeading = retained ? 'Rewards kept' : 'Rewards earned';
+
+  let xp = 0n;
+  let gold = 0n;
+  let questPlaceholder = '';
+  const orderedRewards = [...rewards.filter(reward => reward.kind === 'clear'), ...rewards.filter(reward => reward.kind === 'monster')];
+  const items = orderedRewards.flatMap(reward => {
+    if (reward.kind === 'monster') {
+      xp += BigInt(reward.xp);
+      gold += BigInt(reward.award.loot.gold);
+      return reward.award.loot.gear ? [`<li>${gearDetail(reward.award.loot.gear)}</li>`] : [];
     }
-    return reward.award.loot.gear ? [`<li>${gearDetail(reward.award.loot.gear)}</li>`] : [];
+    if (reward.nodeId === 'briar-crossing') questPlaceholder = reward.materialReward
+      ? 'Quest lead (placeholder)' : 'Material and quest lead (placeholders)';
+    const found: string[] = [];
+    if (reward.kitTier) {
+      const source = nodes.find(node => node.id === reward.nodeId)?.name;
+      found.push(`<li>${uiArtIcon('exploration-kit')}<strong>Kit (Tier ${reward.kitTier})</strong>${source ? `<small>${source}</small>` : ''}</li>`);
+    }
+    if (reward.materialReward) found.push(`<li>${materialArt(reward.materialReward)}<strong>1 × ${materialLabel(reward.materialReward)}</strong></li>`);
+    return found;
   });
-  let xp = 0, gold = 0;
-  for (const reward of save.rewards) {
-    if (reward.kind !== 'monster') continue;
-    xp += reward.xp;
-    gold += reward.award.loot.gold;
-  }
-  return `<p>${ending ? endings[ending] : ''}</p><section class="expedition-panel" aria-label="Earned rewards">
-    <h2>Earned rewards</h2><p><strong class="reward-xp">${uiArtIcon('xp')}${xp} XP</strong> · <strong class="reward-gold">${uiArtIcon('gold')}${gold} gold</strong></p>
-    ${rewards.length ? `<ul>${rewards.join('')}</ul>` : ''}</section>
-    <div class="actions">${button('overview', 'Back to Overview', false, true)}</div>`;
+  const total = (kind: 'xp' | 'gold', label: string, value: bigint) => value > 0n
+    ? `<div><dt>${uiArtIcon(kind)}${label}</dt><dd class="reward-${kind}" aria-label="${label} from expedition">+${value}</dd></div>` : '';
+  const totals = total('xp', 'XP', xp) + total('gold', 'Gold', gold);
+
+  return `<div class="expedition-summary-report">
+    <div class="expedition-summary-story"><figure class="expedition-summary-scene">${routeCardArt(offer.difficulty)}
+      <figcaption><strong>${trail.name}</strong><span>${trail.label} · ${trail.biomeLabel}</span></figcaption></figure>
+    <section class="expedition-summary-outcome" data-ending="${endReason ?? ''}" aria-label="Expedition outcome">
+      <h2>${heading}</h2>${detail ? `<p>${detail}</p>` : ''}</section></div>
+    <section class="expedition-summary-rewards" aria-labelledby="expedition-rewards-heading">
+      <h2 id="expedition-rewards-heading">${rewardHeading}</h2>
+      ${totals ? `<dl class="expedition-summary-totals">${totals}</dl>` : ''}
+      ${items.length || questPlaceholder ? `<div class="expedition-summary-loot" role="region" aria-label="Reward items" tabindex="0">
+        ${items.length ? `<ul>${items.join('')}</ul>` : ''}
+        ${questPlaceholder ? `<p class="expedition-summary-placeholder">${questPlaceholder}</p>` : ''}</div>` : ''}
+      ${totals || items.length ? '' : '<p>No rewards this expedition.</p>'}
+    </section>
+  </div>
+  <div class="expedition-summary-return">${button('overview', 'Back to Overview', false, true)}</div>`;
 }
 
 export function expeditionButton(button: HTMLButtonElement): ExpeditionUiAction | null {
@@ -135,7 +166,7 @@ export function expeditionButton(button: HTMLButtonElement): ExpeditionUiAction 
   return { type: 'expedition', command };
 }
 
-export function renderExpeditionPanel(root: HTMLElement, { slot, screen, previewDifficulty, canChange, retry }: ExpeditionPanel) {
+export function renderExpeditionPanel(root: HTMLElement, { slot, screen, previewDifficulty, canChange, retry, saveStatus }: ExpeditionPanel) {
   const save = slot.expedition;
   const route = save?.kind === 'run' ? save.run.route : null;
   const activeRoute = screen === 'route' || screen === 'summary' ? route : null;
@@ -170,12 +201,15 @@ export function renderExpeditionPanel(root: HTMLElement, { slot, screen, preview
       ${kits(slot, canChange)}<div class="actions">${button('overview', 'Back to Overview', !canChange)}${button('start', 'Start expedition', !canChange, true)}</div></section>`;
   } else if (screen === 'route' && save?.kind === 'run') content = routeMarkup(save, slot, canChange);
   else if (screen === 'summary' && save?.kind === 'run') content = summaryMarkup(save);
-  root.innerHTML = `<div class="expedition-screen" data-expedition-screen="${screen}"><h1 tabindex="-1">${headings[screen]}</h1>
-    <p class="expedition-status"><strong data-expedition-leader></strong><span>${uiArtIcon('exploration-kit')}Kit (Tier ${tier})</span>
-      <span aria-label="Fortitude">${uiArtIcon('fortitude')}${activeRoute?.fortitude ?? maximum} / ${maximum} Fortitude</span></p>${content}
-    ${retry ? '<button type="button" class="primary" data-action="retrySave">Retry save</button>' : ''}
-    <button type="button" class="return-roster" data-action="returnToRoster">Return to characters</button></div>`;
-  root.querySelector('[data-expedition-leader]')!.textContent = slot.shared.character.name;
+  const heading = `<h1 tabindex="-1">${headings[screen]}</h1>`;
+  const status = `<p class="expedition-status"><strong data-expedition-leader></strong><span>${uiArtIcon('exploration-kit')}Kit (Tier ${tier})</span>
+    <span aria-label="Fortitude">${uiArtIcon('fortitude')}${activeRoute?.fortitude ?? maximum} / ${maximum} Fortitude</span></p>`;
+  root.innerHTML = `<div class="expedition-screen" data-expedition-screen="${screen}">
+    ${screen === 'summary' ? `<div class="expedition-summary-main">${heading}${content}</div>` : `${heading}${status}${content}`}
+    ${retry ? saveRecovery(saveStatus, true, true)
+      : '<button type="button" class="return-roster" data-action="returnToRoster">Return to characters</button>'}</div>`;
+  const leader = root.querySelector('[data-expedition-leader]');
+  if (leader) leader.textContent = slot.shared.character.name;
   root.querySelectorAll<HTMLDetailsElement>('details').forEach(detail => { detail.open = open.includes(detail.dataset.expeditionDetail); });
   const controls = Array.from(root.querySelectorAll<HTMLElement>('button:not(:disabled), summary'));
   if (oldPage !== screen) root.querySelector<HTMLElement>('h1')?.focus();
