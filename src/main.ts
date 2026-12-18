@@ -13,6 +13,7 @@ import {isAcceptanceBase} from './game/save-keys';
 import type {SaveLocks} from './game/save-coordinator';
 import { RENDER_SCALE, WORLD_STAGE } from './view/stage-layout';
 import './style.css';
+import './view/ui-art.css';
 import { availablePoints, effectiveCharacter } from './game/progression';
 
 import { canReachShop } from './game/shop-placement';

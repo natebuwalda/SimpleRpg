@@ -1,5 +1,6 @@
 import { unusedSkillSummary } from './unused-skills';
 import { advancementControls } from './advancement';
+import { uiArtIcon } from './ui-art';
 import { expeditionButton, renderExpeditionPanel, type ExpeditionPanel, type ExpeditionMapDisplay } from './expedition';
 import { projectAdventure } from '../game/roster';
 import { CURRENT_ROSTER_VERSION } from '../game/save-keys';
@@ -59,7 +60,7 @@ function characterDetails(checkpoint: Checkpoint, canSpend: boolean, open: boole
   const character = battle ? withElixir(battle.baseCharacter, battle.items.activeElixir) : adventureCharacter(checkpoint);
   const a = character.attributes, s = character.skills, stats = deriveStats(character), offense = battle?.offense ?? attackForLoadout(equipment), pools = getCappedCombatStats(character, offense, stats.initiative);
   const controls = advancementControls(checkpoint, canSpend);
-  return `<details class="game-details" data-character-sheet ${open ? 'open' : ''}><summary>Character</summary><div class="detail-content">
+  return `<details class="game-details" data-character-sheet ${open ? 'open' : ''}><summary>${uiArtIcon('character')}Character</summary><div class="detail-content">
     <h2 aria-label="Character name"></h2>
     <p aria-label="Character progression">${progressionSummary(progression)}</p>
     <p aria-label="Character attributes">Prowess ${a.prowess} · Cunning ${a.cunning} · Resistance ${a.resistance}</p>
@@ -771,7 +772,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         <div class="stats"><div>HERO <strong aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} HP</strong>${chitsFor('hero')}</div><span>POSITION <strong aria-label="Position">${state.checkpoint.position.x}, ${state.checkpoint.position.y}</strong></span></div>
         ${checkpointResources}${expedition ? `<p aria-label="Fortitude">${expedition.fortitude} / ${expedition.maximumFortitude} Fortitude</p>` : ''}</div><div class="context-region"><p class="description"><span aria-label="Monsters remaining">${remainingText}</span><br>${remaining === 0 ? roomStatus === 'open' ? 'Ordinary monsters defeated.' : canFind ? 'The clearing is peaceful.' : 'There are no higher waves.' : expedition ? 'Clear the encounter to claim its rewards.' : 'Explore the clearing.'}</p>
         <nav class="dpad" aria-label="Movement"><button data-direction="up" aria-label="Move up" ${featurePending || (expedition && !canSave) ? 'disabled' : ''}>↑</button><button data-direction="left" aria-label="Move left" ${featurePending || (expedition && !canSave) ? 'disabled' : ''}>←</button><button data-direction="down" aria-label="Move down" ${featurePending || (expedition && !canSave) ? 'disabled' : ''}>↓</button><button data-direction="right" aria-label="Move right" ${featurePending || (expedition && !canSave) ? 'disabled' : ''}>→</button></nav>${bossNotice}${chitDetail('hero')}${expedition ? `<button data-action="retreatExpedition" ${canChange ? '' : 'disabled'}>Retreat</button>` : ''}</div>
-        <div class="detail-region"><details class="game-details map-details" data-map-details ${keepMapDetailsOpen ? 'open' : ''}><summary>${iconMarkup('map')}<span>Map details</span>${iconMarkup('chevron')}</summary>
+        <div class="detail-region"><details class="game-details map-details" data-map-details ${keepMapDetailsOpen ? 'open' : ''}><summary>${uiArtIcon('map-details')}<span>Map details</span>${iconMarkup('chevron')}</summary>
         <div class="detail-content"><p aria-label="World size">${state.checkpoint.world.width} × ${state.checkpoint.world.height} tiles</p>
         ${roomNotice ? `<p>${roomNotice}</p>` : ''}<button type="button" data-close-map-details>Close map details</button></div></details></div>`;
       if (state.kind === 'battle') {

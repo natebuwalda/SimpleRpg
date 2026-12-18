@@ -1,3 +1,4 @@
+import { uiArtIcon } from './ui-art';
 import { readConsumable, type ConsumableId } from '../game/consumables';
 
 import type { ConsumableInventory } from '../game/consumables';
@@ -35,7 +36,7 @@ export function consumableDescription(id: ConsumableId, highlightHealing = false
 }
 
 export function itemPanel(state: ConsumableState, list: ConsumableId[], selected: ConsumableId | undefined, open: boolean, inCombat: boolean): string {
-  return `<details class="game-details" data-items-panel ${open ? 'open' : ''}><summary>Items</summary>
+  return `<details class="game-details" data-items-panel ${open ? 'open' : ''}><summary>${uiArtIcon('items')}Items</summary>
     <div class="detail-content">
       ${state.warriorCharge ? `<p>${state.warriorCharge} Resources banked for the next encounter.</p>` : ''}
       ${list.length ? `<label class="shop-selection">Item<select data-item-choice>${list.map(id =>

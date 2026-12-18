@@ -1,3 +1,4 @@
+import { materialArt, uiArtIcon, uiArtPath } from './ui-art';
 import { isMaterialId, materialLabel, type MaterialInventory } from '../game/materials';
 import { unusedSkillSummary } from './unused-skills';
 import { CURRENT_ROSTER_VERSION } from '../game/save-keys';
@@ -28,7 +29,7 @@ function waveProgress(checkpoint: Checkpoint): string {
 }
 function materialsDetails(materials: MaterialInventory) {
  const rows = Object.keys(materials).filter(isMaterialId).sort((a,b)=>a.localeCompare(b, undefined, { numeric: true }))
-   .map(id=>`<li>${materials[id]} × ${materialLabel(id)}</li>`).join('');
+   .map(id=>`<li>${materialArt(id)}${materials[id]} × ${materialLabel(id)}</li>`).join('');
  return `<section aria-label="Materials"><h2>Materials</h2>${rows ? `<ul>${rows}</ul>` : '<p>No materials gathered.</p>'}</section>`;
 }
 export function mountRoster(root:HTMLElement,callbacks:Callbacks){
@@ -47,6 +48,7 @@ export function mountRoster(root:HTMLElement,callbacks:Callbacks){
   if (disclosure) detailsOpen = disclosure.open;
   confirmation?.destroy();confirmation=null;
   const slot=find();if(selected&&!slot){mode='list';selected=null;message='This character is no longer available.';focus=true;}
+  root.toggleAttribute('data-roster-welcome', mode === 'list' && observation.status === 'empty' && !observation.roster?.slots.length);
   if(mode==='delete'&&slot){
    source=String(slot.revision);
    confirmation=mountConfirmation(root,{title:'End this story?',message:`Delete ${slot.shared.character.name} and their saved progress? This cannot be undone.`,cancel:'Keep character',confirm:'Delete permanently',onCancel(){mode='detail';render(false);root.querySelector<HTMLElement>('[data-roster="delete"]')?.focus();},onConfirm(){callbacks.onDelete(slot.id,slot.revision);}});
@@ -64,7 +66,7 @@ export function mountRoster(root:HTMLElement,callbacks:Callbacks){
      <p class="description">${checkpoint ? `${slot.adventure?.status==='defeated'?'Defeated':`${checkpoint.hp} / ${stats.maxHp} Health`} · ${title(checkpoint.world.tileset)} · ${waveProgress(checkpoint)}` : 'Adventure ready to start'}</p>
      <div class="actions"><button class="primary" data-roster="play" data-focus="detail-play">${slot.needsSkillRespec?'Choose Skills':slot.adventure?.status==='defeated'?'Restart adventure':checkpoint?'Resume adventure':'New Adventure'}</button>
      ${slot.needsSkillRespec ? '' : '<button data-roster="explore" data-focus="detail-explore">Explore</button>'}<button data-roster="back" data-focus="detail-back">Back</button></div>${equipmentSummary(equipment,gold)}
-     <details class="game-details roster-details" ${detailsOpen ? 'open' : ''}><summary data-focus="detail-summary">Character details</summary><div class="detail-content">
+     <details class="game-details roster-details" ${detailsOpen ? 'open' : ''}><summary data-focus="detail-summary">${uiArtIcon('character')}Character details</summary><div class="detail-content">
      <div class="roster-sheet">${[...Object.entries(c.attributes),...(slot.needsSkillRespec ? [] : Object.entries(c.skills))].map(([key,value])=>`<p><span>${title(key)}${SKILL_DESCRIPTIONS[key as SkillKey] === 'No gameplay check yet' ? ' (unused)' : ''}</span><strong>${value}</strong></p>`).join('')}</div>
      ${slot.needsSkillRespec ? '<p class="description">Choose your new Skills to continue.</p>' : `<p class="description">Health ${stats.maxHp} · Initiative ${initiativeText(pools)} · Resource capacity ${stats.resourceCapacity}<br>${OFFENSIVE_ACTIONS[offense].label} ${pools.attack}d10 · Defense ${pools.defense}d10</p>`}
      ${checkpoint?.currentResources === undefined ? '' : `<p aria-label="Resources">${resourceText(checkpoint.currentResources, stats.resourceCapacity)}</p>`}
@@ -77,7 +79,9 @@ export function mountRoster(root:HTMLElement,callbacks:Callbacks){
    root.querySelector<HTMLButtonElement>('[data-roster="delete"]')!.disabled=!canMutate;
   }else{
    const slots=observation.roster?.slots??[];
-   root.innerHTML=`<h1 tabindex="-1">Your adventures</h1><div class="roster-count"><strong>Characters</strong><span aria-label="Roster capacity">${slots.length} / 10 slots</span></div><button data-roster="create" data-focus="create" class="primary roster-wide" ${!canMutate||!observation.roster||slots.length>=MAX_CHARACTERS?'disabled':''}>New Character</button>${slots.length>=MAX_CHARACTERS?'<p class="creation-notice">All 10 slots are in use. Delete a character to make room for a new one.</p>':''}${observation.status==='invalid'?'<p class="creation-notice">Your roster could not be read.</p><button data-roster="reset" '+(!canMutate?'disabled':'')+'>Reset roster</button>':''}<div data-slots></div><p class="roster-message" role="status"></p><p class="save-status">Each character has their own Adventure and Exploration progress. Saves are stored in this browser.</p>`;
+   const welcome = root.hasAttribute('data-roster-welcome');
+   const branding = welcome ? `<div class="welcome-brand"><img src="${uiArtPath('branding/wordmark.png')}" alt="Simple RPG"><p>A World in Your Pocket</p></div>` : '';
+   root.innerHTML=`${branding}<div class="roster-list"><h1 tabindex="-1">Your adventures</h1><div class="roster-count"><strong>Characters</strong><span aria-label="Roster capacity">${slots.length} / 10 slots</span></div><button data-roster="create" data-focus="create" class="primary roster-wide" ${!canMutate||!observation.roster||slots.length>=MAX_CHARACTERS?'disabled':''}>New Character</button>${slots.length>=MAX_CHARACTERS?'<p class="creation-notice">All 10 slots are in use. Delete a character to make room for a new one.</p>':''}${observation.status==='invalid'?'<p class="creation-notice">Your roster could not be read.</p><button data-roster="reset" '+(!canMutate?'disabled':'')+'>Reset roster</button>':''}<div data-slots></div><p class="roster-message" role="status"></p><p class="save-status">Each character has their own Adventure and Exploration progress. Saves are stored in this browser.</p></div>`;
    const container=root.querySelector('[data-slots]')!;
    for(const s of slots){
     const article=document.createElement('article');article.className='roster-slot';article.setAttribute('aria-label',s.shared.character.name);
@@ -123,6 +127,6 @@ export function mountRoster(root:HTMLElement,callbacks:Callbacks){
   },
   setPending(value:boolean){pending=value;if(confirmation)confirmation.setPending(value);else render(false);},
   showMessage(value:string){message=value;if(confirmation)confirmation.showMessage(value);else root.querySelector('.roster-message')!.textContent=value;},
-  destroy(){confirmation?.destroy();controller.abort();root.replaceChildren();},
+  destroy(){confirmation?.destroy();controller.abort();root.removeAttribute('data-roster-welcome');root.replaceChildren();},
  };
 }
