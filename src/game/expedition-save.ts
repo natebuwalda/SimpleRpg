@@ -26,6 +26,7 @@ export type ExpeditionProgress = {
   run: ExpeditionRun;
   mapSeeds: Partial<Record<NodeId, number>>;
   pendingFight: { encounterId: EncounterId; direction: Direction; seed: number } | null;
+  defeatedAt?: NodeId;
   lastScouting: { nodeId: NodeId; pressure: OpposedRoll; scouting: OpposedRoll } | null;
   rewards: Reward[];
 };
@@ -184,6 +185,11 @@ export function parseExpedition(value: unknown, shared: SharedCharacterState, le
   if (Object.keys(maps).length !== Object.keys(value.mapSeeds).length) return null;
 
   const typed = value as unknown as ExpeditionProgress;
+  if (value.defeatedAt !== undefined) {
+    const node = typed.run.route.nodes.find(candidate => candidate.id === value.defeatedAt);
+    if (route.endReason !== 'defeated' || !node || !Object.hasOwn(maps, node.id)
+      || !['bypassed', 'bypassable', 'required'].includes(node.status)) return null;
+  }
   const capped = clampExpeditionVitals(typed.run, shared);
   if (route.phase !== 'ended' && (!same(capped.vitals, vitals) || capped.route.maximumFortitude !== route.maximumFortitude)) return null;
   for (const [id, entry] of Object.entries(maps)) {

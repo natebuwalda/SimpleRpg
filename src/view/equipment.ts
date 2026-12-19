@@ -5,7 +5,7 @@ import { adventureCharacter, clampConsumableCaps } from '../game/consumable-effe
 import { attackForLoadout, gearBonuses, getGearActionTiers, readGear, swapGear, type GearId, type GearLoadout, type GearSlot } from '../game/gear';
 import type { Checkpoint } from '../game/types';
 import { rarityFrameClass, rarityTextMarkup } from './rarity';
-import { iconMarkup } from './icons';
+import { itemArtIcon } from './ui-art';
 
 type EquippedStats = ReturnType<typeof getCappedCombatStats>;
 const title = (word: string) => word[0].toUpperCase() + word.slice(1);
@@ -23,7 +23,7 @@ export function gearLabel(id: GearId): string {
 
 export function gearDetail(id: GearId): string {
   const { slot, rarity } = readGear(id)!;
-  return `<span class="${rarityFrameClass(rarity)}">${iconMarkup(slot === 'weapon' ? 'sword' : 'shield')}${rarityTextMarkup(gearLabel(id), rarity)}</span>`;
+  return `<span class="${rarityFrameClass(rarity)}">${itemArtIcon(slot)}${rarityTextMarkup(gearLabel(id), rarity)}</span>`;
 }
 
 export function equipmentSummary(equipment: GearLoadout, gold: string): string {
@@ -65,8 +65,8 @@ export function compareLoadouts(checkpoint: Checkpoint, draft: GearLoadout): Equ
     compare('Raw Initiative', currentPools.rawInitiative, nextPools.rawInitiative);
   }
   const hpChanges = [];
-  if (checkpoint.hp !== proposed.hp) hpChanges.push(`${signed(proposed.hp - checkpoint.hp)} current HP`);
-  if (current.maxHp !== next.maxHp) hpChanges.push(`${signed(next.maxHp - current.maxHp)} max HP`);
+  if (checkpoint.hp !== proposed.hp) hpChanges.push(`${signed(proposed.hp - checkpoint.hp)} current Health`);
+  if (current.maxHp !== next.maxHp) hpChanges.push(`${signed(next.maxHp - current.maxHp)} max Health`);
   stats.push({ label: 'Health', before: `${checkpoint.hp}/${current.maxHp}`, after: `${proposed.hp}/${next.maxHp}`,
     changed: !!hpChanges.length, delta: hpChanges.join(', ') });
   compare('Resource capacity', current.resourceCapacity, next.resourceCapacity);

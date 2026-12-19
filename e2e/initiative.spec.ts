@@ -16,7 +16,10 @@ test('shows initiative before combat and keeps the same order across rounds', as
   await seed(page, { ...checkpoint, position });
   const order = await beginEncounter(page, slimeFirst);
   await expect(order).toHaveText(['Slime · 1 success', 'You · 0 successes']);
-  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
+  await expect(page.getByRole('heading', { name: 'Slime’s Turn', exact: true })).toBeVisible();
+  await expect(order.first()).toHaveAttribute('aria-current', 'step');
+  await expect(page.getByRole('region', { name: 'Slime', exact: true })).toHaveAttribute('data-acts-first', '');
+  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 Health');
   const summary = page.locator('.combat-result');
   await attack(page, [...oneDamage, 8,1,1,1,1, 1,1,1,1]);
   const rows = summary.getByRole('listitem');
@@ -45,16 +48,17 @@ test('Run uses initiative and saves surviving damage without persisting the orde
   await setCombatFaces(page, oneDamage);
   await page.getByRole('button', { name: 'Run', exact: true }).tap();
   await expect(page.getByLabel('Position')).toHaveText('15, 14');
-  await expect(page.getByLabel('Hero health')).toHaveText('4 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('4 / 5 Health');
   const stored = await readCheckpoint(page);
   expect(stored).toEqual({ ...checkpoint, position, hp: 4 });
   await page.reload();
   await page.getByRole('button', { name: 'Resume', exact: true }).tap();
-  await expect(page.getByLabel('Hero health')).toHaveText('4 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('4 / 5 Health');
   await beginEncounter(page, heroFirst);
   await expect(order.first()).toContainText('You');
+  await expect(page.getByRole('heading', { name: 'Your Turn', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Run', exact: true }).tap();
-  await expect(page.getByLabel('Hero health')).toHaveText('4 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('4 / 5 Health');
 });
 
 for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
@@ -77,6 +81,6 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     await expect(page.getByLabel('Slime attack dice')).toBeVisible();
     await expect(page.getByLabel('Your attack dice')).toHaveCount(0);
     await page.getByRole('button', { name: 'Restart adventure', exact: true }).tap();
-    await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
+    await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 Health');
   });
 }

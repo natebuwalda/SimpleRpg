@@ -49,7 +49,7 @@ test('three steps enforce budgets and show live custom stats through the named s
   await page.getByRole('button',{name:'Next: skills'}).click();await page.getByRole('button',{name:'Review character'}).click();
   await expect(page.getByLabel('Maximum Health')).toHaveText('7');
   await page.getByRole('button',{name:'Begin adventure'}).click();
-  await expect(page.getByLabel('Hero health')).toHaveText('7 / 7 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('7 / 7 Health');
   await page.getByText('Character',{exact:true}).click();
   await expect(page.getByLabel('Character name')).toHaveText('Moss');
   await expect(page.getByLabel('Combat pools')).toHaveText('Melee 3d10 · Defense 4d10');
@@ -129,17 +129,17 @@ test('a Combat-zero adventure retains damage through victory and Restarts the sa
   await seed(page,{...checkpoint,character,position:{x:15,y:14},hp:3});await steps(page,'down');
   await expect(page.locator('.combat-result')).toHaveText('Melee 1d10 vs 4d10 defense.');
   await attack(page,[1,1,1,1,1, 8,1,1, 1,1]);
-  await expect(page.getByLabel('Hero health')).toHaveText('2 / 3 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('2 / 3 Health');
   await page.getByRole('button',{name:'Run',exact:true}).click();
   await expect(page.getByLabel('Position')).toHaveText('15, 14');
   await page.reload();await page.getByRole('button',{name:'Resume',exact:true}).click();
-  await expect(page.getByLabel('Hero health')).toHaveText('2 / 3 HP');await steps(page,'down');
+  await expect(page.getByLabel('Hero health')).toHaveText('2 / 3 Health');await steps(page,'down');
   await attack(page,[10,10, 1,1,1,1, 1,1,1, 1,1]);await attack(page,[10,8, 1,1,1,1]);
-  await page.getByRole('button',{name:'Return to map'}).click();await expect(page.getByLabel('Hero health')).toHaveText('2 / 3 HP');
+  await page.getByRole('button',{name:'Return to map'}).click();await expect(page.getByLabel('Hero health')).toHaveText('2 / 3 Health');
   await steps(page,'left',7);await steps(page,'up',6);
   await attack(page,[1,1,1,1,1, 8,8,8, 1,1]);await expect(page.getByRole('heading',{name:'Defeated',exact:true})).toBeVisible();
   await page.getByRole('button',{name:'Restart adventure',exact:true}).click();
-  await expect(page.getByLabel('Hero health')).toHaveText('3 / 3 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('3 / 3 Health');
   expect(await readCheckpoint(page)).toMatchObject({...checkpoint,waveRules:'rarity',inventory:expect.any(Object),earlyBlackMarketWave:expect.any(Number),character,hp:3,gold:'1',progression:{...checkpoint.progression,xp:1}});
 });
 

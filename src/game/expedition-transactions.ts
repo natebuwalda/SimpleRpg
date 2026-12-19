@@ -177,5 +177,6 @@ function settleFight(save: ExpeditionProgress, shared: SharedCharacterState, act
   }
   const capped = clampExpeditionVitals(nextRun, nextShared);
   if (capped.vitals.hp !== hp || capped.vitals.currentResources !== currentResources) return null;
-  return { shared: nextShared, expedition: { ...save, run: capped, pendingFight: null, rewards } };
+  return { shared: nextShared, expedition: { ...save, run: capped, pendingFight: null, rewards,
+    ...(outcome.result === 'defeat' ? { defeatedAt: node.id } : {}) } };
 }

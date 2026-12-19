@@ -89,6 +89,6 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     await expect(magic).toBeEnabled();
     await page.keyboard.up(' ');
     await expect(magic).toBeFocused();
-    await expect(page.getByLabel('Enemy health')).toHaveText('2 / 4 HP');
+    await expect(page.getByLabel('Enemy health')).toHaveText('2 / 4 Health');
   });
 }

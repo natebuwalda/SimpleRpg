@@ -37,7 +37,7 @@ test('Opening Prepare spends once and Stealth can protect a Rogue who still acts
   await expect(opening(page)).toHaveCount(0);
   await attack(page, [...hidden, ...misses(9)]);
   await expect(result(page)).toHaveText(/^Turn 1\. Stealth:.*slime skips its action/i);
-  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 Health');
   await expect(page.getByRole('button', { name: 'Stealth', exact: true })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Exploit ×1' })).toBeVisible();
   await page.getByText('Roll details', { exact: true }).click();

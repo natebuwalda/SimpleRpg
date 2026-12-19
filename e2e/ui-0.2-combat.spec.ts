@@ -16,10 +16,14 @@ test('desktop combat groups health, Resources, and initiative by ownership', asy
   await expect(enemy.getByRole('heading')).toHaveCSS('font-size', await hero.getByRole('heading').evaluate(heading => getComputedStyle(heading).fontSize));
   const [heroBox, enemyBox, orderBox] = await Promise.all([hero.boundingBox(), enemy.boundingBox(), page.getByRole('list', { name: 'Turn Order' }).boundingBox()]);
   expect(heroBox!.x).toBeLessThan(enemyBox!.x);
-  expect(orderBox!.x).toBeGreaterThan(enemyBox!.x + enemyBox!.width);
+  expect(orderBox!.x).toBeGreaterThan(heroBox!.x + heroBox!.width);
   const stage = (await page.locator('#canvas').boundingBox())!;
   expect(stage.width).toBeGreaterThan(750);
   expect(stage.y).toBeGreaterThan(heroBox!.y + heroBox!.height);
+  expect(enemyBox!.y).toBeGreaterThan(stage.y);
+  expect(enemyBox!.y + enemyBox!.height).toBeLessThan(stage.y + stage.height);
+  await expect(page.locator('#canvas canvas')).toHaveAttribute('width', '640');
+  await expect(page.locator('.battle-location')).toContainText('Wave 1');
   for (const selector of ['.context-region', '.result-region']) {
     expect((await page.locator(selector).boundingBox())!.y).toBeGreaterThan(stage.y + stage.height);
   }
@@ -48,6 +52,7 @@ test('desktop combat keeps supporting panes in their columns and shares outcome 
   await expect(rolls.locator('summary')).toHaveCSS('font-family', /^Georgia/);
   await rolls.locator('summary').click();
   await expect(rolls).toHaveCSS('position', 'static');
+  await expect(current.locator('.turn-rolls').first()).toBeVisible();
   const damage = current.locator('.player-damage');
   await expect(damage).toHaveText('1 damage');
   const damageColor = await damage.evaluate(el => getComputedStyle(el).color);
@@ -89,6 +94,15 @@ test('short landscape fits the turn and next attack and keeps the open roll deta
   await page.locator('[data-roll-details] summary').click();
   for (const [width, height] of [[360, 640], [640, 360]]) {
     await page.setViewportSize({ width, height });
+    await expect(canvas).toHaveAttribute('width', width < height ? '352' : '384');
+    if (width < height) {
+      const frame = (await page.locator('.world-frame').boundingBox())!;
+      const stage = (await canvas.boundingBox())!;
+      expect(frame.width - stage.width).toBeLessThanOrEqual(8);
+      const momentum = (await page.getByRole('button', { name: 'Momentum', exact: true }).boundingBox())!;
+      expect(momentum.width).toBeGreaterThan(120);
+      expect(momentum.height).toBeGreaterThanOrEqual(48);
+    }
     await expect(resultRows).toHaveText(result);
     await expect(orderRows).toHaveText(order);
     await expect(next).toBeEnabled();
@@ -123,4 +137,32 @@ test('combat history starts closed and preserves completed rounds when opened', 
   await attack(page, Array(25).fill(1));
   await expect(history).toHaveAttribute('open', '');
   await expect(history.getByRole('heading')).toHaveText(['Round 1', 'Round 2', 'Round 3', 'Round 4', 'Round 5', 'Round 6']);
+});
+test('portrait combat opens log and rolls without changing the turn or losing focus', async ({ page }) => {
+  await page.setViewportSize({ width: 393, height: 852 });
+  await seed(page, { ...checkpoint, position: { x: 14, y: 15 } });
+  await steps(page, 'right');
+  await attack(page, [8,8,...Array(28).fill(1)]);
+  const turn = page.getByRole('region', { name: 'Current turn' });
+  const before = await turn.textContent();
+  const log = page.getByRole('button', { name: 'Log & rolls', exact: true });
+  const items = page.locator('[data-items-panel] summary');
+  for (const control of [items, log]) {
+    const {width, height} = (await control.boundingBox())!;
+    expect(width).toBeGreaterThanOrEqual(48);
+    expect(height).toBeGreaterThanOrEqual(48);
+  }
+  await log.click();
+  const drawer = page.getByRole('dialog', { name: 'Combat log' });
+  const close = drawer.getByRole('button', { name: 'Close', exact: true });
+  await expect(close).toBeFocused();
+  await expect(drawer.getByRole('heading', { name: 'Round 1' })).toBeVisible();
+  await expect(drawer.getByRole('heading', { name: 'Turn result' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(drawer).not.toBeVisible();
+  await expect(log).toBeFocused();
+  await log.click();
+  await close.click();
+  await expect(log).toBeFocused();
+  await expect(turn).toHaveText(before!);
 });

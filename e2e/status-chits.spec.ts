@@ -74,12 +74,12 @@ test('choosing another action preserves chits and the partially resolved turn', 
   await expect(page.getByText('Choose another action to finish this turn.')).toBeVisible();
   await expect(page.getByLabel('Resources', { exact: true })).toHaveText('5 / 5 Resources');
   await expect(momentum).toHaveAttribute('aria-expanded', 'true');
-  await expect(page.getByLabel('Hero health')).toHaveText('4 / 7 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('4 / 7 Health');
   const rows = page.locator('.combat-result').getByRole('listitem');
   await expect(rows).toHaveText([/^Slime.*1 damage/]);
   await attack(page, Array(20).fill(1));
   await expect(rows).toHaveText([/^Slime.*1 damage/, /^You.*no damage/]);
   await expect(page.getByText('Choose another action to finish this turn.')).toHaveCount(0);
-  await expect(page.getByLabel('Hero health')).toHaveText('4 / 7 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('4 / 7 Health');
   expect((await readCheckpoint(page)).consumables[potion]).toBe(1);
 });

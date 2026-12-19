@@ -57,7 +57,7 @@ test('victory reports loot, keeps it through a failed save, and applies owned ge
   await apply(page).tap();
   await expect(save(page)).toHaveText('Equipment saved.');
   await expect(page.getByLabel('Combat pools')).toHaveText('Melee 12d10 · Defense 5d10');
-  await expect(page.getByLabel('Hero health')).toHaveText('9 / 13 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('9 / 13 Health');
   const durable = await readCheckpoint(page);
   expect(durable.inventory).toEqual({ [weaponDrop]: 1, [hero.equipment.weapon]: 1 });
   await page.reload();
@@ -96,19 +96,19 @@ test('equipment previews Health lost to the new cap without healing on the rever
   await expect(preview(page)).toHaveText('No stat or action changes.');
   await weapon(page).selectOption(scoutingWeapon);
   await expect(preview(page)).toContainText('Cunning 2 → 6 (+4)');
-  await expect(preview(page)).toContainText('Health 21/21 → 13/13 (−8 current HP, −8 max HP)');
-  await expect(page.getByLabel('Hero health')).toHaveText('21 / 21 HP');
+  await expect(preview(page)).toContainText('Health 21/21 → 13/13 (−8 current Health, −8 max Health)');
+  await expect(page.getByLabel('Hero health')).toHaveText('21 / 21 Health');
   expect((await readCheckpoint(page)).hp).toBe(21);
   await apply(page).tap();
-  await expect(page.getByLabel('Hero health')).toHaveText('13 / 13 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('13 / 13 Health');
   await expect(preview(page)).toHaveText('No stat or action changes.');
   await weapon(page).selectOption(durableWeapon);
-  await expect(preview(page)).toContainText('Health 13/13 → 13/21 (+8 max HP)');
+  await expect(preview(page)).toContainText('Health 13/13 → 13/21 (+8 max Health)');
   await apply(page).tap();
-  await expect(page.getByLabel('Hero health')).toHaveText('13 / 21 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('13 / 21 Health');
   await page.reload();
   await page.getByRole('button', { name: 'Resume', exact: true }).tap();
-  await expect(page.getByLabel('Hero health')).toHaveText('13 / 21 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('13 / 21 Health');
 });
 
 test('stat-equivalent gear still previews its action change', async ({ page }) => {

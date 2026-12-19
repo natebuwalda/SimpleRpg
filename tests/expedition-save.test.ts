@@ -143,7 +143,13 @@ test('a reload before defeat retains earlier rewards and withholds the clear rew
   const second = await f.nextFight();
   expect(f.read().expedition).toMatchObject({ pendingFight: { encounterId: second }, run: { maps: { 'moss-hollow': { completedEncounterIds: [first] } } } });
   const lost = await f.send({ type: 'settle', runId, outcome: { result: 'defeat', encounterId: second, used: [] }, hp: 0, currentResources: 0 });
-  expect(lost.expedition).toMatchObject({ run: { route: { endReason: 'defeated' } }, rewards: [{ kind: 'monster' }] });
+  expect(lost.expedition).toMatchObject({ defeatedAt: 'moss-hollow', run: { route: { endReason: 'defeated' } }, rewards: [{ kind: 'monster' }] });
+  expect(f.read().expedition).toMatchObject({ defeatedAt: 'moss-hollow' });
+  const legacy = JSON.parse(f.raw()!);
+  delete legacy.slots[0].expedition.defeatedAt;
+  expect(parseRoster(JSON.stringify(legacy))).not.toBeNull();
+  legacy.slots[0].expedition.defeatedAt = 'briar-crossing';
+  expect(parseRoster(JSON.stringify(legacy))).toBeNull();
   expect(lost.shared).toMatchObject({ gold: '1', inventory: { 'armor:resistance:1': 1 }, ownedKitTiers: [1] });
   const corrupt = JSON.parse(f.raw()!);
   corrupt.slots[0].expedition.run.route.nodes[0].effectiveWave++;

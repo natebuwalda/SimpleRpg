@@ -135,7 +135,7 @@ test('a shop buy and sale persist and a failed write leaves gold, bag, and stock
   await expect(page.getByRole('combobox', { name: 'Offer' }).getByRole('option', { name: /Rare/ })).toHaveCount(0);
 });
 
-for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
+for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }, { width: 1280, height: 720 }]) {
   test(`shop controls and item previews fit at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
     await seed(page, saved);
@@ -147,11 +147,22 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
     await expect(page.getByLabel('Item preview')).toContainText('25% off');
     await expect(page.getByRole('button', { name: 'Buy for 4 gold' })).toBeEnabled();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
-    const area = await page.locator('.play-area').boundingBox();
-    const preview = await page.getByLabel('Item preview').boundingBox();
-    expect(preview?.width).toBeGreaterThanOrEqual(area!.width - 2);
+    const scene = page.locator('.shop-scene');
+    await expect(scene.locator('.shop-backdrop')).toHaveAttribute('src', /traveling-background\.jpg$/);
+    await expect(scene.locator('.shop-merchant')).toHaveAttribute('src', /traveling-merchant\.png$/);
+    await expect.poll(() => scene.locator('img').evaluateAll(images =>
+      images.every(image => image instanceof HTMLImageElement && image.complete && image.naturalWidth > 0))).toBe(true);
+    await expect(page.getByLabel('Item preview').locator('.item-art-icon').first()).toHaveAttribute('src', /weapon\.png$/);
+    const stock = (await page.locator('.shop-stock').boundingBox())!;
+    const preview = (await page.getByLabel('Item preview').boundingBox())!;
+    const sceneBounds = (await scene.boundingBox())!;
+    expect(preview.width).toBeGreaterThanOrEqual(stock.width - 24);
+    if (viewport.width >= 760) expect(sceneBounds.x + sceneBounds.width).toBeLessThan(stock.x);
+    else expect(sceneBounds.y + sceneBounds.height).toBeLessThan(stock.y);
     for (const name of ['Buy for 4 gold', 'Back to map']) {
-      const box = await page.getByRole('button', { name }).boundingBox();
+      const control = page.getByRole('button', { name });
+      const box = await control.boundingBox();
+      await expect(control).toBeInViewport({ ratio: 1 });
       expect(box?.height).toBeGreaterThanOrEqual(48);
     }
     await page.getByRole('button', { name: 'Back to map' }).tap();
@@ -159,6 +170,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
     await steps(page, 'right', 3);
     await page.getByRole('button', { name: 'Visit Black Market' }).tap();
     await expect(page.getByRole('heading', { name: 'Black Market' })).toBeVisible();
+    await expect(scene.locator('.shop-backdrop')).toHaveAttribute('src', /black-market-background\.jpg$/);
     await expect(page.getByRole('button', { name: 'Need 12 gold' })).toBeDisabled();
   });
 }

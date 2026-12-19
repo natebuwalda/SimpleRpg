@@ -33,11 +33,11 @@ test('Warrior gains and spends Resources, and Execute uses a strict Health thres
   await expect(page.getByRole('button', { name: 'Momentum ×2' })).toBeVisible();
   await expect(page.getByLabel('Momentum cost')).toHaveText('Momentum cost · 2');
   await attack(page, [8,8, ...Array(22).fill(1)]);
-  await expect(page.getByLabel('Enemy health')).toHaveText('2 / 4 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('2 / 4 Health');
   await expect(resources(page)).toHaveText('2 / 7 Resources');
   await expect(button(page, 'Execute')).toBeDisabled();
   await attack(page, Array(24).fill(1));
-  await expect(page.getByLabel('Execute threshold')).toHaveText('Execute requires target HP below 3');
+  await expect(page.getByLabel('Execute threshold')).toHaveText('Execute requires target Health below 3');
   await button(page, 'Execute').tap();
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
   await expect(announcement(page)).toContainText('Execute: Target defeated.');
@@ -60,7 +60,7 @@ test('a Rogue entering at zero can Prepare despite losing initiative and carry E
   await expect(resources(page)).toHaveText('0 / 5 Resources');
   await expect(button(page, 'Prepare')).toBeDisabled();
   await commandWithDice(page, 'Exploit', Array(7).fill(1));
-  await expect(page.getByLabel('Enemy health')).toHaveText('3 / 4 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('3 / 4 Health');
   await expect(page.getByRole('group', { name: 'Enemy effects' }).getByRole('button', { name: /^Exploit ×/ })).toHaveCount(0);
   await expect(button(page, 'Exploit')).toBeDisabled();
   await button(page, 'Run').tap();
@@ -83,7 +83,7 @@ test('Wizard reserves a chosen amount, shields hits, and can release at zero ava
   await commandWithDice(page, 'Study', incoming);
   await expect(resources(page)).toHaveText('2 / 5 Resources');
   await expect(page.getByRole('button', { name: 'Shield · 3 block' })).toBeVisible();
-  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 Health');
   await expect(announcement(page)).toContainText('Shield absorbed 3');
   const blocked = page.getByRole('list', { name: 'Last turn' }).getByRole('listitem').filter({ hasText: 'Shield absorbed 3 damage' });
   await expect(blocked).toContainText('no damage');
@@ -95,7 +95,7 @@ test('Wizard reserves a chosen amount, shields hits, and can release at zero ava
   await expect(resources(page)).toHaveText('0 / 5 Resources');
   await commandWithDice(page, 'Release Shield', incoming);
   await expect(resources(page)).toHaveText('3 / 5 Resources');
-  await expect(page.getByLabel('Hero health')).toHaveText('2 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('2 / 5 Health');
   await expect(page.getByRole('button', { name: /^Shield ·/ })).toHaveCount(0);
 });
 

@@ -58,7 +58,7 @@ test('far battle return, refresh, victory and clearing keep the world and view',
  await expect(page.getByLabel('Position')).toHaveText('15, 14');await expectRange(page,9,8);
  await steps(page,'down');await attack(page);
  await page.reload();await page.getByRole('button',{name:'Resume',exact:true}).tap();
- await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');await expectRange(page,9,8);
+ await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 Health');await expectRange(page,9,8);
  await steps(page,'down');await attack(page);await attack(page);
  await page.getByRole('button',{name:'Return to map'}).tap();await expectRange(page,9,8);
  await steps(page,'down');await expect(page.getByLabel('Position')).toHaveText('15, 15');await expectRange(page,9,9);

@@ -1,3 +1,4 @@
+import type { CombatCommand } from '../game/combat-actions';
 import type { ExpeditionDifficulty, ExpeditionSite } from '../game/expedition-routes';
 import type { MaterialFamily, MaterialId } from '../game/materials';
 
@@ -7,6 +8,19 @@ export const uiArtPath = (path: string) => `${import.meta.env.BASE_URL}sprites/u
 
 export function uiArtIcon(icon: UiArtIcon) {
   return `<img class="ui-art-icon" src="${uiArtPath(`icons/${icon}.png`)}" width="16" height="16" alt="">`;
+}
+
+type ItemArtKind = 'weapon' | 'armor' | 'health-potion' | 'resource-potion' | 'elixir' | 'gold';
+
+export function itemArtIcon(kind: ItemArtKind) {
+  return `<img class="ui-art-icon item-art-icon" src="${uiArtPath(`items/${kind}.png`)}" width="20" height="20" alt="">`;
+}
+
+type ActionArt = CombatCommand | 'shield' | 'stealth' | 'releaseShield';
+
+export function actionArtIcon(action: ActionArt) {
+  const file = action === 'openingPrepare' ? 'opening-prepare' : action === 'releaseShield' ? 'release-shield' : action;
+  return `<img class="ui-art-icon action-art-icon" src="${import.meta.env.BASE_URL}sprites/actions/${file}.png" width="24" height="24" alt="">`;
 }
 
 export function materialArt(id: MaterialId) {

@@ -8,8 +8,8 @@ test('attack resolves one turn per activation', async ({ page }) => {
     document.querySelector<HTMLButtonElement>('[data-action="melee"]')!.click();
     document.querySelector<HTMLButtonElement>('[data-action="melee"]')!.click();
   });
-  await expect(page.getByLabel('Hero health')).toHaveText('3 / 5 HP');
-  await expect(page.getByLabel('Enemy health')).toHaveText('2 / 4 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('3 / 5 Health');
+  await expect(page.getByLabel('Enemy health')).toHaveText('2 / 4 Health');
 });
 
 test('win and return', async ({ page }) => {
@@ -78,7 +78,7 @@ test('refresh during battle restores safe checkpoint', async ({ page }) => {
   await page.reload();
   await page.getByRole('button', { name: 'Resume', exact: true }).tap();
   await expect(page.getByLabel('Position')).toHaveText('15, 14');
-  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 Health');
 });
 
 test('new game cancel preserves save', async ({ page }) => {
@@ -98,7 +98,7 @@ test('victory persists across refresh and cleared tile remains walkable', async 
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: 'Resume', exact: true }).tap();
-  await expect(page.getByLabel('Hero health')).toHaveText('3 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('3 / 5 Health');
   await page.getByRole('button', { name: 'Move down' }).tap();
   await expect(page.getByLabel('Position')).toHaveText('15, 15');
   await page.reload();
@@ -132,13 +132,13 @@ test('battle ignores commands while hidden and resumes cleanly', async ({ page }
     document.dispatchEvent(new Event('visibilitychange'));
     document.querySelector<HTMLButtonElement>('[data-action="melee"]')!.click();
   });
-  await expect(page.getByLabel('Enemy health')).toHaveText('4 / 4 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('4 / 4 Health');
   await page.evaluate(() => {
     Object.defineProperty(document, 'hidden', { configurable: true, value: false });
     document.dispatchEvent(new Event('visibilitychange'));
   });
   await attack(page);
-  await expect(page.getByLabel('Enemy health')).toHaveText('2 / 4 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('2 / 4 Health');
 });
 
 test('production base path loads assets and survives refresh', async ({ page }) => {
@@ -174,7 +174,7 @@ test('a press begun during resolution cannot queue an attack', async ({ page }) 
   await page.clock.runFor(300);
   await expect(button).toBeEnabled();
   await page.mouse.up();
-  await expect(page.getByLabel('Enemy health')).toHaveText('2 / 4 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('2 / 4 Health');
 });
 
 test('keyboard focus survives battle resolution', async ({ page }) => {
@@ -202,5 +202,5 @@ test('space held during resolution cannot queue an attack', async ({ page }) => 
   await page.clock.runFor(300);
   await expect(attack).toBeEnabled();
   await page.keyboard.up(' ');
-  await expect(page.getByLabel('Enemy health')).toHaveText('2 / 4 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('2 / 4 Health');
 });

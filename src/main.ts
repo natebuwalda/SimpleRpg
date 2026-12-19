@@ -14,6 +14,10 @@ import type {SaveLocks} from './game/save-coordinator';
 import { RENDER_SCALE, WORLD_STAGE } from './view/stage-layout';
 import './style.css';
 import './view/ui-art.css';
+import './view/shop-art.css';
+import './view/character-art.css';
+import './view/expedition-summary.css';
+import './view/outcome-recovery.css';
 import { availablePoints, effectiveCharacter } from './game/progression';
 
 import { canReachShop } from './game/shop-placement';
@@ -352,7 +356,14 @@ async function process(action:UiAction){
     saveStatus=`${action.type==='deleteSlot'?'Character and adventure deleted.':'Roster reset.'} ${result.roster.slots.length} / 10 slots.`;
     observation();ui.showRosterMessage(saveStatus);
    }
-  }else{if(state.kind==='title')observation();failed(result);}return;
+  }else{
+   if(state.kind==='title')observation();
+   failed(result);
+   if((action.type==='restart'||action.type==='restartSlot')&&(result.kind==='write-failed'||result.kind==='unavailable')){
+    saveStatus='Restart could not be saved. Try Restart again when saving is available.';
+    ui.showRosterMessage(saveStatus);
+   }
+  }return;
  }
  if(action.type==='returnToRoster'){
   if(state.kind==='battle'||state.kind==='title')return;

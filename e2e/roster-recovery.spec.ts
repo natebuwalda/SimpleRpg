@@ -10,7 +10,7 @@ test('failed creation preserves draft and retries without a ghost slot',async({p
 });
 test('failed deletion keeps bytes and confirmation, then retry succeeds',async({page})=>{
  await seed(page);await page.reload();await failWrites(page);const before=await read(page);
- await page.getByRole('button',{name:'View',exact:true}).click();await page.getByText('Character details', { exact: true }).click();await page.getByRole('button',{name:'Delete character',exact:true}).click();await page.getByRole('button',{name:'Delete permanently',exact:true}).click();await expect(page.getByRole('status',{name:'Confirmation status'})).toContainText('cannot be saved');expect(await read(page)).toBe(before);
+ await page.getByRole('button',{name:'View',exact:true}).click();await page.getByText('Manage character', { exact: true }).click();await page.getByRole('button',{name:'Delete character',exact:true}).click();await page.getByRole('button',{name:'Delete permanently',exact:true}).click();await expect(page.getByRole('status',{name:'Confirmation status'})).toContainText('cannot be saved');expect(await read(page)).toBe(before);
  await page.evaluate(()=>window.__failWrites=false);await page.getByRole('button',{name:'Delete permanently',exact:true}).click();await expect(page.getByLabel('Roster capacity')).toHaveText('0 / 10 slots');
 });
 test('failed autosave warns before returning and can retry without losing progress',async({page})=>{
@@ -23,10 +23,37 @@ test('discarding unsaved progress resumes the durable checkpoint',async({page})=
  await seed(page);await failWrites(page);await steps(page,'right');await page.getByRole('button',{name:'Return to characters',exact:true}).click();await page.getByRole('button',{name:'Discard unsaved progress',exact:true}).click();await page.getByRole('button',{name:'Resume',exact:true}).click();await expect(page.getByLabel('Position')).toHaveText('3, 3');
 });
 test('failed defeat and Restart stay visible; retry persists defeat across reload',async({page})=>{
+ await page.setViewportSize({ width: 320, height: 568 });
  await seed(page,{...checkpoint,position:{x:15,y:14},hp:2});await steps(page,'down');await failWrites(page);await attack(page,losingFaces);
  await expect(page.getByRole('heading',{name:'Defeated',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Restart adventure',exact:true})).toBeDisabled();expect(JSON.parse((await read(page))!).slots[0].adventure.status).toBe('active');
- await page.evaluate(()=>window.__failWrites=false);await page.getByRole('button',{name:'Retry save',exact:true}).click();await expect(page.getByRole('status',{name:'Save status'})).toContainText('Adventure saved');await page.reload();await expect(page.getByRole('button',{name:'Restart',exact:true})).toBeVisible();
+ const recovery = page.getByRole('region', { name: 'Save pending' });
+ await expect(recovery).toContainText('Your latest progress is still in this tab.');
+ const retry = recovery.getByRole('button', {name:'Retry save',exact:true});
+ await expect(retry).toBeFocused();
+ await expect(retry).toBeInViewport({ratio:1});
+ await page.evaluate(()=>window.__failWrites=false);
+ await retry.click();
+ await expect(page.getByRole('status',{name:'Save status'})).toContainText('Adventure saved');
+ await expect(page.getByRole('button',{name:'Restart adventure',exact:true})).toBeFocused();
+ await page.reload();
+ await expect(page.getByRole('button',{name:'Restart',exact:true})).toBeVisible();
 });
+test('a failed Restart explains the recovery and leaves the saved defeat intact', async ({ page }) => {
+ await seed(page, {...checkpoint, position:{x:15,y:14}, hp:2});
+ await steps(page, 'down');
+ await attack(page, losingFaces);
+ const restart = page.getByRole('button', { name: 'Restart adventure', exact: true });
+ const defeatedSave = await read(page);
+ await failWrites(page);
+ await restart.click();
+ await expect(page.locator('.restart-pending')).toContainText('Restart could not be saved');
+ await expect(restart).toBeEnabled();
+ expect(await read(page)).toBe(defeatedSave);
+ await page.evaluate(() => { window.__failWrites = false; });
+ await restart.click();
+ await expect(page.getByLabel('Position')).toHaveText('3, 3');
+});
+
 test('corrupt current roster ignores older data and reset needs durable confirmation',async({page})=>{
  await page.goto('./');await page.evaluate(cp=>{localStorage.setItem('simple-rpg.save.v5',JSON.stringify(cp));localStorage.setItem('simple-rpg.save.v29','bad');},checkpoint);await page.reload();await failWrites(page);
  await expect(page.getByRole('button',{name:'New Character',exact:true})).toBeDisabled();

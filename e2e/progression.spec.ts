@@ -76,7 +76,7 @@ test('failed wave generation and spending preserve the durable checkpoint', asyn
   await page.getByText('Character', { exact: true }).click();
   await page.getByRole('button', { name: 'Raise Arcana' }).click();
   await expect(page.getByLabel('Character skills')).toContainText('Arcana 2');
-  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 Health');
 });
 
 test('two open tabs cannot spend the same point twice', async ({page,context}) => {

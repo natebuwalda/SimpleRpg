@@ -1,9 +1,8 @@
 import { expect, test, type Page } from '@playwright/test';
 import type { MonsterId } from '../src/game/monsters';
 import { attack, checkpoint, seed, steps } from './helpers';
-import { mapSpriteOrigin, spritePixelMismatches } from './sprite-pixels';
+import { battleSpritePixelOrigin, mapSpriteOrigin, spritePixelMismatches } from './sprite-pixels';
 
-const battleOrigin = { x: 216, y: 95 };
 const neighborTiles = [{ x: 7, y: 6 }, { x: 6, y: 7 }, { x: 5, y: 6 }];
 const directions = ['right', 'down', 'left'];
 const families = {
@@ -27,7 +26,7 @@ async function mapMismatches(page: Page, species: MonsterId, position: { x: numb
 
 async function expectBattleMonster(page: Page, species: MonsterId) {
   await expect(page.locator('#canvas')).toHaveAttribute('aria-description', 'Battle scene.');
-  expect(await spritePixelMismatches(page, `./sprites/monsters/${species}-battle.png`, battleOrigin), species).toBeLessThanOrEqual(1);
+  expect(await spritePixelMismatches(page, `./sprites/monsters/${species}-battle.png`, battleSpritePixelOrigin(page, 'enemy', 96, 91)), species).toBeLessThanOrEqual(1);
 }
 
 for (const [family, species] of Object.entries(families)) {
@@ -53,7 +52,7 @@ test('a defeated monster leaves the stage and its marker stays gone after a relo
   await expectBattleMonster(page, 'slime');
   await attack(page, [8,8,8,8,8, 1,1,1,1]);
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
-  expect(await spritePixelMismatches(page, './sprites/monsters/slime-battle.png', battleOrigin)).toBeGreaterThan(100);
+  expect(await spritePixelMismatches(page, './sprites/monsters/slime-battle.png', battleSpritePixelOrigin(page, 'enemy', 96, 91))).toBeGreaterThan(100);
   await page.getByRole('button', { name: 'Return to map' }).tap();
   expect(await mapMismatches(page, 'slime', position)).toBeGreaterThan(40);
   await page.reload();

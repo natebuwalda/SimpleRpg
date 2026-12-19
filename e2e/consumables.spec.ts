@@ -17,7 +17,7 @@ test('victory retains damage and shop and map item changes survive reload', asyn
     completedEncounterIds: ['slime-2', 'slime-3'] });
   await steps(page, 'down');
   await attack(page, [8,8,8,8,8, 1,1,1,1]);
-  await expect(page.getByLabel('Hero health')).toHaveText('2 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('2 / 5 Health');
   await page.getByRole('button', { name: 'Return to map' }).click();
   await steps(page, 'left');
   expect((await readCheckpoint(page)).position).toEqual({ x: 14, y: 14 });
@@ -27,6 +27,7 @@ test('victory retains damage and shop and map item changes survive reload', asyn
   const offer = page.getByRole('combobox', { name: 'Offer' });
   await offer.selectOption('item:0');
   await expect(page.getByLabel('Item preview')).toContainText('Restores up to 2 Health.');
+  await expect(page.getByLabel('Item preview').locator('.item-art-icon').first()).toHaveAttribute('src', /health-potion\.png$/);
   await page.getByRole('button', { name: 'Buy for 3 gold' }).click();
   await expect(page.getByRole('button', { name: 'Sold out' })).toBeDisabled();
   expect((await readCheckpoint(page)).consumables[potion]).toBe(3);
@@ -48,13 +49,13 @@ test('victory retains damage and shop and map item changes survive reload', asyn
   await expect(page.getByRole('status', { name: 'Save status' })).toContainText('Progress cannot be saved');
   expect(await readCheckpoint(page)).toMatchObject({ hp: 2, consumables: { [potion]: 2 } });
   await use.click();
-  await expect(page.getByLabel('Hero health')).toHaveText('4 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('4 / 5 Health');
   await use.click();
-  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 Health');
   await expect(page.getByText('No consumables in your bag.')).toBeVisible();
   await page.reload();
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
-  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 Health');
   expect((await readCheckpoint(page)).consumables).toEqual({});
 });
 
@@ -69,7 +70,7 @@ test('battle potion spends the hero turn and Run persists the bag and cooldown',
   await setCombatFaces(page, Array(7).fill(1));
   await use.click();
   await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Restored 1 Resource');
-  await expect(page.getByLabel('Enemy health')).toHaveText('4 / 4 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('4 / 4 Health');
   await expect(use).toBeDisabled();
   await expect(page.getByText('Overextended blocks Resource Potions.', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Run', exact: true }).click();
@@ -98,7 +99,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
     const items = page.getByText('Items', { exact: true });
     await expect(items).toBeFocused();
     await expect(page.getByRole('button', { name: 'Cunning Elixir · 3 victories' })).toBeVisible();
-    await expect(page.getByLabel('Hero health')).toHaveText('4 / 5 HP');
+    await expect(page.getByLabel('Hero health')).toHaveText('4 / 5 Health');
     await expect(page.getByRole('button', { name: 'Melee', exact: true })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Growth', exact: true })).toBeEnabled();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);

@@ -21,7 +21,7 @@ test('a new Rogue enters combat with one Resource, then builds stacks and Exploi
     await attack(page, Array(18).fill(1));
     await expect(page.getByRole('button', { name: `Exploit ×${total}` })).toBeVisible();
   }
-  await expect(page.getByLabel('Enemy health')).toHaveText('4 / 4 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('4 / 4 Health');
   await exploit.tap();
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
   await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Exploit: 4 direct damage.');
@@ -46,7 +46,7 @@ test('a late Rogue keeps Exploit disabled, then Restart keeps the class and clea
   await expect(page.getByLabel('Character class')).toHaveText('Rogue');
   await expect(page.getByLabel('Resources', { exact: true })).toHaveText('3 / 5 Resources');
   await page.getByRole('button', { name: 'Restart adventure' }).tap();
-  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 HP');
+  await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 Health');
   await expect(page.getByLabel('Resources', { exact: true })).toHaveText('0 / 5 Resources');
 });
 

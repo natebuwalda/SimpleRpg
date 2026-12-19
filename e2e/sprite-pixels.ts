@@ -19,6 +19,16 @@ export async function captureStage(page: Page) {
   return { width, height, shot: screenshot.toString('base64') };
 }
 
+export function battleSpritePixelOrigin(page: Page, side: 'hero' | 'enemy', width: number, feet: number): Position {
+  const viewport = page.viewportSize()!;
+  const portrait = viewport.width <= 600 && viewport.width < viewport.height;
+  const tallPortrait = portrait && viewport.width >= 360 && viewport.height >= 700;
+  const anchors = tallPortrait ? { hero: [106, 214], enemy: [278, 214] }
+    : portrait ? { hero: [98, 166], enemy: [250, 166] } : { hero: [104, 188], enemy: [264, 186] };
+  const [x, y] = anchors[side];
+  return { x: x - width / 2, y: y - feet };
+}
+
 export async function mapSpriteOrigin(page: Page, position: Position): Promise<Position> {
   const stage = page.locator('#canvas');
   await expect(stage).toHaveAttribute('aria-description', /^World columns /);
@@ -28,9 +38,9 @@ export async function mapSpriteOrigin(page: Page, position: Position): Promise<P
   return { x: (position.x - Number(bounds[1])) * 32, y: (position.y - Number(bounds[2])) * 32 };
 }
 
-export async function spritePixelMismatches(page: Page, file: string, origin: Position, frame?: number, tint = [255, 255, 255]): Promise<number> {
+export async function spritePixelMismatches(page: Page, file: string, origin: Position, frame?: number, tint = [255, 255, 255], scale = 1): Promise<number> {
   const stage = await captureStage(page);
-  return page.evaluate(async ({ file, frame, origin, shot, width, height, tint }) => {
+  return page.evaluate(async ({ file, frame, origin, shot, width, height, tint, scale }) => {
     const decode = async (src: string) => {
       const image = new Image();
       image.src = src;
@@ -49,16 +59,19 @@ export async function spritePixelMismatches(page: Page, file: string, origin: Po
     const sx = frame === undefined ? 0 : frame % 4 * size;
     const sy = frame === undefined ? 0 : Math.floor(frame / 4) * size;
     let differences = 0;
-    for (let y = 0; y < size; y++) {
-      for (let x = 0; x < size; x++) {
-        const expected = ((sy + y) * source.width + sx + x) * 4;
+    const renderedSize = Math.round(size * scale);
+    for (let y = 0; y < renderedSize; y++) {
+      for (let x = 0; x < renderedSize; x++) {
+        const sourceX = Math.floor((x + .5) / scale);
+        const sourceY = Math.floor((y + .5) / scale);
+        const expected = ((sy + sourceY) * source.width + sx + sourceX) * 4;
         if (source.data[expected + 3] !== 255) continue;
         const observed = ((origin.y + y) * actual.width + origin.x + x) * 4;
         if ([0, 1, 2].some(channel => Math.abs(source.data[expected + channel] * tint[channel] / 255 - actual.data[observed + channel]) > 2)) differences++;
       }
     }
     return differences;
-  }, { file, frame, origin, tint, ...stage });
+  }, { file, frame, origin, tint, scale, ...stage });
 }
 
 

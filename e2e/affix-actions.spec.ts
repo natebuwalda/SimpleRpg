@@ -53,7 +53,7 @@ test('a phone player can retry an Epic reward and equip and use its actions', as
   await expect(page.getByRole('button', { name: 'Growth · 1 tick' })).toBeVisible();
   await setCombatFaces(page, Array(7).fill(1));
   await page.getByRole('button', { name: 'Harm', exact: true }).tap();
-  await expect(page.getByLabel('Enemy health')).toHaveText('3 / 4 HP');
+  await expect(page.getByLabel('Enemy health')).toHaveText('3 / 4 Health');
   await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Harm: 1 direct damage');
 });
 

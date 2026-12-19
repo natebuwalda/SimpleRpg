@@ -1,6 +1,8 @@
 import { GAZE_PENALTY, MURK_PENALTY, OGRE_ATTACK_BONUS, OGRE_DEFENSE_PENALTY, STITCH_INTERRUPT, bossCombatPools } from '../game/boss-combat';
+import { MONSTER_AFFIX_LABELS, type MonsterAffix } from '../game/monster-rarity';
 import { readConsumable } from '../game/consumables';
 import type { ConsumableState } from '../game/consumable-effects';
+import { actionArtIcon } from './ui-art';
 import type { BattleState, Checkpoint } from '../game/types';
 
 export type StatusChit = { id: string; label: string; detail: string; tone: 'positive' | 'negative' | 'neutral' };
@@ -23,6 +25,16 @@ function consumableChits(state: ConsumableState): StatusChit[] {
   return result;
 }
 
+export function monsterAffixDescription(affix: MonsterAffix, tier: number): string {
+  const bonus = tier + 1;
+  switch (affix) {
+    case 'swift': return `+${bonus} opening initiative dice`;
+    case 'guarded': return `Absorbs up to ${bonus} damage from the first damaging hit`;
+    case 'regenerating': return `After its first wound, heals ${tier} Health on each of its next two turns`;
+    case 'frenzied': return `Gains +${bonus} attack dice for the fight at half Health or lower`;
+  }
+}
+
 export function mapStatusChits(checkpoint: Checkpoint): StatusChit[] {
   return consumableChits(checkpoint);
 }
@@ -41,16 +53,26 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
   }
   if (action.kind === 'nuke' && action.reservedResources) add(hero, 'shield', `Shield · ${action.reservedResources} block`,
     `Blocks up to ${action.reservedResources} damage per hit. Release Shield returns the reserved Resources.`, 'positive');
-  if (effects.aid) add(hero, 'aid', `Aid · ${ticks(effects.aid.remaining)}`, `Restores up to ${effects.aid.tier} HP at the start of your turn.`, 'positive');
+  if (effects.aid) add(hero, 'aid', `Aid · ${ticks(effects.aid.remaining)}`, `Restores up to ${effects.aid.tier} Health at the start of your turn.`, 'positive');
   if (effects.growth) add(hero, 'growth', `Growth · ${ticks(effects.growth.remaining)}`, 'Gives 1 Resource at the start of your turn, up to your available capacity.', 'positive');
   if (effects.harm) add(enemy, 'harm', `Harm · ${ticks(effects.harm.remaining)}`, `Deals ${effects.harm.tier} damage at the start of the enemy's turn.`, 'negative');
   if (battle.activeBind) add(enemy, 'bind', 'Bind · this round', `The enemy has ${battle.activeBind} fewer initiative successes this round.`, 'negative');
   if (battle.enemy.kind !== 'boss') {
-    const { affixTier } = battle.enemy;
-    if (monster.guarded) add(enemy, 'guarded', 'Guarded', `Absorbs up to ${affixTier + 1} damage from the first damaging hit.`, 'positive');
-    if (typeof monster.regeneration === 'number' && monster.regeneration > 0) add(enemy, 'regenerating',
-      `Regenerating · ${monster.regeneration} ${monster.regeneration === 1 ? 'heal' : 'heals'}`, `Restores up to ${affixTier} HP at the start of the enemy's turn.`, 'positive');
-    if (monster.frenzied) add(enemy, 'frenzied', 'Frenzied', `Adds ${affixTier + 1} Attack dice for the rest of the fight.`, 'positive');
+    const { affixes, affixTier } = battle.enemy;
+    for (const affix of affixes) {
+      const description = monsterAffixDescription(affix, affixTier) + '.';
+      const label = MONSTER_AFFIX_LABELS[affix];
+      if (affix === 'regenerating' && monster.regeneration) {
+        const heals = monster.regeneration === 1 ? 'heal' : 'heals';
+        add(enemy, affix, `${label} · ${monster.regeneration} ${heals}`, `Restores up to ${affixTier} Health at the start of the enemy's turn.`, 'positive');
+      } else if (affix === 'frenzied' && monster.frenzied) {
+        add(enemy, affix, label, `Adds ${affixTier + 1} Attack dice for the rest of the fight.`, 'positive');
+      } else if (affix === 'guarded' && !monster.guarded) {
+        add(enemy, affix, label, 'Guarded has been spent. ' + description, 'neutral');
+      } else {
+        add(enemy, affix, label, description, affix === 'guarded' ? 'positive' : 'neutral');
+      }
+    }
   }
   if (boss.venomTicks) add(hero, 'venom', `Venom · ${ticks(boss.venomTicks)}`, 'Deals 1 damage at the start of your turn after Aid. Shield can block it.', 'negative');
   if (boss.fog) add(hero, 'murk', 'Murk · next action', `Reduces your next basic attack pool by ${MURK_PENALTY} dice. Clears after your next action.`, 'negative');
@@ -70,7 +92,11 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
 export function statusChitMarkup(side: StatusSide, chits: StatusChit[], selected?: string): string {
   if (!chits.length) return '';
   const symbol = { positive: '+', negative: '−', neutral: '•' } as const;
+  const illustrated = ['momentum', 'stealth', 'shield', 'exploit', 'aid', 'growth', 'harm', 'bind'] as const;
   return `<div class="status-chits" role="group" aria-label="${side === 'hero' ? 'Hero' : 'Enemy'} effects">
-    ${chits.map(({ id, label, tone }) => `<button type="button" class="status-chit status-${tone}" data-status-side="${side}" data-status-id="${id}" aria-expanded="${selected === id}" aria-controls="${side}-effect-detail"><span aria-hidden="true">${symbol[tone]}</span> ${label}</button>`).join('')}
+    ${chits.map(({ id, label, tone }) => {
+      const art = illustrated.find(action => action === id);
+      return `<button type="button" class="status-chit status-${tone}" data-status-side="${side}" data-status-id="${id}" aria-expanded="${selected === id}" aria-controls="${side}-effect-detail"><span aria-hidden="true">${art ? actionArtIcon(art) : symbol[tone]}</span> ${label}</button>`;
+    }).join('')}
   </div>`;
 }
