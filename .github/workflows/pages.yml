@@ -14,7 +14,7 @@ permissions:
 # Advance a deployment lane by changing only its ref in this block.
 env:
   PRODUCTION_REF: 287c2a6b0020b7b670ab83f7df9ee784e168b199 # v0.1.0
-  BETA_REF: c4d995d403200337f12c1d1430e88fe98b20cf45 # Iteration 31 Exploration
+  BETA_REF: d07c73023107f68810372e530d03030430bdfcb4 # Iteration 32 UI refinement and save recovery
   ACCEPTANCE_REF: ffcfac45618cf5f3303931153839f8d7149cc216 # Iteration 32 UI refinement and save recovery
 
 concurrency:
