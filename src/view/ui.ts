@@ -1,20 +1,15 @@
 import { capturePanelState, restorePanelFocus } from './panel-focus';
 import { Battle } from '../game/battle';
-import { isDirection } from '../game/terrain';
+import { buttonCommand } from './button-command';
 import { World } from '../game/world';
 import { Character } from '../game/character';
 import { uiArtIcon } from './ui-art';
 import { saveRecovery } from './save-recovery';
-import {
-  expeditionButton,
-  renderExpeditionPanel,
-  type ExpeditionPanel,
-  type ExpeditionMapDisplay,
-} from './expedition';
+import { renderExpeditionPanel, type ExpeditionPanel, type ExpeditionMapDisplay } from './expedition';
 import { projectAdventure } from '../game/roster';
 import { CURRENT_ROSTER_VERSION } from '../game/save-keys';
 import { GameStateKind, type UiAction, type CharacterData, type GameState } from '../game/types';
-import { SHOP_LABELS, type ShopKind } from '../game/shops';
+import { SHOP_LABELS } from '../game/shops';
 import { canReachShop } from '../game/shop-placement';
 import { canOpenChest } from '../game/map-features';
 import { iconMarkup } from './icons';
@@ -23,7 +18,7 @@ import { consumableDescription, consumableDetail, itemPanel, ownedConsumables } 
 import { readConsumable, type ConsumableId } from '../game/consumables';
 import { adventureCharacter, explorationItemReason } from '../game/consumable-effects';
 import { mountShop } from './shop';
-import { CLASS_DEFINITIONS } from '../game/combat-actions';
+import { CombatCommand, CLASS_DEFINITIONS } from '../game/combat-actions';
 import { BESTIARY } from '../game/monsters';
 import { Equipment, parseGearLoadout, type GearLoadout } from '../game/gear';
 import { bindPreviewText } from './gear-actions';
@@ -47,7 +42,6 @@ import { mountCharacterCreation } from './character-creation';
 import { resourceText } from './class-action';
 import { mountRoster } from './roster';
 import { mountConfirmation } from './confirmation';
-import { SKILL_KEYS } from '../game/skills';
 import type { CharacterId, RosterObservation, RosterSlot } from '../game/roster';
 import { characterDetails } from './character-sheet';
 import { combatHistory, rollDetails, turnResult } from './turn-details';
@@ -398,39 +392,24 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       refreshChitDisclosure(side);
       return;
     }
-    const routeCommand = expeditionButton(button);
-    if (routeCommand) {
-      handler(routeCommand);
-      return;
-    }
-
     dispatchAction(button);
   });
   type AdventureState = Exclude<GameState, { kind: 'title' | 'shopping' }>;
 
   const dispatchAction = (button: HTMLButtonElement) => {
-    const key = SKILL_KEYS.find((key) => key === button.dataset.rating);
-    if (key) handler({ type: 'spendPoint', rating: { group: 'skills', key } });
-    else if (isDirection(button.dataset.direction))
-      handler({ type: 'move', direction: button.dataset.direction });
-    else if (
-      button.dataset.action === 'openShop' &&
-      button.dataset.shop &&
-      Object.hasOwn(SHOP_LABELS, button.dataset.shop)
-    ) {
-      handler({ type: 'openShop', shop: button.dataset.shop as ShopKind });
-    } else if (button.dataset.action === 'useItem') {
-      if (chosenItem && !busy) {
-        if (document.activeElement === button) pendingFocus = 'useItem';
-        handler({ type: 'useItem', item: chosenItem });
-      }
-    } else if (button.dataset.action === 'equip') {
-      if (equipmentDraft && !busy && currentState.kind === GameStateKind.Exploring)
-        handler({ type: 'equip', loadout: equipmentDraft });
-    } else if (button.dataset.action === 'study' || button.dataset.action === 'bind') {
-      const type = button.dataset.action;
-      handler({ type, amount: root.querySelector<HTMLInputElement>(`#${type}-amount`)?.valueAsNumber });
-    } else if (button.dataset.action) handler({ type: button.dataset.action } as UiAction);
+    const { action } = button.dataset;
+    const amount =
+      action === CombatCommand.Study || action === CombatCommand.Bind
+        ? root.querySelector<HTMLInputElement>('#' + action + '-amount')?.valueAsNumber
+        : undefined;
+    const command = buttonCommand(button.dataset, {
+      amount,
+      item: busy ? undefined : chosenItem,
+      loadout: !busy && currentState.kind === GameStateKind.Exploring ? equipmentDraft : null,
+    });
+    if (!command) return;
+    if (command.type === 'useItem' && document.activeElement === button) pendingFocus = 'useItem';
+    handler(command);
   };
 
   const updateEquipmentAvailability = () => {

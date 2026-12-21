@@ -4,7 +4,6 @@ import { maximumExpeditionFortitude } from '../game/expedition';
 import {
   EXPEDITION_DIFFICULTIES,
   EXPEDITION_ROUTES,
-  isExpeditionDifficulty,
   type ExpeditionDifficulty,
 } from '../game/expedition-routes';
 import type { ExpeditionProgress } from '../game/expedition-save';
@@ -241,18 +240,6 @@ function summaryMarkup({ run: { route }, rewards, defeatedAt }: ExpeditionProgre
     </section>
   </div>
   <div class="expedition-summary-return">${button('overview', 'Back to Overview', false, true)}</div>`;
-}
-
-export function expeditionButton(button: HTMLButtonElement): ExpeditionUiAction | null {
-  const command = button.dataset.expedition as ExpeditionUiAction['command'] | undefined;
-  if (!command) return null;
-  const difficulty = button.dataset.value;
-  if (command === 'preview')
-    return isExpeditionDifficulty(difficulty) ? { type: 'expedition', command, difficulty } : null;
-  const value = Number(button.dataset.value);
-  if (command === 'kit') return { type: 'expedition', command, tier: value as KitTier };
-  if (command === 'enter') return { type: 'expedition', command, node: value };
-  return { type: 'expedition', command };
 }
 
 export function renderExpeditionPanel(

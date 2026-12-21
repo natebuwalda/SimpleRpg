@@ -11,6 +11,10 @@ export const SHOP_LABELS = {
   'black-market': 'Black Market',
 } as const;
 export type ShopKind = keyof typeof SHOP_LABELS;
+export function isShopKind(value: unknown): value is ShopKind {
+  return typeof value === 'string' && Object.hasOwn(SHOP_LABELS, value);
+}
+
 export type ShopOffer = { item: GearId; sold: boolean };
 export type Shop = {
   kind: ShopKind;

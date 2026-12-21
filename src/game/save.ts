@@ -23,7 +23,7 @@ import {
   createSharedCharacter,
   MAX_CHARACTERS,
   withAdventure,
-  type KitTier,
+  isKitTier,
   type RosterSave,
   type RosterObservation,
   type SharedCharacterState,
@@ -374,10 +374,6 @@ function addNavigation(value: unknown, key: string): unknown {
   return { ...value, [key]: { ...value[key], navigation: 0 } };
 }
 
-function readKitTier(value: unknown): value is KitTier {
-  return value === 1 || value === 2 || value === 3 || value === 4;
-}
-
 function parseShared(value: unknown, legacyMaterials: boolean): SharedCharacterState | null {
   if (!isRecord(value)) return null;
   const { character, gold, ownedKitTiers, equippedKitTier } = value;
@@ -397,9 +393,9 @@ function parseShared(value: unknown, legacyMaterials: boolean): SharedCharacterS
     !consumables ||
     !materials ||
     !Array.isArray(ownedKitTiers) ||
-    !ownedKitTiers.every(readKitTier) ||
+    !ownedKitTiers.every(isKitTier) ||
     new Set(ownedKitTiers).size !== ownedKitTiers.length ||
-    !readKitTier(equippedKitTier) ||
+    !isKitTier(equippedKitTier) ||
     !ownedKitTiers.includes(equippedKitTier)
   )
     return null;

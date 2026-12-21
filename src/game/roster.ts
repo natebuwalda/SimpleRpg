@@ -9,7 +9,12 @@ import type { CURRENT_ROSTER_VERSION } from './save-keys';
 import type { CharacterData } from './character';
 
 export const MAX_CHARACTERS = 10;
-export type KitTier = 1 | 2 | 3 | 4;
+const kitTiers = [1, 2, 3, 4] as const;
+export type KitTier = (typeof kitTiers)[number];
+export function isKitTier(value: unknown): value is KitTier {
+  return kitTiers.some((tier) => tier === value);
+}
+
 type SharedFields = Pick<
   Checkpoint,
   'character' | 'progression' | 'gold' | 'equipment' | 'inventory' | 'consumables'

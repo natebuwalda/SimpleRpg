@@ -1,0 +1,74 @@
+import { CombatCommand, isCombatCommand } from '../game/combat-actions';
+import type { ConsumableId } from '../game/consumables';
+import { isExpeditionDifficulty } from '../game/expedition-routes';
+import type { GearLoadout } from '../game/gear';
+import { isKitTier } from '../game/roster';
+import { isShopKind } from '../game/shops';
+import { SKILL_KEYS } from '../game/skills';
+import { isDirection } from '../game/terrain';
+import type { ExpeditionUiAction, UiAction } from '../game/types';
+
+interface Selection {
+  readonly amount?: number;
+  readonly item?: ConsumableId;
+  readonly loadout?: GearLoadout | null;
+}
+
+function expeditionCommand(command: string, value?: string): ExpeditionUiAction | null {
+  switch (command) {
+    case 'preview':
+      return isExpeditionDifficulty(value) ? { type: 'expedition', command, difficulty: value } : null;
+    case 'kit': {
+      const tier = Number(value);
+      return isKitTier(tier) ? { type: 'expedition', command, tier } : null;
+    }
+    case 'enter': {
+      const node = Number(value);
+      return value?.trim() && Number.isSafeInteger(node) && node >= 0
+        ? { type: 'expedition', command, node }
+        : null;
+    }
+    case 'overview':
+    case 'start':
+    case 'scout':
+    case 'bypass':
+    case 'cancelBypass':
+    case 'confirmBypass':
+    case 'advance':
+    case 'retreat':
+      return { type: 'expedition', command };
+    default:
+      return null;
+  }
+}
+
+export function buttonCommand(data: Readonly<DOMStringMap>, selection: Selection = {}): UiAction | null {
+  if (data.expedition) return expeditionCommand(data.expedition, data.value);
+  const key = SKILL_KEYS.find((key) => key === data.rating);
+  if (key) return { type: 'spendPoint', rating: { group: 'skills', key } };
+  if (isDirection(data.direction)) return { type: 'move', direction: data.direction };
+  const type = data.action;
+  switch (type) {
+    case 'openShop':
+      return isShopKind(data.shop) ? { type, shop: data.shop } : null;
+    case 'useItem':
+      return selection.item ? { type, item: selection.item } : null;
+    case 'equip':
+      return selection.loadout ? { type, loadout: selection.loadout } : null;
+    case CombatCommand.Study:
+    case CombatCommand.Bind:
+      return { type, amount: selection.amount };
+    case 'openChest':
+    case 'retreatExpedition':
+    case 'findMoreMonsters':
+    case 'findInNextBiome':
+    case 'findAndSpawnBoss':
+    case 'acknowledgeVictory':
+    case 'restart':
+    case 'returnToRoster':
+    case 'retrySave':
+      return { type };
+    default:
+      return isCombatCommand(type) ? { type } : null;
+  }
+}
