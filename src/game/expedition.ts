@@ -1,18 +1,31 @@
 import { rollMaterial, type MaterialId } from './materials';
-import { EXPEDITION_ROUTES, expeditionSites, type ExpeditionDifficulty, type ExpeditionSite } from './expedition-routes';
+import {
+  EXPEDITION_ROUTES,
+  expeditionSites,
+  type ExpeditionDifficulty,
+  type ExpeditionSite,
+} from './expedition-routes';
 import type { Character } from './character';
-import { MAX_COMBAT_POOL, rollOpposed, rollPool, type OpposedRoll, type PoolRoll, type RandomSource } from './dice';
+import {
+  MAX_COMBAT_POOL,
+  rollOpposed,
+  rollPool,
+  type OpposedRoll,
+  type PoolRoll,
+  type RandomSource,
+} from './dice';
 import type { KitTier } from './roster';
 import { MAX_WAVE } from './waves';
 
 type NodeReward = { kitTier: KitTier | null; materialReward: MaterialId | null };
 
-type NodeDefinition = ExpeditionSite & NodeReward & {
-  effectiveWave: number;
-  maximumHealth: number;
-  defense: number;
-  pressure: number;
-};
+type NodeDefinition = ExpeditionSite &
+  NodeReward & {
+    effectiveWave: number;
+    maximumHealth: number;
+    defense: number;
+    pressure: number;
+  };
 
 type NodeStatus = 'hidden' | 'scouting' | 'bypassable' | 'bypassed' | 'required' | 'cleared';
 
@@ -57,7 +70,7 @@ export function effectiveWaves(successes: number, nodes: number): number[] {
   }
   const finalWave = Math.min(MAX_WAVE, Math.max(2, successes));
   const span = finalWave - 2;
-  const totalWeight = nodes * (nodes - 1) / 2;
+  const totalWeight = (nodes * (nodes - 1)) / 2;
   const gaps = Array.from({ length: nodes - 1 }, (_, index) => {
     const weightedSpan = span * (index + 1);
     return { index, points: Math.floor(weightedSpan / totalWeight), remainder: weightedSpan % totalWeight };
@@ -75,12 +88,17 @@ function cappedPool(attribute: number, skill: number): number {
   return Math.min(MAX_COMBAT_POOL, attribute + skill);
 }
 
-export function createOffer(hero: Character, rng: RandomSource = Math.random, difficulty: ExpeditionDifficulty = 'easy'): ExpeditionOffer {
+export function createOffer(
+  hero: Character,
+  rng: RandomSource = Math.random,
+  difficulty: ExpeditionDifficulty = 'easy',
+): ExpeditionOffer {
   const discovery = rollPool(cappedPool(hero.attributes.cunning, hero.skills.navigation), rng);
   const { nodes, kitTier, materialTier } = EXPEDITION_ROUTES[difficulty];
   if (difficulty === 'easy') {
     return offerFromDiscovery(discovery, difficulty, [
-      { kitTier, materialReward: null }, { kitTier: null, materialReward: rollMaterial(rng) },
+      { kitTier, materialReward: null },
+      { kitTier: null, materialReward: rollMaterial(rng) },
     ]);
   }
   const count = 2 + Math.floor(rng() * (nodes.length - 1));
@@ -92,13 +110,24 @@ export function createOffer(hero: Character, rng: RandomSource = Math.random, di
   return offerFromDiscovery(discovery, difficulty, rewards);
 }
 
-export function offerFromDiscovery(discovery: PoolRoll, difficulty: ExpeditionDifficulty, rewards: readonly NodeReward[]): ExpeditionOffer {
+export function offerFromDiscovery(
+  discovery: PoolRoll,
+  difficulty: ExpeditionDifficulty,
+  rewards: readonly NodeReward[],
+): ExpeditionOffer {
   const waves = effectiveWaves(discovery.successes, rewards.length);
   const nodes = expeditionSites(difficulty, rewards.length).map((site, index) => {
     const effectiveWave = waves[index];
     const { kitTier, materialReward } = rewards[index];
-    return { ...site, effectiveWave, maximumHealth: effectiveWave + 1, defense: effectiveWave + 1, pressure: effectiveWave + 2,
-      kitTier, materialReward };
+    return {
+      ...site,
+      effectiveWave,
+      maximumHealth: effectiveWave + 1,
+      defense: effectiveWave + 1,
+      pressure: effectiveWave + 2,
+      kitTier,
+      materialReward,
+    };
   });
   return { difficulty, biome: EXPEDITION_ROUTES[difficulty].biome, discovery, nodes };
 }
@@ -107,32 +136,64 @@ export function maximumExpeditionFortitude(hero: Character, tier: KitTier): numb
   return 2 * tier + Math.floor(hero.skills.willpower / 2);
 }
 
-export function startExpedition(runId: string, offer: ExpeditionOffer, hero: Character, equippedKitTier: KitTier): ExpeditionState {
+export function startExpedition(
+  runId: string,
+  offer: ExpeditionOffer,
+  hero: Character,
+  equippedKitTier: KitTier,
+): ExpeditionState {
   const maximumFortitude = maximumExpeditionFortitude(hero, equippedKitTier);
   return {
-    runId, offer, equippedKitTier, maximumFortitude, fortitude: maximumFortitude,
-    phase: 'route', cursor: 0, finale: offer.nodes.length - 1, mapNode: null, endReason: null, bypassWarning: false,
+    runId,
+    offer,
+    equippedKitTier,
+    maximumFortitude,
+    fortitude: maximumFortitude,
+    phase: 'route',
+    cursor: 0,
+    finale: offer.nodes.length - 1,
+    mapNode: null,
+    endReason: null,
+    bypassWarning: false,
     nodes: offer.nodes.map((node, index) => ({
-      ...node, health: node.maximumHealth, status: index === 0 ? 'scouting' : 'hidden',
+      ...node,
+      health: node.maximumHealth,
+      status: index === 0 ? 'scouting' : 'hidden',
     })),
   };
 }
 
-function updateNode(state: ExpeditionState, index: number, update: Partial<Pick<ExpeditionNode, 'health' | 'status'>>): ExpeditionState {
-  return { ...state, nodes: state.nodes.map((node, i) => i === index ? { ...node, ...update } : node) };
+function updateNode(
+  state: ExpeditionState,
+  index: number,
+  update: Partial<Pick<ExpeditionNode, 'health' | 'status'>>,
+): ExpeditionState {
+  return { ...state, nodes: state.nodes.map((node, i) => (i === index ? { ...node, ...update } : node)) };
 }
 
-export function resolveScouting(state: ExpeditionState, hero: Character, rng: RandomSource = Math.random): ScoutingResult | null {
+export function resolveScouting(
+  state: ExpeditionState,
+  hero: Character,
+  rng: RandomSource = Math.random,
+): ScoutingResult | null {
   const node = state.nodes[state.cursor];
   if (state.phase !== 'route' || node.status !== 'scouting') return null;
 
-  const pressure = rollOpposed(node.pressure, cappedPool(hero.attributes.resistance, hero.skills.willpower), rng);
+  const pressure = rollOpposed(
+    node.pressure,
+    cappedPool(hero.attributes.resistance, hero.skills.willpower),
+    rng,
+  );
   const scouting = rollOpposed(cappedPool(hero.attributes.cunning, hero.skills.evasion), node.defense, rng);
   const fortitude = Math.max(0, state.fortitude - pressure.damage);
   const health = Math.max(0, node.health - scouting.damage);
   const status = health === 0 ? 'bypassable' : fortitude === 0 ? 'required' : 'scouting';
   const next = updateNode(state, state.cursor, { health, status });
-  return { pressure, scouting, state: { ...next, fortitude, finale: fortitude === 0 ? state.cursor : state.finale } };
+  return {
+    pressure,
+    scouting,
+    state: { ...next, fortitude, finale: fortitude === 0 ? state.cursor : state.finale },
+  };
 }
 
 function end(state: ExpeditionState, endReason: EndReason): ExpeditionState {
@@ -140,14 +201,25 @@ function end(state: ExpeditionState, endReason: EndReason): ExpeditionState {
 }
 
 export function equipExpeditionKit(
-  state: ExpeditionState, tier: KitTier, ownedTiers: readonly KitTier[], hero: Character,
+  state: ExpeditionState,
+  tier: KitTier,
+  ownedTiers: readonly KitTier[],
+  hero: Character,
 ): ExpeditionState | null {
   if (state.phase !== 'route' || state.bypassWarning || !ownedTiers.includes(tier)) return null;
   const maximumFortitude = maximumExpeditionFortitude(hero, tier);
-  return { ...state, equippedKitTier: tier, maximumFortitude, fortitude: Math.min(state.fortitude, maximumFortitude) };
+  return {
+    ...state,
+    equippedKitTier: tier,
+    maximumFortitude,
+    fortitude: Math.min(state.fortitude, maximumFortitude),
+  };
 }
 
-export function applyExpeditionAction(state: ExpeditionState, action: ExpeditionAction): ExpeditionState | null {
+export function applyExpeditionAction(
+  state: ExpeditionState,
+  action: ExpeditionAction,
+): ExpeditionState | null {
   if (state.phase === 'ended') return null;
   if (action.type === 'retreat') return end(state, 'retreated');
 
@@ -156,15 +228,21 @@ export function applyExpeditionAction(state: ExpeditionState, action: Expedition
     if (action.type === 'defeat') return end(state, 'defeated');
     if (action.type !== 'mapCleared') return null;
     const cleared = updateNode(state, state.mapNode, { status: 'cleared' });
-    return state.mapNode === state.finale ? end(cleared, 'cleared') : { ...cleared, phase: 'route', mapNode: null };
+    return state.mapNode === state.finale
+      ? end(cleared, 'cleared')
+      : { ...cleared, phase: 'route', mapNode: null };
   }
 
   if (state.bypassWarning) {
     if (action.type === 'cancelBypass') return { ...state, bypassWarning: false };
-    if (action.type === 'confirmBypass') return end(updateNode(state, state.cursor, { status: 'bypassed' }), 'bypassed');
+    if (action.type === 'confirmBypass')
+      return end(updateNode(state, state.cursor, { status: 'bypassed' }), 'bypassed');
     return null;
   }
 
+  return applyRouteAction(state, action);
+}
+function applyRouteAction(state: ExpeditionState, action: ExpeditionAction): ExpeditionState | null {
   const current = state.nodes[state.cursor];
   switch (action.type) {
     case 'bypass':
@@ -172,13 +250,15 @@ export function applyExpeditionAction(state: ExpeditionState, action: Expedition
       if (state.cursor === state.finale) return { ...state, bypassWarning: true };
       return updateNode(state, state.cursor, { status: 'bypassed' });
     case 'advance': {
-      if (state.cursor >= state.finale || (current.status !== 'bypassed' && current.status !== 'cleared')) return null;
+      if (state.cursor >= state.finale || (current.status !== 'bypassed' && current.status !== 'cleared'))
+        return null;
       const cursor = state.cursor + 1;
       return updateNode({ ...state, cursor }, cursor, { status: 'scouting' });
     }
     case 'enter': {
       const target = state.nodes[action.node];
-      const currentMap = action.node === state.cursor && (target?.status === 'bypassable' || target?.status === 'required');
+      const currentMap =
+        action.node === state.cursor && (target?.status === 'bypassable' || target?.status === 'required');
       const revisit = action.node <= state.cursor && target?.status === 'bypassed' && state.fortitude > 0;
       if (!currentMap && !revisit) return null;
       return { ...state, phase: 'map', mapNode: action.node };

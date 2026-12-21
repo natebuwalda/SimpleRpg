@@ -3,7 +3,19 @@ import { projectHeroStart } from '../game/battle';
 import { BESTIARY, type MonsterId } from '../game/monsters';
 import { MONSTER_AFFIX_LABELS, MONSTER_RARITY_LABELS, monsterAffixTier } from '../game/monster-rarity';
 import { BOSSES, TUTORIAL_BOSS_ID } from '../game/bosses';
-import { BOAR_CHARGE_DICE, GAZE_PENALTY, MAUL_DICE, OGRE_ATTACK_BONUS, OGRE_DEFENSE_PENALTY, SLYMOK_DEFENSE_SWING, STITCH_HEAL, STITCH_INTERRUPT, bossCombatPools, nextBossAction, type BossAction } from '../game/boss-combat';
+import {
+  BOAR_CHARGE_DICE,
+  GAZE_PENALTY,
+  MAUL_DICE,
+  OGRE_ATTACK_BONUS,
+  OGRE_DEFENSE_PENALTY,
+  SLYMOK_DEFENSE_SWING,
+  STITCH_HEAL,
+  STITCH_INTERRUPT,
+  bossCombatPools,
+  nextBossAction,
+  type BossAction,
+} from '../game/boss-combat';
 import { monsterAffixDescription } from './status-chits';
 
 function monsterDifficulty(species: MonsterId): string {
@@ -17,7 +29,9 @@ export function waveMonsters(checkpoint: Checkpoint, open: boolean): string {
     const difficulty = monsterDifficulty(species);
     const status = checkpoint.completedEncounterIds.includes(id) ? ' · Defeated' : '';
     const tier = monsterAffixTier(checkpoint.wave);
-    const traits = affixes.length ? `<ul>${affixes.map(affix => `<li><strong>${MONSTER_AFFIX_LABELS[affix]}</strong> · ${monsterAffixDescription(affix, tier)}</li>`).join('')}</ul>` : '';
+    const traits = affixes.length
+      ? `<ul>${affixes.map((affix) => `<li><strong>${MONSTER_AFFIX_LABELS[affix]}</strong> · ${monsterAffixDescription(affix, tier)}</li>`).join('')}</ul>`
+      : '';
     return `<li><strong>${name}</strong> · ${difficulty} · ${MONSTER_RARITY_LABELS[rarity]} · (${position.x}, ${position.y})${status}${traits}</li>`;
   });
   return `<details class="game-details" data-wave-monsters ${open ? 'open' : ''}><summary>Monsters</summary>
@@ -45,25 +59,38 @@ const bossCues: Record<BossAction, string> = {
   deflate: `Deflate · No attack. −${SLYMOK_DEFENSE_SWING} Defense dice vs your next action.`,
 };
 
-export function enemyDetails(battle: BattleState): { classification: string; cue?: string; mechanics: string } {
+export function enemyDetails(battle: BattleState): {
+  classification: string;
+  cue?: string;
+  mechanics: string;
+} {
   const { enemy } = battle;
   if (enemy.kind === 'boss') {
-    const { venomApplied, venomTicks, gazeQueued, stitchDamage, stitchUsed, chainsBroken } = battle.bossEffects;
+    const { venomApplied, venomTicks, gazeQueued, stitchDamage, stitchUsed, chainsBroken } =
+      battle.bossEffects;
     const pools = bossCombatPools(battle);
     const conditions = [
-      enemy.bossId === 'toxic-scorpion' && !venomApplied && 'Venom · The first hit that deals Health damage poisons you for two turns.',
-      venomTicks > 0 && !battle.heroPending && `Forecast · ${projectHeroStart(battle).hp} Health after Aid, Shield, and the next Venom tick.`,
+      enemy.bossId === 'toxic-scorpion' &&
+        !venomApplied &&
+        'Venom · The first hit that deals Health damage poisons you for two turns.',
+      venomTicks > 0 &&
+        !battle.heroPending &&
+        `Forecast · ${projectHeroStart(battle).hp} Health after Aid, Shield, and the next Venom tick.`,
       gazeQueued && `Petrifying Gaze · −${GAZE_PENALTY} initiative successes next round.`,
       enemy.bossId === 'flesh-golem' && !stitchUsed && 'Stitch Flesh · Triggers at half Health.',
       stitchDamage !== null && `Stitch Flesh interrupt · ${stitchDamage}/${STITCH_INTERRUPT} Health damage.`,
-      enemy.bossId === 'ogre-hulk' && !chainsBroken && `Break Chains at half Health · +${OGRE_ATTACK_BONUS} Attack / −${OGRE_DEFENSE_PENALTY} Defense.`,
+      enemy.bossId === 'ogre-hulk' &&
+        !chainsBroken &&
+        `Break Chains at half Health · +${OGRE_ATTACK_BONUS} Attack / −${OGRE_DEFENSE_PENALTY} Defense.`,
       chainsBroken && `Current pools · ${pools.attack}d10 Attack / ${pools.defense}d10 Defense.`,
       enemy.bossId === TUTORIAL_BOSS_ID && `Slymok’s current Defense · ${pools.defense}d10.`,
     ].filter(Boolean);
     return {
       classification: 'Boss',
       cue: `<p class="boss-notice" aria-label="Next boss action"><strong>Next</strong> · ${bossCues[nextBossAction(battle) ?? 'attack']}</p>`,
-      mechanics: conditions.length ? `<ul class="monster-affixes" aria-label="Boss mechanics">${conditions.map(condition => `<li>${condition}</li>`).join('')}</ul>` : '',
+      mechanics: conditions.length
+        ? `<ul class="monster-affixes" aria-label="Boss mechanics">${conditions.map((condition) => `<li>${condition}</li>`).join('')}</ul>`
+        : '',
     };
   }
   return {

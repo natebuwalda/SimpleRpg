@@ -1,10 +1,14 @@
-.game-shell[data-mode="expedition"]:has([data-expedition-screen="summary"]) {
+.game-shell[data-mode='expedition']:has([data-expedition-screen='summary']) {
   width: min(100%, 640px);
 }
 
-.game-shell:has([data-expedition-screen="summary"]) > header { margin-bottom: 8px; }
+.game-shell:has([data-expedition-screen='summary']) > header {
+  margin-bottom: 8px;
+}
 
-.game-shell[data-mode="expedition"] [data-expedition-screen="summary"] { gap: 8px; }
+.game-shell[data-mode='expedition'] [data-expedition-screen='summary'] {
+  gap: 8px;
+}
 .expedition-summary-main {
   display: grid;
   gap: 8px;
@@ -55,9 +59,17 @@
   inset: 16% 0 0;
   background: linear-gradient(0deg, #060e1ae8, transparent);
 }
-.expedition-summary-scene figcaption { padding: 5px 9px; color: #edf2dc; }
-.expedition-summary-scene figcaption strong { display: block; font: bold 21px/1.12 var(--ui-heading-font); }
-.expedition-summary-scene figcaption span { font-size: 12px; }
+.expedition-summary-scene figcaption {
+  padding: 5px 9px;
+  color: #edf2dc;
+}
+.expedition-summary-scene figcaption strong {
+  display: block;
+  font: bold 21px/1.12 var(--ui-heading-font);
+}
+.expedition-summary-scene figcaption span {
+  font-size: 12px;
+}
 
 .expedition-summary-outcome {
   padding: 6px 9px;
@@ -65,18 +77,25 @@
   border-inline-start: 3px solid #c7a96c;
   background: #2b2832;
 }
-.expedition-summary-outcome[data-ending="cleared"] {
+.expedition-summary-outcome[data-ending='cleared'] {
   border-color: #597360;
   border-inline-start-color: #afd78a;
   background: #183025;
 }
-.expedition-summary-outcome[data-ending="defeated"] {
+.expedition-summary-outcome[data-ending='defeated'] {
   border-color: #915364;
   border-inline-start-color: #e39495;
   background: #382530;
 }
-.expedition-summary-outcome h2 { margin: 0; font-size: 17px; }
-.expedition-summary-outcome p { margin: 2px 0 0; color: #dce4e4; font-size: 12px; }
+.expedition-summary-outcome h2 {
+  margin: 0;
+  font-size: 17px;
+}
+.expedition-summary-outcome p {
+  margin: 2px 0 0;
+  color: #dce4e4;
+  font-size: 12px;
+}
 
 .expedition-summary-rewards {
   min-width: 0;
@@ -87,7 +106,10 @@
   border-image-width: 12px;
   overflow-wrap: anywhere;
 }
-.expedition-summary-rewards h2 { margin: 0 0 6px; font-size: 19px; }
+.expedition-summary-rewards h2 {
+  margin: 0 0 6px;
+  font-size: 19px;
+}
 .expedition-summary-totals {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(90px, 1fr));
@@ -110,10 +132,22 @@
   width: 20px;
   height: 20px;
 }
-.expedition-summary-totals dt { color: var(--ui-muted); font-size: 11px; }
-.expedition-summary-totals dd { margin: 0; font: bold 18px/1.1 var(--ui-heading-font); }
+.expedition-summary-totals dt {
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+.expedition-summary-totals dd {
+  margin: 0;
+  font: bold 18px/1.1 var(--ui-heading-font);
+}
 
-.expedition-summary-rewards ul { display: grid; gap: 4px; padding: 0; margin: 0; list-style: none; }
+.expedition-summary-rewards ul {
+  display: grid;
+  gap: 4px;
+  padding: 0;
+  margin: 0;
+  list-style: none;
+}
 .expedition-summary-rewards li {
   display: flex;
   align-items: center;
@@ -127,11 +161,25 @@
   border-radius: 3px;
   font-size: 12px;
 }
-.expedition-summary-rewards li > img { width: 20px; height: 20px; }
-.expedition-summary-rewards li small { margin-inline-start: auto; color: var(--ui-muted); font-size: 11px; }
-.expedition-summary-rewards .item-frame { max-width: 100%; }
-.expedition-summary-rewards p { margin: 3px 0 0; font-size: 12px; }
-.expedition-summary-placeholder { color: var(--ui-muted); }
+.expedition-summary-rewards li > img {
+  width: 20px;
+  height: 20px;
+}
+.expedition-summary-rewards li small {
+  margin-inline-start: auto;
+  color: var(--ui-muted);
+  font-size: 11px;
+}
+.expedition-summary-rewards .item-frame {
+  max-width: 100%;
+}
+.expedition-summary-rewards p {
+  margin: 3px 0 0;
+  font-size: 12px;
+}
+.expedition-summary-placeholder {
+  color: var(--ui-muted);
+}
 
 .expedition-summary-return .primary {
   width: 100%;
@@ -140,11 +188,16 @@
 }
 
 @media (max-width: 420px) {
-  .game-shell[data-mode="expedition"]:has([data-expedition-screen="summary"]) {
-    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  .game-shell[data-mode='expedition']:has([data-expedition-screen='summary']) {
+    padding: max(8px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+      max(8px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
   }
-  .game-shell[data-mode="expedition"]:has([data-expedition-screen="summary"]) > .play-area > .panel { padding: 0; }
-  .game-shell[data-mode="expedition"]:has([data-expedition-screen="summary"]) > .play-area > .panel::before { content: none; }
+  .game-shell[data-mode='expedition']:has([data-expedition-screen='summary']) > .play-area > .panel {
+    padding: 0;
+  }
+  .game-shell[data-mode='expedition']:has([data-expedition-screen='summary']) > .play-area > .panel::before {
+    content: none;
+  }
 }
 
 @media (max-width: 420px) and (min-height: 540px) and (orientation: portrait) {
@@ -154,23 +207,55 @@
     max-block-size: calc(100svh - 53px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
     min-block-size: min(450px, 80svh);
   }
-  .expedition-summary-main > h1 { align-self: center; }
-  .expedition-summary-report { display: flex; flex-direction: column; min-height: 0; }
-  .expedition-summary-story { flex-shrink: 0; }
-  .expedition-summary-rewards { display: flex; flex-direction: column; min-height: 105px; }
-  .expedition-summary-loot { overflow: auto; overscroll-behavior: contain; scrollbar-color: #7388a3 #142036; }
-  .expedition-summary-loot:focus-visible { outline: 2px solid var(--ui-focus); outline-offset: -2px; }
-  .expedition-summary-return { flex-shrink: 0; margin-block-start: auto; }
+  .expedition-summary-main > h1 {
+    align-self: center;
+  }
+  .expedition-summary-report {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .expedition-summary-story {
+    flex-shrink: 0;
+  }
+  .expedition-summary-rewards {
+    display: flex;
+    flex-direction: column;
+    min-height: 105px;
+  }
+  .expedition-summary-loot {
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-color: #7388a3 #142036;
+  }
+  .expedition-summary-loot:focus-visible {
+    outline: 2px solid var(--ui-focus);
+    outline-offset: -2px;
+  }
+  .expedition-summary-return {
+    flex-shrink: 0;
+    margin-block-start: auto;
+  }
 }
 
 @media (min-width: 620px) and (max-height: 600px) {
-  .game-shell[data-mode="expedition"]:has([data-expedition-screen="summary"]) { width: min(100%, 840px); }
-  .expedition-summary-report { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
-  .expedition-summary-scene { min-height: 130px; }
+  .game-shell[data-mode='expedition']:has([data-expedition-screen='summary']) {
+    width: min(100%, 840px);
+  }
+  .expedition-summary-report {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .expedition-summary-scene {
+    min-height: 130px;
+  }
 }
 
 @media (forced-colors: active) {
-  .expedition-summary-main > h1, .expedition-summary-outcome, .expedition-summary-totals > div, .expedition-summary-rewards {
+  .expedition-summary-main > h1,
+  .expedition-summary-outcome,
+  .expedition-summary-totals > div,
+  .expedition-summary-rewards {
     border-image: none;
     border-color: CanvasText;
     color: CanvasText;

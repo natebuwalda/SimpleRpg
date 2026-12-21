@@ -4,12 +4,16 @@ import { attack, checkpoint, createCharacter, seed, setCombatFaces, steps, walkT
 const character = { ...checkpoint.character, name: 'Fern', classId: 'rogue' as const };
 const adjacent = { x: 14, y: 15 };
 
-test('a new Rogue enters combat with one Resource, then builds stacks and Exploits for direct damage', async ({ page }) => {
+test('a new Rogue enters combat with one Resource, then builds stacks and Exploits for direct damage', async ({
+  page,
+}) => {
   await page.goto('./');
   await page.getByRole('button', { name: 'New Character', exact: true }).click();
   await createCharacter(page, character);
   await expect(page.getByLabel('Character class')).toHaveText('Rogue');
-  await page.evaluate(() => { Math.random = () => 0; });
+  await page.evaluate(() => {
+    Math.random = () => 0;
+  });
   await page.getByRole('button', { name: 'Begin adventure', exact: true }).click();
   await expect(page.getByLabel('Resources', { exact: true })).toHaveText('0 / 7 Resources');
   await walkToEncounter(page);
@@ -24,20 +28,24 @@ test('a new Rogue enters combat with one Resource, then builds stacks and Exploi
   await expect(page.getByLabel('Enemy health')).toHaveText('4 / 4 Health');
   await exploit.tap();
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
-  await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Exploit: 4 direct damage.');
+  await expect(page.getByRole('status', { name: 'Combat result' })).toContainText(
+    'Exploit: 4 direct damage.',
+  );
   await expect(page.getByLabel('Resources', { exact: true })).toHaveText('4 / 7 Resources');
   await page.getByText('Roll details', { exact: true }).click();
   await expect(page.getByLabel('Slime attack dice')).toHaveCount(0);
 });
 
-test('a late Rogue keeps Exploit disabled, then Restart keeps the class and clears Resources', async ({ page }) => {
+test('a late Rogue keeps Exploit disabled, then Restart keeps the class and clears Resources', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 320, height: 568 });
   await seed(page, { ...checkpoint, character, position: adjacent, hp: 1, currentResources: 3 });
-  await steps(page, 'right', 1, [1,1,1,1,1,1, 8,1,1]);
+  await steps(page, 'right', 1, [1, 1, 1, 1, 1, 1, 8, 1, 1]);
   const exploit = page.getByRole('button', { name: 'Exploit', exact: true });
   await expect(exploit).toBeDisabled();
   await expect(exploit).toHaveAccessibleDescription('Exploit requires acting before the target.');
-  await setCombatFaces(page, [8,1,1, 1,1,1,1]);
+  await setCombatFaces(page, [8, 1, 1, 1, 1, 1, 1]);
   await page.getByRole('button', { name: 'Melee', exact: true }).tap();
   await expect(page.getByRole('heading', { name: 'Defeated' })).toBeVisible();
   await page.reload();

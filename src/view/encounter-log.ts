@@ -7,15 +7,20 @@ export type EncounterLogEntry = {
   rolls: TurnRolls;
 };
 
-export function advanceEncounterLog(entries: readonly EncounterLogEntry[], before: GameState,
-  after: GameState, action: Action): readonly EncounterLogEntry[] {
+export function advanceEncounterLog(
+  entries: readonly EncounterLogEntry[],
+  before: GameState,
+  after: GameState,
+  action: Action,
+): readonly EncounterLogEntry[] {
   if (before === after) return entries;
   if (after.kind !== 'battle' && after.kind !== 'victory' && after.kind !== 'defeat') return [];
   if (before.kind !== 'battle') return [];
 
   const rolls = after.kind === 'battle' ? after.battle.lastTurn : after.lastTurn;
   if (!rolls?.length || rolls === before.battle.lastTurn) return entries;
-  if (action.type === 'openingPrepare') return [...entries, { kind: 'prelude', round: null, pending: false, rolls }];
+  if (action.type === 'openingPrepare')
+    return [...entries, { kind: 'prelude', round: null, pending: false, rolls }];
 
   const last = entries.at(-1);
   const round = last?.round ?? 0;

@@ -3,8 +3,18 @@ import { BESTIARY } from '../src/game/monsters';
 import { monsterStats } from '../src/game/waves';
 
 test('the catalog contains the approved names, families, threat ratings, and stats', () => {
-  expect(Object.values(BESTIARY).map(({ name, family, tier, threat, maxHp, attack, defense, initiative }) =>
-    [name, family, tier, threat, maxHp, attack, defense, initiative])).toEqual([
+  expect(
+    Object.values(BESTIARY).map(({ name, family, tier, threat, maxHp, attack, defense, initiative }) => [
+      name,
+      family,
+      tier,
+      threat,
+      maxHp,
+      attack,
+      defense,
+      initiative,
+    ]),
+  ).toEqual([
     ['Slime', 'Jelly', 'easy', 1, 4, 3, 4, 3],
     ['Ooze', 'Jelly', 'medium', 2, 9, 7, 7, 5],
     ['Pudding', 'Jelly', 'hard', 3, 14, 9, 10, 7],
@@ -27,13 +37,35 @@ test('the catalog contains the approved names, families, threat ratings, and sta
 });
 
 test('overflow grows all four stats without adding XP, and old Slimes retain wave scaling', () => {
-  for (const [wave, bonus] of [[7, 0], [12, 0], [13, 1], [14, 2], [1022, 1010]]) {
+  for (const [wave, bonus] of [
+    [7, 0],
+    [12, 0],
+    [13, 1],
+    [14, 2],
+    [1022, 1010],
+  ]) {
     expect(monsterStats('mantis', wave, 'bestiary')).toEqual({
-      maxHp: 9 + bonus, attack: 14 + bonus, defense: 7 + bonus, initiative: 10 + bonus, xp: 3,
+      maxHp: 9 + bonus,
+      attack: 14 + bonus,
+      defense: 7 + bonus,
+      initiative: 10 + bonus,
+      xp: 3,
     });
   }
-  expect(monsterStats('slime', 1, 'bestiary')).toEqual({ maxHp: 4, attack: 3, defense: 4, initiative: 3, xp: 1 });
-  expect(monsterStats('slime', 8, 'legacy-slime')).toEqual({ maxHp: 10, attack: 10, defense: 10, initiative: 10, xp: 8 });
+  expect(monsterStats('slime', 1, 'bestiary')).toEqual({
+    maxHp: 4,
+    attack: 3,
+    defense: 4,
+    initiative: 3,
+    xp: 1,
+  });
+  expect(monsterStats('slime', 8, 'legacy-slime')).toEqual({
+    maxHp: 10,
+    attack: 10,
+    defense: 10,
+    initiative: 10,
+    xp: 8,
+  });
   expect(monsterStats('warg', 2, 'bestiary').xp).toBe(1);
   expect(monsterStats('ooze', 4, 'bestiary').xp).toBe(2);
 });

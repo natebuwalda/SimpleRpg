@@ -1,6 +1,14 @@
 import { MAX_COMBAT_POOL, type RandomSource } from './dice';
 import { BESTIARY, type MonsterId, type MonsterStats, type MonsterTier } from './monsters';
-import { commonMonster, MONSTER_AFFIXES, MONSTER_RARITIES, monsterThreat, readMonsterTraits, type MonsterRarity, type MonsterVariant } from './monster-rarity';
+import {
+  commonMonster,
+  MONSTER_AFFIXES,
+  MONSTER_RARITIES,
+  monsterThreat,
+  readMonsterTraits,
+  type MonsterRarity,
+  type MonsterVariant,
+} from './monster-rarity';
 import type { TrapTier } from './map-features';
 
 export const FIRST_WAVE = 1;
@@ -44,23 +52,28 @@ export function trapAttackPool(wave: number, tier: TrapTier): number {
 
 export function isValidWaveRoster(species: readonly MonsterId[], wave: number, rules: WaveRules): boolean {
   if (!isWave(wave) || species.length !== 3) return false;
-  if (wave === FIRST_WAVE || rules === 'legacy-slime') return species.every(id => id === 'slime');
-  const monsters = species.map(id => BESTIARY[id]);
-  return new Set(species).size === 3
-    && monsters.every(monster => wave >= unlockWave[monster.tier])
-    && monsters.reduce((sum, monster) => sum + monster.threat, 0) === compositionBudget(wave);
+  if (wave === FIRST_WAVE || rules === 'legacy-slime') return species.every((id) => id === 'slime');
+  const monsters = species.map((id) => BESTIARY[id]);
+  return (
+    new Set(species).size === 3 &&
+    monsters.every((monster) => wave >= unlockWave[monster.tier]) &&
+    monsters.reduce((sum, monster) => sum + monster.threat, 0) === compositionBudget(wave)
+  );
 }
 
 export function selectBestiaryMonsters(wave: number, rng: RandomSource = Math.random): WaveRoster {
   if (wave === FIRST_WAVE) return firstRoster;
-  const eligible = monsterIds.filter(id => wave >= unlockWave[BESTIARY[id].tier]);
+  const eligible = monsterIds.filter((id) => wave >= unlockWave[BESTIARY[id].tier]);
   const mixes = new Map<string, WaveRoster[]>();
   for (let first = 0; first < eligible.length - 2; first++) {
     for (let second = first + 1; second < eligible.length - 1; second++) {
       for (let third = second + 1; third < eligible.length; third++) {
         const trio = [eligible[first], eligible[second], eligible[third]] as const;
         if (!isValidWaveRoster(trio, wave, 'bestiary')) continue;
-        const key = trio.map(id => BESTIARY[id].tier).sort().join(',');
+        const key = trio
+          .map((id) => BESTIARY[id].tier)
+          .sort()
+          .join(',');
         const bucket = mixes.get(key);
         if (bucket) bucket.push(trio);
         else mixes.set(key, [trio]);
@@ -83,20 +96,34 @@ const CAP_WAVE = 13;
 export const MAX_WAVE_MONSTERS = 6;
 const difficultyTiers = ['easy', 'medium', 'hard'] as const;
 const rarityUnlock: Record<MonsterRarity, number> = { common: 1, rare: 2, epic: 4 };
-const speciesByTier = difficultyTiers.map(tier => monsterIds.filter(id => BESTIARY[id].tier === tier));
+const speciesByTier = difficultyTiers.map((tier) => monsterIds.filter((id) => BESTIARY[id].tier === tier));
 
 export function rarityWaveBudget(wave: number): number {
   return rarityBudgets[wave - 1] ?? 20;
 }
 
 export function isValidRarityRoster(monsters: readonly MonsterVariant[], wave: number): boolean {
-  if (!isWave(wave) || !monsters.every(monster => readMonsterTraits(monster.rarity, monster.affixes))) return false;
-  if (wave === 1) return monsters.length === 3 && monsters.every(monster => monster.species === 'slime' && monster.rarity === 'common');
-  if (new Set(monsters.map(monster => monster.species)).size !== monsters.length) return false;
-  if (wave >= CAP_WAVE) return monsters.length === 4 && monsters.every(monster => BESTIARY[monster.species].tier === 'hard' && monster.rarity === 'epic');
-  return monsters.length >= 2 && monsters.length <= MAX_WAVE_MONSTERS
-    && monsters.every(monster => unlockWave[BESTIARY[monster.species].tier] <= wave && rarityUnlock[monster.rarity] <= wave)
-    && monsters.reduce((total, monster) => total + monsterThreat(monster), 0) === rarityWaveBudget(wave);
+  if (!isWave(wave) || !monsters.every((monster) => readMonsterTraits(monster.rarity, monster.affixes)))
+    return false;
+  if (wave === 1)
+    return (
+      monsters.length === 3 &&
+      monsters.every((monster) => monster.species === 'slime' && monster.rarity === 'common')
+    );
+  if (new Set(monsters.map((monster) => monster.species)).size !== monsters.length) return false;
+  if (wave >= CAP_WAVE)
+    return (
+      monsters.length === 4 &&
+      monsters.every((monster) => BESTIARY[monster.species].tier === 'hard' && monster.rarity === 'epic')
+    );
+  return (
+    monsters.length >= 2 &&
+    monsters.length <= MAX_WAVE_MONSTERS &&
+    monsters.every(
+      (monster) => unlockWave[BESTIARY[monster.species].tier] <= wave && rarityUnlock[monster.rarity] <= wave,
+    ) &&
+    monsters.reduce((total, monster) => total + monsterThreat(monster), 0) === rarityWaveBudget(wave)
+  );
 }
 
 type Entry = { tier: number; rarity: MonsterRarity; cost: number };
@@ -106,8 +133,13 @@ function mixesForWave(wave: number): Entry[][][] {
   const cached = waveCompositions.get(wave);
   if (cached) return cached;
   if (wave >= CAP_WAVE) return [[[...Array<Entry>(4).fill({ tier: 2, rarity: 'epic', cost: 5 })]]];
-  const entries = difficultyTiers.flatMap((tier, index) => wave < unlockWave[tier] ? [] : MONSTER_RARITIES.flatMap((rarity, rank) =>
-    wave < rarityUnlock[rarity] ? [] : [{ tier: index, rarity, cost: index + 1 + rank }]));
+  const entries = difficultyTiers.flatMap((tier, index) =>
+    wave < unlockWave[tier]
+      ? []
+      : MONSTER_RARITIES.flatMap((rarity, rank) =>
+          wave < rarityUnlock[rarity] ? [] : [{ tier: index, rarity, cost: index + 1 + rank }],
+        ),
+  );
   const mixes = new Map<number, Entry[][]>();
   function spend(index: number, remaining: number, mix: Entry[]) {
     if (remaining === 0 && mix.length >= 2) {
@@ -119,7 +151,10 @@ function mixesForWave(wave: number): Entry[][][] {
     if (mix.length >= MAX_WAVE_MONSTERS) return;
     for (let next = index; next < entries.length; next++) {
       const entry = entries[next];
-      if (entry.cost <= remaining && mix.filter(member => member.tier === entry.tier).length < speciesByTier[entry.tier].length) {
+      if (
+        entry.cost <= remaining &&
+        mix.filter((member) => member.tier === entry.tier).length < speciesByTier[entry.tier].length
+      ) {
         spend(next, remaining - entry.cost, [...mix, entry]);
       }
     }
@@ -135,17 +170,23 @@ export function selectWaveMonsters(wave: number, rng: RandomSource = Math.random
   const buckets = mixesForWave(wave);
   const bucket = buckets[Math.floor(rng() * buckets.length)];
   const picks = bucket[Math.floor(rng() * bucket.length)];
-  const remaining = speciesByTier.map(ids => [...ids]);
+  const remaining = speciesByTier.map((ids) => [...ids]);
   return picks.map(({ tier, rarity }) => {
     const species = remaining[tier].splice(Math.floor(rng() * remaining[tier].length), 1)[0];
     const available = [...MONSTER_AFFIXES];
-    const affixes = Array.from({ length: MONSTER_RARITIES.indexOf(rarity) }, () =>
-      available.splice(Math.floor(rng() * available.length), 1)[0]);
+    const affixes = Array.from(
+      { length: MONSTER_RARITIES.indexOf(rarity) },
+      () => available.splice(Math.floor(rng() * available.length), 1)[0],
+    );
     return { species, rarity, affixes };
   });
 }
 
-export function monsterStats(monster: MonsterId | MonsterVariant, wave: number, rules: WaveRules): MonsterStats {
+export function monsterStats(
+  monster: MonsterId | MonsterVariant,
+  wave: number,
+  rules: WaveRules,
+): MonsterStats {
   const variant = typeof monster === 'string' ? commonMonster(monster) : monster;
   if (rules === 'legacy-slime') {
     const rating = wave + 2;
@@ -153,6 +194,11 @@ export function monsterStats(monster: MonsterId | MonsterVariant, wave: number, 
   }
   const { maxHp, attack, defense, initiative, threat } = BESTIARY[variant.species];
   const bonus = rules === 'rarity' ? Math.max(0, wave - CAP_WAVE) : monsterScalingBonus(wave);
-  return { maxHp: maxHp + bonus, attack: attack + bonus, defense: defense + bonus, initiative: initiative + bonus,
-    xp: rules === 'rarity' ? monsterThreat(variant) : threat };
+  return {
+    maxHp: maxHp + bonus,
+    attack: attack + bonus,
+    defense: defense + bonus,
+    initiative: initiative + bonus,
+    xp: rules === 'rarity' ? monsterThreat(variant) : threat,
+  };
 }

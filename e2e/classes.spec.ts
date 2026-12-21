@@ -1,5 +1,14 @@
 import { expect, test } from '@playwright/test';
-import { attack, checkpoint, createCharacter, seed, setCombatFaces, steps, walkToEncounter, readCheckpoint } from './helpers';
+import {
+  attack,
+  checkpoint,
+  createCharacter,
+  seed,
+  setCombatFaces,
+  steps,
+  walkToEncounter,
+  readCheckpoint,
+} from './helpers';
 
 test('a Wizard keeps the draft through Back and a failed Begin, then casts Magic', async ({ page }) => {
   await page.goto('./');
@@ -35,17 +44,30 @@ test('a Wizard keeps the draft through Back and a failed Begin, then casts Magic
   await expect(page.getByLabel('Position')).toHaveText(`${spawn.x}, ${spawn.y}`);
   await walkToEncounter(page);
   await expect(page.getByRole('button', { name: 'Melee', exact: true })).toHaveCount(0);
-  await attack(page, [8,8,8,8,8,8, 1,1,1,1]);
+  await attack(page, [8, 8, 8, 8, 8, 8, 1, 1, 1, 1]);
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
 });
 
 test('Magic investment improves Magic and Reload and Restart keep the Wizard action', async ({ page }) => {
   await seed(page, {
-    ...checkpoint, position: { x: 3, y: 3 }, hp: 1,
-    character: { ...checkpoint.character, classId: 'wizard' }, equipment: { weapon: 'weapon:magic:resistance:1', armor: null },
-    world: { ...checkpoint.world, encounters: [
-      { id: 'slime-1', rarity: 'common' as const, affixes: [], species: 'slime' as const, position: { x: 4, y: 3 } }, ...checkpoint.world.encounters.slice(1),
-    ] },
+    ...checkpoint,
+    position: { x: 3, y: 3 },
+    hp: 1,
+    character: { ...checkpoint.character, classId: 'wizard' },
+    equipment: { weapon: 'weapon:magic:resistance:1', armor: null },
+    world: {
+      ...checkpoint.world,
+      encounters: [
+        {
+          id: 'slime-1',
+          rarity: 'common' as const,
+          affixes: [],
+          species: 'slime' as const,
+          position: { x: 4, y: 3 },
+        },
+        ...checkpoint.world.encounters.slice(1),
+      ],
+    },
     progression: { ...checkpoint.progression, level: 2 },
   });
   await page.getByText('Character', { exact: true }).click();
@@ -57,7 +79,7 @@ test('Magic investment improves Magic and Reload and Restart keep the Wizard act
   await steps(page, 'right');
   const magic = page.getByRole('button', { name: 'Magic', exact: true });
   await expect(page.locator('.combat-result')).toHaveText('Magic 5d10 vs 4d10 defense.');
-  await setCombatFaces(page, [1,1,1,1,1, 1,1,1,1, 8,1,1, 1,1,1,1,1,1]);
+  await setCombatFaces(page, [1, 1, 1, 1, 1, 1, 1, 1, 1, 8, 1, 1, 1, 1, 1, 1, 1, 1]);
   await magic.focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Defeated' })).toBeVisible();
@@ -67,11 +89,19 @@ test('Magic investment improves Magic and Reload and Restart keep the Wizard act
   await expect(page.locator('.combat-result')).toHaveText('Magic 5d10 vs 4d10 defense.');
 });
 
-
-for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+for (const viewport of [
+  { width: 320, height: 568 },
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+]) {
   test(`held Magic input cannot queue a turn at ${viewport.width}×${viewport.height}`, async ({ page }) => {
     await page.setViewportSize(viewport);
-    await seed(page, { ...checkpoint, position: { x: 14, y: 15 }, character: { ...checkpoint.character, classId: 'wizard' }, equipment: { weapon: 'weapon:magic:resistance:1', armor: null } });
+    await seed(page, {
+      ...checkpoint,
+      position: { x: 14, y: 15 },
+      character: { ...checkpoint.character, classId: 'wizard' },
+      equipment: { weapon: 'weapon:magic:resistance:1', armor: null },
+    });
     await steps(page, 'right');
     const magic = page.getByRole('button', { name: 'Magic', exact: true });
     const box = (await magic.boundingBox())!;
@@ -80,7 +110,7 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
     const now = new Date();
     await page.clock.install({ time: now });
     await page.clock.pauseAt(new Date(now.getTime() + 60_000));
-    await setCombatFaces(page, [8,8,1,1, 1,1,1,1, 1,1,1, 1,1,1,1,1,1]);
+    await setCombatFaces(page, [8, 8, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
     await magic.focus();
     await page.keyboard.press('Enter');
     await page.keyboard.down(' ');

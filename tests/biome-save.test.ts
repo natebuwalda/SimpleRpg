@@ -12,50 +12,121 @@ import { makeCheckpoint, worldWithSpecies } from './fixtures';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const clear = (checkpoint: Checkpoint): Checkpoint => ({
-  ...checkpoint, completedEncounterIds: checkpoint.world.encounters.map(entry => entry.id),
+  ...checkpoint,
+  completedEncounterIds: checkpoint.world.encounters.map((entry) => entry.id),
 });
 const fixed = () => 0;
 const keys = getSaveKeys('/SimpleRpg/acceptance/');
-const source = keys.previous.find(entry => entry.version === 16)!.key;
+const source = keys.previous.find((entry) => entry.version === 16)!.key;
 
 function storageFixture(checkpoint: Checkpoint, version: 16 | 26 = 16, allowEarlyBiome = false) {
-  const fixture = { version, slots: [{ id, revision: 1, status: 'active',
-    checkpoint: version === 16 ? { ...checkpoint, ...legacyIdentity(checkpoint), version: 15, biomeRotation: undefined, equipment: { unlockedTier: 2, weapon: 't2-weapon-1', armor: null } } : checkpoint,
-  }, { id: '00000000-0000-4000-8000-000000000002', revision: 8, status: 'defeated',
-    checkpoint: { ...makeCheckpoint(), character: { ...makeCheckpoint().character, classId: 'rogue' }, currentResources: 2,
-      ...(version === 16 ? { ...legacyIdentity({ ...makeCheckpoint(), character: { ...makeCheckpoint().character, classId: 'rogue' } }), version: 15, biomeRotation: undefined, equipment: { unlockedTier: 1, weapon: null, armor: null } } : {}),
-    },
-  }] };
-  const raw = JSON.stringify(version === 16 ? fixture : currentRosterFixture(fixture as Parameters<typeof currentRosterFixture>[0]));
+  const fixture = {
+    version,
+    slots: [
+      {
+        id,
+        revision: 1,
+        status: 'active',
+        checkpoint:
+          version === 16
+            ? {
+                ...checkpoint,
+                ...legacyIdentity(checkpoint),
+                version: 15,
+                biomeRotation: undefined,
+                equipment: { unlockedTier: 2, weapon: 't2-weapon-1', armor: null },
+              }
+            : checkpoint,
+      },
+      {
+        id: '00000000-0000-4000-8000-000000000002',
+        revision: 8,
+        status: 'defeated',
+        checkpoint: {
+          ...makeCheckpoint(),
+          character: { ...makeCheckpoint().character, classId: 'rogue' },
+          currentResources: 2,
+          ...(version === 16
+            ? {
+                ...legacyIdentity({
+                  ...makeCheckpoint(),
+                  character: { ...makeCheckpoint().character, classId: 'rogue' },
+                }),
+                version: 15,
+                biomeRotation: undefined,
+                equipment: { unlockedTier: 1, weapon: null, armor: null },
+              }
+            : {}),
+        },
+      },
+    ],
+  };
+  const raw = JSON.stringify(
+    version === 16 ? fixture : currentRosterFixture(fixture as Parameters<typeof currentRosterFixture>[0]),
+  );
   const data = new Map([[version === 16 ? source : keys.current, raw]]);
   let blocked = false;
   let queue = Promise.resolve();
-  const store = createRosterStore({
-    getItem: key => data.get(key) ?? null,
-    setItem(key, value) { if (blocked) throw Error('quota'); data.set(key, value); },
-  }, { request<T>(_key: string, run: () => T | Promise<T>) {
-    const next = queue.then(run);
-    queue = next.then(() => undefined);
-    return next;
-  } }, keys.current, { newWaveRandom: fixed, allowEarlyBiome });
-  return { data, raw, store, block: (value: boolean) => { blocked = value; } };
+  const store = createRosterStore(
+    {
+      getItem: (key) => data.get(key) ?? null,
+      setItem(key, value) {
+        if (blocked) throw Error('quota');
+        data.set(key, value);
+      },
+    },
+    {
+      request<T>(_key: string, run: () => T | Promise<T>) {
+        const next = queue.then(run);
+        queue = next.then(() => undefined);
+        return next;
+      },
+    },
+    keys.current,
+    { newWaveRandom: fixed, allowEarlyBiome },
+  );
+  return {
+    data,
+    raw,
+    store,
+    block: (value: boolean) => {
+      blocked = value;
+    },
+  };
 }
 
 const find = { type: 'findMoreMonsters', id, expectedRevision: 1 } as const;
 
 test('acceptance reads and retains its Iteration 19 roster until a successful new write', async () => {
   const checkpoint = makeCheckpoint();
-  const cleared = clear({ ...checkpoint, wave: 7, earlyBlackMarketWave: null, equipment: { weapon: 'weapon:melee:prowess-resistance:2', armor: 'armor:prowess-resistance:1' },
+  const cleared = clear({
+    ...checkpoint,
+    wave: 7,
+    earlyBlackMarketWave: null,
+    equipment: { weapon: 'weapon:melee:prowess-resistance:2', armor: 'armor:prowess-resistance:1' },
     world: worldWithSpecies(checkpoint.world, ['pudding', 'thug', 'warg']),
     progression: { ...checkpoint.progression, level: 2, xp: 3 },
   });
   const { store, data, raw, block } = storageFixture(cleared);
   expect(keys.current).toBe('simple-rpg.acceptance.save.v29');
   expect(source).toBe('simple-rpg.acceptance.save.v16');
-  expect(adventureSnapshot(store.read())).toMatchObject({ status: 'ready', source: 16, roster: { version: 29, slots: [
-    { checkpoint: { ...cleared, consumables: {} } }, { status: 'defeated', revision: 8, checkpoint: { currentResources: 2 } },
-  ] } });
-  const respec = { type: 'respecSkills', id, expectedRevision: 1, skills: checkpoint.character.skills } as const;
+  expect(adventureSnapshot(store.read())).toMatchObject({
+    status: 'ready',
+    source: 16,
+    roster: {
+      version: 29,
+      slots: [
+        { checkpoint: { ...cleared, consumables: {} } },
+        { status: 'defeated', revision: 8, checkpoint: { currentResources: 2 } },
+      ],
+    },
+  });
+  const respec = {
+    type: 'respecSkills',
+    id,
+    expectedRevision: 1,
+    skills: checkpoint.character.skills,
+  } as const;
   block(true);
   expect((await store.transact(respec)).kind).toBe('write-failed');
   expect(projectAdventure(store.read().roster!.slots[0])!).toEqual({ ...cleared, consumables: {} });
@@ -63,13 +134,16 @@ test('acceptance reads and retains its Iteration 19 roster until a successful ne
   expect(data.has(keys.current)).toBe(false);
   block(false);
   const raced = await Promise.all([store.transact(respec), store.transact(respec)]);
-  expect(raced.map(entry => entry.kind)).toEqual(['saved', 'stale']);
+  expect(raced.map((entry) => entry.kind)).toEqual(['saved', 'stale']);
   expect(data.get(source)).toBe(raw);
   expect((await store.transact({ ...find, expectedRevision: 2 })).kind).toBe('saved');
   const converted = store.read().roster;
   expect(projectAdventure(converted!.slots[0])!).toMatchObject({
-    wave: 8, position: projectAdventure(converted!.slots[0])!.world.spawn, progression: cleared.progression,
-    equipment: cleared.equipment, initialWorld: checkpoint.initialWorld,
+    wave: 8,
+    position: projectAdventure(converted!.slots[0])!.world.spawn,
+    progression: cleared.progression,
+    equipment: cleared.equipment,
+    initialWorld: checkpoint.initialWorld,
     biomeRotation: { index: 0, blockStartWave: 8 },
   });
   data.set(source, 'late old-tab write');
@@ -100,22 +174,37 @@ test('only acceptance may advance early and an ordinary save cannot change the r
   const rotation = wave3.biomeRotation!;
   const changed = { ...wave3, biomeRotation: { ...rotation, blockStartWave: 2 } };
   expect(parseCheckpoint(JSON.stringify(changed))).toBeNull();
-  expect(wave3.shops.some(shop => shop.kind === 'general')).toBe(true);
-  expect((await acceptance.store.transact({ type: 'update', awards: [], id, expectedRevision: 2, status: 'active', checkpoint: changed })).kind).toBe('invalid');
+  expect(wave3.shops.some((shop) => shop.kind === 'general')).toBe(true);
+  expect(
+    (
+      await acceptance.store.transact({
+        type: 'update',
+        awards: [],
+        id,
+        expectedRevision: 2,
+        status: 'active',
+        checkpoint: changed,
+      })
+    ).kind,
+  ).toBe('invalid');
   const restarted = restartCheckpoint(wave3);
   expect(restarted.world).toEqual(wave3.initialWorld);
-  expect(findMoreMonsters(clear(restarted), () => .9).world.tileset).toBe(rotation.order[0]);
+  expect(findMoreMonsters(clear(restarted), () => 0.9).world.tileset).toBe(rotation.order[0]);
 });
 
 test('current checkpoints reject malformed schedules and mismatched world tilesets', () => {
   const checkpoint = findMoreMonsters(clear(makeCheckpoint()), fixed);
   const rotation = checkpoint.biomeRotation!;
   for (const invalid of [
-    { ...checkpoint, biomeRotation: { ...rotation, order: [...rotation.order.slice(0, 7), rotation.order[0]] } },
+    {
+      ...checkpoint,
+      biomeRotation: { ...rotation, order: [...rotation.order.slice(0, 7), rotation.order[0]] },
+    },
     { ...checkpoint, biomeRotation: { ...rotation, order: rotation.order.slice(1) } },
     { ...checkpoint, biomeRotation: { ...rotation, index: 7 } },
     { ...checkpoint, world: { ...checkpoint.world, tileset: 'unknown' } },
     { ...checkpoint, world: { ...checkpoint.world, tileset: 'forest' } },
     { ...checkpoint, initialWorld: { ...checkpoint.initialWorld, tileset: 'desert' } },
-  ]) expect(parseCheckpoint(JSON.stringify(invalid))).toBeNull();
+  ])
+    expect(parseCheckpoint(JSON.stringify(invalid))).toBeNull();
 });

@@ -5,10 +5,12 @@ export const SKILL_GROUPS = {
 } as const;
 
 export const UNUSED_SKILLS: Record<keyof typeof SKILL_GROUPS, readonly string[]> = {
-  Combat: ['Craft'], Subterfuge: ['Technique'], Lore: [],
+  Combat: ['Craft'],
+  Subterfuge: ['Technique'],
+  Lore: [],
 };
 
-export type SkillKey = typeof SKILL_GROUPS[keyof typeof SKILL_GROUPS][number];
+export type SkillKey = (typeof SKILL_GROUPS)[keyof typeof SKILL_GROUPS][number];
 export type SkillRatings = Record<SkillKey, number>;
 export const SKILL_KEYS = Object.values(SKILL_GROUPS).flat();
 export const STARTING_SKILL_POINTS = 12;
@@ -17,19 +19,41 @@ export const MAX_STARTING_SKILL = 5;
 export const LEGACY_SKILL_KEYS = ['combat', 'subterfuge', 'lore'] as const;
 
 export const SKILL_DESCRIPTIONS: Record<SkillKey, string> = {
-  melee: 'Melee attack', magic: 'Magic attack', ranged: 'Ranged attack', defense: 'Defense against attacks and traps',
-  stealth: 'Hide after Prepare', detection: 'Reveal traps', speed: 'Initiative', evasion: 'AoE defense and Exploration success',
-  medicine: 'Heal', arcana: 'Nuke and Smite', diplomacy: 'No gameplay check yet', willpower: 'Magic defense and Exploration fortitude',
+  melee: 'Melee attack',
+  magic: 'Magic attack',
+  ranged: 'Ranged attack',
+  defense: 'Defense against attacks and traps',
+  stealth: 'Hide after Prepare',
+  detection: 'Reveal traps',
+  speed: 'Initiative',
+  evasion: 'AoE defense and Exploration success',
+  medicine: 'Heal',
+  arcana: 'Nuke and Smite',
+  diplomacy: 'No gameplay check yet',
+  willpower: 'Magic defense and Exploration fortitude',
   navigation: 'Exploration: helps discover higher-Wave expeditions.',
 };
 
 export function emptySkills(): SkillRatings {
-  return Object.fromEntries(SKILL_KEYS.map(key => [key, 0])) as SkillRatings;
+  return Object.fromEntries(SKILL_KEYS.map((key) => [key, 0])) as SkillRatings;
 }
 
 export function isStartingAllocation(value: unknown): value is SkillRatings {
-  if (!value || typeof value !== 'object' || Array.isArray(value) || Object.keys(value).length !== SKILL_KEYS.length) return false;
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    Object.keys(value).length !== SKILL_KEYS.length
+  )
+    return false;
   const ratings = value as Partial<SkillRatings>;
-  return SKILL_KEYS.every(key => Object.hasOwn(ratings, key) && Number.isInteger(ratings[key]) && ratings[key]! >= 0 && ratings[key]! <= MAX_STARTING_SKILL)
-    && SKILL_KEYS.reduce((sum, key) => sum + ratings[key]!, 0) === STARTING_SKILL_POINTS;
+  return (
+    SKILL_KEYS.every(
+      (key) =>
+        Object.hasOwn(ratings, key) &&
+        Number.isInteger(ratings[key]) &&
+        ratings[key]! >= 0 &&
+        ratings[key]! <= MAX_STARTING_SKILL,
+    ) && SKILL_KEYS.reduce((sum, key) => sum + ratings[key]!, 0) === STARTING_SKILL_POINTS
+  );
 }

@@ -17,15 +17,29 @@ export function mountBattleLayout(root: HTMLElement, inBattle: () => boolean) {
     const items = screen.querySelector('[data-items-panel]');
     const phoneTools = screen.querySelector('.phone-combat-tools');
     const itemParent = portraitCombat.matches && phoneTools ? phoneTools : details;
-    if (details.parentNode === detailParent && character.parentNode === characterParent && (!items || items.parentNode === itemParent)) return;
+    if (
+      details.parentNode === detailParent &&
+      character.parentNode === characterParent &&
+      (!items || items.parentNode === itemParent)
+    )
+      return;
     const focused = document.activeElement;
     if (details.parentNode !== detailParent) detailParent.append(details);
-    if (items && items.parentNode !== itemParent) {
-      const before = itemParent === phoneTools ? phoneTools?.querySelector('button') : details.querySelector('[data-roll-details], [data-character-sheet], [data-combat-log]');
-      itemParent.insertBefore(items, before ?? null);
-    }
+    const placeItems = () => {
+      if (items && items.parentNode !== itemParent) {
+        const before =
+          itemParent === phoneTools
+            ? phoneTools?.querySelector('button')
+            : details.querySelector('[data-roll-details], [data-character-sheet], [data-combat-log]');
+        itemParent.insertBefore(items, before ?? null);
+      }
+    };
+    placeItems();
     if (character.parentNode !== characterParent) {
-      characterParent.insertBefore(character, desktopCombat.matches ? null : details.querySelector('[data-combat-log]'));
+      characterParent.insertBefore(
+        character,
+        desktopCombat.matches ? null : details.querySelector('[data-combat-log]'),
+      );
     }
     if (focused instanceof HTMLElement && screen.contains(focused)) focused.focus({ preventScroll: true });
   }
@@ -41,14 +55,21 @@ export function mountBattleLayout(root: HTMLElement, inBattle: () => boolean) {
       window.scrollBy(0, Math.min(top, bottom));
     }
   }
-  root.addEventListener('toggle', event => {
-    if (event.target instanceof HTMLDetailsElement && event.target.classList.contains('combat-inspection')) {
-      const inspection = event.target;
-      requestAnimationFrame(() => {
-        if (inspection.isConnected) fitTurnAboveInspection(inspection);
-      });
-    }
-  }, true);
+  root.addEventListener(
+    'toggle',
+    (event) => {
+      if (
+        event.target instanceof HTMLDetailsElement &&
+        event.target.classList.contains('combat-inspection')
+      ) {
+        const inspection = event.target;
+        requestAnimationFrame(() => {
+          if (inspection.isConnected) fitTurnAboveInspection(inspection);
+        });
+      }
+    },
+    true,
+  );
   window.addEventListener('resize', () => {
     arrangeBattleDetails();
     const inspection = root.querySelector<HTMLDetailsElement>('.combat-inspection[open]');

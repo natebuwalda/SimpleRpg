@@ -20,7 +20,11 @@ function shuffledOrder(rng: RandomSource): BiomeId[] {
 
 type BiomeStep = { tileset: BiomeId; rotation: BiomeRotation | null };
 
-export function previewBiomeStep(wave: number, rotation: BiomeRotation | null, early = false): BiomeStep | null {
+export function previewBiomeStep(
+  wave: number,
+  rotation: BiomeRotation | null,
+  early = false,
+): BiomeStep | null {
   const nextWave = wave + 1;
   if (!rotation) {
     if (!early && (nextWave - FIRST_BIOME_WAVE) % WAVES_PER_BIOME !== 0) {
@@ -28,13 +32,19 @@ export function previewBiomeStep(wave: number, rotation: BiomeRotation | null, e
     }
     return null;
   }
-  const next = early || nextWave >= rotation.blockStartWave + WAVES_PER_BIOME
-    ? { ...rotation, index: (rotation.index + 1) % rotation.order.length, blockStartWave: nextWave }
-    : rotation;
+  const next =
+    early || nextWave >= rotation.blockStartWave + WAVES_PER_BIOME
+      ? { ...rotation, index: (rotation.index + 1) % rotation.order.length, blockStartWave: nextWave }
+      : rotation;
   return { tileset: next.order[next.index], rotation: next };
 }
 
-export function nextBiome(wave: number, rotation: BiomeRotation | null, rng: RandomSource, early = false): BiomeStep {
+export function nextBiome(
+  wave: number,
+  rotation: BiomeRotation | null,
+  rng: RandomSource,
+  early = false,
+): BiomeStep {
   const step = previewBiomeStep(wave, rotation, early);
   if (step) return step;
   const initial = { order: shuffledOrder(rng), index: 0, blockStartWave: wave + 1 };
@@ -53,16 +63,38 @@ export function restartBiomeRotation(rotation: BiomeRotation | null): BiomeRotat
   return rotation && { ...rotation, index: 0, blockStartWave: FIRST_BIOME_WAVE };
 }
 
-export function parseBiomeRotation(value: unknown, wave: number, tileset: BiomeId): BiomeRotation | null | undefined {
+function isBiomeOrder(order: unknown): order is BiomeId[] {
+  return (
+    Array.isArray(order) &&
+    order.length === BIOME_IDS.length &&
+    order.every(isBiomeId) &&
+    new Set(order).size === BIOME_IDS.length &&
+    order[0] !== 'forest'
+  );
+}
+
+export function parseBiomeRotation(
+  value: unknown,
+  wave: number,
+  tileset: BiomeId,
+): BiomeRotation | null | undefined {
   if (value === null) return tileset === 'forest' ? null : undefined;
   if (!value || typeof value !== 'object') return undefined;
   const { order, index, blockStartWave } = value as Partial<BiomeRotation>;
-  if (!Array.isArray(order) || order.length !== BIOME_IDS.length || !order.every(isBiomeId)
-    || new Set(order).size !== BIOME_IDS.length || order[0] === 'forest'
-    || typeof index !== 'number' || !Number.isInteger(index) || index < 0 || index >= order.length
-    || typeof blockStartWave !== 'number' || !Number.isInteger(blockStartWave) || blockStartWave < FIRST_BIOME_WAVE) return undefined;
+  if (
+    !isBiomeOrder(order) ||
+    typeof index !== 'number' ||
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index >= order.length ||
+    typeof blockStartWave !== 'number' ||
+    !Number.isInteger(blockStartWave) ||
+    blockStartWave < FIRST_BIOME_WAVE
+  )
+    return undefined;
   if (wave === 1) {
     if (tileset !== 'forest' || index !== 0 || blockStartWave !== FIRST_BIOME_WAVE) return undefined;
-  } else if (order[index] !== tileset || wave < blockStartWave || wave >= blockStartWave + WAVES_PER_BIOME) return undefined;
+  } else if (order[index] !== tileset || wave < blockStartWave || wave >= blockStartWave + WAVES_PER_BIOME)
+    return undefined;
   return { order: [...order], index, blockStartWave };
 }

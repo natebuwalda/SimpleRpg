@@ -18,9 +18,14 @@ interface SheetOptions {
   battle?: BattleState;
 }
 
-export function characterDetails(checkpoint: Checkpoint, { canSpend, open, equipmentDraft, battle }: SheetOptions): string {
+export function characterDetails(
+  checkpoint: Checkpoint,
+  { canSpend, open, equipmentDraft, battle }: SheetOptions,
+): string {
   const { progression, equipment } = checkpoint;
-  const character = battle ? withElixir(battle.baseCharacter, battle.items.activeElixir) : adventureCharacter(checkpoint);
+  const character = battle
+    ? withElixir(battle.baseCharacter, battle.items.activeElixir)
+    : adventureCharacter(checkpoint);
   const { attributes, skills } = character;
   const stats = deriveStats(character);
   const offense = battle?.offense ?? attackForLoadout(equipment);
@@ -30,7 +35,7 @@ export function characterDetails(checkpoint: Checkpoint, { canSpend, open, equip
     <h2 aria-label="Character name"></h2>
     <p aria-label="Character progression">${progressionSummary(progression)}</p>
     <p aria-label="Character attributes">Prowess ${attributes.prowess} · Cunning ${attributes.cunning} · Resistance ${attributes.resistance}</p>
-    <p aria-label="Character skills">${SKILL_KEYS.map(key => `${key[0].toUpperCase() + key.slice(1)} ${skills[key]}${SKILL_DESCRIPTIONS[key] === 'No gameplay check yet' ? ' (unused)' : ''}`).join(' · ')}</p>
+    <p aria-label="Character skills">${SKILL_KEYS.map((key) => `${key[0].toUpperCase() + key.slice(1)} ${skills[key]}${SKILL_DESCRIPTIONS[key] === 'No gameplay check yet' ? ' (unused)' : ''}`).join(' · ')}</p>
     ${unusedSkillSummary()}<p aria-label="Derived stats">Health <strong>${stats.maxHp}</strong> · Initiative <strong>${initiativeText(pools)}</strong> · Resource capacity <strong>${stats.resourceCapacity}</strong></p>
     <p aria-label="Character class">${CLASS_DEFINITIONS[character.classId].label}</p>
     <p aria-label="Combat pools">${OFFENSIVE_ACTIONS[offense].label} <strong>${pools.attack}d10</strong> · Defense <strong>${pools.defense}d10</strong></p>${classActionDetails(character)}${controls}

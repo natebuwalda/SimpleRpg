@@ -1,6 +1,16 @@
 import { sampleSkills } from './skill-fixtures';
 import { expect, test } from 'vitest';
-import { availablePoints, awardXp, createProgression, creditXp, effectiveCharacter, progressionSummary, refundAttributePoints, spendPoint, xpForLevel } from '../src/game/progression';
+import {
+  availablePoints,
+  awardXp,
+  createProgression,
+  creditXp,
+  effectiveCharacter,
+  progressionSummary,
+  refundAttributePoints,
+  spendPoint,
+  xpForLevel,
+} from '../src/game/progression';
 import { createCheckpoint, findMoreMonsters, generateWorld, restartCheckpoint } from '../src/game/world';
 import { transition } from '../src/game/session';
 import { makeCheckpoint } from './fixtures';
@@ -14,7 +24,14 @@ test('linear milestones bank two points per level and report lifetime XP', () =>
   const advanced = awardXp(start, 18);
   expect(advanced).toMatchObject({ level: 3, xp: 3 });
   expect(progressionSummary(advanced)).toBe('Level 3 · 18 / 30 total XP · 4 points available');
-  expect([1, 2, 3, 4, 5, 6].map(level => xpForLevel(level, 'linear-v1'))).toEqual([0n, 5n, 15n, 30n, 50n, 75n]);
+  expect([1, 2, 3, 4, 5, 6].map((level) => xpForLevel(level, 'linear-v1'))).toEqual([
+    0n,
+    5n,
+    15n,
+    30n,
+    50n,
+    75n,
+  ]);
 });
 
 test('ten waves spread new and legacy levels without changing the total XP earned', () => {
@@ -51,12 +68,21 @@ test('can raise a starting Skill of five, rejects Attributes, and refunds old in
   const combat = { group: 'skills', key: 'melee' } as const;
   const skilled = spendPoint(earned, combat);
   expect(spendPoint(skilled, { group: 'attributes', key: 'prowess' })).toBe(skilled);
-  const legacy = { ...skilled, investments: { ...skilled.investments, attributes: { prowess: 1, cunning: 0, resistance: 0 } } };
+  const legacy = {
+    ...skilled,
+    investments: { ...skilled.investments, attributes: { prowess: 1, cunning: 0, resistance: 0 } },
+  };
   const refunded = refundAttributePoints(legacy);
   expect(refunded).toEqual(skilled);
   expect(availablePoints(refunded)).toBe(availablePoints(legacy) + 1n);
-  expect(effectiveCharacter(base, refunded)).toMatchObject({ skills: { melee: 6 }, attributes: { prowess: 3 } });
-  const spent = Array.from({ length: 3 }).reduce<typeof refunded>(progress => spendPoint(progress, combat), refunded);
+  expect(effectiveCharacter(base, refunded)).toMatchObject({
+    skills: { melee: 6 },
+    attributes: { prowess: 3 },
+  });
+  const spent = Array.from({ length: 3 }).reduce<typeof refunded>(
+    (progress) => spendPoint(progress, combat),
+    refunded,
+  );
   expect(spendPoint(spent, combat)).toBe(spent);
   expect(base.skills.melee).toBe(5);
 });
@@ -67,21 +93,38 @@ test('winning grants one XP once, and entering battle uses the effective build',
   checkpoint.progression = spendPoint(awardXp(createProgression(), 5), { group: 'skills', key: 'melee' });
   const battle = transition({ kind: 'exploring', checkpoint }, { type: 'move', direction: 'right' }, () => 0);
   expect(battle).toMatchObject({ kind: 'battle', battle: { heroPools: { attack: 6 } } });
-  expect(transition(battle, { type: 'run' })).toMatchObject({ checkpoint: { progression: checkpoint.progression } });
+  expect(transition(battle, { type: 'run' })).toMatchObject({
+    checkpoint: { progression: checkpoint.progression },
+  });
   let roll = 0;
-  const won = transition(battle, { type: 'melee' }, () => roll++ < 6 ? .8 : 0);
-  expect(won).toMatchObject({ kind: 'victory', checkpoint: { progression: { level: 2, xp: 1 }, completedEncounterIds: ['slime-1'] } });
+  const won = transition(battle, { type: 'melee' }, () => (roll++ < 6 ? 0.8 : 0));
+  expect(won).toMatchObject({
+    kind: 'victory',
+    checkpoint: { progression: { level: 2, xp: 1 }, completedEncounterIds: ['slime-1'] },
+  });
   expect(transition(won, { type: 'melee' })).toBe(won);
-  expect(transition(won, { type: 'acknowledgeVictory' })).toMatchObject({ checkpoint: { progression: { xp: 1 } } });
+  expect(transition(won, { type: 'acknowledgeVictory' })).toMatchObject({
+    checkpoint: { progression: { xp: 1 } },
+  });
 });
 
 test('finds a wave only after clearing and restarts with original placements and advancement', () => {
   const checkpoint = createCheckpoint(generateWorld(() => 0));
   expect(findMoreMonsters(checkpoint)).toBe(checkpoint);
-  const cleared = { ...checkpoint, position: { x: 4, y: 3 }, completedEncounterIds: checkpoint.world.encounters.map(slime => slime.id), progression: awardXp(createProgression(), 10) };
+  const cleared = {
+    ...checkpoint,
+    position: { x: 4, y: 3 },
+    completedEncounterIds: checkpoint.world.encounters.map((slime) => slime.id),
+    progression: awardXp(createProgression(), 10),
+  };
   const wave = findMoreMonsters(cleared, () => 0);
   expect(wave.completedEncounterIds).toEqual([]);
   expect(wave.world.tiles).not.toEqual(cleared.world.tiles);
   expect(wave.position).toEqual(wave.world.spawn);
-  expect(restartCheckpoint(wave)).toMatchObject({ world: checkpoint.world, progression: cleared.progression, hp: 9, position: checkpoint.world.spawn });
+  expect(restartCheckpoint(wave)).toMatchObject({
+    world: checkpoint.world,
+    progression: cleared.progression,
+    hp: 9,
+    position: checkpoint.world.spawn,
+  });
 });

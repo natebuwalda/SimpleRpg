@@ -10,8 +10,15 @@ import type { Character } from './character';
 
 export const MAX_CHARACTERS = 10;
 export type KitTier = 1 | 2 | 3 | 4;
-type SharedFields = Pick<Checkpoint, 'character' | 'progression' | 'gold' | 'equipment' | 'inventory' | 'consumables'>;
-export type SharedCharacterState = SharedFields & { ownedKitTiers: KitTier[]; equippedKitTier: KitTier; materials: MaterialInventory };
+type SharedFields = Pick<
+  Checkpoint,
+  'character' | 'progression' | 'gold' | 'equipment' | 'inventory' | 'consumables'
+>;
+export type SharedCharacterState = SharedFields & {
+  ownedKitTiers: KitTier[];
+  equippedKitTier: KitTier;
+  materials: MaterialInventory;
+};
 export type AdventureStatus = 'active' | 'defeated';
 export type AdventureSave = { status: AdventureStatus; checkpoint: Omit<Checkpoint, keyof SharedFields> };
 export type RosterSlot = {
@@ -33,9 +40,15 @@ export type RosterObservation = {
 
 export function createSharedCharacter(character: Character): SharedCharacterState {
   return {
-    character: structuredClone(character), progression: createProgression(), gold: '0',
-    equipment: starterGear(character.classId), inventory: {}, consumables: starterConsumables(),
-    ownedKitTiers: [1], equippedKitTier: 1, materials: {},
+    character: structuredClone(character),
+    progression: createProgression(),
+    gold: '0',
+    equipment: starterGear(character.classId),
+    inventory: {},
+    consumables: starterConsumables(),
+    ownedKitTiers: [1],
+    equippedKitTier: 1,
+    materials: {},
   };
 }
 

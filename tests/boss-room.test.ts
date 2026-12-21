@@ -3,7 +3,13 @@ import { BIOME_IDS } from '../src/game/biomes';
 import { BOSS_IDS_BY_BIOME, bossStats } from '../src/game/bosses';
 import { canEnterBossRoom, getBossRoomState, validateBossRoom } from '../src/game/boss-room';
 import { generateTerrainWithFeatures } from '../src/game/forest';
-import { canFindInNextBiome, canFindMoreMonsters, findAndSpawnBoss, findMoreMonsters, willFindChangeBiome } from '../src/game/world';
+import {
+  canFindInNextBiome,
+  canFindMoreMonsters,
+  findAndSpawnBoss,
+  findMoreMonsters,
+  willFindChangeBiome,
+} from '../src/game/world';
 import type { BiomeRotation } from '../src/game/biome-rotation';
 import { MAX_WAVE, rarityWaveBudget } from '../src/game/waves';
 import { awardXp, createProgression, progressionSummary } from '../src/game/progression';
@@ -12,8 +18,8 @@ import type { Checkpoint } from '../src/game/types';
 
 test('normal Find predicts the actual biome through tutorials, legacy maps and shortcut waves', () => {
   const base = makeCheckpoint();
-  const cleared = { ...base, completedEncounterIds: base.world.encounters.map(entry => entry.id) };
-  const order = [...BIOME_IDS.filter(biome => biome !== 'forest'), 'forest'] as BiomeRotation['order'];
+  const cleared = { ...base, completedEncounterIds: base.world.encounters.map((entry) => entry.id) };
+  const order = [...BIOME_IDS.filter((biome) => biome !== 'forest'), 'forest'] as BiomeRotation['order'];
   const shortcut = findAndSpawnBoss(cleared, () => 0);
   const states: [Checkpoint, boolean][] = [
     [cleared, true],
@@ -43,40 +49,56 @@ test('a normal full clear enters Wave 15 at Level 9 with 222 or 223 total XP', (
     if ([4, 7, 10, 13].includes(wave)) progress = awardXp(progress, bossStats('dire-boar', wave).xp);
   }
   expect(progressionSummary(progress)).toContain('Level 9 · 222 / 225 total XP');
-  expect(progressionSummary(awardXp(progress, bossStats('slymok', 1).xp))).toContain('Level 9 · 223 / 225 total XP');
+  expect(progressionSummary(awardXp(progress, bossStats('slymok', 1).xp))).toContain(
+    'Level 9 · 223 / 225 total XP',
+  );
   expect(progressionSummary(awardXp(progress, 3))).toContain('Level 10 · 225 / 275 total XP');
 });
 
 test('all biome terrain can reserve a singly gated 3x3 room without blocking existing features', () => {
-  for (const biome of BIOME_IDS) for (const draw of [0, .2, .52, .83, .999]) {
-    const result = generateTerrainWithFeatures(biome, () => draw, ['general', 'black-market'], {
-      floorTrap: true, boss: BOSS_IDS_BY_BIOME[biome],
-    });
-    expect(result.bossRoom?.footprint).toHaveLength(9);
-    const reserved = [result.chest, result.floorTrap!, ...Object.values(result.shops)];
-    expect(validateBossRoom(result.world, result.bossRoom!, reserved)).toBe(true);
-    expect(validateBossRoom(result.world, result.bossRoom!, [...reserved, result.bossRoom!.bossPosition])).toBe(false);
-  }
+  for (const biome of BIOME_IDS)
+    for (const draw of [0, 0.2, 0.52, 0.83, 0.999]) {
+      const result = generateTerrainWithFeatures(biome, () => draw, ['general', 'black-market'], {
+        floorTrap: true,
+        boss: BOSS_IDS_BY_BIOME[biome],
+      });
+      expect(result.bossRoom?.footprint).toHaveLength(9);
+      const reserved = [result.chest, result.floorTrap!, ...Object.values(result.shops)];
+      expect(validateBossRoom(result.world, result.bossRoom!, reserved)).toBe(true);
+      expect(
+        validateBossRoom(result.world, result.bossRoom!, [...reserved, result.bossRoom!.bossPosition]),
+      ).toBe(false);
+    }
 });
 
-test.each(BIOME_IDS)('%s hosts its own boss on the third regular map', biome => {
-  const order = ['swamp' as const, ...BIOME_IDS.filter(value => value !== 'swamp')];
+test.each(BIOME_IDS)('%s hosts its own boss on the third regular map', (biome) => {
+  const order = ['swamp' as const, ...BIOME_IDS.filter((value) => value !== 'swamp')];
   const base = makeCheckpoint();
-  const second = { ...base, wave: 3, biomeRotation: { order, index: order.indexOf(biome), blockStartWave: 2 },
-    completedEncounterIds: base.world.encounters.map(entry => entry.id) };
-  const capstone = findMoreMonsters(second, () => .3);
+  const second = {
+    ...base,
+    wave: 3,
+    biomeRotation: { order, index: order.indexOf(biome), blockStartWave: 2 },
+    completedEncounterIds: base.world.encounters.map((entry) => entry.id),
+  };
+  const capstone = findMoreMonsters(second, () => 0.3);
   expect(capstone.world.tileset).toBe(biome);
   expect(capstone.world.bossRoom?.bossId).toBe(BOSS_IDS_BY_BIOME[biome]);
   expect(getBossRoomState(capstone)).toBe('sealed');
-  const cleared = { ...capstone, completedEncounterIds: [...capstone.world.encounters.map(entry => entry.id), 'boss' as const] };
-  expect(findAndSpawnBoss(cleared, () => .3).world.bossRoom?.bossId).toBe(BOSS_IDS_BY_BIOME[biome]);
+  const cleared = {
+    ...capstone,
+    completedEncounterIds: [...capstone.world.encounters.map((entry) => entry.id), 'boss' as const],
+  };
+  expect(findAndSpawnBoss(cleared, () => 0.3).world.bossRoom?.bossId).toBe(BOSS_IDS_BY_BIOME[biome]);
 });
 
 test('the pilot room appears on the third Forest map and gates Find after the ordinary clear', () => {
-  const order = [...BIOME_IDS.filter(biome => biome !== 'forest'), 'forest'] as BiomeRotation['order'];
+  const order = [...BIOME_IDS.filter((biome) => biome !== 'forest'), 'forest'] as BiomeRotation['order'];
   const base = makeCheckpoint();
-  const second = { ...base, wave: 9, biomeRotation: { order, index: 7, blockStartWave: 8 },
-    completedEncounterIds: base.world.encounters.map(entry => entry.id),
+  const second = {
+    ...base,
+    wave: 9,
+    biomeRotation: { order, index: 7, blockStartWave: 8 },
+    completedEncounterIds: base.world.encounters.map((entry) => entry.id),
   };
   expect(canFindInNextBiome(second)).toBe(false);
   expect(findMoreMonsters(second, () => 0, true)).toBe(second);
@@ -88,7 +110,7 @@ test('the pilot room appears on the third Forest map and gates Find after the or
   expect(getBossRoomState(third)).toBe('sealed');
   expect(canEnterBossRoom(third, entrance)).toBe(false);
   expect(canEnterBossRoom(third, bossPosition)).toBe(false);
-  const open = { ...third, completedEncounterIds: third.world.encounters.map(entry => entry.id) };
+  const open = { ...third, completedEncounterIds: third.world.encounters.map((entry) => entry.id) };
   expect(getBossRoomState(open)).toBe('open');
   expect(canEnterBossRoom(open, entrance)).toBe(true);
   expect(canFindMoreMonsters(open)).toBe(false);
@@ -98,8 +120,6 @@ test('the pilot room appears on the third Forest map and gates Find after the or
   expect(findMoreMonsters(defeated, () => 0).world.bossRoom).toBeUndefined();
 });
 
-
-
 test('a crowded Forest capstone falls back to room-capable terrain instead of blocking Find', () => {
   function draws(seed: number) {
     return () => {
@@ -108,17 +128,26 @@ test('a crowded Forest capstone falls back to room-capable terrain instead of bl
     };
   }
   const previous = generateTerrainWithFeatures('forest', draws(95028), [], { floorTrap: true }).world;
-  const result = generateTerrainWithFeatures('forest', draws(95043), [], { floorTrap: false, boss: 'dire-boar' }, previous);
+  const result = generateTerrainWithFeatures(
+    'forest',
+    draws(95043),
+    [],
+    { floorTrap: false, boss: 'dire-boar' },
+    previous,
+  );
   expect(result.bossRoom?.bossId).toBe('dire-boar');
   expect(validateBossRoom(result.world, result.bossRoom!, [result.chest])).toBe(true);
   expect(result.world).not.toEqual(previous);
 });
 
-test.each([8, 9])('the shortcut preserves the Forest block slot after regular Wave %i', wave => {
-  const order = [...BIOME_IDS.filter(biome => biome !== 'forest'), 'forest'] as BiomeRotation['order'];
+test.each([8, 9])('the shortcut preserves the Forest block slot after regular Wave %i', (wave) => {
+  const order = [...BIOME_IDS.filter((biome) => biome !== 'forest'), 'forest'] as BiomeRotation['order'];
   const base = makeCheckpoint();
-  const regular = { ...base, wave, biomeRotation: { order, index: 7, blockStartWave: 8 },
-    completedEncounterIds: base.world.encounters.map(entry => entry.id),
+  const regular = {
+    ...base,
+    wave,
+    biomeRotation: { order, index: 7, blockStartWave: 8 },
+    completedEncounterIds: base.world.encounters.map((entry) => entry.id),
   };
   const shortcut = findAndSpawnBoss(regular, () => 0);
   expect(getBossRoomState(shortcut)).toBe('open');

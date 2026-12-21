@@ -25,12 +25,51 @@ export type { Character } from './character';
 export type Position = { x: number; y: number };
 export type Direction = 'up' | 'down' | 'left' | 'right';
 export const ENCOUNTER_IDS = ['slime-1', 'slime-2', 'slime-3'] as const;
-export const RARITY_ENCOUNTER_IDS = ['monster-1', 'monster-2', 'monster-3', 'monster-4', 'monster-5', 'monster-6'] as const;
-export type EncounterId = typeof ENCOUNTER_IDS[number] | typeof RARITY_ENCOUNTER_IDS[number] | 'boss';
+export const RARITY_ENCOUNTER_IDS = [
+  'monster-1',
+  'monster-2',
+  'monster-3',
+  'monster-4',
+  'monster-5',
+  'monster-6',
+] as const;
+export type EncounterId = (typeof ENCOUNTER_IDS)[number] | (typeof RARITY_ENCOUNTER_IDS)[number] | 'boss';
 export type EncounterPlacement = MonsterVariant & { id: EncounterId; position: Position };
-export type WorldGeometry = { tileset: BiomeId; width: number; height: number; spawn: Position; tiles: string[] };
-export type WorldDefinition = WorldGeometry & { version: 6; encounters: EncounterPlacement[]; features?: MapFeatureLayout; bossRoom?: BossRoom };
-export type Checkpoint = ConsumableState & { version: 24; shops: Shop[]; earlyBlackMarketWave: number | null; biomeRotation: BiomeRotation | null; equipment: GearLoadout; inventory: GearInventory; gold: string; character: Character; world: WorldDefinition; position: Position; hp: number; currentResources?: number; completedEncounterIds: EncounterId[]; progression: Progression; initialWorld: WorldDefinition; wave: number; waveRules: WaveRules; mapFeatures?: MapFeatureProgress; initialChestOpened?: boolean; bossShortcutFromWave?: number };
+export type WorldGeometry = {
+  tileset: BiomeId;
+  width: number;
+  height: number;
+  spawn: Position;
+  tiles: string[];
+};
+export type WorldDefinition = WorldGeometry & {
+  version: 6;
+  encounters: EncounterPlacement[];
+  features?: MapFeatureLayout;
+  bossRoom?: BossRoom;
+};
+export type Checkpoint = ConsumableState & {
+  version: 24;
+  shops: Shop[];
+  earlyBlackMarketWave: number | null;
+  biomeRotation: BiomeRotation | null;
+  equipment: GearLoadout;
+  inventory: GearInventory;
+  gold: string;
+  character: Character;
+  world: WorldDefinition;
+  position: Position;
+  hp: number;
+  currentResources?: number;
+  completedEncounterIds: EncounterId[];
+  progression: Progression;
+  initialWorld: WorldDefinition;
+  wave: number;
+  waveRules: WaveRules;
+  mapFeatures?: MapFeatureProgress;
+  initialChestOpened?: boolean;
+  bossShortcutFromWave?: number;
+};
 export type Combatant = 'hero' | 'enemy';
 export type InitiativeResult = { combatant: Combatant; rawInitiative: number; successes: number };
 export type TurnOrder = readonly [InitiativeResult, InitiativeResult];
@@ -38,7 +77,14 @@ export type TimedAffix = Exclude<GearAffix, 'bind'>;
 export type BattleEffects = Partial<Record<TimedAffix, { tier: number; remaining: number }>>;
 type ResourceActionRoll = { roll: PoolRoll; amount: number; currentResources: number };
 export type TurnRolls = readonly (
-  | { kind: 'attack'; attacker: Combatant; roll: OpposedRoll; resourceGain?: number; stacksAdded?: number; absorbed?: number }
+  | {
+      kind: 'attack';
+      attacker: Combatant;
+      roll: OpposedRoll;
+      resourceGain?: number;
+      stacksAdded?: number;
+      absorbed?: number;
+    }
   | { kind: 'exploit'; damage: number; stacks: bigint; resourceGain: number; currentResources: number }
   | { kind: 'momentum'; stacks: bigint; cost: number; currentResources: number }
   | { kind: 'nuke'; baseDamage: number; defense: PoolRoll; damage: number; currentResources: number }
@@ -47,8 +93,22 @@ export type TurnRolls = readonly (
   | { kind: 'monsterFrenzied'; bonus: number }
   | { kind: 'bossWindUp' }
   | { kind: 'bossCharge'; bonus: number }
-  | { kind: 'bossMurk' | 'bossFogCleared' | 'bossParry' | 'bossCounter' | 'bossMaul' | 'bossRecover'
-      | 'bossVenomApplied' | 'bossGazeWarning' | 'bossGaze' | 'bossGazeExpired' | 'bossStitchPrep' | 'bossStitchInterrupted' | 'bossBreakChains' }
+  | {
+      kind:
+        | 'bossMurk'
+        | 'bossFogCleared'
+        | 'bossParry'
+        | 'bossCounter'
+        | 'bossMaul'
+        | 'bossRecover'
+        | 'bossVenomApplied'
+        | 'bossGazeWarning'
+        | 'bossGaze'
+        | 'bossGazeExpired'
+        | 'bossStitchPrep'
+        | 'bossStitchInterrupted'
+        | 'bossBreakChains';
+    }
   | { kind: 'bossVenomTick'; damage: number; absorbed: number; remaining: number; resourceGain: number }
   | { kind: 'bossStitchHeal'; healed: number }
   | { kind: 'bossPuffUp' | 'bossDeflate' | 'bossSlymokDefenseExpired' }
@@ -66,22 +126,90 @@ export type TurnRolls = readonly (
 export type BattleClassAction = { currentResources: number; maxResources: number } & (
   | { kind: 'momentum'; stacks: bigint }
   | { kind: 'nuke'; damage: number; reservedResources: number }
-  | { kind: 'exploit'; stacks: bigint; openingPrepareAvailable: boolean; stealthed: boolean; stealthPool: number }
+  | {
+      kind: 'exploit';
+      stacks: bigint;
+      openingPrepareAvailable: boolean;
+      stealthed: boolean;
+      stealthPool: number;
+    }
   | { kind: 'cleric'; pool: number; smitePool: number; maxHp: number }
 );
 export type BattleMonster = MonsterVariant & { kind?: 'monster'; stats: MonsterStats; affixTier: 1 | 2 | 3 };
 export type BattleBoss = { kind: 'boss'; bossId: BossId; stats: MonsterStats };
 export type BattleEnemy = BattleMonster | BattleBoss;
-export type MonsterBattleEffects = { guarded: boolean; frenzied: boolean; regeneration: 'waiting' | 0 | 1 | 2 };
-export type BattleState = { baseCharacter: Character; items: ConsumableState; consumed: ConsumableId[]; heroPending: boolean; offense: OffensiveAction; meleeWeapon: boolean; heroHp: number; enemyHp: number; enemy: BattleEnemy; bossTurns: number; bossEffects: ReturnType<typeof freshBossEffects>; monsterEffects: MonsterBattleEffects; heroPools: { attack: number; defense: number }; turnOrder: TurnOrder; initiative: { hero: InitiativeResult; enemy: InitiativeResult }; activeBind: number; maxHeroHp: number; gearActions: GearActionTiers; effects: BattleEffects; classAction: BattleClassAction; lastTurn: TurnRolls | null; result: 'active' | 'victory' | 'defeat' | 'escaped' };
+export type MonsterBattleEffects = {
+  guarded: boolean;
+  frenzied: boolean;
+  regeneration: 'waiting' | 0 | 1 | 2;
+};
+export type BattleState = {
+  baseCharacter: Character;
+  items: ConsumableState;
+  consumed: ConsumableId[];
+  heroPending: boolean;
+  offense: OffensiveAction;
+  meleeWeapon: boolean;
+  heroHp: number;
+  enemyHp: number;
+  enemy: BattleEnemy;
+  bossTurns: number;
+  bossEffects: ReturnType<typeof freshBossEffects>;
+  monsterEffects: MonsterBattleEffects;
+  heroPools: { attack: number; defense: number };
+  turnOrder: TurnOrder;
+  initiative: { hero: InitiativeResult; enemy: InitiativeResult };
+  activeBind: number;
+  maxHeroHp: number;
+  gearActions: GearActionTiers;
+  effects: BattleEffects;
+  classAction: BattleClassAction;
+  lastTurn: TurnRolls | null;
+  result: 'active' | 'victory' | 'defeat' | 'escaped';
+};
 type MapNotice = { trap?: string; reward?: ChestReward };
 export type GameState =
   | { kind: 'title' }
-  | { kind: 'exploring'; checkpoint: Checkpoint; mapNotice?: MapNotice; settlement?: EncounterSettlement; enemySpecies?: MonsterId; enemyVariant?: MonsterVariant; enemyBossId?: BossId; lastTurn?: TurnRolls | null }
+  | {
+      kind: 'exploring';
+      checkpoint: Checkpoint;
+      mapNotice?: MapNotice;
+      settlement?: EncounterSettlement;
+      enemySpecies?: MonsterId;
+      enemyVariant?: MonsterVariant;
+      enemyBossId?: BossId;
+      lastTurn?: TurnRolls | null;
+    }
   | { kind: 'shopping'; checkpoint: Checkpoint; shop: ShopKind }
-  | { kind: 'battle'; checkpoint: Checkpoint; returnPosition: Position; battle: BattleState; encounterId: EncounterId }
-  | { kind: 'victory'; checkpoint: Checkpoint; settlement?: EncounterSettlement; enemySpecies?: MonsterId; enemyVariant?: MonsterVariant; enemyBossId?: BossId; lastTurn?: TurnRolls | null; levelGained?: boolean; xpAwarded: number; award?: VictoryAward }
-  | { kind: 'defeat'; checkpoint: Checkpoint; mapNotice?: MapNotice; settlement?: EncounterSettlement; enemySpecies?: MonsterId; enemyVariant?: MonsterVariant; enemyBossId?: BossId; lastTurn?: TurnRolls | null };
+  | {
+      kind: 'battle';
+      checkpoint: Checkpoint;
+      returnPosition: Position;
+      battle: BattleState;
+      encounterId: EncounterId;
+    }
+  | {
+      kind: 'victory';
+      checkpoint: Checkpoint;
+      settlement?: EncounterSettlement;
+      enemySpecies?: MonsterId;
+      enemyVariant?: MonsterVariant;
+      enemyBossId?: BossId;
+      lastTurn?: TurnRolls | null;
+      levelGained?: boolean;
+      xpAwarded: number;
+      award?: VictoryAward;
+    }
+  | {
+      kind: 'defeat';
+      checkpoint: Checkpoint;
+      mapNotice?: MapNotice;
+      settlement?: EncounterSettlement;
+      enemySpecies?: MonsterId;
+      enemyVariant?: MonsterVariant;
+      enemyBossId?: BossId;
+      lastTurn?: TurnRolls | null;
+    };
 export type Action =
   | { type: 'newGame'; world: WorldDefinition; character: Character }
   | { type: Exclude<CombatCommand, 'study' | 'bind'> }
@@ -92,17 +220,34 @@ export type Action =
   | { type: 'continue'; checkpoint: Checkpoint }
   | { type: 'move'; direction: Direction };
 
-
 export type ExpeditionUiAction =
   | { type: 'expedition'; command: 'preview'; difficulty: ExpeditionDifficulty }
-  | { type: 'expedition'; command: 'overview' | 'start' | 'scout' | 'bypass' | 'cancelBypass' | 'confirmBypass' | 'advance' | 'retreat' }
+  | {
+      type: 'expedition';
+      command:
+        'overview' | 'start' | 'scout' | 'bypass' | 'cancelBypass' | 'confirmBypass' | 'advance' | 'retreat';
+    }
   | { type: 'expedition'; command: 'enter'; node: number }
   | { type: 'expedition'; command: 'kit'; tier: import('./roster').KitTier };
 
-export type UiAction = ExpeditionUiAction | { type: 'exploreSlot'; id: string } | { type: 'saveCharacter'; character: Character } | Exclude<Action, { type: 'newGame' }> | { type: 'newGame'; character: Character }
- |{type:'openChest' | 'retreatExpedition'}|{type:'respecSkills';id:string;expectedRevision:number;skills:SkillRatings}
- |{type:'resumeSlot';id:string}|{type:'restartSlot'|'deleteSlot';id:string;revision:number}
- |{type:'resetRoster';raw:string;source?:PreviousRosterVersion}|{type:'discardProgress'|'retrySave'}
- |{type:'openShop';shop:ShopKind}|{type:'closeShop'}|ShopTrade
- |{type:'findMoreMonsters'}|{type:'findInNextBiome'}|{type:'findAndSpawnBoss'}|{type:'spendPoint';rating:Rating}|{type:'equip';loadout:GearLoadout};
+export type UiAction =
+  | ExpeditionUiAction
+  | { type: 'exploreSlot'; id: string }
+  | { type: 'saveCharacter'; character: Character }
+  | Exclude<Action, { type: 'newGame' }>
+  | { type: 'newGame'; character: Character }
+  | { type: 'openChest' | 'retreatExpedition' }
+  | { type: 'respecSkills'; id: string; expectedRevision: number; skills: SkillRatings }
+  | { type: 'resumeSlot'; id: string }
+  | { type: 'restartSlot' | 'deleteSlot'; id: string; revision: number }
+  | { type: 'resetRoster'; raw: string; source?: PreviousRosterVersion }
+  | { type: 'discardProgress' | 'retrySave' }
+  | { type: 'openShop'; shop: ShopKind }
+  | { type: 'closeShop' }
+  | ShopTrade
+  | { type: 'findMoreMonsters' }
+  | { type: 'findInNextBiome' }
+  | { type: 'findAndSpawnBoss' }
+  | { type: 'spendPoint'; rating: Rating }
+  | { type: 'equip'; loadout: GearLoadout };
 import type { MapFeatureLayout, MapFeatureProgress } from './map-features';

@@ -1,5 +1,11 @@
 import { expect, test, vi } from 'vitest';
-import { canUseCombatCommand, createBattle, previewBind, projectHeroStart, resolveTurn } from '../src/game/battle';
+import {
+  canUseCombatCommand,
+  createBattle,
+  previewBind,
+  projectHeroStart,
+  resolveTurn,
+} from '../src/game/battle';
 import type { GearActionTiers } from '../src/game/affixes';
 import type { ClassId } from '../src/game/combat-actions';
 import { scriptedFaces } from './rolls';
@@ -15,7 +21,11 @@ test('Aid spends its tier and heals twice on later turns, capped at maximum', ()
   const battle = start('rogue', { aid: 3 });
   expect(canUseCombatCommand(battle, 'harm')).toBe(false);
   const cast = resolveTurn(battle, 'aid', miss);
-  expect(cast).toMatchObject({ heroHp: 1, classAction: { currentResources: 0 }, effects: { aid: { remaining: 2 } } });
+  expect(cast).toMatchObject({
+    heroHp: 1,
+    classAction: { currentResources: 0 },
+    effects: { aid: { remaining: 2 } },
+  });
   expect(projectHeroStart(cast).hp).toBe(4);
   const once = resolveTurn(cast, 'melee', miss);
   expect(once).toMatchObject({ heroHp: 4, effects: { aid: { remaining: 1 } } });
@@ -51,7 +61,11 @@ test('Harm ticks before the target acts, including before Rogue Stealth rolls', 
   const prepared = resolveTurn(rogue, 'openingPrepare', miss);
   const first = resolveTurn(prepared, 'harm', miss);
   expect(first).toMatchObject({ enemyHp: 2, effects: { harm: { remaining: 1 } } });
-  expect(first.lastTurn?.map(entry => entry.kind).slice(0,3)).toEqual(['affixCast', 'affixTick', 'stealth']);
+  expect(first.lastTurn?.map((entry) => entry.kind).slice(0, 3)).toEqual([
+    'affixCast',
+    'affixTick',
+    'stealth',
+  ]);
   const roll = vi.fn(miss);
   const victory = resolveTurn(first, 'prepare', roll);
   expect(victory).toMatchObject({ result: 'victory', enemyHp: 0, effects: {} });
@@ -63,10 +77,21 @@ test('Harm ticks before the target acts, including before Rogue Stealth rolls', 
 });
 
 test('Bind alters next round only and Prepare keeps its underlying bonus', () => {
-  const rng = vi.fn().mockImplementationOnce(() => .8).mockImplementationOnce(() => .8)
-    .mockImplementationOnce(miss).mockImplementationOnce(miss).mockImplementationOnce(miss).mockImplementationOnce(miss)
-    .mockImplementationOnce(() => .8).mockImplementationOnce(() => .8).mockImplementationOnce(() => .8).mockImplementation(miss);
-  const rogue = createBattle(5, { ...makeCheckpoint().character, classId: 'rogue' }, enemy, rng, 4, { bind: 2 });
+  const rng = vi
+    .fn()
+    .mockImplementationOnce(() => 0.8)
+    .mockImplementationOnce(() => 0.8)
+    .mockImplementationOnce(miss)
+    .mockImplementationOnce(miss)
+    .mockImplementationOnce(miss)
+    .mockImplementationOnce(miss)
+    .mockImplementationOnce(() => 0.8)
+    .mockImplementationOnce(() => 0.8)
+    .mockImplementationOnce(() => 0.8)
+    .mockImplementation(miss);
+  const rogue = createBattle(5, { ...makeCheckpoint().character, classId: 'rogue' }, enemy, rng, 4, {
+    bind: 2,
+  });
   expect(rogue.turnOrder[0].combatant).toBe('enemy');
   expect(previewBind(rogue, 3)).toBeNull();
   expect(previewBind(rogue, 2)?.[0]).toMatchObject({ combatant: 'hero', successes: 2 });
@@ -75,7 +100,10 @@ test('Bind alters next round only and Prepare keeps its underlying bonus', () =>
   expect(bound.turnOrder).toEqual(previewBind(rogue, 2));
   const prepared = resolveTurn(bound, 'prepare', miss);
   expect(prepared.activeBind).toBe(0);
-  expect(prepared.turnOrder.map(({ combatant, successes }) => [combatant, successes])).toEqual([['hero',3],['enemy',3]]);
+  expect(prepared.turnOrder.map(({ combatant, successes }) => [combatant, successes])).toEqual([
+    ['hero', 3],
+    ['enemy', 3],
+  ]);
 });
 
 test('Bind floors successes, can renew for one round, and expires on defeat', () => {
@@ -85,20 +113,28 @@ test('Bind floors successes, can renew for one round, and expires on defeat', ()
   expect(initial.initiative.enemy.successes).toBe(0);
   const renewed = resolveTurn(initial, 'bind', miss, 1);
   expect(renewed.activeBind).toBe(1);
-  const result = resolveTurn(renewed, 'aid', scriptedFaces(8,1,1,1,1,1,1));
+  const result = resolveTurn(renewed, 'aid', scriptedFaces(8, 1, 1, 1, 1, 1, 1));
   expect(result).toMatchObject({ result: 'defeat', effects: {}, activeBind: 0 });
   expect(result.lastTurn?.[0]?.kind).toBe('affixCast');
 });
 
 test('lethal Harm awards normal XP, gold and gear once through the session', () => {
   const base = makeCheckpoint();
-  const checkpoint = { ...base, equipment: { weapon: 'weapon:melee:cunning:4:rare:harm', armor: null } as const,
-    character: { ...base.character, classId: 'wizard' as const }, position: { x: 14, y: 15 } };
+  const checkpoint = {
+    ...base,
+    equipment: { weapon: 'weapon:melee:cunning:4:rare:harm', armor: null } as const,
+    character: { ...base.character, classId: 'wizard' as const },
+    position: { x: 14, y: 15 },
+  };
   const battle = transition({ kind: 'exploring', checkpoint }, { type: 'move', direction: 'right' }, miss);
-  const roll = vi.fn(() => .99);
+  const roll = vi.fn(() => 0.99);
   const victory = transition(battle, { type: 'harm' }, miss, roll);
-  expect(victory).toMatchObject({ kind: 'victory', xpAwarded: 1, award: { encounterId: 'slime-1', loot: { gold: 1, gear: null } },
-    checkpoint: { gold: '1', completedEncounterIds: ['slime-1'] } });
+  expect(victory).toMatchObject({
+    kind: 'victory',
+    xpAwarded: 1,
+    award: { encounterId: 'slime-1', loot: { gold: 1, gear: null } },
+    checkpoint: { gold: '1', completedEncounterIds: ['slime-1'] },
+  });
   expect(transition(victory, { type: 'harm' }, miss, roll)).toBe(victory);
   expect(roll).toHaveBeenCalledTimes(2);
 });

@@ -5,23 +5,51 @@ import { BOSSES, BOSS_IDS_BY_BIOME } from '../src/game/bosses';
 import { monsterStats, selectWaveMonsters } from '../src/game/waves';
 import { RARITY_ENCOUNTER_IDS } from '../src/game/types';
 import { isWalkable, STEP_OFFSETS } from '../src/game/terrain';
-import { attack, checkpoint, fixtureGeometry, readCheckpoint, seed, setCombatFaces, steps, wrapCheckpoint } from './helpers';
-import { battleSpritePixelOrigin, captureStage, mapSpriteOrigin, spritePixelMismatches } from './sprite-pixels';
+import {
+  attack,
+  checkpoint,
+  fixtureGeometry,
+  readCheckpoint,
+  seed,
+  setCombatFaces,
+  steps,
+  wrapCheckpoint,
+} from './helpers';
+import {
+  battleSpritePixelOrigin,
+  captureStage,
+  mapSpriteOrigin,
+  spritePixelMismatches,
+} from './sprite-pixels';
 
 const potion = 'health-potion:common:1';
 const origin = { x: 9, y: 12 };
 const entrance = { x: 10, y: 12 };
 const bossPosition = { x: 12, y: 12 };
-const room = { entrance, bossPosition, bossId: 'dire-boar' as const,
-  footprint: Array.from({ length: 9 }, (_, index) => ({ x: 11 + index % 3, y: 11 + Math.floor(index / 3) })),
+const room = {
+  entrance,
+  bossPosition,
+  bossId: 'dire-boar' as const,
+  footprint: Array.from({ length: 9 }, (_, index) => ({
+    x: 11 + (index % 3),
+    y: 11 + Math.floor(index / 3),
+  })),
 };
 const geometry = fixtureGeometry(24, 24);
-const tiles = geometry.tiles.map((row, y) => [...row].map((tile, x) => {
-  if (x < 10 || x > 14 || y < 10 || y > 14) return tile;
-  if (x === 10 && y === 12 || room.footprint.some(cell => cell.x === x && cell.y === y)) return '0';
-  return '4';
-}).join(''));
-const positions = [{ x: 9, y: 11 }, { x: 5, y: 4 }, { x: 6, y: 4 }];
+const tiles = geometry.tiles.map((row, y) =>
+  [...row]
+    .map((tile, x) => {
+      if (x < 10 || x > 14 || y < 10 || y > 14) return tile;
+      if ((x === 10 && y === 12) || room.footprint.some((cell) => cell.x === x && cell.y === y)) return '0';
+      return '4';
+    })
+    .join(''),
+);
+const positions = [
+  { x: 9, y: 11 },
+  { x: 5, y: 4 },
+  { x: 6, y: 4 },
+];
 
 function blockOneWrite(page: Page) {
   return page.evaluate(() => {
@@ -38,7 +66,7 @@ function blockOneWrite(page: Page) {
 
 async function expectBattleSprite(page: Page, bossId: string, size: number, feet: number) {
   const sprite = `./sprites/bosses/${bossId}-battle.png`;
-  const dimensions = await page.evaluate(async src => {
+  const dimensions = await page.evaluate(async (src) => {
     const image = new Image();
     image.src = src;
     await image.decode();
@@ -51,45 +79,67 @@ async function expectBattleSprite(page: Page, bossId: string, size: number, feet
 
 async function expectBackdrop(page: Page, biome: string) {
   const stage = await captureStage(page);
-  const matches = await page.evaluate(async ({ biome, width, height, shot }) => {
-    const readPixels = async (src: string, crop: boolean) => {
-      const image = new Image();
-      image.src = src;
-      await image.decode();
-      const canvas = document.createElement('canvas');
-      canvas.width = width;
-      canvas.height = height;
-      const context = canvas.getContext('2d')!;
-      context.imageSmoothingEnabled = false;
-      if (crop) {
-        const scale = Math.max(width / image.width, height / image.height);
-        const scaledWidth = image.width * scale;
-        const scaledHeight = image.height * scale;
-        context.drawImage(image, (width - scaledWidth) / 2, (height - scaledHeight) / 2, scaledWidth, scaledHeight);
-      } else {
-        context.drawImage(image, 0, 0);
+  const matches = await page.evaluate(
+    async ({ biome, width, height, shot }) => {
+      const readPixels = async (src: string, crop: boolean) => {
+        const image = new Image();
+        image.src = src;
+        await image.decode();
+        const canvas = document.createElement('canvas');
+        canvas.width = width;
+        canvas.height = height;
+        const context = canvas.getContext('2d')!;
+        context.imageSmoothingEnabled = false;
+        if (crop) {
+          const scale = Math.max(width / image.width, height / image.height);
+          const scaledWidth = image.width * scale;
+          const scaledHeight = image.height * scale;
+          context.drawImage(
+            image,
+            (width - scaledWidth) / 2,
+            (height - scaledHeight) / 2,
+            scaledWidth,
+            scaledHeight,
+          );
+        } else {
+          context.drawImage(image, 0, 0);
+        }
+        return context.getImageData(0, 0, width, 32).data;
+      };
+      const [expected, rendered] = await Promise.all([
+        readPixels('./sprites/backgrounds/' + biome + '.png', true),
+        readPixels('data:image/png;base64,' + shot, false),
+      ]);
+      let matches = 0;
+      for (let pixel = 0; pixel < expected.length; pixel += 4) {
+        if (
+          [0, 1, 2].every((channel) => Math.abs(expected[pixel + channel] - rendered[pixel + channel]) <= 2)
+        )
+          matches++;
       }
-      return context.getImageData(0, 0, width, 32).data;
-    };
-    const [expected, rendered] = await Promise.all([
-      readPixels('./sprites/backgrounds/' + biome + '.png', true),
-      readPixels('data:image/png;base64,' + shot, false),
-    ]);
-    let matches = 0;
-    for (let pixel = 0; pixel < expected.length; pixel += 4) {
-      if ([0, 1, 2].every(channel => Math.abs(expected[pixel + channel] - rendered[pixel + channel]) <= 2)) matches++;
-    }
-    return matches / (expected.length / 4);
-  }, { biome, ...stage });
-  expect(matches, biome + ' backdrop with its aspect ratio preserved').toBeGreaterThan(.8);
+      return matches / (expected.length / 4);
+    },
+    { biome, ...stage },
+  );
+  expect(matches, biome + ' backdrop with its aspect ratio preserved').toBeGreaterThan(0.8);
 }
 
 function slymokTutorial() {
-  const encounters = checkpoint.world.encounters.map((entry, index) => ({ ...entry, position: positions[index] }));
-  return { ...checkpoint, waveRules: 'rarity' as const, position: origin, completedEncounterIds: encounters.slice(1).map(entry => entry.id),
+  const encounters = checkpoint.world.encounters.map((entry, index) => ({
+    ...entry,
+    position: positions[index],
+  }));
+  return {
+    ...checkpoint,
+    waveRules: 'rarity' as const,
+    position: origin,
+    completedEncounterIds: encounters.slice(1).map((entry) => entry.id),
     progression: { ...checkpoint.progression, xp: 2 },
-    character: { ...checkpoint.character, attributes: { prowess: 5, cunning: 1, resistance: 2 },
-      skills: { ...checkpoint.character.skills, melee: 5, evasion: 0 } },
+    character: {
+      ...checkpoint.character,
+      attributes: { prowess: 5, cunning: 1, resistance: 2 },
+      skills: { ...checkpoint.character.skills, melee: 5, evasion: 0 },
+    },
     equipment: { weapon: 'weapon:melee:prowess:3' as const, armor: null },
     world: { ...geometry, tiles, encounters, bossRoom: { ...room, bossId: 'slymok' as const } },
   };
@@ -136,7 +186,9 @@ test('a phone player can fight Slymok after the three Slimes and earn one Tier 1
   await expect(page.getByLabel('Boss mechanics')).toContainText('1d10');
   await attack(page, [...Array(16).fill(8), ...Array(10).fill(1)]);
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
-  await expect(page.locator('.combat-result').getByRole('listitem').locator('.player-damage')).toHaveText(/\d+ damage/);
+  await expect(page.locator('.combat-result').getByRole('listitem').locator('.player-damage')).toHaveText(
+    /\d+ damage/,
+  );
   await expect(page.locator('#screen')).toContainText('Tier 1');
   await expect(page.locator('#screen')).toContainText('Rare');
   await expect(page.locator('#screen')).toHaveAttribute('aria-busy', 'false');
@@ -156,7 +208,10 @@ test('a phone player can fight Slymok after the three Slimes and earn one Tier 1
 test('Slymok’s warning, Momentum result, and full Melee button fit at 320×568', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   const ready = slymokTutorial();
-  await seed(page, { ...ready, completedEncounterIds: ready.world.encounters.map(encounter => encounter.id) });
+  await seed(page, {
+    ...ready,
+    completedEncounterIds: ready.world.encounters.map((encounter) => encounter.id),
+  });
   await steps(page, 'right', 3);
   await setCombatFaces(page, Array(40).fill(1));
   await page.getByRole('button', { name: 'Momentum', exact: true }).tap();
@@ -170,19 +225,29 @@ test('Slymok’s warning, Momentum result, and full Melee button fit at 320×568
   await expect(page.locator('.scene-region')).toBeInViewport({ ratio: 1 });
   await expect(warning).toBeInViewport({ ratio: 1 });
   await expect(current).toBeInViewport({ ratio: 1 });
-  expect(await current.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+  expect(await current.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
   await expect(melee).toBeInViewport({ ratio: 1 });
   const target = (await melee.boundingBox())!;
   expect(target.height).toBeGreaterThanOrEqual(48);
   expect(target.width).toBeGreaterThanOrEqual(48);
 });
 
-for (const [width, height] of [[320, 568], [360, 640], [640, 360]]) {
+for (const [width, height] of [
+  [320, 568],
+  [360, 640],
+  [640, 360],
+]) {
   test(`Slymok’s turn, tell, and next command fit at ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     const ready = slymokTutorial();
-    await seed(page, { ...ready, completedEncounterIds: ready.world.encounters.map(encounter => encounter.id) });
-    if (width === 360) await page.addStyleTag({ content: '.combat-result, .boss-notice { font-family: monospace; font-size: 16px; }' });
+    await seed(page, {
+      ...ready,
+      completedEncounterIds: ready.world.encounters.map((encounter) => encounter.id),
+    });
+    if (width === 360)
+      await page.addStyleTag({
+        content: '.combat-result, .boss-notice { font-family: monospace; font-size: 16px; }',
+      });
     await steps(page, 'right', 3);
     await attack(page, Array(40).fill(1));
     await attack(page, Array(40).fill(1));
@@ -200,19 +265,31 @@ for (const [width, height] of [[320, 568], [360, 640], [640, 360]]) {
   });
 }
 
-test('Wave 16 Flesh Golem keeps Stitch Flesh, the current turn, and Melee visible on a short phone', async ({ page }) => {
+test('Wave 16 Flesh Golem keeps Stitch Flesh, the current turn, and Melee visible on a short phone', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 320, height: 568 });
   const wave = 16;
-  const order = ['crypt' as const, ...BIOME_IDS.filter(biome => biome !== 'crypt')];
+  const order = ['crypt' as const, ...BIOME_IDS.filter((biome) => biome !== 'crypt')];
   const sidePathPositions = [...positions, { x: 7, y: 4 }];
-  const encounters = selectWaveMonsters(wave, () => 0).map((entry, index) =>
-    ({ ...entry, id: RARITY_ENCOUNTER_IDS[index], position: sidePathPositions[index] }));
-  await seed(page, { ...checkpoint, wave, waveRules: 'rarity', position: origin,
+  const encounters = selectWaveMonsters(wave, () => 0).map((entry, index) => ({
+    ...entry,
+    id: RARITY_ENCOUNTER_IDS[index],
+    position: sidePathPositions[index],
+  }));
+  await seed(page, {
+    ...checkpoint,
+    wave,
+    waveRules: 'rarity',
+    position: origin,
     biomeRotation: { order, index: 0, blockStartWave: 14 },
     world: { ...geometry, tileset: 'crypt', tiles, encounters, bossRoom: { ...room, bossId: 'flesh-golem' } },
-    completedEncounterIds: encounters.map(entry => entry.id),
-    character: { ...checkpoint.character, attributes: { prowess: 5, cunning: 1, resistance: 2 },
-      skills: { ...checkpoint.character.skills, melee: 5, evasion: 0 } },
+    completedEncounterIds: encounters.map((entry) => entry.id),
+    character: {
+      ...checkpoint.character,
+      attributes: { prowess: 5, cunning: 1, resistance: 2 },
+      skills: { ...checkpoint.character.skills, melee: 5, evasion: 0 },
+    },
     equipment: { weapon: 'weapon:melee:prowess:3', armor: null },
   });
   await steps(page, 'right', 3);
@@ -233,7 +310,7 @@ test('Wave 16 Flesh Golem keeps Stitch Flesh, the current turn, and Melee visibl
   await expect(page.locator('.scene-region')).toBeInViewport({ ratio: 1 });
   await expect(warning).toBeInViewport({ ratio: 1 });
   await expect(current).toBeInViewport({ ratio: 1 });
-  expect(await current.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+  expect(await current.evaluate((el) => el.scrollHeight <= el.clientHeight)).toBe(true);
   await expect(melee).toBeInViewport({ ratio: 1 });
   const target = (await melee.boundingBox())!;
   expect(target.height).toBeGreaterThanOrEqual(48);
@@ -242,13 +319,19 @@ test('Wave 16 Flesh Golem keeps Stitch Flesh, the current turn, and Melee visibl
 
 test('Find can leave the tutorial with Slymok undefeated', async ({ page }) => {
   const tutorial = slymokTutorial();
-  await seed(page, { ...tutorial, completedEncounterIds: tutorial.world.encounters.map(entry => entry.id),
-    progression: { ...tutorial.progression, xp: 3 } });
+  await seed(page, {
+    ...tutorial,
+    completedEncounterIds: tutorial.world.encounters.map((entry) => entry.id),
+    progression: { ...tutorial.progression, xp: 3 },
+  });
   const status = page.getByLabel('Boss room status');
   await expect(status).toContainText('Fight Slymok or choose Find in next biome');
   await page.getByRole('button', { name: 'Find in next biome', exact: true }).click();
   await expect.poll(async () => (await readCheckpoint(page)).wave).toBe(2);
-  expect(await readCheckpoint(page)).toMatchObject({ progression: { xp: 3 }, initialWorld: { bossRoom: { bossId: 'slymok' } } });
+  expect(await readCheckpoint(page)).toMatchObject({
+    progression: { xp: 3 },
+    initialWorld: { bossRoom: { bossId: 'slymok' } },
+  });
 });
 
 const openings = {
@@ -262,31 +345,56 @@ const openings = {
 } as const;
 
 const battleArt = {
-  swamp: [128, 120], grass: [112, 106], cave: [128, 122], desert: [112, 106],
-  badlands: [128, 122], crypt: [128, 126], dungeon: [128, 122],
+  swamp: [128, 120],
+  grass: [112, 106],
+  cave: [128, 122],
+  desert: [112, 106],
+  badlands: [128, 122],
+  crypt: [128, 126],
+  dungeon: [128, 122],
 } as const;
 
 for (const biome of BIOME_IDS) {
   if (biome === 'forest') continue;
   const bossId = BOSS_IDS_BY_BIOME[biome];
-  test(`${BOSSES[bossId].name} shows its map sprite, battle sprite, and opening mechanics`, async ({ page }) => {
+  test(`${BOSSES[bossId].name} shows its map sprite, battle sprite, and opening mechanics`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 320, height: 568 });
-    const order = [biome, ...BIOME_IDS.filter(value => value !== biome)];
-    const encounters = selectWaveMonsters(4, () => 0).map((entry, index) =>
-      ({ ...entry, id: RARITY_ENCOUNTER_IDS[index], position: positions[index] }));
-    await seed(page, { ...checkpoint, wave: 4, waveRules: 'rarity', position: origin,
+    const order = [biome, ...BIOME_IDS.filter((value) => value !== biome)];
+    const encounters = selectWaveMonsters(4, () => 0).map((entry, index) => ({
+      ...entry,
+      id: RARITY_ENCOUNTER_IDS[index],
+      position: positions[index],
+    }));
+    await seed(page, {
+      ...checkpoint,
+      wave: 4,
+      waveRules: 'rarity',
+      position: origin,
       biomeRotation: { order, index: 0, blockStartWave: 2 },
       world: { ...geometry, tileset: biome, tiles, encounters, bossRoom: { ...room, bossId } },
-      completedEncounterIds: encounters.map(entry => entry.id),
-      character: { ...checkpoint.character, attributes: { prowess: 5, cunning: 1, resistance: 2 },
-        skills: { ...checkpoint.character.skills, melee: 5, evasion: 0 } },
+      completedEncounterIds: encounters.map((entry) => entry.id),
+      character: {
+        ...checkpoint.character,
+        attributes: { prowess: 5, cunning: 1, resistance: 2 },
+        skills: { ...checkpoint.character.skills, melee: 5, evasion: 0 },
+      },
       equipment: { weapon: 'weapon:melee:prowess:3', armor: null },
     });
     const sprite = await mapSpriteOrigin(page, bossPosition);
     const mapArt = `./sprites/bosses/${bossId}-map.png`;
-    const mismatches = bossId === 'black-dragon'
-      ? await spritePixelMismatches(page, mapArt, { x: sprite.x - 6, y: sprite.y - 11 }, undefined, [255, 255, 255], 1.375)
-      : await spritePixelMismatches(page, mapArt, sprite);
+    const mismatches =
+      bossId === 'black-dragon'
+        ? await spritePixelMismatches(
+            page,
+            mapArt,
+            { x: sprite.x - 6, y: sprite.y - 11 },
+            undefined,
+            [255, 255, 255],
+            1.375,
+          )
+        : await spritePixelMismatches(page, mapArt, sprite);
     // Nearest-neighbor scaling can sample either texel on a fractional boundary.
     expect(mismatches).toBeLessThanOrEqual(bossId === 'black-dragon' ? 30 : 1);
     await steps(page, 'right', 3);
@@ -299,7 +407,9 @@ for (const biome of BIOME_IDS) {
     await expect(page.locator('#screen')).toContainText(openings[biome]);
     if (biome === 'swamp' || biome === 'grass' || biome === 'badlands') {
       await attack(page, Array(50).fill(1));
-      await expect(cue).toContainText(biome === 'swamp' ? 'Murk' : biome === 'grass' ? 'Parry stance' : 'Warning');
+      await expect(cue).toContainText(
+        biome === 'swamp' ? 'Murk' : biome === 'grass' ? 'Parry stance' : 'Warning',
+      );
       if (biome === 'badlands') {
         const melee = page.getByRole('button', { name: 'Melee', exact: true });
         const turn = page.getByRole('region', { name: 'Current turn' });
@@ -317,25 +427,38 @@ for (const biome of BIOME_IDS) {
       await attack(page, [...Array(9).fill(8), ...Array(45).fill(1)]);
       await expect(cue).toContainText('Heals up to 5 Health');
       await expect(page.getByLabel('Boss mechanics')).toContainText('0/3 Health damage');
-      await expect(page.getByRole('group', { name: 'Enemy effects' }).getByRole('button', { name: 'Stitch Flesh · 0/3' })).toBeVisible();
+      await expect(
+        page
+          .getByRole('group', { name: 'Enemy effects' })
+          .getByRole('button', { name: 'Stitch Flesh · 0/3' }),
+      ).toBeVisible();
       await attack(page, [...Array(3).fill(8), ...Array(45).fill(1)]);
-      await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Stitch Flesh interrupted');
+      await expect(page.getByRole('status', { name: 'Combat result' })).toContainText(
+        'Stitch Flesh interrupted',
+      );
       await expect(page.getByLabel('Enemy health')).toHaveText('5 / 17 Health');
       await expect(cue).toContainText('Attack');
       await seed(page, { ...begin, position: origin });
       await steps(page, 'right', 3);
       await attack(page, [...Array(9).fill(8), ...Array(45).fill(1)]);
       await attack(page, Array(60).fill(1));
-      await expect(page.locator('.combat-result').getByRole('listitem').locator('.monster-healing')).toHaveText('5 Health restored');
+      await expect(
+        page.locator('.combat-result').getByRole('listitem').locator('.monster-healing'),
+      ).toHaveText('5 Health restored');
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   });
 }
 
 test('Find and Spawn Boss is Acceptance-only and the saved boss map can be cleared', async ({ page }) => {
-  const cleared = { ...checkpoint, completedEncounterIds: checkpoint.world.encounters.map(entry => entry.id),
-    character: { ...checkpoint.character, attributes: { prowess: 5, cunning: 1, resistance: 2 },
-      skills: { ...checkpoint.character.skills, melee: 5, evasion: 0 } },
+  const cleared = {
+    ...checkpoint,
+    completedEncounterIds: checkpoint.world.encounters.map((entry) => entry.id),
+    character: {
+      ...checkpoint.character,
+      attributes: { prowess: 5, cunning: 1, resistance: 2 },
+      skills: { ...checkpoint.character.skills, melee: 5, evasion: 0 },
+    },
     equipment: { ...checkpoint.equipment, weapon: 'weapon:melee:prowess:3' as const },
   };
   const shortcut = page.getByRole('button', { name: 'Find and Spawn Boss', exact: true });
@@ -346,13 +469,19 @@ test('Find and Spawn Boss is Acceptance-only and the saved boss map can be clear
   await expect(shortcut).toHaveCount(0);
   await expect(early).toHaveCount(0);
 
-  const server = await createServer({ base: '/SimpleRpg/acceptance/', server: { host: '127.0.0.1', port: 0 } });
+  const server = await createServer({
+    base: '/SimpleRpg/acceptance/',
+    server: { host: '127.0.0.1', port: 0 },
+  });
   try {
     await server.listen();
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto(server.resolvedUrls!.local[0]);
     const key = 'simple-rpg.acceptance.save.v29';
-    await page.evaluate(({ key, save }) => localStorage.setItem(key, JSON.stringify(save)), { key, save: wrapCheckpoint(cleared) });
+    await page.evaluate(({ key, save }) => localStorage.setItem(key, JSON.stringify(save)), {
+      key,
+      save: wrapCheckpoint(cleared),
+    });
     const resume = () => page.getByRole('button', { name: 'Resume', exact: true }).click();
     await page.reload();
     await resume();
@@ -360,7 +489,11 @@ test('Find and Spawn Boss is Acceptance-only and the saved boss map can be clear
     const status = page.getByLabel('Boss room status');
     await expect(status).toContainText('Boss room unlocked');
     const open = await readCheckpoint(page, key);
-    expect(open).toMatchObject({ wave: 2, world: { tileset: 'forest', encounters: [] }, progression: cleared.progression });
+    expect(open).toMatchObject({
+      wave: 2,
+      world: { tileset: 'forest', encounters: [] },
+      progression: cleared.progression,
+    });
     expect(open.position).toEqual(open.world.spawn);
     await page.reload();
     await resume();
@@ -372,7 +505,10 @@ test('Find and Spawn Boss is Acceptance-only and the saved boss map can be clear
     const seen = new Set([JSON.stringify(open.position)]);
     let path: string[] | undefined;
     for (const { x, y, path: route } of queue) {
-      if (x === goal.x && y === goal.y) { path = route; break; }
+      if (x === goal.x && y === goal.y) {
+        path = route;
+        break;
+      }
       for (const [direction, offset] of Object.entries(STEP_OFFSETS)) {
         const point = { x: x + offset.x, y: y + offset.y };
         const id = JSON.stringify(point);
@@ -401,7 +537,7 @@ test('Find and Spawn Boss is Acceptance-only and the saved boss map can be clear
     const next = await readCheckpoint(page, key);
     expect(next.world.tileset).not.toBe('forest');
     expect(next.biomeRotation?.blockStartWave).toBe(3);
-    await page.evaluate(key => {
+    await page.evaluate((key) => {
       const roster = JSON.parse(localStorage.getItem(key)!);
       const cp = roster.slots[0].adventure.checkpoint;
       cp.completedEncounterIds = cp.world.encounters.map(({ id }: { id: string }) => id);
@@ -417,19 +553,32 @@ test('Find and Spawn Boss is Acceptance-only and the saved boss map can be clear
   }
 });
 
-test('a phone player unlocks the boss room durably, reads Charge, and retries one Epic award', async ({ page }) => {
+test('a phone player unlocks the boss room durably, reads Charge, and retries one Epic award', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  const encounters = selectWaveMonsters(7, () => 0).map((entry, index) =>
-    ({ ...entry, id: RARITY_ENCOUNTER_IDS[index], position: positions[index] }));
-  const order = [...BIOME_IDS.filter(biome => biome !== 'forest'), 'forest' as const];
-  await seed(page, { ...checkpoint, wave: 7, waveRules: 'rarity', position: origin,
+  const encounters = selectWaveMonsters(7, () => 0).map((entry, index) => ({
+    ...entry,
+    id: RARITY_ENCOUNTER_IDS[index],
+    position: positions[index],
+  }));
+  const order = [...BIOME_IDS.filter((biome) => biome !== 'forest'), 'forest' as const];
+  await seed(page, {
+    ...checkpoint,
+    wave: 7,
+    waveRules: 'rarity',
+    position: origin,
     biomeRotation: { order, index: 7, blockStartWave: 5 },
-    character: { ...checkpoint.character, attributes: { prowess: 5, cunning: 1, resistance: 2 },
-      skills: { ...checkpoint.character.skills, melee: 5, evasion: 0 } },
+    character: {
+      ...checkpoint.character,
+      attributes: { prowess: 5, cunning: 1, resistance: 2 },
+      skills: { ...checkpoint.character.skills, melee: 5, evasion: 0 },
+    },
     equipment: { weapon: 'weapon:melee:prowess:3', armor: null },
-    consumables: { [potion]: 1 }, hp: 9,
+    consumables: { [potion]: 1 },
+    hp: 9,
     world: { ...geometry, tiles, encounters, bossRoom: room },
-    completedEncounterIds: encounters.slice(1).map(entry => entry.id),
+    completedEncounterIds: encounters.slice(1).map((entry) => entry.id),
   });
   const status = page.getByLabel('Boss room status');
   const find = page.getByRole('button', { name: /^Find (more monsters|in next biome)$/, exact: true });
@@ -456,7 +605,9 @@ test('a phone player unlocks the boss room durably, reads Charge, and retries on
   await expect(retry).toHaveCount(0);
   const unlocked = await readCheckpoint(page);
   expect(unlocked.position).toEqual(beforeUnlock.position);
-  expect(unlocked.progression.xp).toBe(beforeUnlock.progression.xp + monsterStats(encounters[0], 7, 'rarity').xp);
+  expect(unlocked.progression.xp).toBe(
+    beforeUnlock.progression.xp + monsterStats(encounters[0], 7, 'rarity').xp,
+  );
   await page.reload();
   await resume();
   expect(await readCheckpoint(page)).toEqual(unlocked);
@@ -467,7 +618,9 @@ test('a phone player unlocks the boss room durably, reads Charge, and retries on
   await expect(page.getByLabel('Hero health')).toHaveText('11 / 13 Health');
   expect((await readCheckpoint(page)).consumables[potion]).toBeUndefined();
   const sprite = await mapSpriteOrigin(page, bossPosition);
-  expect(await spritePixelMismatches(page, './sprites/bosses/dire-boar-map.png', sprite)).toBeLessThanOrEqual(1);
+  expect(await spritePixelMismatches(page, './sprites/bosses/dire-boar-map.png', sprite)).toBeLessThanOrEqual(
+    1,
+  );
   await steps(page, 'right');
   await steps(page, 'left');
   await expect(page.getByLabel('Position')).toHaveText('9, 12');
@@ -496,7 +649,9 @@ test('a phone player unlocks the boss room durably, reads Charge, and retries on
   await expect(status).toContainText('Dire Boar defeated');
   const after = await readCheckpoint(page);
   expect(after.completedEncounterIds).toContain('boss');
-  expect(Object.entries(after.inventory).some(([piece, count]) => piece.includes(':epic:') && count === 1)).toBe(true);
+  expect(
+    Object.entries(after.inventory).some(([piece, count]) => piece.includes(':epic:') && count === 1),
+  ).toBe(true);
   expect(after.progression).toMatchObject({ level: 2, xp: 7 });
   await expect(find).toBeEnabled();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);

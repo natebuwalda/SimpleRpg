@@ -9,12 +9,23 @@ import { featureRandom } from '../src/game/map-features';
 import { isWalkable, STEP_OFFSETS } from '../src/game/terrain';
 import type { KitTier } from '../src/game/roster';
 import type { Direction } from '../src/game/types';
-import { checkpoint, createCharacter, readCheckpoint, readRoster, seed, setCombatFaces, steps, wrapCheckpoint } from './helpers';
-
+import {
+  checkpoint,
+  createCharacter,
+  readCheckpoint,
+  readRoster,
+  seed,
+  setCombatFaces,
+  steps,
+  wrapCheckpoint,
+} from './helpers';
 
 test('opens and resumes a Fernwood route through the character mode menu', async ({ page }) => {
   await page.goto('./');
-  await page.evaluate(save => localStorage.setItem('simple-rpg.save.v29', JSON.stringify(save)), wrapCheckpoint());
+  await page.evaluate(
+    (save) => localStorage.setItem('simple-rpg.save.v29', JSON.stringify(save)),
+    wrapCheckpoint(),
+  );
   await page.reload();
   await page.getByRole('button', { name: 'View', exact: true }).click();
   await page.getByRole('button', { name: 'Explore', exact: true }).click();
@@ -54,7 +65,7 @@ async function fixture(page: Page, ownedKitTiers: KitTier[] = [1]) {
     progression: { ...checkpoint.progression, xp: 3 },
   });
   save.slots[0].shared.ownedKitTiers = ownedKitTiers;
-  await page.evaluate(save => localStorage.setItem('simple-rpg.save.v29', JSON.stringify(save)), save);
+  await page.evaluate((save) => localStorage.setItem('simple-rpg.save.v29', JSON.stringify(save)), save);
   await page.reload();
   await openExploration(page);
 }
@@ -66,7 +77,7 @@ async function runSave(page: Page) {
 }
 
 async function clickWithSeed(page: Page, button: Locator, seed: number) {
-  await page.evaluate(seed => {
+  await page.evaluate((seed) => {
     const original = Math.random;
     Math.random = () => {
       Math.random = original;
@@ -90,7 +101,7 @@ async function scoutForBypass(page: Page) {
   const { expedition, shared } = await runSave(page);
   const { route } = expedition.run;
   const hero = equippedCharacter(shared);
-  const seed = Array.from({ length: 2000 }, (_, seed) => seed).find(seed => {
+  const seed = Array.from({ length: 2000 }, (_, seed) => seed).find((seed) => {
     const next = resolveScouting(route, hero, featureRandom(seed))?.state;
     return next?.nodes[route.cursor].status === 'bypassable' && next.fortitude > 0;
   });
@@ -101,8 +112,11 @@ async function scoutForBypass(page: Page) {
 }
 
 function pathToEncounter(map: NonNullable<ExpeditionRun['maps']['moss-hollow']>) {
-  const monsters = new Set(map.world.encounters.filter(monster => !map.completedEncounterIds.includes(monster.id))
-    .map(({ position: { x, y } }) => `${x},${y}`));
+  const monsters = new Set(
+    map.world.encounters
+      .filter((monster) => !map.completedEncounterIds.includes(monster.id))
+      .map(({ position: { x, y } }) => `${x},${y}`),
+  );
   const tiles = [{ ...map.position, path: [] as Direction[] }];
   const seen = new Set([`${map.position.x},${map.position.y}`]);
   for (const { x, y, path } of tiles) {
@@ -137,10 +151,19 @@ async function fight(page: Page, outcome: 'win' | 'lose', checkLayout = false) {
     const enemy = battle.enemy.stats;
     const pools = getBattlePools(battle);
     const hold = checkLayout && turn === 0;
-    const faces = battle.turnOrder.flatMap(({ combatant }) => combatant === 'hero'
-      ? [...Array(pools.attack).fill(outcome === 'win' && !hold ? 8 : 1), ...Array(enemy.defense).fill(1)]
-      : [...Array(enemy.attack + (battle.monsterEffects.frenzied ? ('affixTier' in battle.enemy ? battle.enemy.affixTier : 0) + 1 : 0)).fill(outcome === 'lose' ? 8 : 1),
-        ...Array(pools.defense).fill(1)]);
+    const faces = battle.turnOrder.flatMap(({ combatant }) =>
+      combatant === 'hero'
+        ? [...Array(pools.attack).fill(outcome === 'win' && !hold ? 8 : 1), ...Array(enemy.defense).fill(1)]
+        : [
+            ...Array(
+              enemy.attack +
+                (battle.monsterEffects.frenzied
+                  ? ('affixTier' in battle.enemy ? battle.enemy.affixTier : 0) + 1
+                  : 0),
+            ).fill(outcome === 'lose' ? 8 : 1),
+            ...Array(pools.defense).fill(1),
+          ],
+    );
     let face = 0;
     battle = resolveTurn(battle, 'melee', () => ((faces[face++] ?? 1) - 0.5) / 10, undefined, 'expedition');
     await expect(melee).toBeEnabled();
@@ -151,9 +174,15 @@ async function fight(page: Page, outcome: 'win' | 'lose', checkLayout = false) {
       const result = page.getByRole('region', { name: 'Current turn' });
       await expect(result).toContainText('no damage');
       await expect(melee).toBeEnabled();
-      await page.addStyleTag({ content: '@media (max-width: 360px) { .wave-indicator { letter-spacing: 3px; } }' });
+      await page.addStyleTag({
+        content: '@media (max-width: 360px) { .wave-indicator { letter-spacing: 3px; } }',
+      });
       await melee.focus();
-      for (const [width, height] of [[320, 568], [640, 360], [1280, 720]]) {
+      for (const [width, height] of [
+        [320, 568],
+        [640, 360],
+        [1280, 720],
+      ]) {
         await page.setViewportSize({ width, height });
         await expect(melee).toBeFocused();
         await expect(result).toBeVisible();
@@ -164,7 +193,9 @@ async function fight(page: Page, outcome: 'win' | 'lose', checkLayout = false) {
     turn++;
   }
   expect(battle.result).toBe(outcome === 'win' ? 'victory' : 'defeat');
-  await expect(page.getByRole('heading', { name: outcome === 'win' ? 'Victory!' : 'Defeated', exact: true })).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: outcome === 'win' ? 'Victory!' : 'Defeated', exact: true }),
+  ).toBeVisible();
 }
 
 async function clearMap(page: Page, checkLayout = false) {
@@ -173,8 +204,10 @@ async function clearMap(page: Page, checkLayout = false) {
     await nextFight(page);
     await fight(page, 'win', checkLayout);
     checkLayout = false;
-    const next = page.getByRole('button', { name: /^(Return to map|Return to route|View expedition summary)$/ });
-    remaining = await next.textContent() === 'Return to map';
+    const next = page.getByRole('button', {
+      name: /^(Return to map|Return to route|View expedition summary)$/,
+    });
+    remaining = (await next.textContent()) === 'Return to map';
     await next.click();
     await expect(page.locator('#screen')).toHaveAttribute('aria-busy', 'false');
   }
@@ -185,13 +218,17 @@ for (const ending of ['clear', 'defeat', 'bypass'] as const) {
     await fixture(page);
     await startTrail(page);
     if (ending === 'clear') {
-      for (const [width, height] of [[320, 568], [640, 360], [1280, 720]]) {
+      for (const [width, height] of [
+        [320, 568],
+        [640, 360],
+        [1280, 720],
+      ]) {
         await page.setViewportSize({ width, height });
         const scout = page.getByRole('button', { name: 'Scout', exact: true });
         await page.keyboard.press('Tab');
         await scout.focus();
         await expect(scout).toBeFocused();
-        expect(await scout.evaluate(element => getComputedStyle(element).outlineWidth)).toBe('3px');
+        expect(await scout.evaluate((element) => getComputedStyle(element).outlineWidth)).toBe('3px');
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
         expect((await scout.boundingBox())!.height).toBeGreaterThanOrEqual(44);
       }
@@ -230,11 +267,17 @@ for (const ending of ['clear', 'defeat', 'bypass'] as const) {
       const briar = page.getByRole('region', { name: 'Briar Crossing' });
       const enter = briar.getByRole('button', { name: 'Enter encounter' });
       await enter.focus();
-      for (const [width, height] of [[320, 568], [640, 360], [1280, 720]]) {
+      for (const [width, height] of [
+        [320, 568],
+        [640, 360],
+        [1280, 720],
+      ]) {
         await page.setViewportSize({ width, height });
         await expect(briar.getByText(/Map clear reward: .* Material/)).toBeVisible();
         await expect(enter).toBeFocused();
-        await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+        await expect
+          .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+          .toBeLessThanOrEqual(width);
       }
     }
     if (ending !== 'defeat') {
@@ -251,7 +294,11 @@ for (const ending of ['clear', 'defeat', 'bypass'] as const) {
       await clickWithSeed(page, page.getByRole('button', { name: 'Enter encounter' }), 0);
       if (ending === 'clear') {
         await clearMap(page);
-        await expect(page.getByRole('region', { name: /Rewards (earned|kept)/ }).getByText(/1 × (Weapon|Armor|Kit|Item) Material \(Tier 1\)/)).toBeVisible();
+        await expect(
+          page
+            .getByRole('region', { name: /Rewards (earned|kept)/ })
+            .getByText(/1 × (Weapon|Armor|Kit|Item) Material \(Tier 1\)/),
+        ).toBeVisible();
         await expect(page.getByText('Quest lead (placeholder)')).toBeVisible();
       } else {
         await nextFight(page);
@@ -263,13 +310,17 @@ for (const ending of ['clear', 'defeat', 'bypass'] as const) {
       }
     }
     await expect(page.getByRole('heading', { name: 'Expedition Summary' })).toBeVisible();
-    await expect(page.getByRole('region', { name: /Rewards (earned|kept)/ }).getByText('Kit (Tier 2)')).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: /Rewards (earned|kept)/ }).getByText('Kit (Tier 2)'),
+    ).toBeVisible();
     if (ending !== 'clear') {
-      await expect(page.getByRole('region', { name: /Rewards (earned|kept)/ }).getByText(/Material/)).toHaveCount(0);
+      await expect(
+        page.getByRole('region', { name: /Rewards (earned|kept)/ }).getByText(/Material/),
+      ).toHaveCount(0);
     }
     if (ending === 'clear') await expect(page.getByRole('heading', { name: 'Trail cleared' })).toBeVisible();
     const rewards = (await runSave(page)).expedition.rewards;
-    const monsterRewards = rewards.filter(reward => reward.kind === 'monster');
+    const monsterRewards = rewards.filter((reward) => reward.kind === 'monster');
     const xp = monsterRewards.reduce((sum, reward) => sum + reward.xp, 0);
     const gold = monsterRewards.reduce((sum, reward) => sum + reward.award.loot.gold, 0);
     await expect(page.getByLabel('XP from expedition')).toHaveText(`+${xp}`);
@@ -282,7 +333,9 @@ for (const ending of ['clear', 'defeat', 'bypass'] as const) {
     expect((await back.boundingBox())!.height).toBeGreaterThanOrEqual(48);
     if (ending === 'clear') {
       const loot = page.getByRole('region', { name: 'Reward items' });
-      await loot.evaluate(element => { element.scrollTop = element.scrollHeight; });
+      await loot.evaluate((element) => {
+        element.scrollTop = element.scrollHeight;
+      });
       await expect(loot.getByText('Quest lead (placeholder)')).toBeInViewport({ ratio: 1 });
       await expect(back).toBeInViewport({ ratio: 1 });
     }
@@ -292,7 +345,9 @@ for (const ending of ['clear', 'defeat', 'bypass'] as const) {
       await page.reload();
       await page.getByRole('button', { name: 'View', exact: true }).click();
       await page.getByRole('tab', { name: 'Inventory', exact: true }).click();
-      await expect(page.getByRole('region', { name: 'Materials', exact: true })).toContainText(/1 × (Weapon|Armor|Kit|Item) Material/);
+      await expect(page.getByRole('region', { name: 'Materials', exact: true })).toContainText(
+        /1 × (Weapon|Armor|Kit|Item) Material/,
+      );
     }
   });
 }
@@ -316,8 +371,10 @@ test('zero Fortitude makes the current map required and Retreat ends it', async 
   await startTrail(page);
   const { expedition, shared } = await runSave(page);
   const hero = equippedCharacter(shared);
-  const seed = Array.from({ length: 2000 }, (_, seed) => seed).find(seed =>
-    resolveScouting(expedition.run.route, hero, featureRandom(seed))?.state.nodes[0].status === 'required');
+  const seed = Array.from({ length: 2000 }, (_, seed) => seed).find(
+    (seed) =>
+      resolveScouting(expedition.run.route, hero, featureRandom(seed))?.state.nodes[0].status === 'required',
+  );
   if (seed === undefined) throw new Error('No required map seed');
   await clickWithSeed(page, page.getByRole('button', { name: 'Scout', exact: true }), seed);
   await expect(page.getByLabel('Fortitude')).toHaveText('0 / 2 Fortitude');
@@ -328,7 +385,6 @@ test('zero Fortitude makes the current map required and Retreat ends it', async 
   await expect(page.getByRole('heading', { name: 'Expedition Summary' })).toBeFocused();
   await expect(page.getByText('Retreated from the trail')).toBeVisible();
 });
-
 
 test('the roster lists Exploration skills as active and Craft and Technique as unused', async ({ page }) => {
   await seed(page);
@@ -354,13 +410,16 @@ test('an early Redstone finale warns that clearing Dust Gate closes later stops'
   const { expedition, shared } = await runSave(page);
   const { route } = expedition.run;
   const hero = equippedCharacter(shared);
-  const seed = Array.from({ length: 2000 }, (_, seed) => seed).find(seed =>
-    resolveScouting(route, hero, featureRandom(seed))?.state.nodes[0].status === 'required');
+  const seed = Array.from({ length: 2000 }, (_, seed) => seed).find(
+    (seed) => resolveScouting(route, hero, featureRandom(seed))?.state.nodes[0].status === 'required',
+  );
   if (seed === undefined) throw new Error('No required map seed');
   await clickWithSeed(page, action('Scout'), seed);
 
   const current = page.getByRole('region', { name: 'Dust Gate', exact: true });
-  await expect(current.getByText('Clearing Dust Gate ends the expedition. Redstone Summit is closed.')).toBeVisible();
+  await expect(
+    current.getByText('Clearing Dust Gate ends the expedition. Redstone Summit is closed.'),
+  ).toBeVisible();
   await expect(summit).toContainText('Closed');
   await expect(current.getByText(/Map clear reward: .*Material \(Tier 3\)/)).toBeVisible();
   await expect(current.getByRole('button', { name: 'Enter encounter' })).toBeEnabled();
@@ -417,12 +476,17 @@ test('an injured Adventure resumes at its saved tile after earning Expedition re
   expect(resumed.adventure).toEqual(before.adventure);
   expect(resumed.expedition).toEqual(expedition);
   expect(await readCheckpoint(page)).toMatchObject({
-    overextended: 1, warriorCharge: 2, progression: shared.progression, gold: shared.gold, inventory: shared.inventory,
+    overextended: 1,
+    warriorCharge: 2,
+    progression: shared.progression,
+    gold: shared.gold,
+    inventory: shared.inventory,
   });
 });
 
 for (const [difficulty, name, biome, kit] of [
-  ['medium', 'Reedwater Reach', 'swamp', 3], ['hard', 'Redstone Pass', 'badlands', 4],
+  ['medium', 'Reedwater Reach', 'swamp', 3],
+  ['hard', 'Redstone Pass', 'badlands', 4],
 ] as const) {
   test(`${name} restores its preview and awards its final kit`, async ({ page }) => {
     await fixture(page, [1, 2]);
@@ -457,10 +521,16 @@ for (const [difficulty, name, biome, kit] of [
     await scoutForBypass(page);
     const enter = action('Enter encounter');
     await enter.focus();
-    for (const [width, height] of [[320, 568], [640, 360], [1280, 720]]) {
+    for (const [width, height] of [
+      [320, 568],
+      [640, 360],
+      [1280, 720],
+    ]) {
       await page.setViewportSize({ width, height });
       await expect(enter).toBeFocused();
-      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await expect
+        .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+        .toBeLessThanOrEqual(width);
     }
     await clickWithSeed(page, enter, 0);
     await expect(page.getByLabel('Position')).toBeVisible();
@@ -471,7 +541,9 @@ for (const [difficulty, name, biome, kit] of [
     const final = offered.offer.nodes.at(-1)!;
     expect(entered.expedition.run.maps[final.id]?.world.tileset).toBe(biome);
     await clearMap(page);
-    await expect(page.getByRole('region', { name: /Rewards (earned|kept)/ }).getByText(`Kit (Tier ${kit})`)).toBeVisible();
+    await expect(
+      page.getByRole('region', { name: /Rewards (earned|kept)/ }).getByText(`Kit (Tier ${kit})`),
+    ).toBeVisible();
     const ended = (await runSave(page)).expedition;
     await action('Back to Overview').click();
     await page.getByText('Exploration kits', { exact: true }).click();
@@ -485,6 +557,5 @@ for (const [difficulty, name, biome, kit] of [
     await expect(page.getByRole('heading', { name: 'Exploration Overview' })).toBeVisible();
     await action('Preview Fernwood Trail').click();
     expect((await readRoster(page)).slots[0].expeditionOffers.easy).toEqual(nextOffer);
-
   });
 }

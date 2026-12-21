@@ -1,7 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { attack, checkpoint, losingFaces, readCheckpoint, seed, steps } from './helpers';
 
-for (const [width, height] of [[360, 640], [640, 360], [1280, 720]]) {
+for (const [width, height] of [
+  [360, 640],
+  [640, 360],
+  [1280, 720],
+]) {
   test(`victory returns focus and position to the map at ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await seed(page, { ...checkpoint, position: { x: 14, y: 15 } });
@@ -9,7 +13,7 @@ for (const [width, height] of [[360, 640], [640, 360], [1280, 720]]) {
     await steps(page, 'right');
     const stage = page.locator('#canvas');
     const activeStage = await stage.boundingBox();
-    await attack(page, [8,8,8,8,8,1,1,1,1]);
+    await attack(page, [8, 8, 8, 8, 8, 1, 1, 1, 1]);
     const returnToMap = page.getByRole('button', { name: 'Return to map', exact: true });
     await expect(returnToMap).toBeFocused();
     if (width === 1280) {
@@ -35,8 +39,14 @@ for (const [width, height] of [[360, 640], [640, 360], [1280, 720]]) {
 
 test('restart restores the original spawn and preserves advancement', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await seed(page, { ...checkpoint, position: { x: 14, y: 15 }, hp: 1, gold: '5',
-    progression: { ...checkpoint.progression, xp: 2 }, equipment: { weapon: 'weapon:melee:cunning:1', armor: null } });
+  await seed(page, {
+    ...checkpoint,
+    position: { x: 14, y: 15 },
+    hp: 1,
+    gold: '5',
+    progression: { ...checkpoint.progression, xp: 2 },
+    equipment: { weapon: 'weapon:melee:cunning:1', armor: null },
+  });
   const before = await readCheckpoint(page);
   await steps(page, 'right');
   await attack(page, losingFaces);
@@ -63,12 +73,12 @@ test('keeping an unsaved victory preserves the open combat history', async ({ pa
   await steps(page, 'right');
   await page.evaluate(() => {
     const write = Storage.prototype.setItem;
-    Storage.prototype.setItem = function(key, value) {
+    Storage.prototype.setItem = function (key, value) {
       if (key.endsWith('.save.v29')) throw Error('Quota');
       write.call(this, key, value);
     };
   });
-  await attack(page, [8,8,8,8,8,1,1,1,1]);
+  await attack(page, [8, 8, 8, 8, 8, 1, 1, 1, 1]);
   const history = page.locator('[data-combat-log]');
   await history.locator('summary').click();
   const roster = page.getByRole('button', { name: 'Return to characters' });
@@ -81,7 +91,9 @@ test('keeping an unsaved victory preserves the open combat history', async ({ pa
   await expect(page.getByRole('button', { name: 'Retry save' })).toBeVisible();
 });
 
-test('a stale victory directs the player back to characters without an unavailable retry', async ({ page }) => {
+test('a stale victory directs the player back to characters without an unavailable retry', async ({
+  page,
+}) => {
   await seed(page, { ...checkpoint, position: { x: 14, y: 15 } });
   await steps(page, 'right');
   await page.evaluate(() => {
@@ -90,9 +102,11 @@ test('a stale victory directs the player back to characters without an unavailab
     roster.slots[0].revision++;
     localStorage.setItem(key, JSON.stringify(roster));
   });
-  await attack(page, [8,8,8,8,8,1,1,1,1]);
+  await attack(page, [8, 8, 8, 8, 8, 1, 1, 1, 1]);
   await expect(page.getByRole('status', { name: 'Save status' })).toContainText('changed in another tab');
-  await expect(page.getByRole('region', { name: 'Saved character changed' })).toContainText('Return to characters to load the latest saved roster.');
+  await expect(page.getByRole('region', { name: 'Saved character changed' })).toContainText(
+    'Return to characters to load the latest saved roster.',
+  );
   await expect(page.getByRole('button', { name: 'Retry save' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Return to characters' })).toBeVisible();
 });

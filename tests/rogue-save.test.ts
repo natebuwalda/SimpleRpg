@@ -8,9 +8,13 @@ const firstId = '00000000-0000-4000-8000-000000000001';
 const locks = { request: async <T>(_name: string, run: () => Promise<T> | T) => run() };
 
 function storageWith(data: Map<string, string>) {
-  return { getItem: (key: string) => data.get(key) ?? null, setItem: (key: string, value: string) => { data.set(key, value); } };
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      data.set(key, value);
+    },
+  };
 }
-
 
 test('Rogue saves preserve class through reload and Restart and reject class edits', async () => {
   const data = new Map<string, string>();
@@ -22,12 +26,31 @@ test('Rogue saves preserve class through reload and Restart and reject class edi
   const checkpoint = projectAdventure(created.slot)!;
   const reloaded = createRosterStore(storage, locks, current);
   expect(projectAdventure(reloaded.read().roster!.slots[0])!.character).toEqual(character);
-  expect(await reloaded.transact({
-    type: 'update', awards: [], id: firstId, expectedRevision: 1, status: 'active',
-    checkpoint: { ...checkpoint, character: { ...character, classId: 'warrior' } },
-  })).toMatchObject({ kind: 'invalid' });
-  expect(await reloaded.transact({ type: 'update', awards: [], id: firstId, expectedRevision: 1, status: 'defeated', checkpoint })).toMatchObject({ kind: 'saved' });
+  expect(
+    await reloaded.transact({
+      type: 'update',
+      awards: [],
+      id: firstId,
+      expectedRevision: 1,
+      status: 'active',
+      checkpoint: { ...checkpoint, character: { ...character, classId: 'warrior' } },
+    }),
+  ).toMatchObject({ kind: 'invalid' });
+  expect(
+    await reloaded.transact({
+      type: 'update',
+      awards: [],
+      id: firstId,
+      expectedRevision: 1,
+      status: 'defeated',
+      checkpoint,
+    }),
+  ).toMatchObject({ kind: 'saved' });
   expect(await reloaded.transact({ type: 'restart', id: firstId, expectedRevision: 2 })).toMatchObject({
-    kind: 'saved', slot: { shared: { character }, adventure: { status: 'active', checkpoint: { version:24, currentResources: 0 } } },
+    kind: 'saved',
+    slot: {
+      shared: { character },
+      adventure: { status: 'active', checkpoint: { version: 24, currentResources: 0 } },
+    },
   });
 });

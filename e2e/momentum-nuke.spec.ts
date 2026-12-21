@@ -1,6 +1,14 @@
 import { readCheckpoint, readRoster } from './helpers';
 import { expect, test } from '@playwright/test';
-import { attack, checkpoint, createCharacter, seed, setCombatFaces, steps, worldWithSpecies } from './helpers';
+import {
+  attack,
+  checkpoint,
+  createCharacter,
+  seed,
+  setCombatFaces,
+  steps,
+  worldWithSpecies,
+} from './helpers';
 
 const adjacent = { x: 14, y: 15 };
 const wizard = { ...checkpoint.character, classId: 'wizard' as const };
@@ -9,14 +17,24 @@ test('creation explains the class choices and previews Nuke damage', async ({ pa
   await page.goto('./');
   await page.getByRole('button', { name: 'New Character', exact: true }).click();
   const classPicker = page.getByRole('combobox', { name: 'Class', exact: true });
-  await expect(classPicker).toHaveAccessibleDescription(/Warriors start with Melee.*Arcana for Nuke.*any weapon attack/);
+  await expect(classPicker).toHaveAccessibleDescription(
+    /Warriors start with Melee.*Arcana for Nuke.*any weapon attack/,
+  );
   await createCharacter(page, wizard);
   await expect(page.getByLabel('Creation Nuke damage')).toHaveText('4 base damage');
-  await expect(page.getByText(/Cunning \+ Arcana damage, reduced by the target\u2019s defense successes/)).toBeVisible();
+  await expect(
+    page.getByText(/Cunning \+ Arcana damage, reduced by the target\u2019s defense successes/),
+  ).toBeVisible();
 });
 
-test('a saved Warrior builds Momentum, keeps it through Melee, and starts fresh after Run', async ({ page }) => {
-  await seed(page, { ...checkpoint, position: adjacent, equipment: { weapon: 'weapon:melee:cunning:1', armor: null } });
+test('a saved Warrior builds Momentum, keeps it through Melee, and starts fresh after Run', async ({
+  page,
+}) => {
+  await seed(page, {
+    ...checkpoint,
+    position: adjacent,
+    equipment: { weapon: 'weapon:melee:cunning:1', armor: null },
+  });
   await steps(page, 'right');
   const momentum = page.getByRole('button', { name: 'Momentum', exact: true });
   const stacks = page.getByRole('button', { name: /^Momentum ×/ });
@@ -24,7 +42,7 @@ test('a saved Warrior builds Momentum, keeps it through Melee, and starts fresh 
   await expect(momentum).toBeEnabled();
   await expect(stacks).toHaveCount(0);
   await expect(pools).toHaveText('Melee 5d10 · Defense 4d10');
-  await setCombatFaces(page, [8,1,1, 1,1,1,1,8]);
+  await setCombatFaces(page, [8, 1, 1, 1, 1, 1, 1, 8]);
   await momentum.tap();
   await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 Health');
   await expect(stacks).toHaveAccessibleName('Momentum ×1');
@@ -51,21 +69,29 @@ test('a slime can defend against Nuke and the later Wizard victory persists', as
   await expect(page.getByLabel('Nuke damage', { exact: true })).toHaveText('Nuke · 4 base damage');
   const nuke = page.getByRole('button', { name: 'Nuke', exact: true });
   const result = page.getByRole('status', { name: 'Combat result' });
-  await setCombatFaces(page, [10,1,1,1, 8, ...Array(7).fill(1)]);
+  await setCombatFaces(page, [10, 1, 1, 1, 8, ...Array(7).fill(1)]);
   await nuke.tap();
   await expect(result).toContainText('Nuke: 2 damage. Slime blocked 2 of 4 with Defense.');
   await expect(page.getByLabel('Enemy health')).toHaveText('2 / 4 Health');
   await page.getByText('Roll details', { exact: true }).click();
-  await expect(page.getByLabel('Slime defense dice')).toContainText('Original: 10, 1, 1, 1. Bonus: 8. Successes: 2.');
+  await expect(page.getByLabel('Slime defense dice')).toContainText(
+    'Original: 10, 1, 1, 1. Bonus: 8. Successes: 2.',
+  );
   await expect(page.getByLabel('Your attack dice')).toHaveCount(0);
-  await setCombatFaces(page, [1,1,1,1]);
+  await setCombatFaces(page, [1, 1, 1, 1]);
   await nuke.tap();
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
   await expect(result).toContainText('Nuke: 4 damage. Slime blocked 0 of 4 with Defense.');
   const stored = await readCheckpoint(page);
   expect((await readRoster(page)).version).toBe(29);
   expect(stored).toMatchObject({
-    ...checkpoint, inventory: expect.any(Object), gold: '1', position: adjacent, character: wizard, hp: 2, completedEncounterIds: ['slime-1'],
+    ...checkpoint,
+    inventory: expect.any(Object),
+    gold: '1',
+    position: adjacent,
+    character: wizard,
+    hp: 2,
+    completedEncounterIds: ['slime-1'],
     progression: { ...checkpoint.progression, xp: 1 },
   });
   await page.reload();
@@ -77,26 +103,41 @@ test('a slime can defend against Nuke and the later Wizard victory persists', as
 
 test('a slower Wizard can choose Nuke but cannot cast after defeat', async ({ page }) => {
   await seed(page, { ...checkpoint, position: adjacent, character: wizard, hp: 1 });
-  await steps(page, 'right', 1, [1,1,1,1,1,1, 8,1,1]);
+  await steps(page, 'right', 1, [1, 1, 1, 1, 1, 1, 8, 1, 1]);
   const nuke = page.getByRole('button', { name: 'Nuke', exact: true });
   await expect(nuke).toBeEnabled();
-  await setCombatFaces(page, [8,1,1, 1,1,1,1]);
+  await setCombatFaces(page, [8, 1, 1, 1, 1, 1, 1]);
   await nuke.tap();
   await expect(page.getByRole('heading', { name: 'Defeated' })).toBeVisible();
   await expect(page.getByRole('status', { name: 'Combat result' })).not.toContainText('Nuke');
 });
 
-for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+for (const viewport of [
+  { width: 320, height: 568 },
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+]) {
   for (const name of ['Momentum', 'Nuke'] as const) {
-    test(`${name} stays reachable and ignores held input at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+    test(`${name} stays reachable and ignores held input at ${viewport.width}×${viewport.height}`, async ({
+      page,
+    }) => {
       await page.setViewportSize(viewport);
       const character = name === 'Momentum' ? checkpoint.character : wizard;
-      await seed(page, { ...checkpoint, character, position: adjacent,
-        equipment: name === 'Momentum' ? { weapon: 'weapon:melee:cunning:1', armor: null } : checkpoint.equipment, wave: 3, world: worldWithSpecies(checkpoint.world, ['zombie', 'thug', 'warg']) });
+      await seed(page, {
+        ...checkpoint,
+        character,
+        position: adjacent,
+        equipment:
+          name === 'Momentum' ? { weapon: 'weapon:melee:cunning:1', armor: null } : checkpoint.equipment,
+        wave: 3,
+        world: worldWithSpecies(checkpoint.world, ['zombie', 'thug', 'warg']),
+      });
       await steps(page, 'right');
       const action = page.getByRole('button', { name, exact: true });
       await expect(action).toBeEnabled();
-      await page.locator('.four-combat-actions').evaluate(controls => controls.scrollIntoView({ block: 'center' }));
+      await page
+        .locator('.four-combat-actions')
+        .evaluate((controls) => controls.scrollIntoView({ block: 'center' }));
       const box = (await action.boundingBox())!;
       expect(box.width).toBeGreaterThanOrEqual(48);
       expect(box.height).toBeGreaterThanOrEqual(48);
@@ -115,9 +156,12 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }
       else await expect(action).toBeEnabled();
       await page.keyboard.up(' ');
       await page.clock.runFor(300);
-      await expect(name === 'Momentum' ? page.getByRole('button', { name: 'Melee', exact: true }) : action).toBeFocused();
+      await expect(
+        name === 'Momentum' ? page.getByRole('button', { name: 'Melee', exact: true }) : action,
+      ).toBeFocused();
       await expect(page.getByRole('status', { name: 'Combat result' })).toHaveText(/^Turn 1\./);
-      if (name === 'Momentum') await expect(page.getByRole('button', { name: /^Momentum ×/ })).toHaveAccessibleName('Momentum ×1');
+      if (name === 'Momentum')
+        await expect(page.getByRole('button', { name: /^Momentum ×/ })).toHaveAccessibleName('Momentum ×1');
       else await expect(page.getByLabel('Enemy health')).toHaveText('1 / 5 Health');
     });
   }

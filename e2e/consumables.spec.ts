@@ -13,21 +13,31 @@ test('a new adventure starts with two Health Potions', async ({ page }) => {
 });
 
 test('victory retains damage and shop and map item changes survive reload', async ({ page }) => {
-  await seed(page, { ...checkpoint, hp: 2, gold: '10', position: { x: 15, y: 14 },
-    completedEncounterIds: ['slime-2', 'slime-3'] });
+  await seed(page, {
+    ...checkpoint,
+    hp: 2,
+    gold: '10',
+    position: { x: 15, y: 14 },
+    completedEncounterIds: ['slime-2', 'slime-3'],
+  });
   await steps(page, 'down');
-  await attack(page, [8,8,8,8,8, 1,1,1,1]);
+  await attack(page, [8, 8, 8, 8, 8, 1, 1, 1, 1]);
   await expect(page.getByLabel('Hero health')).toHaveText('2 / 5 Health');
   await page.getByRole('button', { name: 'Return to map' }).click();
   await steps(page, 'left');
   expect((await readCheckpoint(page)).position).toEqual({ x: 14, y: 14 });
-  await page.evaluate(() => { Math.random = () => 0; });
+  await page.evaluate(() => {
+    Math.random = () => 0;
+  });
   await page.getByRole('button', { name: /^Find (more monsters|in next biome)$/ }).click();
   await page.getByRole('button', { name: 'Visit General Store' }).click();
   const offer = page.getByRole('combobox', { name: 'Offer' });
   await offer.selectOption('item:0');
   await expect(page.getByLabel('Item preview')).toContainText('Restores up to 2 Health.');
-  await expect(page.getByLabel('Item preview').locator('.item-art-icon').first()).toHaveAttribute('src', /health-potion\.png$/);
+  await expect(page.getByLabel('Item preview').locator('.item-art-icon').first()).toHaveAttribute(
+    'src',
+    /health-potion\.png$/,
+  );
   await page.getByRole('button', { name: 'Buy for 3 gold' }).click();
   await expect(page.getByRole('button', { name: 'Sold out' })).toBeDisabled();
   expect((await readCheckpoint(page)).consumables[potion]).toBe(3);
@@ -60,7 +70,11 @@ test('victory retains damage and shop and map item changes survive reload', asyn
 });
 
 test('battle potion spends the hero turn and Run persists the bag and cooldown', async ({ page }) => {
-  await seed(page, { ...checkpoint, position: { x: 15, y: 14 }, consumables: { [potion]: 2, [resource]: 2 } });
+  await seed(page, {
+    ...checkpoint,
+    position: { x: 15, y: 14 },
+    consumables: { [potion]: 2, [resource]: 2 },
+  });
   await page.getByText('Items', { exact: true }).click();
   const use = page.getByRole('button', { name: 'Use item' });
   await expect(use).toBeDisabled();
@@ -75,17 +89,30 @@ test('battle potion spends the hero turn and Run persists the bag and cooldown',
   await expect(page.getByText('Overextended blocks Resource Potions.', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Run', exact: true }).click();
   await expect(page.getByLabel('Position')).toHaveText('15, 14');
-  expect(await readCheckpoint(page)).toMatchObject({ consumables: { [potion]: 2, [resource]: 1 }, overextended: 2 });
+  expect(await readCheckpoint(page)).toMatchObject({
+    consumables: { [potion]: 2, [resource]: 1 },
+    overextended: 2,
+  });
 });
 
-for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }]) {
-  test(`elixir replacement and combat controls fit at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+for (const viewport of [
+  { width: 320, height: 568 },
+  { width: 844, height: 390 },
+]) {
+  test(`elixir replacement and combat controls fit at ${viewport.width}×${viewport.height}`, async ({
+    page,
+  }) => {
     await page.setViewportSize(viewport);
     const previous = 'resistance-elixir:common:1';
     const replacement = 'cunning-elixir:rare:2';
-    await seed(page, { ...checkpoint, hp: 4, position: { x: 15, y: 14 },
-      activeElixir: { item: previous, remaining: 1 }, consumables: { [replacement]: 1 },
-      equipment: { ...checkpoint.equipment, armor: 'armor:cunning:1:rare:growth' } });
+    await seed(page, {
+      ...checkpoint,
+      hp: 4,
+      position: { x: 15, y: 14 },
+      activeElixir: { item: previous, remaining: 1 },
+      consumables: { [replacement]: 1 },
+      equipment: { ...checkpoint.equipment, armor: 'armor:cunning:1:rare:growth' },
+    });
     await steps(page, 'down');
     await page.getByText('Items', { exact: true }).tap();
     await expect(page.getByRole('button', { name: 'Resistance Elixir · 1 victory' })).toBeVisible();
@@ -102,6 +129,8 @@ for (const viewport of [{ width: 320, height: 568 }, { width: 844, height: 390 }
     await expect(page.getByLabel('Hero health')).toHaveText('4 / 5 Health');
     await expect(page.getByRole('button', { name: 'Melee', exact: true })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Growth', exact: true })).toBeEnabled();
-    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(viewport.width);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
+      viewport.width,
+    );
   });
 }

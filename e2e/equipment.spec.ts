@@ -8,7 +8,9 @@ const preview = (page: Page) => page.getByRole('status', { name: 'Equipment prev
 const save = (page: Page) => page.getByRole('status', { name: 'Save status' });
 const weaponDrop = 'weapon:melee:prowess:3';
 const hero = {
-  ...checkpoint, position: { x: 14, y: 15 }, hp: 9,
+  ...checkpoint,
+  position: { x: 14, y: 15 },
+  hp: 9,
   equipment: { weapon: 'weapon:melee:prowess-resistance:1', armor: 'armor:prowess-resistance:1' } as const,
   inventory: { [weaponDrop]: 1 },
 };
@@ -26,21 +28,30 @@ test('a narrow equipment preview shows the full selected Epic and both affixes',
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
-test('victory reports loot, keeps it through a failed save, and applies owned gear on a phone', async ({ page }) => {
-  await page.addInitScript(() => { Math.random = () => 0; });
+test('victory reports loot, keeps it through a failed save, and applies owned gear on a phone', async ({
+  page,
+}) => {
+  await page.addInitScript(() => {
+    Math.random = () => 0;
+  });
   await seed(page, hero);
   await steps(page, 'right');
   await page.evaluate(() => {
     const write = Storage.prototype.setItem;
     let failed = false;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v29') && !failed) { failed = true; throw Error('Quota'); }
+      if (key.endsWith('.save.v29') && !failed) {
+        failed = true;
+        throw Error('Quota');
+      }
       write.call(this, key, value);
     };
   });
   await attack(page, [...Array(7).fill(8), ...Array(4).fill(1)]);
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
-  await expect(page.locator('#screen .description').filter({ hasText: /\+1 XP\. \+1 gold\. Found Tier 3 Weapon/ })).toBeVisible();
+  await expect(
+    page.locator('#screen .description').filter({ hasText: /\+1 XP\. \+1 gold\. Found Tier 3 Weapon/ }),
+  ).toBeVisible();
   await expect(page.getByLabel('Battle rewards')).toHaveText(/Found Tier 3 Weapon.*Common$/);
   await expect(save(page)).toContainText('cannot be saved');
   expect((await readCheckpoint(page)).gold).toBe('0');
@@ -82,11 +93,14 @@ test('the preview rejects unowned and wrong-slot options', async ({ page }) => {
   }
 });
 
-test('equipment previews Health lost to the new cap without healing on the reverse swap', async ({ page }) => {
+test('equipment previews Health lost to the new cap without healing on the reverse swap', async ({
+  page,
+}) => {
   const durableWeapon = 'weapon:melee:prowess-resistance:4';
   const scoutingWeapon = 'weapon:melee:cunning:2';
   await seed(page, {
-    ...checkpoint, hp: 21,
+    ...checkpoint,
+    hp: 21,
     character: { ...checkpoint.character, attributes: { prowess: 5, cunning: 1, resistance: 2 } },
     equipment: { weapon: durableWeapon, armor: 'armor:prowess-resistance:3' },
     inventory: { [scoutingWeapon]: 1 },
@@ -114,7 +128,9 @@ test('equipment previews Health lost to the new cap without healing on the rever
 test('stat-equivalent gear still previews its action change', async ({ page }) => {
   const replacement = 'weapon:melee:cunning:1:rare:harm';
   await seed(page, {
-    ...checkpoint, equipment: { weapon: 'weapon:melee:cunning:1:rare:aid', armor: null }, inventory: { [replacement]: 1 },
+    ...checkpoint,
+    equipment: { weapon: 'weapon:melee:cunning:1:rare:aid', armor: null },
+    inventory: { [replacement]: 1 },
   });
   await sheet(page).click();
   await weapon(page).selectOption(replacement);
@@ -122,8 +138,14 @@ test('stat-equivalent gear still previews its action change', async ({ page }) =
   await expect(apply(page)).toBeEnabled();
 });
 
-for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
-  test(`equipment preview and Apply work with keyboard at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+for (const viewport of [
+  { width: 320, height: 568 },
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+]) {
+  test(`equipment preview and Apply work with keyboard at ${viewport.width}×${viewport.height}`, async ({
+    page,
+  }) => {
     await page.setViewportSize(viewport);
     await seed(page, { ...checkpoint, inventory: { [weaponDrop]: 1 } });
     await sheet(page).focus();

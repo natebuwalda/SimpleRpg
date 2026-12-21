@@ -1,7 +1,12 @@
 import { actionArtIcon, uiArtIcon } from './ui-art';
 import type { GameState, BattleState } from '../game/types';
 import { CLASS_ACTION_DEFINITIONS, CLASS_DEFINITIONS, OFFENSIVE_ACTIONS } from '../game/combat-actions';
-import { combatCommandUnavailableReason, getBattlePools, previewOpeningPrepare, projectHeroStart } from '../game/battle';
+import {
+  combatCommandUnavailableReason,
+  getBattlePools,
+  previewOpeningPrepare,
+  projectHeroStart,
+} from '../game/battle';
 import { gearActionsPanel } from './gear-actions';
 import { bossCombatPools } from '../game/boss-combat';
 import { resourceText } from './class-action';
@@ -9,7 +14,7 @@ import { enemyDetails } from './enemy-details';
 import { turnResult } from './turn-details';
 
 function battleMeter(value: number, maximum: number, kind: 'health' | 'resources') {
-  const fill = maximum > 0 ? Math.max(0, Math.min(100, 100 * value / maximum)) : 0;
+  const fill = maximum > 0 ? Math.max(0, Math.min(100, (100 * value) / maximum)) : 0;
   return `<span class="battle-meter battle-meter-${kind}" aria-hidden="true" style="--battle-meter-fill:${fill}%"></span>`;
 }
 
@@ -23,9 +28,11 @@ function turnOrderDetails(battle: BattleState, enemyName: string, heroPortrait: 
   const afterOpening = previewOpeningPrepare(battle);
   const opening = afterOpening
     ? `<div class="opening-prepare"><button type="button" data-combat-command data-action="openingPrepare" aria-describedby="opening-prepare-effect">${actionArtIcon('openingPrepare')}Opening Prepare</button>
-      <p id="opening-prepare-effect">1 Resource · +1 initiative success and Stealth. ${afterOpening[0].combatant === 'hero' ? 'You' : enemyName} would act first. ${enemyName} acts on a Stealth tie.</p></div>` : '';
+      <p id="opening-prepare-effect">1 Resource · +1 initiative success and Stealth. ${afterOpening[0].combatant === 'hero' ? 'You' : enemyName} would act first. ${enemyName} acts on a Stealth tie.</p></div>`
+    : '';
   const enemy = battle.enemy;
-  const spritePath = enemy.kind === 'boss' ? `bosses/${enemy.bossId}-map.png` : `monsters/${enemy.species}-map.png`;
+  const spritePath =
+    enemy.kind === 'boss' ? `bosses/${enemy.bossId}-map.png` : `monsters/${enemy.species}-map.png`;
   const enemyPortrait = `${import.meta.env.BASE_URL}sprites/${spritePath}`;
   return `<section class="turn-order"><h2>${first === 'hero' ? 'Your Turn' : `${enemyName}’s Turn`}</h2><ol aria-label="Turn Order">
     ${turnOrder.map(({ combatant, successes }) => `<li${combatant === first ? ' aria-current="step"' : ''}><img src="${combatant === 'hero' ? heroPortrait : enemyPortrait}" width="36" height="36" alt=""><span>${combatant === 'hero' ? 'You' : enemyName} · ${successes} ${successes === 1 ? 'success' : 'successes'}</span></li>`).join('')}
@@ -41,9 +48,12 @@ function classBattleDetails(battle: BattleState): string {
         <span aria-label="Battle Melee and Defense">Melee ${pools.attack}d10 · Defense ${pools.defense}d10</span>
         <span aria-label="Execute threshold">Execute requires target Health below ${projectHeroStart(battle).currentResources}</span></div>`;
     }
-    case 'exploit': return '';
-    case 'nuke': return `<div class="battle-class-values"><span aria-label="Nuke damage">Nuke · ${action.damage} base damage</span></div>`;
-    case 'cleric': return '';
+    case 'exploit':
+      return '';
+    case 'nuke':
+      return `<div class="battle-class-values"><span aria-label="Nuke damage">Nuke · ${action.damage} base damage</span></div>`;
+    case 'cleric':
+      return '';
   }
 }
 
@@ -57,7 +67,10 @@ interface BattleScreenOptions {
   waveLabel: string;
 }
 
-export function battleScreen(state: Extract<GameState, { kind: 'battle' }>, options: BattleScreenOptions): string {
+export function battleScreen(
+  state: Extract<GameState, { kind: 'battle' }>,
+  options: BattleScreenOptions,
+): string {
   const { enemyName, studyDraft, bindDraft, heroStatus, enemyStatus, heroPortrait, waveLabel } = options;
   const { character, progression } = state.checkpoint;
   const { battle } = state;
@@ -67,14 +80,24 @@ export function battleScreen(state: Extract<GameState, { kind: 'battle' }>, opti
   const projectedResources = projectHeroStart(battle).currentResources;
   const canSelectAmount = actionState.kind === 'nuke' && !releaseShield && projectedResources > 0;
   const studyAmount = studyDraft === '' ? undefined : Number(studyDraft);
-  const availability = actions.map(action => ({ action, reason: combatCommandUnavailableReason(battle, action, studyAmount) }));
-  const actionButtons = availability.map(({ action, reason }) => {
-    const label = action === 'study' && releaseShield ? 'Release Shield' : CLASS_ACTION_DEFINITIONS[action].label;
-    return `<button data-combat-command data-action="${action}" ${reason ? `disabled data-unavailable aria-describedby="${action}-reason"` : ''}>${actionArtIcon(action === 'study' && releaseShield ? 'releaseShield' : action)}${label}</button>`;
-  }).join('');
-  const actionReasons = availability.filter(({ action, reason }) => reason || action === 'study').map(({ action, reason }) =>
-    `<p class="action-reason" id="${action}-reason" ${reason ? '' : 'hidden'}>${reason ?? ''}</p>`,
-  ).join('');
+  const availability = actions.map((action) => ({
+    action,
+    reason: combatCommandUnavailableReason(battle, action, studyAmount),
+  }));
+  const actionButtons = availability
+    .map(({ action, reason }) => {
+      const label =
+        action === 'study' && releaseShield ? 'Release Shield' : CLASS_ACTION_DEFINITIONS[action].label;
+      return `<button data-combat-command data-action="${action}" ${reason ? `disabled data-unavailable aria-describedby="${action}-reason"` : ''}>${actionArtIcon(action === 'study' && releaseShield ? 'releaseShield' : action)}${label}</button>`;
+    })
+    .join('');
+  const actionReasons = availability
+    .filter(({ action, reason }) => reason || action === 'study')
+    .map(
+      ({ action, reason }) =>
+        `<p class="action-reason" id="${action}-reason" ${reason ? '' : 'hidden'}>${reason ?? ''}</p>`,
+    )
+    .join('');
   const pools = getBattlePools(battle);
   const encounter = enemyDetails(battle);
   return `

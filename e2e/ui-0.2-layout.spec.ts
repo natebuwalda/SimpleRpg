@@ -8,12 +8,21 @@ test('play shell changes composition without duplicating the map or controls', a
   const hero = page.locator('.hero-region');
   const scene = page.locator('.scene-region');
   const context = page.locator('.context-region');
-  for (const [width, height] of [[320, 568], [360, 640], [640, 360], [1280, 720]]) {
+  for (const [width, height] of [
+    [320, 568],
+    [360, 640],
+    [640, 360],
+    [1280, 720],
+  ]) {
     await page.setViewportSize({ width, height });
     await expect(page.locator('#canvas canvas')).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Move up' })).toHaveCount(1);
     await expect(hero).toBeVisible();
-    const [heroBox, sceneBox, contextBox] = await Promise.all([hero.boundingBox(), scene.boundingBox(), context.boundingBox()]);
+    const [heroBox, sceneBox, contextBox] = await Promise.all([
+      hero.boundingBox(),
+      scene.boundingBox(),
+      context.boundingBox(),
+    ]);
     expect(heroBox && sceneBox && contextBox).not.toBeNull();
     if (width <= 360) {
       expect(heroBox!.y).toBeLessThan(sceneBox!.y);
@@ -31,33 +40,49 @@ test('play shell changes composition without duplicating the map or controls', a
     await expect(scene).toHaveCSS('border-image-source', /panel-major\.png/);
     await expect(context).toHaveCSS('border-image-source', /panel-inner\.png/);
     const move = page.getByRole('button', { name: 'Move up' });
-    await move.evaluate(button => button.focus({ preventScroll: true }));
+    await move.evaluate((button) => button.focus({ preventScroll: true }));
     await page.keyboard.press('Tab');
     await page.keyboard.press('Shift+Tab');
     await expect(move).toBeFocused();
     await page.evaluate(() => window.scrollTo(0, 0));
-    expect(await move.evaluate(button => getComputedStyle(button, '::before').borderImageSource)).toMatch(/button-focus\.png/);
-    for (const control of await page.getByRole('navigation', { name: 'Movement' }).getByRole('button').all()) {
+    expect(await move.evaluate((button) => getComputedStyle(button, '::before').borderImageSource)).toMatch(
+      /button-focus\.png/,
+    );
+    for (const control of await page
+      .getByRole('navigation', { name: 'Movement' })
+      .getByRole('button')
+      .all()) {
       const bounds = (await control.boundingBox())!;
       expect(bounds.width).toBeGreaterThanOrEqual(48);
       expect(bounds.height).toBeGreaterThanOrEqual(48);
       await expect(control).toBeInViewport({ ratio: 1 });
     }
-    await expect(page.locator('[data-map-details] summary')).toHaveCSS('border-image-source', /panel-inner\.png/);
+    await expect(page.locator('[data-map-details] summary')).toHaveCSS(
+      'border-image-source',
+      /panel-inner\.png/,
+    );
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     expect(await readCheckpoint(page)).toEqual(beforeResize);
   }
   await expect(page.getByRole('heading', { name: 'Find your way.' })).toHaveCSS('font-family', /^Georgia/);
   await expect(page.locator('[data-wave-monsters] summary')).toHaveCSS('font-family', /^Georgia/);
-  expect(await page.locator('.game-shell').evaluate(el => getComputedStyle(el).getPropertyValue('--ui-selected').trim().toUpperCase())).toBe('#3F5F8C');
+  expect(
+    await page
+      .locator('.game-shell')
+      .evaluate((el) => getComputedStyle(el).getPropertyValue('--ui-selected').trim().toUpperCase()),
+  ).toBe('#3F5F8C');
 });
 
 test('map details preserve position and return focus', async ({ page }) => {
   const chest = { position: { x: 5, y: 3 }, seed: 0 };
   await page.setViewportSize({ width: 360, height: 640 });
-  const withChest = { ...checkpoint, position: { x: 4, y: 3 },
+  const withChest = {
+    ...checkpoint,
+    position: { x: 4, y: 3 },
     world: { ...checkpoint.world, features: { chest, trap: null } },
-    initialChestOpened: false, mapFeatures: { chestOpened: false, trapSpent: false, trapDetected: false, checkedPairs: [] } };
+    initialChestOpened: false,
+    mapFeatures: { chestOpened: false, trapSpent: false, trapDetected: false, checkedPairs: [] },
+  };
   await seed(page, withChest);
   const details = page.locator('[data-map-details]');
   const toggle = details.locator('summary');
