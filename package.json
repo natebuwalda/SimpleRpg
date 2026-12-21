@@ -3,11 +3,22 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "tools/lint"
+  ],
+  "overrides": {
+    "ts-api-utils": {
+      "typescript": "6.0.3"
+    }
+  },
   "engines": {
     "node": ">=24.21.0 <25"
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "npm run build && playwright test",
@@ -18,6 +29,9 @@
     "phaser": "4.2.1"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "eslint": "10.17.0",
+    "prettier": "3.10.3",
     "@playwright/test": "1.65.1",
     "@types/node": "24.19.2",
     "typescript": "7.0.2",

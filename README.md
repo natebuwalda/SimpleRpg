@@ -22,7 +22,15 @@ Equipment and shops show which actions and stats a piece would change if equippe
 
 ## Development
 
-Use Node 24.21.0 (see .nvmrc), then `npm ci` and `npm run dev`. Append `/SimpleRpg/` to the printed URL. Checks: `npm run typecheck`, `npm test`, `npm run test:e2e`, `npm run build`. Install browser-test Chromium with `npx playwright install chromium`; cloud hosts can set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium`. No runtime dependencies were added for the roster.
+Use Node 24.21.0 (see `.nvmrc`), then `npm ci` and `npm run dev`. Append `/SimpleRpg/` to the printed URL.
+
+Run `npm run lint` and `npm run format:check` locally before every commit. Apply Prettier with `npm run format` and rerun both checks after edits. Pull requests run the same checks.
+
+ESLint checks JavaScript and TypeScript. The game uses TypeScript 7. The `tools/lint` workspace keeps the parser and its TypeScript 6 dependencies together. A single `npm ci` installs both.
+
+ESLint limits modified cyclomatic complexity to 20 per function in application code.
+
+Run `npm run typecheck`, `npm test`, and `npm run test:e2e` to verify types, unit tests, and the production build in Chromium. Install the browser with `npx playwright install chromium`. Cloud hosts can set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium`.
 
 Playwright traces use the OS temporary directory to avoid OneDrive locks. `PLAYWRIGHT_OUTPUT_DIR` overrides that path; do not run suites concurrently with the same output directory. Explicit screenshots are in ignored `test-results/`. Designs, plans and iteration evidence are under `docs/superpowers/`.
 
