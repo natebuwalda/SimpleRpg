@@ -1,9 +1,8 @@
-import { SaveResultKind, type SaveFailureKind, type RosterResult } from './application/roster-repository';
-import { World } from './game/world';
-import { Progression } from './game/progression';
-import type { EncounterSettlement } from './game/consumable-effects';
-import { isCombatCommand } from './game/combat-actions';
-import { advanceEncounterLog, type EncounterLogEntry } from './application/encounter-log';
+import { SaveResultKind, type SaveFailureKind, type RosterResult } from './roster-repository';
+import { World } from '../game/world';
+import { Progression } from '../game/progression';
+import type { EncounterSettlement } from '../game/consumable-effects';
+import { advanceEncounterLog, type EncounterLogEntry } from './encounter-log';
 import {
   GameStateKind,
   type UiAction,
@@ -11,30 +10,23 @@ import {
   type GameState,
   type Checkpoint,
   type ExpeditionUiAction,
-} from './game/types';
-import { createSession, isBattleCommand, transition } from './game/session';
-import {
-  slotRevision,
-  type SlotRevision,
-  type RosterCommand,
-  type RosterService,
-} from './application/roster-service';
-import { MAX_CHARACTERS, projectAdventure, type CharacterId, type RosterSlot } from './game/roster';
-import { canReachShop } from './game/shop-placement';
-import type { VictoryAward } from './game/loot';
-import { isUnspentFloorTrapAt, type MapFeatureAction } from './game/map-features';
-import { projectExpeditionMap, transitionExpeditionMap } from './game/expedition-session';
-import { resumeExpeditionFight, type ExpeditionStoreAction } from './game/expedition-transactions';
-import { type ExpeditionDifficulty } from './game/expedition-routes';
-import type { GameSnapshot, ExpeditionScreen, SaveNotice } from './application/game-snapshot';
-import { screenViewModel } from './presentation/game-view-model';
-import { getBossRoomState, isBossRoomTile } from './game/boss-room';
-import type { Ui } from './view/ui';
-import type { RandomSource } from './game/dice';
+} from '../game/types';
+import { createSession, isBattleCommand, transition } from '../game/session';
+import { slotRevision, type SlotRevision, type RosterCommand, type RosterService } from './roster-service';
+import { MAX_CHARACTERS, projectAdventure, type CharacterId, type RosterSlot } from '../game/roster';
+import { canReachShop } from '../game/shop-placement';
+import type { VictoryAward } from '../game/loot';
+import { isUnspentFloorTrapAt, type MapFeatureAction } from '../game/map-features';
+import { projectExpeditionMap, transitionExpeditionMap } from '../game/expedition-session';
+import { resumeExpeditionFight, type ExpeditionStoreAction } from '../game/expedition-transactions';
+import { type ExpeditionDifficulty } from '../game/expedition-routes';
+import type { GameSnapshot, ExpeditionScreen, SaveNotice } from './game-snapshot';
+import { getBossRoomState, isBossRoomTile } from '../game/boss-room';
+import type { RandomSource } from '../game/dice';
 
-interface ControllerOptions {
-  readonly ui: Ui;
-  readonly scene: { renderState(state: GameState, gatePending: boolean): void; resetViewport(): void };
+import type { GameService, GameEvent, GameResponse } from './game-service';
+
+export interface LocalGameOptions {
   readonly store: Pick<RosterService, 'read' | 'transact'>;
   readonly canMutate: boolean;
   readonly allowEarlyBiome: boolean;
@@ -102,7 +94,8 @@ function changesMap({ type }: AdventureUpdate) {
 type RosterAction =
   Extract<UiAction, { type: 'deleteSlot' | 'resetRoster' | 'restartSlot' }> | { type: 'restart' };
 
-export class GameController {
+export class LocalGameService implements GameService {
+  private events: GameEvent[] = [];
   private pendingSettlements: EncounterSettlement[] = [];
   private pendingAwards: VictoryAward[] = [];
   private pendingFeature: PendingFeature | null = null;
@@ -112,9 +105,6 @@ export class GameController {
   private canMutate: boolean;
   private dirty = false;
   private stale = false;
-  private active = true;
-  private busy = false;
-  private pending = 0;
   private queue = Promise.resolve();
   private saveNotice: SaveNotice = { message: '' };
   private expeditionScreen: ExpeditionScreen | null = null;
@@ -125,26 +115,39 @@ export class GameController {
     log?: readonly EncounterLogEntry[];
   } | null = null;
 
-  constructor(private readonly options: ControllerOptions) {
+  constructor(private readonly options: LocalGameOptions) {
     this.canMutate = options.canMutate;
   }
 
-  get isExploring() {
-    return this.state.kind === GameStateKind.Exploring;
-  }
-
-  setActive(active: boolean) {
-    this.active = active;
-    if (active) this.refresh();
+  execute(command: UiAction): Promise<GameResponse> {
+    const response = this.queue.then(async () => {
+      this.events = [];
+      try {
+        await this.process(command);
+      } catch {
+        this.saveNotice = unsaved;
+        this.showSaveFailure();
+      }
+      return { snapshot: this.snapshot(), events: this.events };
+    });
+    this.queue = response.then(
+      () => undefined,
+      () => undefined,
+    );
+    return response;
   }
 
   private expeditionSeed() {
     return Math.floor(this.options.random() * 0x100000000);
   }
 
-  private observation() {
+  private observation(events = this.events) {
     const roster = this.options.store.read();
-    this.options.ui.setRoster(roster, this.canMutate && roster.status !== 'unavailable');
+    events.push({
+      type: 'rosterObserved',
+      roster,
+      canMutate: this.canMutate && roster.status !== 'unavailable',
+    });
     return roster;
   }
 
@@ -159,7 +162,7 @@ export class GameController {
     );
   }
 
-  private snapshot(): GameSnapshot {
+  snapshot(): GameSnapshot {
     return {
       state: this.state,
       selected: this.selected,
@@ -175,30 +178,26 @@ export class GameController {
     };
   }
 
-  private render() {
-    const snapshot = this.snapshot();
-    const screen = screenViewModel(snapshot);
-    if (screen.kind === 'expedition') this.options.ui.renderExpedition(screen.panel);
-    else this.options.ui.render(screen.game);
-    this.options.scene.renderState(snapshot.state, snapshot.gatePending);
-    this.options.ui.setBusy(this.busy || this.pending > 0);
+  refresh(): GameResponse | null {
+    const events: GameEvent[] = [];
+    if (!this.refreshRoster(events)) return null;
+    return { snapshot: this.snapshot(), events };
   }
 
-  refresh() {
+  private refreshRoster(events = this.events) {
     if (this.state.kind !== GameStateKind.Title || this.expeditionScreen) return;
-    const roster = this.observation();
+    const roster = this.observation(events);
     this.saveNotice =
       roster.status === 'invalid'
         ? { message: 'Your roster could not be read.' }
         : roster.status === 'unavailable' || !this.canMutate
           ? unsaved
           : { message: '' };
-    this.render();
+    return true;
   }
 
   private showSaveFailure() {
-    this.options.ui.showCreationMessage(this.saveNotice.message);
-    this.options.ui.showRosterMessage(this.saveNotice.message);
+    this.events.push({ type: 'saveFailed', message: this.saveNotice.message });
   }
 
   private failed(result: Exclude<RosterResult, { kind: typeof SaveResultKind.Saved }>) {
@@ -223,8 +222,7 @@ export class GameController {
       type: slot.adventure?.status === 'defeated' ? 'resumeDefeat' : 'continue',
       checkpoint: structuredClone(checkpoint),
     });
-    this.options.scene.resetViewport();
-    this.options.ui.completeCreation();
+    this.events.push({ type: 'adventureEntered' });
     this.saveNotice = this.canMutate ? { message: 'Adventure ready.' } : unsaved;
   }
 
@@ -243,7 +241,7 @@ export class GameController {
     this.selected = null;
     this.dirty = false;
     this.stale = false;
-    this.refresh();
+    this.refreshRoster();
   }
 
   private async persist() {
@@ -361,8 +359,8 @@ export class GameController {
       }
       if (action.type === 'kit') this.expeditionScreen = previousScreen;
       if (action.type === 'enter') {
-        this.options.scene.resetViewport();
-        this.options.ui.focusMap();
+        this.events.push({ type: 'mapChanged' });
+        this.events.push({ type: 'expeditionMapEntered' });
       }
     } else if (result.kind !== SaveResultKind.Saved) {
       this.failed(result);
@@ -524,10 +522,10 @@ export class GameController {
     if (this.state.kind !== GameStateKind.Title || !slot || slot.needsSkillRespec || !this.canMutate) return;
     this.selected = slot;
     this.saveNotice = { message: '' };
-    this.options.scene.resetViewport();
+    this.events.push({ type: 'mapChanged' });
     this.showSavedExpedition();
     if (this.expeditionScreen === 'map' && slot.expedition?.kind === 'run' && !slot.expedition.pendingFight)
-      this.options.ui.focusMap();
+      this.events.push({ type: 'expeditionMapEntered' });
   }
 
   private async saveCharacter(action: Extract<UiAction, { type: 'saveCharacter' }>) {
@@ -536,9 +534,8 @@ export class GameController {
       character: action.character,
     });
     if (result.kind === SaveResultKind.Saved && result.slot) {
-      this.options.ui.completeCreation(false);
-      this.refresh();
-      this.options.ui.selectCharacter(result.slot.id);
+      this.refreshRoster();
+      this.events.push({ type: 'characterCreated', id: result.slot.id });
     } else if (result.kind !== SaveResultKind.Saved) {
       this.observation();
       this.failed(result);
@@ -637,7 +634,7 @@ export class GameController {
       else if (result.kind !== SaveResultKind.Saved) this.failed(result);
     } else {
       this.saveNotice = { message: 'This character is no longer available.' };
-      this.options.ui.showRosterMessage(this.saveNotice.message);
+      this.events.push({ type: 'rosterMessage', message: this.saveNotice.message });
     }
   }
 
@@ -667,7 +664,7 @@ export class GameController {
         !this.state.checkpoint.mapFeatures?.trapDetected && checkpoint.mapFeatures?.trapDetected;
       this.selected = result.slot;
       this.state = { kind: GameStateKind.Exploring, checkpoint };
-      if (changesMap(action)) this.options.scene.resetViewport();
+      if (changesMap(action)) this.events.push({ type: 'mapChanged' });
       const message = adventureUpdateMessage(action, checkpoint);
       this.saveNotice = { message: discovered ? `${message} Trap detected.` : message };
     } else if (result.kind !== SaveResultKind.Saved) this.failed(result);
@@ -707,7 +704,7 @@ export class GameController {
           message: `${action.type === 'deleteSlot' ? 'Character and adventure deleted.' : 'Roster reset.'} ${result.roster.slots.length} / ${MAX_CHARACTERS} slots.`,
         };
         this.observation();
-        this.options.ui.showRosterMessage(this.saveNotice.message);
+        this.events.push({ type: 'rosterMessage', message: this.saveNotice.message });
       }
     } else {
       if (this.state.kind === GameStateKind.Title) this.observation();
@@ -719,7 +716,7 @@ export class GameController {
         this.saveNotice = {
           message: 'Restart could not be saved. Try Restart again when saving is available.',
         };
-        this.options.ui.showRosterMessage(this.saveNotice.message);
+        this.events.push({ type: 'rosterMessage', message: this.saveNotice.message });
       }
     }
   }
@@ -767,7 +764,7 @@ export class GameController {
         return this.manageRoster(action);
       case 'returnToRoster':
         if (this.state.kind === GameStateKind.Battle || this.state.kind === GameStateKind.Title) return;
-        if (this.dirty) this.options.ui.confirmDiscard();
+        if (this.dirty) this.events.push({ type: 'discardRequested' });
         else this.returnToRoster();
         return;
       case 'discardProgress':
@@ -805,47 +802,5 @@ export class GameController {
       default:
         if (this.state.kind !== GameStateKind.Shopping) return this.processAdventure(action);
     }
-  }
-
-  dispatch(action: UiAction) {
-    const combatInput =
-      isCombatCommand(action.type) || (this.state.kind === GameStateKind.Battle && action.type === 'useItem');
-    if (
-      !this.active ||
-      this.pending > 0 ||
-      (this.options.ui.isConfirming() && action.type !== 'discardProgress') ||
-      (this.busy && combatInput)
-    )
-      return;
-    const resolving = this.state.kind === GameStateKind.Battle && combatInput;
-    let done = false,
-      delayDone = !resolving;
-    const unlock = () => {
-      if (resolving && done && delayDone) this.busy = false;
-      this.options.ui.setBusy(this.busy || this.pending > 0);
-    };
-    if (resolving) {
-      this.busy = true;
-      globalThis.setTimeout(() => {
-        delayDone = true;
-        unlock();
-      }, 300);
-    }
-    this.pending++;
-    this.options.ui.setCreationPending(true);
-    this.options.ui.setBusy(true);
-    this.queue = this.queue
-      .then(() => this.process(action))
-      .catch(() => {
-        this.saveNotice = unsaved;
-        this.showSaveFailure();
-      })
-      .finally(() => {
-        this.pending--;
-        done = true;
-        this.options.ui.setCreationPending(false);
-        this.render();
-        unlock();
-      });
   }
 }

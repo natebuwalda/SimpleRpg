@@ -8,7 +8,8 @@ import { RENDER_SCALE, WORLD_STAGE } from './view/stage-layout';
 import { Direction } from './game/types';
 import { RosterService } from './application/roster-service';
 import { LocalRosterRepository } from './infrastructure/local-roster-repository';
-import { GameController } from './game-controller';
+import { GameController } from './presentation/game-controller';
+import { LocalGameService } from './application/local-game-service';
 import './style.css';
 import './view/ui-art.css';
 import './view/shop-art.css';
@@ -35,9 +36,7 @@ try {
 const repository = new LocalRosterRepository({ storage, locks, key: ROSTER_KEY });
 const store = new RosterService(repository, { allowEarlyBiome });
 
-const controller = new GameController({
-  ui,
-  scene,
+const service = new LocalGameService({
   store,
   canMutate: !!storage && !!locks,
   allowEarlyBiome,
@@ -45,6 +44,7 @@ const controller = new GameController({
   random: () => Math.random(),
   newRunId: () => crypto.randomUUID(),
 });
+const controller = new GameController({ ui, scene, service });
 ui.onAction((action) => controller.dispatch(action));
 controller.refresh();
 window.addEventListener('storage', () => controller.refresh());
