@@ -1,3 +1,4 @@
+import { SaveResultKind, type SaveFailureKind, type RosterResult } from './application/roster-repository';
 import { World } from './game/world';
 import { Progression } from './game/progression';
 import type { EncounterSettlement } from './game/consumable-effects';
@@ -12,15 +13,7 @@ import {
   type ExpeditionUiAction,
 } from './game/types';
 import { createSession, isBattleCommand, transition } from './game/session';
-import {
-  SaveResultKind,
-  type SaveFailureKind,
-  slotRevision,
-  type SlotRevision,
-  type RosterCommand,
-  type RosterStore,
-  type RosterResult,
-} from './game/roster-store';
+import { slotRevision, type SlotRevision, type RosterCommand, type RosterStore } from './game/roster-store';
 import { MAX_CHARACTERS, projectAdventure, type CharacterId, type RosterSlot } from './game/roster';
 import { canReachShop } from './game/shop-placement';
 import type { VictoryAward } from './game/loot';

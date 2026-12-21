@@ -8,8 +8,14 @@ import { applyExplorationItem, clampConsumableCaps, type EncounterSettlement } f
 import type { ConsumableId } from './consumables';
 import { applyShopTrade, type ShopTrade } from './shop-transactions';
 import { CURRENT_ROSTER_VERSION, type PreviousRosterVersion } from './save-keys';
-import { createSaveCoordinator, type SaveLocks } from './save-coordinator';
-import { loadRoster, parseCheckpoint, writeRoster } from './save';
+import { LocalRosterRepository, type LocalRosterOptions } from '../infrastructure/local-roster-repository';
+import {
+  SaveResultKind,
+  type RosterRepository,
+  type RosterResult,
+  type SaveFailureKind,
+} from '../application/roster-repository';
+import { parseCheckpoint } from './save';
 import {
   adventureFields,
   createSharedCharacter,
@@ -17,8 +23,6 @@ import {
   projectAdventure,
   withAdventure,
   type CharacterId,
-  type RosterObservation,
-  type RosterSave,
   type RosterSlot,
   type SharedCharacterState,
 } from './roster';
@@ -78,29 +82,6 @@ type SlotCommand =
   | ShopTrade
   | MapFeatureAction;
 
-export const SaveResultKind = {
-  Saved: 'saved',
-  Full: 'full',
-  Stale: 'stale',
-  Missing: 'missing',
-  Invalid: 'invalid',
-  Unavailable: 'unavailable',
-  WriteFailed: 'write-failed',
-} as const;
-export type SaveResultKind = (typeof SaveResultKind)[keyof typeof SaveResultKind];
-export type SaveFailureKind = Exclude<SaveResultKind, typeof SaveResultKind.Saved>;
-export type RosterResult =
-  | {
-      kind: typeof SaveResultKind.Saved;
-      roster: RosterSave;
-      slot: RosterSlot | null;
-      featureOutcome?: MapFeatureOutcome;
-    }
-  | {
-      kind: SaveFailureKind;
-      observation: RosterObservation;
-    };
-
 type AdventureCommand = Exclude<
   RosterCommand,
   { type: 'reset' | 'create' | 'createCharacter' | 'delete' | 'updateExpedition' }
@@ -122,10 +103,7 @@ function updateExpedition(previous: RosterSlot, action: ExpeditionStoreAction) {
     slot = withAdventure(slot, clampConsumableCaps(adventure), previous.adventure.status);
   return slot;
 }
-export interface RosterStoreOptions {
-  readonly storage: Pick<Storage, 'getItem' | 'setItem'> | null;
-  readonly locks?: SaveLocks;
-  readonly key: string;
+export interface RosterStoreOptions extends LocalRosterOptions {
   readonly newId?: () => CharacterId;
   readonly newWorld?: () => WorldDefinition;
   readonly newWaveRandom?: RandomSource;
@@ -134,24 +112,16 @@ export interface RosterStoreOptions {
 }
 
 export class RosterStore {
-  private readonly coordinator: ReturnType<typeof createSaveCoordinator>;
-
+  private readonly repository: RosterRepository;
   constructor(private readonly options: RosterStoreOptions) {
-    this.coordinator = createSaveCoordinator(options.locks, options.key.replace(/\.v\d+$/, ''));
+    this.repository = new LocalRosterRepository(options);
   }
-
-  read(): RosterObservation {
-    const { storage, key } = this.options;
-    return storage ? loadRoster(storage, key) : { status: 'unavailable', raw: null, roster: null };
+  read() {
+    return this.repository.read();
   }
-
   transact(command: RosterCommand): Promise<RosterResult> {
-    const { storage, key } = this.options;
-    return this.coordinator.run((canWrite) => {
-      const observation = this.read();
+    return this.repository.commit((observation) => {
       const fail = (kind: SaveFailureKind): RosterResult => ({ kind, observation });
-      if (!canWrite || !storage || observation.status === 'unavailable')
-        return fail(SaveResultKind.Unavailable);
       let roster = observation.roster,
         slot: RosterSlot | null = null;
       let featureOutcome: MapFeatureOutcome | undefined;
@@ -183,11 +153,10 @@ export class RosterStore {
           }
         }
       }
-      if (!writeRoster(storage, roster!, key)) return fail(SaveResultKind.WriteFailed);
       return {
         kind: SaveResultKind.Saved,
-        roster: structuredClone(roster!),
-        slot: slot ? structuredClone(slot) : null,
+        roster,
+        slot,
         ...(featureOutcome ? { featureOutcome } : {}),
       };
     });
