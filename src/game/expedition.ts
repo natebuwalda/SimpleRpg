@@ -5,7 +5,7 @@ import {
   type ExpeditionDifficulty,
   type ExpeditionSite,
 } from './expedition-routes';
-import type { Character } from './character';
+import type { CharacterData } from './character';
 import {
   MAX_COMBAT_POOL,
   rollOpposed,
@@ -89,7 +89,7 @@ function cappedPool(attribute: number, skill: number): number {
 }
 
 export function createOffer(
-  hero: Character,
+  hero: CharacterData,
   rng: RandomSource = Math.random,
   difficulty: ExpeditionDifficulty = 'easy',
 ): ExpeditionOffer {
@@ -132,14 +132,14 @@ export function offerFromDiscovery(
   return { difficulty, biome: EXPEDITION_ROUTES[difficulty].biome, discovery, nodes };
 }
 
-export function maximumExpeditionFortitude(hero: Character, tier: KitTier): number {
+export function maximumExpeditionFortitude(hero: CharacterData, tier: KitTier): number {
   return 2 * tier + Math.floor(hero.skills.willpower / 2);
 }
 
 export function startExpedition(
   runId: string,
   offer: ExpeditionOffer,
-  hero: Character,
+  hero: CharacterData,
   equippedKitTier: KitTier,
 ): ExpeditionState {
   const maximumFortitude = maximumExpeditionFortitude(hero, equippedKitTier);
@@ -173,7 +173,7 @@ function updateNode(
 
 export function resolveScouting(
   state: ExpeditionState,
-  hero: Character,
+  hero: CharacterData,
   rng: RandomSource = Math.random,
 ): ScoutingResult | null {
   const node = state.nodes[state.cursor];
@@ -204,7 +204,7 @@ export function equipExpeditionKit(
   state: ExpeditionState,
   tier: KitTier,
   ownedTiers: readonly KitTier[],
-  hero: Character,
+  hero: CharacterData,
 ): ExpeditionState | null {
   if (state.phase !== 'route' || state.bypassWarning || !ownedTiers.includes(tier)) return null;
   const maximumFortitude = maximumExpeditionFortitude(hero, tier);

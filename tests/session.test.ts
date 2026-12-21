@@ -3,7 +3,6 @@ import { createSession, transition as reduce } from '../src/game/session';
 import type { GameState } from '../src/game/types';
 import { createCheckpoint } from '../src/game/world';
 import { makeCheckpoint, makeWorld } from './fixtures';
-
 import { scriptedFaces, bestiaryLosingFaces } from './rolls';
 const transition: typeof reduce = (state, action, rng = () => 0.7) => reduce(state, action, rng);
 const world = makeWorld();

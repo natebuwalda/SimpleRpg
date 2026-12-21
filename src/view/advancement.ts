@@ -1,10 +1,5 @@
-import {
-  availablePoints,
-  effectiveCharacter,
-  hasSupportedCombatPools,
-  spendPoint,
-  type Rating,
-} from '../game/progression';
+import { Character } from '../game/character';
+import { availablePoints, effectiveCharacter, spendPoint, type Rating } from '../game/progression';
 import { SKILL_KEYS } from '../game/skills';
 import type { Checkpoint } from '../game/types';
 
@@ -19,9 +14,8 @@ export function advancementControls(
     ? `<div class="advancement-controls">${advancementRatings
         .map((rating) => {
           const { key } = rating;
-          const supported = hasSupportedCombatPools(
-            effectiveCharacter(character, spendPoint(progression, rating)),
-          );
+          const supported = new Character(effectiveCharacter(character, spendPoint(progression, rating)))
+            .hasSupportedCombatPools;
           return `<button type="button" data-rating="${key}" ${supported ? '' : 'disabled'}>Raise ${key[0].toUpperCase() + key.slice(1)}</button>`;
         })
         .join('')}</div>`

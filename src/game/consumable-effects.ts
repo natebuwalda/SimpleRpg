@@ -1,4 +1,4 @@
-import { deriveStats, type Character } from './character';
+import { Character, type CharacterData } from './character';
 import {
   readConsumable,
   type ActiveElixir,
@@ -33,7 +33,7 @@ export function consumableState({
   return { consumables, activeElixir, overextended, warriorCharge };
 }
 
-export function withElixir(character: Character, elixir: ActiveElixir | null): Character {
+export function withElixir(character: CharacterData, elixir: ActiveElixir | null): CharacterData {
   const item = elixir && readConsumable(elixir.item);
   if (item?.kind !== 'elixir') return character;
   const attributes = { ...character.attributes };
@@ -43,12 +43,12 @@ export function withElixir(character: Character, elixir: ActiveElixir | null): C
 
 export function adventureCharacter(
   checkpoint: Pick<Checkpoint, 'character' | 'progression' | 'equipment' | 'activeElixir'>,
-): Character {
+): CharacterData {
   return withElixir(equippedCharacter(checkpoint), checkpoint.activeElixir);
 }
 
 export function clampConsumableCaps(checkpoint: Checkpoint): Checkpoint {
-  const { maxHp, resourceCapacity } = deriveStats(adventureCharacter(checkpoint));
+  const { maxHp, resourceCapacity } = new Character(adventureCharacter(checkpoint)).stats;
   const { currentResources } = checkpoint;
   return {
     ...checkpoint,
@@ -88,7 +88,7 @@ export function consumeItem(state: ConsumableState, item: Item): ConsumableState
 }
 
 function explorationItemValues(checkpoint: Checkpoint, expedition: boolean): ItemValues {
-  const { maxHp, resourceCapacity } = deriveStats(adventureCharacter(checkpoint));
+  const { maxHp, resourceCapacity } = new Character(adventureCharacter(checkpoint)).stats;
   const type = checkpoint.character.classId;
   return {
     hp: checkpoint.hp,

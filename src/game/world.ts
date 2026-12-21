@@ -9,10 +9,9 @@ import {
   type WorldGeometry,
   type EncounterPlacement,
 } from './types';
-
 import { emptyConsumableState } from './consumable-effects';
 import { starterConsumables } from './consumables';
-import { createStarterCharacter, deriveStats, type Character } from './character';
+import { Character, createStarterCharacter, type CharacterData } from './character';
 import { startingResources } from './combat-actions';
 import { equippedCharacter, starterGear, withGear } from './gear';
 import { canEnterBossRoom, getBossRoomState, type BossRoom } from './boss-room';
@@ -106,7 +105,7 @@ export function move(world: WorldGeometry, position: Position, direction: Direct
 }
 export function createCheckpoint(
   world: WorldDefinition,
-  chosen: Character = createStarterCharacter(),
+  chosen: CharacterData = createStarterCharacter(),
   rng = Math.random,
 ): Checkpoint {
   const character = {
@@ -116,7 +115,7 @@ export function createCheckpoint(
     skills: { ...chosen.skills },
   };
   const equipment = starterGear(character.classId);
-  const stats = deriveStats(withGear(character, equipment));
+  const stats = new Character(withGear(character, equipment)).stats;
   return initializeMapFeatures({
     ...emptyConsumableState(),
     consumables: starterConsumables(),
@@ -148,7 +147,7 @@ export function restartCheckpoint(
   { bossShortcutFromWave: _shortcut, ...checkpoint }: Checkpoint,
   rng = Math.random,
 ): Checkpoint {
-  const stats = deriveStats(equippedCharacter(checkpoint));
+  const stats = new Character(equippedCharacter(checkpoint)).stats;
   return initializeMapFeatures({
     ...checkpoint,
     ...emptyConsumableState(),

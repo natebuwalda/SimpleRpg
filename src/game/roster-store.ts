@@ -20,8 +20,8 @@ import {
   type RosterSlot,
   type SharedCharacterState,
 } from './roster';
-import type { Character, Checkpoint, WorldDefinition } from './types';
-import { deriveStats, isValidCharacter } from './character';
+import type { CharacterData, Checkpoint, WorldDefinition } from './types';
+import { Character, isValidCharacter } from './character';
 import { startingResources } from './combat-actions';
 import { isStartingAllocation, type SkillRatings } from './skills';
 import {
@@ -31,7 +31,7 @@ import {
   generateWorld,
   restartCheckpoint,
 } from './world';
-import { awardXp, effectiveCharacter, hasSupportedCombatPools, spendPoint, type Rating } from './progression';
+import { awardXp, effectiveCharacter, spendPoint, type Rating } from './progression';
 import { monsterStats } from './waves';
 import { monsterThreat } from './monster-rarity';
 import { equippedCharacter, swapGear, type GearLoadout } from './gear';
@@ -47,8 +47,8 @@ import {
 import { discoverAfterCombat } from './map-feature-save';
 
 export type RosterCommand =
-  | { type: 'create'; character: Character }
-  | { type: 'createCharacter'; character: Character }
+  | { type: 'create'; character: CharacterData }
+  | { type: 'createCharacter'; character: CharacterData }
   | { type: 'newAdventure'; id: string; expectedRevision: number }
   | { type: 'updateExpedition'; id: string; expectedRevision: number; action: ExpeditionStoreAction }
   | {
@@ -119,7 +119,7 @@ export function createRosterStore(
       dependencies.newAdventureRandom,
     );
     const checkpoint = { ...initial, ...adventureFields(shared) };
-    const stats = deriveStats(equippedCharacter(checkpoint));
+    const stats = new Character(equippedCharacter(checkpoint)).stats;
     return initializeMapFeatures({
       ...checkpoint,
       hp: stats.maxHp,
@@ -179,7 +179,7 @@ export function createRosterStore(
         const progression = spendPoint(savedAdventure.progression, command.rating);
         if (
           progression === savedAdventure.progression ||
-          !hasSupportedCombatPools(effectiveCharacter(savedAdventure.character, progression))
+          !new Character(effectiveCharacter(savedAdventure.character, progression)).hasSupportedCombatPools
         )
           return null;
         checkpoint = discoverMapTrap({ ...savedAdventure, progression });

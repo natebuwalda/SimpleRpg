@@ -8,17 +8,16 @@ import {
   finishCharacter,
   type CharacterDraft,
 } from '../src/game/creation';
-import { deriveStats, isValidCharacter, isStarterCharacter, type Character } from '../src/game/character';
-
+import { Character, isValidCharacter, isStarterCharacter, type CharacterData } from '../src/game/character';
 import { getCombatPools } from '../src/game/combat-actions';
 
-const scholar: Character = {
+const scholar: CharacterData = {
   classId: 'warrior',
   name: 'Moss',
   attributes: { prowess: 1, cunning: 5, resistance: 2 },
   skills: sampleSkills(0, 5, 0),
 };
-const warrior: Character = {
+const warrior: CharacterData = {
   classId: 'warrior',
   name: 'Fern',
   attributes: { prowess: 5, cunning: 1, resistance: 2 },
@@ -58,9 +57,9 @@ test('allocation reclaims points and rejects base, maximum and budget violations
 test('different valid builds derive actual Health and melee pools, including Combat zero', () => {
   expect(isValidCharacter(scholar)).toBe(true);
   expect(isValidCharacter(warrior)).toBe(true);
-  expect(deriveStats(scholar)).toEqual({ maxHp: 3, initiative: 6, resourceCapacity: 7 });
+  expect(new Character(scholar).stats).toEqual({ maxHp: 3, initiative: 6, resourceCapacity: 7 });
   expect(getCombatPools(scholar, 'melee')).toEqual({ attack: 1, defense: 2 });
-  expect(deriveStats(warrior).maxHp).toBe(7);
+  expect(new Character(warrior).stats.maxHp).toBe(7);
   expect(getCombatPools(warrior, 'melee')).toEqual({ attack: 10, defense: 7 });
   expect(isStarterCharacter(scholar)).toBe(false);
 });

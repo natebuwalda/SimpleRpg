@@ -6,7 +6,7 @@ import {
   type GearAffix,
   type GearRarity,
 } from './affixes';
-import type { Character, CharacterRatings } from './character';
+import type { CharacterData, CharacterRatings } from './character';
 import type { ClassId } from './combat-actions';
 import { effectiveCharacter } from './progression';
 import type { Checkpoint } from './types';
@@ -154,7 +154,7 @@ export function gearBonuses({ variant, tier }: NonNullable<ReturnType<typeof rea
   return keys.map((key) => ({ key, amount: keys.length === 1 ? 2 * tier : tier }));
 }
 
-export function withGear(character: Character, loadout: GearLoadout): Character {
+export function withGear(character: CharacterData, loadout: GearLoadout): CharacterData {
   const attributes = { ...character.attributes };
   for (const slot of GEAR_SLOTS) {
     const item = readGear(loadout[slot]);
@@ -165,7 +165,7 @@ export function withGear(character: Character, loadout: GearLoadout): Character 
 
 export function equippedCharacter(
   checkpoint: Pick<Checkpoint, 'character' | 'progression' | 'equipment'>,
-): Character {
+): CharacterData {
   return withGear(effectiveCharacter(checkpoint.character, checkpoint.progression), checkpoint.equipment);
 }
 

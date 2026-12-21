@@ -1,4 +1,4 @@
-import { deriveStats } from './character';
+import { Character } from './character';
 import { withElixir } from './consumable-effects';
 import { parseConsumables } from './consumable-save';
 import { MAX_COMBAT_POOL, type OpposedRoll, type PoolRoll } from './dice';
@@ -162,7 +162,7 @@ export function parseExpeditionOffers(value: unknown): ExpeditionOffers | null {
 
 export function clampExpeditionVitals(run: ExpeditionRun, shared: SharedCharacterState): ExpeditionRun {
   const equipped = equippedCharacter(shared);
-  const stats = deriveStats(withElixir(equipped, run.vitals.activeElixir));
+  const stats = new Character(withElixir(equipped, run.vitals.activeElixir)).stats;
   const maximumFortitude = maximumExpeditionFortitude(equipped, shared.equippedKitTier);
   return {
     ...run,

@@ -19,7 +19,6 @@ import './view/character-art.css';
 import './view/expedition-summary.css';
 import './view/outcome-recovery.css';
 import { availablePoints, effectiveCharacter } from './game/progression';
-
 import { canReachShop } from './game/shop-placement';
 import type { VictoryAward } from './game/loot';
 import { isUnspentFloorTrapAt, type MapFeatureAction } from './game/map-features';

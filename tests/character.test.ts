@@ -1,7 +1,6 @@
 import { sampleSkills } from './skill-fixtures';
 import { expect, test } from 'vitest';
-import { createStarterCharacter, deriveStats, isStarterCharacter } from '../src/game/character';
-
+import { Character, createStarterCharacter, isStarterCharacter } from '../src/game/character';
 import { getCombatPools } from '../src/game/combat-actions';
 
 test('starter spending produces the agreed derived stats and melee pools', () => {
@@ -12,7 +11,7 @@ test('starter spending produces the agreed derived stats and melee pools', () =>
     attributes: { prowess: 3, cunning: 3, resistance: 2 },
     skills: sampleSkills(2, 2, 1),
   });
-  expect(deriveStats(character)).toEqual({ maxHp: 5, initiative: 6, resourceCapacity: 5 });
+  expect(new Character(character).stats).toEqual({ maxHp: 5, initiative: 6, resourceCapacity: 5 });
   expect(getCombatPools(character, 'melee')).toEqual({ attack: 5, defense: 4 });
 });
 test('starter instances cannot mutate each other', () => {

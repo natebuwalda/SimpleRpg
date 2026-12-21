@@ -1,6 +1,5 @@
 import { itemArtIcon, uiArtIcon } from './ui-art';
 import { readConsumable, type ConsumableId } from '../game/consumables';
-
 import type { ConsumableInventory } from '../game/consumables';
 import type { ConsumableState } from '../game/consumable-effects';
 import { rarityFrameClass, rarityTextMarkup } from './rarity';

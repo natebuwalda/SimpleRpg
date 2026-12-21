@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { createBattle } from '../src/game/battle';
-import { deriveStats, createStarterCharacter } from '../src/game/character';
+import { Character, createStarterCharacter } from '../src/game/character';
 import {
   GEAR_SLOTS,
   GEAR_VARIANTS,
@@ -11,7 +11,6 @@ import {
   swapGear,
   withGear,
 } from '../src/game/gear';
-
 import { createCheckpoint, restartCheckpoint } from '../src/game/world';
 import { equippedCharacter } from '../src/game/gear';
 import { makeWorld } from './fixtures';
@@ -45,7 +44,7 @@ test('equipped stats reach class actions and the correct starting balances', () 
     const checkpoint = createCheckpoint(makeWorld(), { ...base, classId });
     const equipped = equippedCharacter(checkpoint);
     expect(checkpoint.hp).toBe(hp);
-    expect(deriveStats(equipped).initiative).toBe(initiative);
+    expect(new Character(equipped).stats.initiative).toBe(initiative);
     const battle = createBattle(checkpoint.hp, equipped, enemy, () => 0, checkpoint.currentResources);
     expect(battle.classAction).toMatchObject(action);
     expect(restartCheckpoint({ ...checkpoint, hp: 1 })).toMatchObject({

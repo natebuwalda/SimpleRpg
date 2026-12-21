@@ -1,5 +1,4 @@
 import { test, expect } from '@playwright/test';
-
 import { enterBattle, seed, attack, setCombatFaces, startAdventure, steps, readCheckpoint } from './helpers';
 
 test('attack resolves one turn per activation', async ({ page }) => {

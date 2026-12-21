@@ -1,3 +1,4 @@
+import { Character } from '../src/game/character';
 import {
   createSharedCharacter,
   projectAdventure,
@@ -6,7 +7,6 @@ import {
   type RosterSave,
 } from '../src/game/roster';
 import type { MonsterId } from '../src/game/monsters';
-import { deriveStats } from '../src/game/character';
 import { createBattle } from '../src/game/battle';
 import type { Checkpoint, WorldDefinition } from '../src/game/types';
 import { monsterStats } from '../src/game/waves';
@@ -54,7 +54,7 @@ export function makeCheckpoint(world = makeWorld()): Checkpoint {
     ...checkpoint,
     waveRules: 'bestiary',
     equipment: { weapon: null, armor: null },
-    hp: deriveStats(checkpoint.character).maxHp,
+    hp: new Character(checkpoint.character).stats.maxHp,
   };
 }
 

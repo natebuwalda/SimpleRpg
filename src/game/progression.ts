@@ -1,5 +1,4 @@
-import type { Character, CharacterRatings, LegacyCharacter } from './character';
-import { getCombatPools } from './combat-actions';
+import type { CharacterData, CharacterRatings, LegacyCharacter } from './character';
 import { MAX_COMBAT_POOL } from './dice';
 import { emptySkills, LEGACY_SKILL_KEYS, SKILL_KEYS, SKILL_POINTS_PER_LEVEL, type SkillKey } from './skills';
 
@@ -88,7 +87,7 @@ export function progressionSummary(progress: Progression): string {
   return `Level ${progress.level} · ${totalXp(progress)} / ${next} total XP · ${points} ${points === 1n ? 'point' : 'points'} available`;
 }
 
-export function effectiveCharacter(base: Character, { investments }: Progression): Character {
+export function effectiveCharacter(base: CharacterData, { investments }: Progression): CharacterData {
   const { attributes, skills } = base;
   return {
     name: base.name,
@@ -100,18 +99,8 @@ export function effectiveCharacter(base: Character, { investments }: Progression
     },
     skills: Object.fromEntries(
       SKILL_KEYS.map((key) => [key, skills[key] + investments.skills[key]]),
-    ) as Character['skills'],
+    ) as CharacterData['skills'],
   };
-}
-
-export function hasSupportedCombatPools(character: Character): boolean {
-  return (
-    SKILL_KEYS.every((key) => Number.isSafeInteger(character.skills[key])) &&
-    (['melee', 'magic', 'ranged'] as const).every((action) => {
-      const { attack, defense } = getCombatPools(character, action);
-      return attack <= MAX_COMBAT_POOL && defense <= MAX_COMBAT_POOL;
-    })
-  );
 }
 
 export function spendPoint(progress: Progression, rating: Rating): Progression {

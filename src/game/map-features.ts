@@ -6,7 +6,7 @@ import { getDefensePool } from './combat-actions';
 import { trapAttackPool } from './waves';
 import { adventureCharacter } from './consumable-effects';
 import { isWalkable, STEP_OFFSETS } from './terrain';
-import type { Character, Checkpoint, Direction, Position } from './types';
+import type { CharacterData, Checkpoint, Direction, Position } from './types';
 
 export type TrapTier = 1 | 2 | 3;
 export type DetectionPair = { cunning: number; detection: number };
@@ -178,7 +178,7 @@ export function checkTrapDetection(
 export function resolveTrapAttack(
   trap: NonNullable<MapFeatureLayout['trap']>,
   wave: number,
-  hero: Character,
+  hero: CharacterData,
   rng = featureRandom(trap.seed),
 ): ReturnType<typeof rollOpposed> {
   const defense = Math.min(MAX_COMBAT_POOL, getDefensePool(hero));

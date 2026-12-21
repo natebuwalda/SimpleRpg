@@ -1,3 +1,4 @@
+import { Character } from './character';
 import {
   consumeItem,
   consumableState,
@@ -25,13 +26,7 @@ import { equippedCharacter, swapGear, type GearLoadout } from './gear';
 import { applyVictoryLoot, isValidVictoryLoot, type VictoryAward } from './loot';
 import { featureRandom } from './map-features';
 import { monsterThreat } from './monster-rarity';
-import {
-  creditXp,
-  effectiveCharacter,
-  hasSupportedCombatPools,
-  spendPoint,
-  type Rating,
-} from './progression';
+import { creditXp, effectiveCharacter, spendPoint, type Rating } from './progression';
 import type { KitTier, SharedCharacterState } from './roster';
 import { STEP_OFFSETS } from './terrain';
 import type { Direction, GameState } from './types';
@@ -245,7 +240,7 @@ function updateHeroOrRoute(
       const progression = spendPoint(shared.progression, action.rating);
       if (
         progression === shared.progression ||
-        !hasSupportedCombatPools(effectiveCharacter(shared.character, progression))
+        !new Character(effectiveCharacter(shared.character, progression)).hasSupportedCombatPools
       )
         return null;
       const nextShared = { ...shared, progression };

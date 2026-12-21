@@ -1,5 +1,5 @@
-import { deriveStats } from '../game/character';
-import { CLASS_DEFINITIONS, getCappedCombatStats, OFFENSIVE_ACTIONS } from '../game/combat-actions';
+import { Character } from '../game/character';
+import { CLASS_DEFINITIONS, OFFENSIVE_ACTIONS } from '../game/combat-actions';
 import { adventureCharacter } from '../game/consumable-effects';
 import { attackForLoadout, equippedCharacter, readGear } from '../game/gear';
 import { isMaterialId, materialLabel } from '../game/materials';
@@ -97,9 +97,10 @@ export function characterManagement(slot: RosterSlot, section: CharacterSection,
   const checkpoint = projectAdventure(slot);
   const character = checkpoint ? adventureCharacter(checkpoint) : equippedCharacter(slot.shared);
   const { equipment, gold, progression } = slot.shared;
-  const stats = deriveStats(character);
+  const heroStats = new Character(character);
+  const stats = heroStats.stats;
   const offense = attackForLoadout(equipment);
-  const pools = getCappedCombatStats(character, offense, stats.initiative);
+  const pools = heroStats.combatStats(offense);
   const hp = checkpoint?.hp ?? stats.maxHp;
   const resources = checkpoint?.currentResources;
   const levelXp =

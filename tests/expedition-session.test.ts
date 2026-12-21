@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { createStarterCharacter, deriveStats } from '../src/game/character';
+import { Character, createStarterCharacter } from '../src/game/character';
 import { createOffer, resolveScouting } from '../src/game/expedition';
 import { createEncounterMap } from '../src/game/expedition-maps';
 import {
@@ -63,7 +63,7 @@ test('both authored Forest layouts have unique reachable monsters at low and hig
 test('a new expedition starts at full Health with each class’s starting Resources', () => {
   for (const classId of ['warrior', 'wizard', 'rogue', 'cleric'] as const) {
     const leader = createSharedCharacter({ ...base, classId });
-    const { maxHp, resourceCapacity } = deriveStats(equippedCharacter(leader));
+    const { maxHp, resourceCapacity } = new Character(equippedCharacter(leader)).stats;
     const starting = {
       warrior: 0,
       wizard: resourceCapacity,

@@ -1,3 +1,4 @@
+import { Character } from '../game/character';
 import { uiArtIcon } from './ui-art';
 import { saveRecovery } from './save-recovery';
 import {
@@ -8,7 +9,7 @@ import {
 } from './expedition';
 import { projectAdventure } from '../game/roster';
 import { CURRENT_ROSTER_VERSION } from '../game/save-keys';
-import type { UiAction, Character, Direction, GameState } from '../game/types';
+import type { UiAction, CharacterData, Direction, GameState } from '../game/types';
 import { SHOP_LABELS, type ShopKind } from '../game/shops';
 import { canReachShop } from '../game/shop-placement';
 import { canOpenChest } from '../game/map-features';
@@ -18,7 +19,6 @@ import { consumableDescription, consumableDetail, itemPanel, ownedConsumables } 
 import { readConsumable, type ConsumableId } from '../game/consumables';
 import { adventureCharacter, explorationItemReason } from '../game/consumable-effects';
 import { mountShop } from './shop';
-import { deriveStats } from '../game/character';
 import { CLASS_DEFINITIONS } from '../game/combat-actions';
 import { combatCommandUnavailableReason, itemUnavailableReason, projectHeroStart } from '../game/battle';
 import { BESTIARY } from '../game/monsters';
@@ -150,7 +150,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     creation = null;
     root.querySelector('.game-shell')!.classList.remove('creating');
   }
-  function commitCharacter(character: Character) {
+  function commitCharacter(character: CharacterData) {
     if (!creation || !active || currentState.kind !== 'title') return;
     handler({ type: 'newGame', character });
   }
@@ -561,7 +561,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   };
 
   const describeParticipants = (state: AdventureState) => {
-    const { maxHp, resourceCapacity } = deriveStats(adventureCharacter(state.checkpoint));
+    const { maxHp, resourceCapacity } = new Character(adventureCharacter(state.checkpoint)).stats;
     const { character, progression } = state.checkpoint;
     const heroPortrait = `${import.meta.env.BASE_URL}sprites/classes/${character.classId}-portrait.png`;
     const heroIdentity = `<p class="desktop-hero"><strong data-hero-name></strong><span>${CLASS_DEFINITIONS[character.classId].label} · Level ${progression.level}</span></p>`;

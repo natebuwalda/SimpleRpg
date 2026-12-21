@@ -1,10 +1,10 @@
 import { sampleSkills } from './skill-fixtures';
 import { expect, test } from 'vitest';
 import { createSession, transition } from '../src/game/session';
-import type { Character, GameState } from '../src/game/types';
+import type { CharacterData, GameState } from '../src/game/types';
 import { makeWorld } from './fixtures';
 import { scriptedFaces } from './rolls';
-const character: Character = {
+const character: CharacterData = {
   classId: 'warrior',
   name: 'Moss',
   attributes: { prowess: 1, cunning: 5, resistance: 2 },

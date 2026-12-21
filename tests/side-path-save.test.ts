@@ -1,3 +1,4 @@
+import { Character } from '../src/game/character';
 import { adventureSnapshot } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
 import { legacyIdentity } from './skill-fixtures';
@@ -8,7 +9,6 @@ import { createRosterStore } from '../src/game/roster-store';
 import type { SaveLocks } from '../src/game/save-coordinator';
 import { loadRoster, parseCheckpoint } from '../src/game/save';
 import { getSaveKeys } from '../src/game/save-keys';
-import { deriveStats } from '../src/game/character';
 import { transition } from '../src/game/session';
 import { isReachableLayout, isValidLayout } from '../src/game/terrain';
 import { createCheckpoint, restartCheckpoint } from '../src/game/world';
@@ -19,7 +19,7 @@ const migrated = {
   ...checkpoint,
   waveRules: 'bestiary' as const,
   earlyBlackMarketWave: null,
-  hp: deriveStats(checkpoint.character).maxHp,
+  hp: new Character(checkpoint.character).stats.maxHp,
 };
 const raw = (version: 16 | 17 | 18) =>
   JSON.stringify({

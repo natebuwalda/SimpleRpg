@@ -1,4 +1,4 @@
-import { deriveStats } from './character';
+import { Character } from './character';
 import { startingResources } from './combat-actions';
 import { emptyConsumableState, type ConsumableState, type EncounterSettlement } from './consumable-effects';
 import type { RandomSource } from './dice';
@@ -51,7 +51,7 @@ export function createExpeditionRun(
   shared: SharedCharacterState,
 ): ExpeditionRun {
   const character = equippedCharacter(shared);
-  const { maxHp, resourceCapacity } = deriveStats(character);
+  const { maxHp, resourceCapacity } = new Character(character).stats;
   const currentResources =
     character.classId === 'wizard'
       ? resourceCapacity

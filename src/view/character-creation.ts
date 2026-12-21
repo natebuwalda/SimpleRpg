@@ -1,6 +1,6 @@
 import { attackForLoadout, starterGear, withGear } from '../game/gear';
 import { equipmentSummary } from './equipment';
-import { deriveStats, type Character } from '../game/character';
+import { Character, type CharacterData } from '../game/character';
 import {
   allocatePoint,
   createCharacterDraft,
@@ -9,7 +9,6 @@ import {
   type AllocationChange,
   type AllocationGroup,
 } from '../game/creation';
-
 import {
   CLASS_ACTION_DEFINITIONS,
   CLASS_DEFINITIONS,
@@ -19,7 +18,6 @@ import {
   getNukeDamage,
   isClassId,
 } from '../game/combat-actions';
-
 import { unusedSkillSummary } from './unused-skills';
 import {
   SKILL_GROUPS,
@@ -32,8 +30,8 @@ import type { Checkpoint } from '../game/types';
 import { withElixir } from '../game/consumable-effects';
 
 type Callbacks = {
-  onBegin(character: Character): void;
-  onSave(character: Character): void;
+  onBegin(character: CharacterData): void;
+  onSave(character: CharacterData): void;
   onCancel(): void;
 };
 const descriptions: Record<string, string> = {
@@ -79,7 +77,7 @@ export function mountCharacterCreation(root: HTMLElement, callbacks: Callbacks, 
   }
   function stats() {
     const { build, gear } = previewBuild();
-    const stats = deriveStats(build),
+    const stats = new Character(build).stats,
       pools = attackPreview(build);
     const actions = draft.classId ? CLASS_DEFINITIONS[draft.classId].classActions : [];
     return `<section class="creation-derived" aria-label="Derived stats"><h2>Your build</h2><div class="creation-stats"><div>Health<strong aria-label="Maximum Health">${stats.maxHp}</strong></div><div>Initiative<strong aria-label="Creation initiative">${stats.initiative}</strong></div><div>Resource capacity<strong aria-label="Creation resource capacity">${stats.resourceCapacity}</strong></div></div>${pools ? `<div class="creation-pools"><span>${pools.label} <strong aria-label="Creation attack pool">${pools.attack}d10</strong></span><span>Defense <strong aria-label="Creation defense pool">${pools.defense}d10</strong></span>${draft.classId === 'cleric' ? `<span>Heal and Smite <strong aria-label="Creation Heal and Smite pool">${getClericPool(build)}d10 · ${getClericPool(build, 'smite')}d10</strong></span>` : ''}${draft.classId === 'wizard' ? `<span>Nuke <strong aria-label="Creation Nuke damage">${getNukeDamage(build)} base damage</strong></span>` : ''}</div>` : ''}${actions
@@ -235,7 +233,7 @@ export function mountCharacterCreation(root: HTMLElement, callbacks: Callbacks, 
         updateAllocation();
         const { build } = previewBuild();
         const preview = attackPreview(build);
-        live.textContent = `${label(change.key)} ${(draft[change.group] as Record<string, number>)[change.key]}. ${remainingPoints(draft, change.group)} points left. Health ${deriveStats(build).maxHp}.${preview ? ` ${preview.label} ${preview.attack} dice.` : ''}`;
+        live.textContent = `${label(change.key)} ${(draft[change.group] as Record<string, number>)[change.key]}. ${remainingPoints(draft, change.group)} points left. Health ${new Character(build).stats.maxHp}.${preview ? ` ${preview.label} ${preview.attack} dice.` : ''}`;
         return;
       }
       switch (button.dataset.creationAction) {

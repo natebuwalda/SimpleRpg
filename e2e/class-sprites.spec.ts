@@ -9,7 +9,6 @@ import {
   wrapCheckpoint,
   readCheckpoint,
 } from './helpers';
-
 import {
   battleSpritePixelOrigin,
   mapSpriteOrigin,

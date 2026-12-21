@@ -6,7 +6,7 @@ import { starterGear } from './gear';
 import { createProgression } from './progression';
 import type { MaterialInventory } from './materials';
 import type { CURRENT_ROSTER_VERSION } from './save-keys';
-import type { Character } from './character';
+import type { CharacterData } from './character';
 
 export const MAX_CHARACTERS = 10;
 export type KitTier = 1 | 2 | 3 | 4;
@@ -38,7 +38,7 @@ export type RosterObservation = {
   roster: RosterSave | null;
 };
 
-export function createSharedCharacter(character: Character): SharedCharacterState {
+export function createSharedCharacter(character: CharacterData): SharedCharacterState {
   return {
     character: structuredClone(character),
     progression: createProgression(),

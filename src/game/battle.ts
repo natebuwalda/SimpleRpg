@@ -1,3 +1,4 @@
+import { Character } from './character';
 import { readConsumable, type ConsumableId } from './consumables';
 import { consumeItem, itemReason, withElixir, type ConsumableState } from './consumable-effects';
 import { isGearAffix } from './affixes';
@@ -6,10 +7,9 @@ import type {
   BattleEffects,
   TimedAffix,
   BattleState,
-  Character,
+  CharacterData,
   TurnRolls,
 } from './types';
-import { deriveStats } from './character';
 import {
   BOAR_CHARGE_DICE,
   MAUL_DICE,
@@ -21,7 +21,6 @@ import {
   nextBossAction,
 } from './boss-combat';
 import {
-  getCappedCombatStats,
   getClericPool,
   getNukeDamage,
   getStealthPool,
@@ -60,13 +59,14 @@ function prepareRogue(action: Extract<BattleClassAction, { kind: 'exploit' }>) {
 }
 
 function updateElixirStats(
-  base: Character,
+  base: CharacterData,
   items: ConsumableState,
   action: BattleClassAction,
   offense: OffensiveAction,
 ) {
   const hero = withElixir(base, items.activeElixir);
-  const stats = deriveStats(hero);
+  const heroStats = new Character(hero);
+  const stats = heroStats.stats;
   const maxResources = stats.resourceCapacity;
   const limited = {
     ...action,
@@ -92,7 +92,7 @@ function updateElixirStats(
   } else if (limited.kind === 'exploit') {
     classAction = { ...limited, stealthPool: getStealthPool(hero) };
   }
-  return { stats, classAction, pools: getCappedCombatStats(hero, offense, stats.initiative) };
+  return { stats, classAction, pools: heroStats.combatStats(offense) };
 }
 
 export function resolveTurn(

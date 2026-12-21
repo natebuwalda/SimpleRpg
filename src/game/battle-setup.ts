@@ -1,3 +1,4 @@
+import { Character } from './character';
 import { emptyConsumableState, withElixir, type ConsumableState } from './consumable-effects';
 import { type GearActionTiers } from './affixes';
 import type {
@@ -6,16 +7,14 @@ import type {
   BattleMonster,
   BattleEnemy,
   BattleState,
-  Character,
+  CharacterData,
   Combatant,
   InitiativeResult,
 } from './types';
-import { deriveStats } from './character';
 import { freshBossEffects } from './boss-combat';
 import { commonMonster } from './monster-rarity';
 import {
   CLASS_DEFINITIONS,
-  getCappedCombatStats,
   getClericPool,
   getNukeDamage,
   getStealthPool,
@@ -26,8 +25,8 @@ import { MAX_COMBAT_POOL, rollPool, type RandomSource } from './dice';
 import { rankRound } from './battle-rules';
 
 function createClassAction(
-  character: Character,
-  stats: ReturnType<typeof deriveStats>,
+  character: CharacterData,
+  stats: Character['stats'],
   warriorCharge: number,
   currentResources: number | undefined,
   mode: 'adventure' | 'expedition',
@@ -78,7 +77,7 @@ type EncounterEnemy = (Pick<BattleMonster, 'species' | 'stats'> & Partial<Battle
 
 export function createBattle(
   heroHp: number,
-  baseCharacter: Character,
+  baseCharacter: CharacterData,
   inputEnemy: EncounterEnemy,
   rng: RandomSource = Math.random,
   currentResources?: number,
@@ -104,12 +103,9 @@ export function createBattle(
     rawInitiative,
     successes: rollPool(dice, rng).successes,
   });
-  const stats = deriveStats(character);
-  const { attack, defense, initiativeDice, rawInitiative } = getCappedCombatStats(
-    character,
-    offense,
-    stats.initiative,
-  );
+  const heroStats = new Character(character);
+  const stats = heroStats.stats;
+  const { attack, defense, initiativeDice, rawInitiative } = heroStats.combatStats(offense);
   const hero = rollInitiative('hero', rawInitiative, initiativeDice);
   const enemyOrder = rollInitiative(
     'enemy',

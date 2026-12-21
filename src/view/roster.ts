@@ -1,8 +1,8 @@
+import { Character } from '../game/character';
 import { modeCardArt, uiArtIcon, uiArtPath } from './ui-art';
 import { CHARACTER_SECTIONS, characterManagement, type CharacterSection } from './character-management';
 import { CURRENT_ROSTER_VERSION } from '../game/save-keys';
 import type { Checkpoint } from '../game/types';
-import { deriveStats } from '../game/character';
 import { MAX_CHARACTERS, projectAdventure, type RosterObservation } from '../game/roster';
 import { adventureCharacter } from '../game/consumable-effects';
 import type { RosterSlot } from '../game/roster';
@@ -109,7 +109,7 @@ export function mountRoster(root: HTMLElement, callbacks: Callbacks) {
         const { character, progression } = s.shared;
         const checkpoint = projectAdventure(s);
         article.innerHTML = `<div class="roster-identity">${classSprite(character.classId)}<div><h2></h2><p class="roster-class">${CLASS_DEFINITIONS[character.classId].label} · Level ${progression.level}</p></div></div>
-     <p>${checkpoint ? `${s.adventure?.status === 'defeated' ? '<strong class="roster-defeated">Defeated</strong>' : `${title(checkpoint.world.tileset)} · ${checkpoint.hp} / ${deriveStats(adventureCharacter(checkpoint)).maxHp} Health`} · ${waveProgress(checkpoint)}` : 'Adventure ready to start'}</p>
+     <p>${checkpoint ? `${s.adventure?.status === 'defeated' ? '<strong class="roster-defeated">Defeated</strong>' : `${title(checkpoint.world.tileset)} · ${checkpoint.hp} / ${new Character(adventureCharacter(checkpoint)).stats.maxHp} Health`} · ${waveProgress(checkpoint)}` : 'Adventure ready to start'}</p>
      ${s.adventure?.status === 'defeated' ? '<p class="defeat-next">Restart from Wave 1 with your character and gear.</p>' : ''}
      <div class="actions"><button class="primary" data-roster="slot-play">${s.needsSkillRespec ? 'Choose Skills' : s.adventure?.status === 'defeated' ? 'Restart' : checkpoint ? 'Resume' : 'New Adventure'}</button><button data-roster="view">View</button></div>`;
         article.querySelector('h2')!.textContent = s.shared.character.name;

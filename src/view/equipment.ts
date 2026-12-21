@@ -1,6 +1,6 @@
+import { Character } from '../game/character';
 import { AFFIX_LABELS } from '../game/affixes';
-import { deriveStats } from '../game/character';
-import { getCappedCombatStats, OFFENSIVE_ACTIONS } from '../game/combat-actions';
+import { OFFENSIVE_ACTIONS } from '../game/combat-actions';
 import { adventureCharacter, clampConsumableCaps } from '../game/consumable-effects';
 import {
   attackForLoadout,
@@ -16,7 +16,7 @@ import type { Checkpoint } from '../game/types';
 import { rarityFrameClass, rarityTextMarkup } from './rarity';
 import { itemArtIcon } from './ui-art';
 
-type EquippedStats = ReturnType<typeof getCappedCombatStats>;
+type EquippedStats = ReturnType<Character['combatStats']>;
 const title = (word: string) => word[0].toUpperCase() + word.slice(1);
 
 export function initiativeText({ initiativeDice, rawInitiative }: EquippedStats): string {
@@ -64,12 +64,14 @@ export function compareLoadouts(checkpoint: Checkpoint, draft: GearLoadout): Equ
   const proposed = clampConsumableCaps({ ...checkpoint, equipment: draft });
   const currentHero = adventureCharacter(checkpoint);
   const nextHero = adventureCharacter(proposed);
-  const current = deriveStats(currentHero);
-  const next = deriveStats(nextHero);
+  const currentCharacter = new Character(currentHero);
+  const current = currentCharacter.stats;
+  const nextCharacter = new Character(nextHero);
+  const next = nextCharacter.stats;
   const offense = attackForLoadout(checkpoint.equipment);
   const nextOffense = attackForLoadout(draft);
-  const currentPools = getCappedCombatStats(currentHero, offense, current.initiative);
-  const nextPools = getCappedCombatStats(nextHero, nextOffense, next.initiative);
+  const currentPools = currentCharacter.combatStats(offense);
+  const nextPools = nextCharacter.combatStats(nextOffense);
   const stats: StatChange[] = [];
   const compare = (label: string, before: number, after: number, unit = '', nextLabel = label) => {
     stats.push({

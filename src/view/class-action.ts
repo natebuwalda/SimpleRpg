@@ -1,4 +1,4 @@
-import type { Character } from '../game/character';
+import type { CharacterData } from '../game/character';
 import {
   CLASS_ACTION_DEFINITIONS,
   CLASS_DEFINITIONS,
@@ -12,7 +12,7 @@ export function resourceText(current: number, maximum: number): string {
   return `${current} / ${maximum} Resources`;
 }
 
-export function classActionDetails(character: Character): string {
+export function classActionDetails(character: CharacterData): string {
   const actions = CLASS_DEFINITIONS[character.classId].classActions;
   const action = actions[0];
   const { label } = CLASS_ACTION_DEFINITIONS[action];

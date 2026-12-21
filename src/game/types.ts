@@ -6,7 +6,7 @@ import type { ShopTrade } from './shop-transactions';
 import type { Shop, ShopKind } from './shops';
 import type { GearActionTiers, GearAffix } from './affixes';
 import type { CombatCommand, OffensiveAction } from './combat-actions';
-import type { Character } from './character';
+import type { CharacterData } from './character';
 import type { OpposedRoll, PoolRoll } from './dice';
 import type { Progression, Rating } from './progression';
 import type { GearInventory, GearLoadout } from './gear';
@@ -21,7 +21,7 @@ import type { ChestReward } from './map-features';
 import type { BiomeRotation } from './biome-rotation';
 import type { BiomeId } from './biomes';
 import type { WaveRules } from './waves';
-export type { Character } from './character';
+export type { CharacterData } from './character';
 export type Position = { x: number; y: number };
 export type Direction = 'up' | 'down' | 'left' | 'right';
 export const ENCOUNTER_IDS = ['slime-1', 'slime-2', 'slime-3'] as const;
@@ -56,7 +56,7 @@ export type Checkpoint = ConsumableState & {
   equipment: GearLoadout;
   inventory: GearInventory;
   gold: string;
-  character: Character;
+  character: CharacterData;
   world: WorldDefinition;
   position: Position;
   hp: number;
@@ -144,7 +144,7 @@ export type MonsterBattleEffects = {
   regeneration: 'waiting' | 0 | 1 | 2;
 };
 export type BattleState = {
-  baseCharacter: Character;
+  baseCharacter: CharacterData;
   items: ConsumableState;
   consumed: ConsumableId[];
   heroPending: boolean;
@@ -211,7 +211,7 @@ export type GameState =
       lastTurn?: TurnRolls | null;
     };
 export type Action =
-  | { type: 'newGame'; world: WorldDefinition; character: Character }
+  | { type: 'newGame'; world: WorldDefinition; character: CharacterData }
   | { type: Exclude<CombatCommand, 'study' | 'bind'> }
   | { type: 'study' | 'bind'; amount?: number }
   | { type: 'useItem'; item: ConsumableId }
@@ -233,9 +233,9 @@ export type ExpeditionUiAction =
 export type UiAction =
   | ExpeditionUiAction
   | { type: 'exploreSlot'; id: string }
-  | { type: 'saveCharacter'; character: Character }
+  | { type: 'saveCharacter'; character: CharacterData }
   | Exclude<Action, { type: 'newGame' }>
-  | { type: 'newGame'; character: Character }
+  | { type: 'newGame'; character: CharacterData }
   | { type: 'openChest' | 'retreatExpedition' }
   | { type: 'respecSkills'; id: string; expectedRevision: number; skills: SkillRatings }
   | { type: 'resumeSlot'; id: string }

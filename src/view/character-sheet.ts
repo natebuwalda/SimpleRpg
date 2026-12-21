@@ -1,10 +1,10 @@
+import { Character } from '../game/character';
 import { unusedSkillSummary } from './unused-skills';
 import { advancementControls } from './advancement';
 import { uiArtIcon } from './ui-art';
 import type { Checkpoint, BattleState } from '../game/types';
 import { adventureCharacter, withElixir } from '../game/consumable-effects';
-import { deriveStats } from '../game/character';
-import { CLASS_DEFINITIONS, OFFENSIVE_ACTIONS, getCappedCombatStats } from '../game/combat-actions';
+import { CLASS_DEFINITIONS, OFFENSIVE_ACTIONS } from '../game/combat-actions';
 import { attackForLoadout, type GearLoadout } from '../game/gear';
 import { equipmentPicker, equipmentSummary, initiativeText } from './equipment';
 import { classActionDetails } from './class-action';
@@ -27,9 +27,10 @@ export function characterDetails(
     ? withElixir(battle.baseCharacter, battle.items.activeElixir)
     : adventureCharacter(checkpoint);
   const { attributes, skills } = character;
-  const stats = deriveStats(character);
+  const heroStats = new Character(character);
+  const stats = heroStats.stats;
   const offense = battle?.offense ?? attackForLoadout(equipment);
-  const pools = getCappedCombatStats(character, offense, stats.initiative);
+  const pools = heroStats.combatStats(offense);
   const controls = advancementControls(checkpoint, canSpend);
   return `<details class="game-details" data-character-sheet ${open ? 'open' : ''}><summary>${uiArtIcon('character')}Character</summary><div class="detail-content">
     <h2 aria-label="Character name"></h2>

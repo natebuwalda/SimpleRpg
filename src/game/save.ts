@@ -9,7 +9,7 @@ import { validateBossRoom } from './boss-room';
 import { isBiomeCapstone, parseBiomeRotation } from './biome-rotation';
 import type { Checkpoint } from './types';
 import { decodeRecord, parsePlacedProgress, parseInitialWorld } from './save-validation';
-import { createStarterCharacter, deriveStats, isValidCharacter, isValidLegacyCharacter } from './character';
+import { Character, createStarterCharacter, isValidCharacter, isValidLegacyCharacter } from './character';
 import { migrateEquipment } from './legacy-equipment';
 import { parseGearInventory, parseGearLoadout, withGear } from './gear';
 import {
@@ -28,12 +28,7 @@ import {
   type RosterObservation,
   type SharedCharacterState,
 } from './roster';
-import {
-  effectiveCharacter,
-  hasSupportedCombatPools,
-  parseProgression,
-  refundAttributePoints,
-} from './progression';
+import { effectiveCharacter, parseProgression, refundAttributePoints } from './progression';
 import { isWave, isValidRarityRoster, isValidWaveRoster } from './waves';
 import { SKILL_KEYS, type SkillRatings } from './skills';
 import { readFeatureLayout, readFeatureProgress } from './map-feature-save';
@@ -289,10 +284,10 @@ function parseHeroState(v: RawSave, version: SaveVersion) {
   if (!belongings) return null;
   const { equipment, items } = belongings;
   const savedHero = effectiveCharacter(character, savedProgression);
-  if (expandedSkills && !hasSupportedCombatPools(savedHero)) return null;
-  const { maxHp, resourceCapacity } = deriveStats(
+  if (expandedSkills && !new Character(savedHero).hasSupportedCombatPools) return null;
+  const { maxHp, resourceCapacity } = new Character(
     legacy ? savedHero : withElixir(withGear(savedHero, equipment), items.activeElixir),
-  );
+  ).stats;
   const resources = parseResources(v.currentResources, classId, resourceCapacity, items);
   if (!resources) return null;
   return {
@@ -343,7 +338,7 @@ function parseVersionedCheckpoint(
   const { mapFeatures, initialChestOpened } = features;
   const progression = legacy ? refundAttributePoints(savedProgression) : savedProgression;
   const limits = legacy
-    ? deriveStats(withGear(effectiveCharacter(character, progression), equipment))
+    ? new Character(withGear(effectiveCharacter(character, progression), equipment)).stats
     : { maxHp, resourceCapacity };
   return {
     ...progress,
@@ -396,7 +391,7 @@ function parseShared(value: unknown, legacyMaterials: boolean): SharedCharacterS
   if (
     !progression ||
     Object.values(progression.investments.attributes).some(Boolean) ||
-    !hasSupportedCombatPools(effectiveCharacter(character, progression)) ||
+    !new Character(effectiveCharacter(character, progression)).hasSupportedCombatPools ||
     !equipment ||
     !inventory ||
     !consumables ||

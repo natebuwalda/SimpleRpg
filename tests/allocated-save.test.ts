@@ -1,18 +1,18 @@
 import { projectAdventure } from '../src/game/roster';
 import { sampleSkills } from './skill-fixtures';
 import { expect, test } from 'vitest';
-import { type Character } from '../src/game/character';
+import { type CharacterData } from '../src/game/character';
 import { createCheckpoint } from '../src/game/world';
 import { parseCheckpoint as parseSave, parseRoster, writeRoster } from '../src/game/save';
 import { currentRosterFixture, makeCheckpoint } from './fixtures';
 
-const scholar: Character = {
+const scholar: CharacterData = {
   classId: 'warrior',
   name: 'Moss',
   attributes: { prowess: 1, cunning: 5, resistance: 2 },
   skills: sampleSkills(0, 5, 0),
 };
-const warrior: Character = {
+const warrior: CharacterData = {
   classId: 'warrior',
   name: 'Fern',
   attributes: { prowess: 5, cunning: 1, resistance: 2 },
