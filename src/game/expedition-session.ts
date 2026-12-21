@@ -15,7 +15,7 @@ import { equippedCharacter } from './gear';
 import type { VictoryAward } from './loot';
 import { adventureFields, type SharedCharacterState } from './roster';
 import { transition } from './session';
-import { GameStateKind, type Action, type Checkpoint, type GameState } from './types';
+import { GameStateKind, type GameCommand, type Checkpoint, type GameState } from './types';
 
 type ExpeditionVitals = Pick<Checkpoint, 'hp'> &
   Omit<ConsumableState, 'consumables'> & { currentResources: number };
@@ -107,7 +107,7 @@ export function transitionExpeditionMap(
   run: ExpeditionRun,
   shared: SharedCharacterState,
   play: MapPlay,
-  action: Action,
+  action: GameCommand,
   rng: RandomSource = Math.random,
   lootRng: RandomSource = Math.random,
 ): MapTransition | null {

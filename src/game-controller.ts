@@ -6,12 +6,12 @@ import { advanceEncounterLog, type EncounterLogEntry } from './view/encounter-lo
 import {
   GameStateKind,
   type UiAction,
-  type Action,
+  type GameCommand,
   type GameState,
   type Checkpoint,
   type ExpeditionUiAction,
 } from './game/types';
-import { createSession, transition } from './game/session';
+import { createSession, isBattleCommand, transition } from './game/session';
 import {
   SaveResultKind,
   type SaveFailureKind,
@@ -479,22 +479,17 @@ export class GameController {
       else if (action.type === 'retreatExpedition') await this.saveExpedition({ type: 'retreat', runId });
       return;
     }
-    if (
-      this.state.kind !== GameStateKind.Battle ||
-      !this.canMutate ||
-      (!isCombatCommand(action.type) && action.type !== 'useItem')
-    )
-      return;
+    if (this.state.kind !== GameStateKind.Battle || !this.canMutate || !isBattleCommand(action)) return;
     const resolved = transitionExpeditionMap(
       save.run,
       shared,
       this.state,
-      action as Action,
+      action,
       this.options.random,
       this.options.lootRandom,
     );
     if (!resolved) return;
-    const nextHistory = advanceEncounterLog(this.history, this.state, resolved.play, action as Action);
+    const nextHistory = advanceEncounterLog(this.history, this.state, resolved.play, action);
     if (!resolved.settlement) {
       this.state = resolved.play;
       this.history = nextHistory;
@@ -767,10 +762,10 @@ export class GameController {
     }
   }
 
-  private async playTurn(action: UiAction) {
+  private async playTurn(action: GameCommand) {
     const previous = this.state;
-    this.state = transition(this.state, action as Action, this.options.random, this.options.lootRandom);
-    this.history = advanceEncounterLog(this.history, previous, this.state, action as Action);
+    this.state = transition(this.state, action, this.options.random, this.options.lootRandom);
+    this.history = advanceEncounterLog(this.history, previous, this.state, action);
     if (this.state !== previous && 'settlement' in this.state && this.state.settlement)
       this.pendingSettlements.push(this.state.settlement);
     if (this.state !== previous && this.state.kind === GameStateKind.Victory && this.state.award)
@@ -817,8 +812,13 @@ export class GameController {
         return this.returnToRoster();
       case 'retrySave':
         return this.dirty ? this.persist() : undefined;
-      default:
+      case 'move':
+      case 'acknowledgeVictory':
+      case 'continue':
+      case 'resumeDefeat':
         return this.playTurn(action);
+      default:
+        if (isBattleCommand(action)) return this.playTurn(action);
     }
   }
 

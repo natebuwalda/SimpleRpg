@@ -1,4 +1,4 @@
-import { GameStateKind, type Action, type GameState, type TurnRolls } from '../game/types';
+import { GameStateKind, type GameCommand, type GameState, type TurnRolls } from '../game/types';
 
 export type EncounterLogEntry = {
   kind: 'prelude' | 'round';
@@ -11,7 +11,7 @@ export function advanceEncounterLog(
   entries: readonly EncounterLogEntry[],
   before: GameState,
   after: GameState,
-  action: Action,
+  action: GameCommand,
 ): readonly EncounterLogEntry[] {
   if (before === after) return entries;
   if (

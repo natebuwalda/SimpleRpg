@@ -222,11 +222,14 @@ export type GameState =
       enemyBossId?: BossId;
       lastTurn?: TurnRolls | null;
     };
-export type Action =
-  | { type: 'newGame'; world: WorldDefinition; character: CharacterData }
+export type BattleCommand =
   | { type: Exclude<CombatCommand, 'study' | 'bind'> }
   | { type: 'study' | 'bind'; amount?: number }
-  | { type: 'useItem'; item: ConsumableId }
+  | { type: 'useItem'; item: ConsumableId };
+
+export type GameCommand =
+  | BattleCommand
+  | { type: 'newGame'; world: WorldDefinition; character: CharacterData }
   | { type: 'acknowledgeVictory' | 'restart' | 'returnToRoster' }
   | { type: 'resumeDefeat'; checkpoint: Checkpoint }
   | { type: 'continue'; checkpoint: Checkpoint }
@@ -246,7 +249,7 @@ export type UiAction =
   | ExpeditionUiAction
   | { type: 'exploreSlot'; id: CharacterId }
   | { type: 'saveCharacter'; character: CharacterData }
-  | Exclude<Action, { type: 'newGame' }>
+  | Exclude<GameCommand, { type: 'newGame' }>
   | { type: 'newGame'; character: CharacterData }
   | { type: 'openChest' | 'retreatExpedition' }
   | { type: 'respecSkills'; id: CharacterId; expectedRevision: number; skills: SkillRatings }

@@ -1,6 +1,6 @@
 import { Progression } from './progression';
 import { isCombatCommand } from './combat-actions';
-import { GameStateKind, type Action, type GameState } from './types';
+import { GameStateKind, type BattleCommand, type UiAction, type GameCommand, type GameState } from './types';
 import { World, createCheckpoint, restartCheckpoint } from './world';
 import {
   clampConsumableCaps,
@@ -18,6 +18,10 @@ import { bossStats } from './bosses';
 import { livingBossAt } from './boss-room';
 import { monsterStats } from './waves';
 
+export function isBattleCommand(action: UiAction | GameCommand): action is BattleCommand {
+  return action.type === 'useItem' || isCombatCommand(action.type);
+}
+
 export function createSession(): GameState {
   return { kind: GameStateKind.Title };
 }
@@ -29,7 +33,7 @@ const rosterReturnStates = new Set<GameStateKind>([
 
 export function transition(
   state: GameState,
-  action: Action,
+  action: GameCommand,
   rng: RandomSource = Math.random,
   lootRng: RandomSource = Math.random,
   mode: 'adventure' | 'expedition' = 'adventure',
@@ -58,7 +62,7 @@ export function transition(
 
 function moveHero(
   state: Extract<GameState, { kind: 'exploring' }>,
-  action: Extract<Action, { type: 'move' }>,
+  action: Extract<GameCommand, { type: 'move' }>,
   rng: RandomSource,
   mode: 'adventure' | 'expedition',
 ): GameState {
@@ -106,12 +110,12 @@ function moveHero(
 type BattleSession = Extract<GameState, { kind: 'battle' }>;
 function battleTransition(
   state: BattleSession,
-  action: Action,
+  action: GameCommand,
   rng: RandomSource,
   lootRng: RandomSource,
   mode: 'adventure' | 'expedition',
 ): GameState {
-  if (action.type !== 'useItem' && !isCombatCommand(action.type)) return state;
+  if (!isBattleCommand(action)) return state;
   const command = action.type === 'useItem' ? action : action.type;
   const battle = new Battle(state.battle).resolveTurn(command, {
     rng,
