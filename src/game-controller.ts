@@ -13,6 +13,8 @@ import {
 } from './game/types';
 import { createSession, transition } from './game/session';
 import {
+  SaveResultKind,
+  type SaveFailureKind,
   slotRevision,
   type SlotRevision,
   type RosterCommand,
@@ -53,15 +55,17 @@ const unsaved: SaveNotice = {
   retryable: true,
 };
 
-const failureNotices: Record<Exclude<RosterResult['kind'], 'saved'>, SaveNotice> = {
-  full: {
+const failureNotices: Record<SaveFailureKind, SaveNotice> = {
+  [SaveResultKind.Full]: {
     message: `All ${MAX_CHARACTERS} slots are in use. Return to characters and delete one to make room.`,
   },
-  stale: { message: 'This adventure changed in another tab. Return to characters to load the latest save.' },
-  missing: { message: 'This character was deleted in another tab. Return to characters.' },
-  invalid: { message: 'Saved data could not be read or this change is invalid.' },
-  unavailable: unsaved,
-  'write-failed': unsaved,
+  [SaveResultKind.Stale]: {
+    message: 'This adventure changed in another tab. Return to characters to load the latest save.',
+  },
+  [SaveResultKind.Missing]: { message: 'This character was deleted in another tab. Return to characters.' },
+  [SaveResultKind.Invalid]: { message: 'Saved data could not be read or this change is invalid.' },
+  [SaveResultKind.Unavailable]: unsaved,
+  [SaveResultKind.WriteFailed]: unsaved,
 };
 
 type ActiveExpedition = Extract<NonNullable<RosterSlot['expedition']>, { kind: 'run' }>;
@@ -215,12 +219,13 @@ export class GameController {
     this.options.ui.showRosterMessage(this.saveNotice.message);
   }
 
-  private failed(result: Exclude<RosterResult, { kind: 'saved' }>) {
+  private failed(result: Exclude<RosterResult, { kind: typeof SaveResultKind.Saved }>) {
     // A failed read can recover in this session; failed lock acquisition cannot.
-    if (result.kind === 'unavailable' && result.observation.status !== 'unavailable') this.canMutate = false;
+    if (result.kind === SaveResultKind.Unavailable && result.observation.status !== 'unavailable')
+      this.canMutate = false;
     this.saveNotice = failureNotices[result.kind];
     this.showSaveFailure();
-    if (result.kind === 'missing' || result.kind === 'stale') this.stale = true;
+    if (result.kind === SaveResultKind.Missing || result.kind === SaveResultKind.Stale) this.stale = true;
   }
 
   private enter(slot: RosterSlot) {
@@ -279,7 +284,7 @@ export class GameController {
       settlements: this.pendingSettlements.length ? this.pendingSettlements : undefined,
       status: this.state.kind === GameStateKind.Defeat ? 'defeated' : 'active',
     });
-    if (result.kind === 'saved' && result.slot) {
+    if (result.kind === SaveResultKind.Saved && result.slot) {
       const checkpoint = projectAdventure(result.slot)!;
       const discovered =
         !this.state.checkpoint.mapFeatures?.trapDetected && checkpoint.mapFeatures?.trapDetected;
@@ -288,7 +293,7 @@ export class GameController {
       this.selected = result.slot;
       this.dirty = false;
       this.saveNotice = { message: discovered ? 'Trap detected.' : 'Adventure saved on this device.' };
-    } else if (result.kind !== 'saved') {
+    } else if (result.kind !== SaveResultKind.Saved) {
       this.dirty = true;
       this.failed(result);
     }
@@ -297,7 +302,7 @@ export class GameController {
   private async useMapFeature(command: PendingFeature) {
     if (this.state.kind !== GameStateKind.Exploring) return;
     const result = await this.options.store.transact(command);
-    if (result.kind === 'saved' && result.slot && result.featureOutcome) {
+    if (result.kind === SaveResultKind.Saved && result.slot && result.featureOutcome) {
       this.pendingFeature = null;
       this.selected = result.slot;
       const { trapRoll, reward } = result.featureOutcome;
@@ -311,10 +316,13 @@ export class GameController {
         mapNotice: { trap, reward: reward ?? undefined },
       };
       this.saveNotice = { message: 'Adventure saved on this device.' };
-    } else if (result.kind !== 'saved') {
+    } else if (result.kind !== SaveResultKind.Saved) {
       this.failed(result);
       this.pendingFeature =
-        this.canMutate && (result.kind === 'write-failed' || result.kind === 'unavailable') ? command : null;
+        this.canMutate &&
+        (result.kind === SaveResultKind.WriteFailed || result.kind === SaveResultKind.Unavailable)
+          ? command
+          : null;
       if (this.pendingFeature)
         this.saveNotice = {
           message: 'This action cannot be saved yet. Retry save or return to characters.',
@@ -375,7 +383,7 @@ export class GameController {
       ...slotRevision(this.selected),
       action,
     });
-    if (result.kind === 'saved' && result.slot) {
+    if (result.kind === SaveResultKind.Saved && result.slot) {
       this.selected = result.slot;
       this.pendingExpedition = null;
       this.saveNotice = { message: 'Expedition saved on this device.' };
@@ -394,13 +402,16 @@ export class GameController {
         this.options.scene.resetViewport();
         this.options.ui.focusMap();
       }
-    } else if (result.kind !== 'saved') {
+    } else if (result.kind !== SaveResultKind.Saved) {
       this.failed(result);
-      if (result.kind === 'stale' || result.kind === 'missing')
+      if (result.kind === SaveResultKind.Stale || result.kind === SaveResultKind.Missing)
         this.saveNotice = {
           message: 'The saved character changed in another tab. Return to characters to reload it.',
         };
-      if (this.canMutate && (result.kind === 'write-failed' || result.kind === 'unavailable')) {
+      if (
+        this.canMutate &&
+        (result.kind === SaveResultKind.WriteFailed || result.kind === SaveResultKind.Unavailable)
+      ) {
         this.pendingExpedition = { action, play, log };
         this.saveNotice = {
           message: 'This expedition action cannot be saved yet. Retry save or return to characters.',
@@ -567,11 +578,11 @@ export class GameController {
       type: 'createCharacter',
       character: action.character,
     });
-    if (result.kind === 'saved' && result.slot) {
+    if (result.kind === SaveResultKind.Saved && result.slot) {
       this.options.ui.completeCreation(false);
       this.refresh();
       this.options.ui.selectCharacter(result.slot.id);
-    } else if (result.kind !== 'saved') {
+    } else if (result.kind !== SaveResultKind.Saved) {
       this.observation();
       this.failed(result);
     }
@@ -603,11 +614,11 @@ export class GameController {
       ...action,
       ...slotRevision(this.selected),
     });
-    if (result.kind === 'saved' && result.slot) {
+    if (result.kind === SaveResultKind.Saved && result.slot) {
       this.selected = result.slot;
       this.state = { ...this.state, checkpoint: projectAdventure(result.slot)! };
       this.saveNotice = { message: action.type.startsWith('buy') ? 'Item purchased.' : 'Item sold.' };
-    } else if (result.kind !== 'saved') this.failed(result);
+    } else if (result.kind !== SaveResultKind.Saved) this.failed(result);
   }
 
   private mapInteraction(action: UiAction): MapFeatureAction | 'blocked' | undefined {
@@ -650,8 +661,8 @@ export class GameController {
       const result = await this.options.store.transact(
         action.type === 'newGame' ? { type: 'create', character: action.character } : action,
       );
-      if (result.kind === 'saved' && result.slot) this.enter(result.slot);
-      else if (result.kind !== 'saved') {
+      if (result.kind === SaveResultKind.Saved && result.slot) this.enter(result.slot);
+      else if (result.kind !== SaveResultKind.Saved) {
         this.observation();
         this.failed(result);
       }
@@ -665,8 +676,8 @@ export class GameController {
         type: 'newAdventure',
         ...slotRevision(slot),
       });
-      if (result.kind === 'saved' && result.slot) this.enter(result.slot);
-      else if (result.kind !== 'saved') this.failed(result);
+      if (result.kind === SaveResultKind.Saved && result.slot) this.enter(result.slot);
+      else if (result.kind !== SaveResultKind.Saved) this.failed(result);
     } else {
       this.saveNotice = { message: 'This character is no longer available.' };
       this.options.ui.showRosterMessage(this.saveNotice.message);
@@ -693,7 +704,7 @@ export class GameController {
         ? { type: 'findMoreMonsters', ...revision, early: action.type === 'findInNextBiome' }
         : { ...action, ...revision },
     );
-    if (result.kind === 'saved' && result.slot) {
+    if (result.kind === SaveResultKind.Saved && result.slot) {
       const checkpoint = projectAdventure(result.slot)!;
       const discovered =
         !this.state.checkpoint.mapFeatures?.trapDetected && checkpoint.mapFeatures?.trapDetected;
@@ -702,7 +713,7 @@ export class GameController {
       if (changesMap(action)) this.options.scene.resetViewport();
       const message = adventureUpdateMessage(action, checkpoint);
       this.saveNotice = { message: discovered ? `${message} Trap detected.` : message };
-    } else if (result.kind !== 'saved') this.failed(result);
+    } else if (result.kind !== SaveResultKind.Saved) this.failed(result);
   }
 
   private rosterCommand(action: RosterAction): RosterCommand | null {
@@ -732,7 +743,7 @@ export class GameController {
     const command = this.rosterCommand(action);
     if (!command) return;
     const result = await this.options.store.transact(command);
-    if (result.kind === 'saved') {
+    if (result.kind === SaveResultKind.Saved) {
       if (result.slot) this.enter(result.slot);
       else {
         this.saveNotice = {
@@ -746,7 +757,7 @@ export class GameController {
       this.failed(result);
       if (
         (action.type === 'restart' || action.type === 'restartSlot') &&
-        (result.kind === 'write-failed' || result.kind === 'unavailable')
+        (result.kind === SaveResultKind.WriteFailed || result.kind === SaveResultKind.Unavailable)
       ) {
         this.saveNotice = {
           message: 'Restart could not be saved. Try Restart again when saving is available.',

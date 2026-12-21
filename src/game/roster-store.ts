@@ -78,10 +78,26 @@ type SlotCommand =
   | ShopTrade
   | MapFeatureAction;
 
+export const SaveResultKind = {
+  Saved: 'saved',
+  Full: 'full',
+  Stale: 'stale',
+  Missing: 'missing',
+  Invalid: 'invalid',
+  Unavailable: 'unavailable',
+  WriteFailed: 'write-failed',
+} as const;
+export type SaveResultKind = (typeof SaveResultKind)[keyof typeof SaveResultKind];
+export type SaveFailureKind = Exclude<SaveResultKind, typeof SaveResultKind.Saved>;
 export type RosterResult =
-  | { kind: 'saved'; roster: RosterSave; slot: RosterSlot | null; featureOutcome?: MapFeatureOutcome }
   | {
-      kind: 'full' | 'stale' | 'missing' | 'invalid' | 'unavailable' | 'write-failed';
+      kind: typeof SaveResultKind.Saved;
+      roster: RosterSave;
+      slot: RosterSlot | null;
+      featureOutcome?: MapFeatureOutcome;
+    }
+  | {
+      kind: SaveFailureKind;
       observation: RosterObservation;
     };
 
@@ -133,42 +149,43 @@ export class RosterStore {
     const { storage, key } = this.options;
     return this.coordinator.run((canWrite) => {
       const observation = this.read();
-      const fail = (kind: Exclude<RosterResult['kind'], 'saved'>): RosterResult => ({ kind, observation });
-      if (!canWrite || !storage || observation.status === 'unavailable') return fail('unavailable');
+      const fail = (kind: SaveFailureKind): RosterResult => ({ kind, observation });
+      if (!canWrite || !storage || observation.status === 'unavailable')
+        return fail(SaveResultKind.Unavailable);
       let roster = observation.roster,
         slot: RosterSlot | null = null;
       let featureOutcome: MapFeatureOutcome | undefined;
       if (command.type === 'reset') {
         if (observation.raw !== command.expectedRaw || observation.source !== command.source)
-          return fail('stale');
-        if (observation.status !== 'invalid') return fail('invalid');
+          return fail(SaveResultKind.Stale);
+        if (observation.status !== 'invalid') return fail(SaveResultKind.Invalid);
         roster = { version: CURRENT_ROSTER_VERSION, slots: [] };
       } else {
-        if (!roster) return fail('invalid');
+        if (!roster) return fail(SaveResultKind.Invalid);
         if (command.type === 'create' || command.type === 'createCharacter') {
-          if (roster.slots.length >= MAX_CHARACTERS) return fail('full');
+          if (roster.slots.length >= MAX_CHARACTERS) return fail(SaveResultKind.Full);
           slot = this.createSlot(command);
-          if (!slot) return fail('invalid');
+          if (!slot) return fail(SaveResultKind.Invalid);
           roster = { ...roster, slots: [...roster.slots, slot] };
         } else {
           const index = roster.slots.findIndex((s) => s.id === command.id),
             previous = roster.slots[index];
-          if (!previous) return fail('missing');
-          if (previous.revision !== command.expectedRevision) return fail('stale');
+          if (!previous) return fail(SaveResultKind.Missing);
+          if (previous.revision !== command.expectedRevision) return fail(SaveResultKind.Stale);
           if (command.type === 'delete')
             roster = { ...roster, slots: roster.slots.filter((s) => s.id !== command.id) };
           else {
             const update = this.updateSlot(previous, command);
-            if (!update) return fail('invalid');
+            if (!update) return fail(SaveResultKind.Invalid);
             slot = update.slot;
             featureOutcome = update.featureOutcome;
             roster = { ...roster, slots: roster.slots.map((s, i) => (i === index ? update.slot : s)) };
           }
         }
       }
-      if (!writeRoster(storage, roster!, key)) return fail('write-failed');
+      if (!writeRoster(storage, roster!, key)) return fail(SaveResultKind.WriteFailed);
       return {
-        kind: 'saved',
+        kind: SaveResultKind.Saved,
         roster: structuredClone(roster!),
         slot: slot ? structuredClone(slot) : null,
         ...(featureOutcome ? { featureOutcome } : {}),
