@@ -10,6 +10,7 @@ export interface GameViewModel {
   readonly unsavedProgress: boolean;
   readonly canSave: boolean;
   readonly canRetrySave: boolean;
+  readonly restartPending: boolean;
   readonly featurePending: boolean;
   readonly gatePending: boolean;
   readonly history: readonly EncounterLogEntry[];
@@ -95,6 +96,7 @@ export function screenViewModel(snapshot: GameSnapshot): ScreenViewModel {
       saveStatus: saveNotice.message,
       unsavedProgress,
       canRetrySave,
+      restartPending: !!saveNotice.restartPending,
       canSave,
       featurePending,
       gatePending,

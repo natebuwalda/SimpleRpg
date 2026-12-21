@@ -714,6 +714,7 @@ export class LocalGameService implements GameService {
         (result.kind === SaveResultKind.WriteFailed || result.kind === SaveResultKind.Unavailable)
       ) {
         this.saveNotice = {
+          restartPending: true,
           message: 'Restart could not be saved. Try Restart again when saving is available.',
         };
         this.events.push({ type: 'rosterMessage', message: this.saveNotice.message });

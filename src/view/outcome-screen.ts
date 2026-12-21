@@ -35,6 +35,7 @@ interface OutcomeOptions {
   heroPortrait: string;
   expedition?: ExpeditionMapDisplay;
   saveStatus: string;
+  restartPending: boolean;
 }
 
 export function outcomeScreen(state: Outcome, options: OutcomeOptions): string {
@@ -61,7 +62,7 @@ export function outcomeScreen(state: Outcome, options: OutcomeOptions): string {
         ? `<section class="outcome-rewards"><h2>Rewards</h2><p class="description" aria-label="Battle rewards">${rewardText(state, 'detailed')}</p></section>`
         : `<p class="defeat-next">${expedition ? 'See the rewards you kept in the Expedition Summary.' : restartNote}</p>`
     }
-    ${!won && saveStatus.startsWith('Restart could not be saved') ? `<p class="restart-pending" role="status">${saveStatus}</p>` : ''}
+    ${!won && options.restartPending ? `<p class="restart-pending" role="status">${saveStatus}</p>` : ''}
     <div class="actions"><button class="primary" data-action="${won || expedition ? 'acknowledgeVictory' : 'restart'}" ${(!won || expedition) && !canChange ? 'disabled' : ''}>${expedition?.afterBattle ?? (won ? 'Return to map' : 'Restart adventure')}</button></div>
     ${won && (!expedition || !expedition.afterBattle) ? `<p class="outcome-return">Return to ${state.checkpoint.position.x}, ${state.checkpoint.position.y}.</p>` : ''}
     ${!won && !unsavedProgress ? '<button type="button" class="outcome-roster" data-action="returnToRoster">Return to characters</button>' : ''}</div>

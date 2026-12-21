@@ -1,3 +1,4 @@
+import { battleViewModel } from '../presentation/battle-view-model';
 import { capturePanelState, restorePanelFocus } from './panel-focus';
 import { Battle } from '../game/battle';
 import { buttonCommand } from './button-command';
@@ -166,6 +167,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
             unsavedProgress: false,
             canSave: true,
             canRetrySave: false,
+            restartPending: false,
             featurePending: false,
             gatePending: false,
             history: [],
@@ -713,6 +715,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       unsavedProgress,
       canSave,
       canRetrySave,
+      restartPending,
       featurePending,
       gatePending,
       history,
@@ -807,13 +810,12 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       }
       const renderEncounter = () => {
         if (state.kind === GameStateKind.Battle) {
-          const { battle } = state;
-          const projectedResources = new Battle(battle).heroStart.currentResources;
-          const maxBind = Math.min(projectedResources, battle.gearActions.bind ?? 0);
+          const model = battleViewModel(state, studyDraft);
+          const { maxBind } = model;
           if (maxBind > 0 && Number(bindDraft) > maxBind) bindDraft = String(maxBind);
           root.querySelector('#screen')!.innerHTML = battleScreen(state, {
             enemyName,
-            studyDraft,
+            model,
             bindDraft,
             heroPortrait,
             waveLabel,
@@ -835,6 +837,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
             unsavedProgress,
             heroPortrait,
             expedition,
+            restartPending,
             saveStatus,
           });
         }

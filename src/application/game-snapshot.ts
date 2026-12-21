@@ -6,6 +6,7 @@ import type { EncounterLogEntry } from './encounter-log';
 export interface SaveNotice {
   readonly message: string;
   readonly retryable?: boolean;
+  readonly restartPending?: boolean;
 }
 
 export type ExpeditionScreen = 'overview' | 'preview' | 'route' | 'summary' | 'map';
