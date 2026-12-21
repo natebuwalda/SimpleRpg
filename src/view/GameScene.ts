@@ -5,7 +5,13 @@ import { SHOP_LABELS, type ShopKind } from '../game/shops';
 import { BOSSES, type BossId } from '../game/bosses';
 import { getBossRoomState } from '../game/boss-room';
 import { BESTIARY } from '../game/monsters';
-import type { GameState, Position, WorldDefinition, Checkpoint } from '../game/types';
+import {
+  GameStateKind,
+  type GameState,
+  type Position,
+  type WorldDefinition,
+  type Checkpoint,
+} from '../game/types';
 import type { MonsterRarity } from '../game/monster-rarity';
 import { MAX_WAVE_MONSTERS } from '../game/waves';
 import { generateWorld } from '../game/world';
@@ -85,7 +91,7 @@ export class GameScene extends Phaser.Scene {
   private readonly tallPortraitBattle = window.matchMedia(TALL_PORTRAIT_BATTLE_QUERY);
   private merchantSprites: Phaser.GameObjects.Image[] = [];
   private monsterSprites: Phaser.GameObjects.Image[] = [];
-  private current: GameState = { kind: 'title' };
+  private current: GameState = { kind: GameStateKind.Title };
   private viewport: Position = { x: 0, y: 0 };
   private previousHeroPosition?: Position;
   private walkFrame = 0;
@@ -151,9 +157,9 @@ export class GameScene extends Phaser.Scene {
     this.bossSprite = this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false);
     const resizeBattle = () => {
       if (
-        this.current.kind === 'battle' ||
-        this.current.kind === 'victory' ||
-        this.current.kind === 'defeat'
+        this.current.kind === GameStateKind.Battle ||
+        this.current.kind === GameStateKind.Victory ||
+        this.current.kind === GameStateKind.Defeat
       ) {
         this.renderState(this.current, this.gatePending);
       }
@@ -263,8 +269,8 @@ export class GameScene extends Phaser.Scene {
   renderState(state: GameState, gatePending = false): void {
     this.current = state;
     this.gatePending = gatePending;
-    if (state.kind === 'shopping') return;
-    if (state.kind === 'exploring') this.updateWalkFrame(state.checkpoint.position);
+    if (state.kind === GameStateKind.Shopping) return;
+    if (state.kind === GameStateKind.Exploring) this.updateWalkFrame(state.checkpoint.position);
     const g = this.drawing;
     if (!g) return;
     g.clear();
@@ -273,7 +279,10 @@ export class GameScene extends Phaser.Scene {
     this.bossSprite?.setScale(1).setVisible(false);
     for (const sprite of [...this.monsterSprites, ...this.merchantSprites]) sprite.setVisible(false);
     const canvas = document.querySelector<HTMLElement>('#canvas');
-    const inBattle = state.kind === 'battle' || state.kind === 'defeat' || state.kind === 'victory';
+    const inBattle =
+      state.kind === GameStateKind.Battle ||
+      state.kind === GameStateKind.Defeat ||
+      state.kind === GameStateKind.Victory;
     const layout = this.stageLayout(inBattle);
     if (canvas) canvas.dataset.stage = inBattle ? 'battle' : 'world';
     this.resizeStage(layout.stage);
@@ -290,19 +299,23 @@ export class GameScene extends Phaser.Scene {
   }
 
   private drawOverworld(g: Graphics, state: MapSceneState, canvas: HTMLElement | null) {
-    const world = state.kind === 'title' ? PREVIEW_WORLD : state.checkpoint.world;
-    const hero = state.kind === 'title' ? world.spawn : state.checkpoint.position;
+    const world = state.kind === GameStateKind.Title ? PREVIEW_WORLD : state.checkpoint.world;
+    const hero = state.kind === GameStateKind.Title ? world.spawn : state.checkpoint.position;
     this.viewport = updateViewport(world, hero, this.viewport);
     const view = this.viewport;
     this.drawTerrain(g, world);
     const featuresInView: string[] = [];
-    if (state.kind === 'exploring') {
+    if (state.kind === GameStateKind.Exploring) {
       this.drawFeatures(g, state.checkpoint, featuresInView);
       this.drawMerchants(g, state.checkpoint);
     }
     this.drawMapHero(g, hero, state);
-    this.drawEncounters(g, world, state.kind === 'title' ? [] : state.checkpoint.completedEncounterIds);
-    if (state.kind === 'exploring') this.drawBossRoom(g, state.checkpoint, featuresInView);
+    this.drawEncounters(
+      g,
+      world,
+      state.kind === GameStateKind.Title ? [] : state.checkpoint.completedEncounterIds,
+    );
+    if (state.kind === GameStateKind.Exploring) this.drawBossRoom(g, state.checkpoint, featuresInView);
     const biomeName = world.tileset[0].toUpperCase() + world.tileset.slice(1);
     canvas?.setAttribute('aria-label', `${biomeName} overworld`);
     canvas?.setAttribute(
@@ -375,14 +388,19 @@ export class GameScene extends Phaser.Scene {
     enemyGround: Position,
     canvas: HTMLElement | null,
   ) {
-    const enemy = state.kind === 'battle' ? state.battle.enemy : undefined;
+    const enemy = state.kind === GameStateKind.Battle ? state.battle.enemy : undefined;
     const variant =
       enemy?.kind !== 'boss'
-        ? (enemy ?? (state.kind === 'defeat' ? state.enemyVariant : undefined))
+        ? (enemy ?? (state.kind === GameStateKind.Defeat ? state.enemyVariant : undefined))
         : undefined;
     const bossId =
-      enemy?.kind === 'boss' ? enemy.bossId : state.kind === 'defeat' ? state.enemyBossId : undefined;
-    const species = variant?.species ?? (state.kind === 'defeat' ? state.enemySpecies : undefined);
+      enemy?.kind === 'boss'
+        ? enemy.bossId
+        : state.kind === GameStateKind.Defeat
+          ? state.enemyBossId
+          : undefined;
+    const species =
+      variant?.species ?? (state.kind === GameStateKind.Defeat ? state.enemySpecies : undefined);
     const rarity = variant?.rarity ?? 'common';
     if (bossId) {
       canvas?.setAttribute('aria-description', `Battle scene. Boss: ${BOSSES[bossId].name}.`);
@@ -511,7 +529,7 @@ export class GameScene extends Phaser.Scene {
     state: Extract<GameState, { kind: 'exploring' | 'title' }>,
   ) {
     const view = this.viewport;
-    const classId = state.kind === 'title' ? 'warrior' : state.checkpoint.character.classId;
+    const classId = state.kind === GameStateKind.Title ? 'warrior' : state.checkpoint.character.classId;
     const p = worldToScreen(hero, view);
     if (inView(p)) {
       const px = p.x * TILE_SIZE,
@@ -523,7 +541,7 @@ export class GameScene extends Phaser.Scene {
           `walk-${classId}`,
           px,
           py,
-          state.kind === 'title' ? 0 : this.walkFrame,
+          state.kind === GameStateKind.Title ? 0 : this.walkFrame,
         )
       ) {
         g.fillStyle(0xe4c69a).fillRect(px + 5, py + 2, 7, 6);

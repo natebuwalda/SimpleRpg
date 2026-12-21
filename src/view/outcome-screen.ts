@@ -1,7 +1,7 @@
 import { uiArtIcon } from './ui-art';
 import { restartNote } from './save-recovery';
 import { type ExpeditionMapDisplay } from './expedition';
-import type { GameState } from '../game/types';
+import { GameStateKind, type GameState } from '../game/types';
 import { gearDetail, gearLabel } from './equipment';
 import { turnResult } from './turn-details';
 
@@ -49,7 +49,7 @@ export function outcomeScreen(state: Outcome, options: OutcomeOptions): string {
     expedition,
     saveStatus,
   } = options;
-  const won = state.kind === 'victory';
+  const won = state.kind === GameStateKind.Victory;
   const outcomeStatus =
     () => `<div class="hero-region outcome-status"><img class="battle-hero-portrait" src="${heroPortrait}" width="128" height="128" alt=""><div class="outcome-heading"><h1 tabindex="-1">${won ? 'Victory!' : 'Defeated'}</h1>
     ${won || state.enemyBossId || state.enemySpecies ? `<p class="description">${won ? `${enemyName} defeated.<br> ${remainingText}` : `Defeated by ${enemyName}.`}</p>` : ''}

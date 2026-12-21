@@ -1,4 +1,4 @@
-import type { GameState, TurnRolls } from '../game/types';
+import { GameStateKind, type GameState, type TurnRolls } from '../game/types';
 import { rewardText } from './outcome-screen';
 import { turnSummary } from './turn-details';
 
@@ -17,13 +17,16 @@ export function createTurnAnnouncer(region: Element) {
     announcedTurn = turn;
 
     const summary = turnSummary(turn, enemyName);
-    if (turn[0]?.kind === 'openingPrepare' || (state.kind === 'battle' && state.battle.heroPending)) {
+    if (
+      turn[0]?.kind === 'openingPrepare' ||
+      (state.kind === GameStateKind.Battle && state.battle.heroPending)
+    ) {
       region.textContent = summary;
       return;
     }
 
     turnNumber++;
-    const reward = state.kind === 'victory' ? rewardText(state, 'plain') : '';
+    const reward = state.kind === GameStateKind.Victory ? rewardText(state, 'plain') : '';
     region.textContent = `Turn ${turnNumber}. ${summary}${reward ? ' ' + reward : ''}`;
   };
 }

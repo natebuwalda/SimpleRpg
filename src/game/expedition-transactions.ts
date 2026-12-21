@@ -29,7 +29,7 @@ import { monsterThreat } from './monster-rarity';
 import { Progression, type Rating } from './progression';
 import type { KitTier, SharedCharacterState } from './roster';
 import { STEP_OFFSETS } from './terrain';
-import type { Direction, GameState } from './types';
+import { GameStateKind, type Direction, type GameState } from './types';
 import { monsterStats } from './waves';
 
 export type ExpeditionStoreAction =
@@ -69,11 +69,13 @@ export function resumeExpeditionFight(
   const resumed = transitionExpeditionMap(
     save.run,
     shared,
-    { kind: 'exploring', checkpoint },
+    { kind: GameStateKind.Exploring, checkpoint },
     { type: 'move', direction },
     featureRandom(seed),
   );
-  return resumed?.play.kind === 'battle' && resumed.play.encounterId === encounterId ? resumed.play : null;
+  return resumed?.play.kind === GameStateKind.Battle && resumed.play.encounterId === encounterId
+    ? resumed.play
+    : null;
 }
 
 export function changeExpedition(
@@ -182,13 +184,13 @@ function updateRun(
       const moved = transitionExpeditionMap(
         run,
         shared,
-        { kind: 'exploring', checkpoint },
+        { kind: GameStateKind.Exploring, checkpoint },
         { type: 'move', direction: action.direction },
         featureRandom(action.seed),
       );
       if (!moved) return null;
       const fight =
-        moved.play.kind === 'battle'
+        moved.play.kind === GameStateKind.Battle
           ? { encounterId: moved.play.encounterId, direction: action.direction, seed: action.seed }
           : null;
       return { shared, expedition: { ...active, run: moved.run, pendingFight: fight } };

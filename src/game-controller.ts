@@ -3,7 +3,14 @@ import { Progression } from './game/progression';
 import type { EncounterSettlement } from './game/consumable-effects';
 import { isCombatCommand } from './game/combat-actions';
 import { advanceEncounterLog, type EncounterLogEntry } from './view/encounter-log';
-import type { UiAction, Action, GameState, Checkpoint, ExpeditionUiAction } from './game/types';
+import {
+  GameStateKind,
+  type UiAction,
+  type Action,
+  type GameState,
+  type Checkpoint,
+  type ExpeditionUiAction,
+} from './game/types';
 import { createSession, transition } from './game/session';
 import {
   slotRevision,
@@ -125,7 +132,7 @@ export class GameController {
   }
 
   get isExploring() {
-    return this.state.kind === 'exploring';
+    return this.state.kind === GameStateKind.Exploring;
   }
 
   setActive(active: boolean) {
@@ -148,7 +155,7 @@ export class GameController {
     const savedAdventure = this.selected && projectAdventure(this.selected);
     return (
       !!savedAdventure &&
-      this.state.kind !== 'title' &&
+      this.state.kind !== GameStateKind.Title &&
       getBossRoomState(savedAdventure) === 'sealed' &&
       getBossRoomState(this.state.checkpoint) === 'open'
     );
@@ -174,7 +181,7 @@ export class GameController {
         unsavedProgress &&
         canSave &&
         !!this.saveNotice.retryable &&
-        (this.state.kind !== 'battle' || !!expedition);
+        (this.state.kind !== GameStateKind.Battle || !!expedition);
       this.options.ui.render({
         state: this.state,
         saveStatus: this.saveNotice.message,
@@ -192,7 +199,7 @@ export class GameController {
   }
 
   refresh() {
-    if (this.state.kind !== 'title' || this.expeditionScreen) return;
+    if (this.state.kind !== GameStateKind.Title || this.expeditionScreen) return;
     const roster = this.observation();
     this.saveNotice =
       roster.status === 'invalid'
@@ -255,9 +262,9 @@ export class GameController {
   private async persist() {
     if (
       !this.selected ||
-      this.state.kind === 'title' ||
-      this.state.kind === 'battle' ||
-      this.state.kind === 'shopping'
+      this.state.kind === GameStateKind.Title ||
+      this.state.kind === GameStateKind.Battle ||
+      this.state.kind === GameStateKind.Shopping
     )
       return;
     if (this.stale) {
@@ -270,7 +277,7 @@ export class GameController {
       checkpoint: this.state.checkpoint,
       awards: this.pendingAwards,
       settlements: this.pendingSettlements.length ? this.pendingSettlements : undefined,
-      status: this.state.kind === 'defeat' ? 'defeated' : 'active',
+      status: this.state.kind === GameStateKind.Defeat ? 'defeated' : 'active',
     });
     if (result.kind === 'saved' && result.slot) {
       const checkpoint = projectAdventure(result.slot)!;
@@ -288,7 +295,7 @@ export class GameController {
   }
 
   private async useMapFeature(command: PendingFeature) {
-    if (this.state.kind !== 'exploring') return;
+    if (this.state.kind !== GameStateKind.Exploring) return;
     const result = await this.options.store.transact(command);
     if (result.kind === 'saved' && result.slot && result.featureOutcome) {
       this.pendingFeature = null;
@@ -329,7 +336,10 @@ export class GameController {
     if (route.phase !== 'map') return;
     const checkpoint = projectExpeditionMap(save.run, this.selected!.shared);
     if (!checkpoint) return;
-    this.state = resumeExpeditionFight(save, this.selected!.shared) ?? { kind: 'exploring', checkpoint };
+    this.state = resumeExpeditionFight(save, this.selected!.shared) ?? {
+      kind: GameStateKind.Exploring,
+      checkpoint,
+    };
     this.expeditionScreen = 'map';
   }
 
@@ -338,9 +348,10 @@ export class GameController {
     if (save?.kind !== 'run') return;
     const { route } = save.run;
     const afterBattle =
-      this.state.kind === 'defeat' || (this.state.kind === 'victory' && route.phase === 'ended')
+      this.state.kind === GameStateKind.Defeat ||
+      (this.state.kind === GameStateKind.Victory && route.phase === 'ended')
         ? 'View expedition summary'
-        : this.state.kind === 'victory' && route.phase === 'route'
+        : this.state.kind === GameStateKind.Victory && route.phase === 'route'
           ? 'Return to route'
           : undefined;
     return {
@@ -439,7 +450,7 @@ export class GameController {
 
   private async processExpeditionMap(action: UiAction, save: ActiveExpedition, shared: RosterSlot['shared']) {
     const { runId } = save.run.route;
-    if (this.state.kind === 'exploring') {
+    if (this.state.kind === GameStateKind.Exploring) {
       if (
         action.type === 'move' &&
         new World(this.state.checkpoint).move(action.direction) !== this.state.checkpoint.position
@@ -458,7 +469,7 @@ export class GameController {
       return;
     }
     if (
-      this.state.kind !== 'battle' ||
+      this.state.kind !== GameStateKind.Battle ||
       !this.canMutate ||
       (!isCombatCommand(action.type) && action.type !== 'useItem')
     )
@@ -494,8 +505,8 @@ export class GameController {
   }
 
   private acknowledgeExpeditionBattle(save: ActiveExpedition) {
-    if (save.run.route.phase === 'map' && this.state.kind === 'victory') {
-      this.state = { kind: 'exploring', checkpoint: this.state.checkpoint };
+    if (save.run.route.phase === 'map' && this.state.kind === GameStateKind.Victory) {
+      this.state = { kind: GameStateKind.Exploring, checkpoint: this.state.checkpoint };
     } else this.showSavedExpedition();
   }
 
@@ -520,13 +531,13 @@ export class GameController {
     const { runId } = save.run.route;
     if (
       action.type === 'acknowledgeVictory' &&
-      (this.state.kind === 'victory' || this.state.kind === 'defeat')
+      (this.state.kind === GameStateKind.Victory || this.state.kind === GameStateKind.Defeat)
     ) {
       return this.acknowledgeExpeditionBattle(save);
     }
     if (
       action.type === 'spendPoint' &&
-      (this.state.kind === 'exploring' || this.expeditionScreen === 'route')
+      (this.state.kind === GameStateKind.Exploring || this.expeditionScreen === 'route')
     ) {
       await this.saveExpedition({ type: 'spend', runId, rating: action.rating });
       return;
@@ -535,12 +546,14 @@ export class GameController {
   }
 
   private canLeaveExpedition() {
-    return this.state.kind !== 'battle' || !!this.pendingExpedition || this.stale || !this.canMutate;
+    return (
+      this.state.kind !== GameStateKind.Battle || !!this.pendingExpedition || this.stale || !this.canMutate
+    );
   }
 
   private exploreSlot(id: CharacterId) {
     const slot = this.observation().roster?.slots.find((slot) => slot.id === id);
-    if (this.state.kind !== 'title' || !slot || slot.needsSkillRespec || !this.canMutate) return;
+    if (this.state.kind !== GameStateKind.Title || !slot || slot.needsSkillRespec || !this.canMutate) return;
     this.selected = slot;
     this.saveNotice = { message: '' };
     this.options.scene.resetViewport();
@@ -566,19 +579,19 @@ export class GameController {
 
   private async processShop(action: ShopAction) {
     if (action.type === 'openShop') {
-      if (this.state.kind !== 'exploring') return;
+      if (this.state.kind !== GameStateKind.Exploring) return;
       const shop = this.state.checkpoint.shops.find((shop) => shop.kind === action.shop);
       if (shop && canReachShop(this.state.checkpoint.position, shop))
-        this.state = { kind: 'shopping', checkpoint: this.state.checkpoint, shop: shop.kind };
+        this.state = { kind: GameStateKind.Shopping, checkpoint: this.state.checkpoint, shop: shop.kind };
       return;
     }
     if (action.type === 'closeShop') {
-      if (this.state.kind === 'shopping')
-        this.state = { kind: 'exploring', checkpoint: this.state.checkpoint };
+      if (this.state.kind === GameStateKind.Shopping)
+        this.state = { kind: GameStateKind.Exploring, checkpoint: this.state.checkpoint };
       return;
     }
     if (
-      this.state.kind !== 'shopping' ||
+      this.state.kind !== GameStateKind.Shopping ||
       action.shop !== this.state.shop ||
       !this.selected ||
       this.dirty ||
@@ -598,7 +611,7 @@ export class GameController {
   }
 
   private mapInteraction(action: UiAction): MapFeatureAction | 'blocked' | undefined {
-    if (this.state.kind !== 'exploring') return;
+    if (this.state.kind !== GameStateKind.Exploring) return;
     const destination =
       action.type === 'move' ? new World(this.state.checkpoint).move(action.direction) : null;
     const room = this.state.checkpoint.world.bossRoom;
@@ -632,7 +645,7 @@ export class GameController {
   private async startAdventure(
     action: Extract<UiAction, { type: 'newGame' | 'respecSkills' | 'resumeSlot' }>,
   ) {
-    if (this.state.kind !== 'title') return;
+    if (this.state.kind !== GameStateKind.Title) return;
     if (action.type !== 'resumeSlot') {
       const result = await this.options.store.transact(
         action.type === 'newGame' ? { type: 'create', character: action.character } : action,
@@ -666,7 +679,13 @@ export class GameController {
       !this.options.allowEarlyBiome
     )
       return;
-    if (!this.selected || this.state.kind !== 'exploring' || this.dirty || this.stale || !this.canMutate)
+    if (
+      !this.selected ||
+      this.state.kind !== GameStateKind.Exploring ||
+      this.dirty ||
+      this.stale ||
+      !this.canMutate
+    )
       return;
     const revision = slotRevision(this.selected);
     const result = await this.options.store.transact(
@@ -679,7 +698,7 @@ export class GameController {
       const discovered =
         !this.state.checkpoint.mapFeatures?.trapDetected && checkpoint.mapFeatures?.trapDetected;
       this.selected = result.slot;
-      this.state = { kind: 'exploring', checkpoint };
+      this.state = { kind: GameStateKind.Exploring, checkpoint };
       if (changesMap(action)) this.options.scene.resetViewport();
       const message = adventureUpdateMessage(action, checkpoint);
       this.saveNotice = { message: discovered ? `${message} Trap detected.` : message };
@@ -688,11 +707,17 @@ export class GameController {
 
   private rosterCommand(action: RosterAction): RosterCommand | null {
     if (action.type === 'restart') {
-      if (!this.selected || this.state.kind !== 'defeat' || this.dirty || this.stale || !this.canMutate)
+      if (
+        !this.selected ||
+        this.state.kind !== GameStateKind.Defeat ||
+        this.dirty ||
+        this.stale ||
+        !this.canMutate
+      )
         return null;
       return { type: 'restart', ...slotRevision(this.selected) };
     }
-    if (this.state.kind !== 'title') return null;
+    if (this.state.kind !== GameStateKind.Title) return null;
     switch (action.type) {
       case 'resetRoster':
         return { type: 'reset', expectedRaw: action.raw, source: action.source };
@@ -717,7 +742,7 @@ export class GameController {
         this.options.ui.showRosterMessage(this.saveNotice.message);
       }
     } else {
-      if (this.state.kind === 'title') this.observation();
+      if (this.state.kind === GameStateKind.Title) this.observation();
       this.failed(result);
       if (
         (action.type === 'restart' || action.type === 'restartSlot') &&
@@ -737,12 +762,12 @@ export class GameController {
     this.history = advanceEncounterLog(this.history, previous, this.state, action as Action);
     if (this.state !== previous && 'settlement' in this.state && this.state.settlement)
       this.pendingSettlements.push(this.state.settlement);
-    if (this.state !== previous && this.state.kind === 'victory' && this.state.award)
+    if (this.state !== previous && this.state.kind === GameStateKind.Victory && this.state.award)
       this.pendingAwards.push(this.state.award);
     if (
       this.state !== previous &&
-      this.state.kind !== 'title' &&
-      this.state.kind !== 'battle' &&
+      this.state.kind !== GameStateKind.Title &&
+      this.state.kind !== GameStateKind.Battle &&
       action.type !== 'acknowledgeVictory'
     )
       await this.persist();
@@ -758,7 +783,7 @@ export class GameController {
       case 'resumeSlot':
         return this.startAdventure(action);
       case 'useItem':
-        if (this.state.kind !== 'exploring') return this.playTurn(action);
+        if (this.state.kind !== GameStateKind.Exploring) return this.playTurn(action);
         return this.updateAdventure(action);
       case 'findMoreMonsters':
       case 'findInNextBiome':
@@ -773,7 +798,7 @@ export class GameController {
       case 'deleteSlot':
         return this.manageRoster(action);
       case 'returnToRoster':
-        if (this.state.kind === 'battle' || this.state.kind === 'title') return;
+        if (this.state.kind === GameStateKind.Battle || this.state.kind === GameStateKind.Title) return;
         if (this.dirty) this.options.ui.confirmDiscard();
         else this.returnToRoster();
         return;
@@ -789,7 +814,8 @@ export class GameController {
   private process(action: UiAction) {
     if (this.expeditionScreen) return this.processExpedition(action);
     if (action.type === 'exploreSlot') return this.exploreSlot(action.id);
-    if (action.type === 'saveCharacter' && this.state.kind === 'title') return this.saveCharacter(action);
+    if (action.type === 'saveCharacter' && this.state.kind === GameStateKind.Title)
+      return this.saveCharacter(action);
     if (this.pendingFeature) {
       if (action.type === 'retrySave') return this.useMapFeature(this.pendingFeature);
       if (action.type === 'returnToRoster' || action.type === 'discardProgress') this.returnToRoster();
@@ -804,13 +830,13 @@ export class GameController {
       case 'sellConsumable':
         return this.processShop(action);
       default:
-        if (this.state.kind !== 'shopping') return this.processAdventure(action);
+        if (this.state.kind !== GameStateKind.Shopping) return this.processAdventure(action);
     }
   }
 
   dispatch(action: UiAction) {
     const combatInput =
-      isCombatCommand(action.type) || (this.state.kind === 'battle' && action.type === 'useItem');
+      isCombatCommand(action.type) || (this.state.kind === GameStateKind.Battle && action.type === 'useItem');
     if (
       !this.active ||
       this.pending > 0 ||
@@ -818,7 +844,7 @@ export class GameController {
       (this.busy && combatInput)
     )
       return;
-    const resolving = this.state.kind === 'battle' && combatInput;
+    const resolving = this.state.kind === GameStateKind.Battle && combatInput;
     let done = false,
       delayDone = !resolving;
     const unlock = () => {

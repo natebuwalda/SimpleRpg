@@ -1,6 +1,6 @@
 import { Progression } from './progression';
 import { isCombatCommand } from './combat-actions';
-import type { Action, GameState } from './types';
+import { GameStateKind, type Action, type GameState } from './types';
 import { World, createCheckpoint, restartCheckpoint } from './world';
 import {
   clampConsumableCaps,
@@ -19,8 +19,14 @@ import { livingBossAt } from './boss-room';
 import { monsterStats } from './waves';
 
 export function createSession(): GameState {
-  return { kind: 'title' };
+  return { kind: GameStateKind.Title };
 }
+const rosterReturnStates = new Set<GameStateKind>([
+  GameStateKind.Exploring,
+  GameStateKind.Victory,
+  GameStateKind.Defeat,
+]);
+
 export function transition(
   state: GameState,
   action: Action,
@@ -28,22 +34,25 @@ export function transition(
   lootRng: RandomSource = Math.random,
   mode: 'adventure' | 'expedition' = 'adventure',
 ): GameState {
-  if (action.type === 'returnToRoster' && ['exploring', 'victory', 'defeat'].includes(state.kind))
-    return { kind: 'title' };
-  if (action.type === 'resumeDefeat' && state.kind === 'title')
-    return { kind: 'defeat', checkpoint: action.checkpoint };
-  if (action.type === 'newGame' && state.kind === 'title' && isValidCharacter(action.character))
-    return { kind: 'exploring', checkpoint: createCheckpoint(action.world, action.character, rng) };
-  if (action.type === 'restart' && state.kind === 'defeat')
-    return { kind: 'exploring', checkpoint: restartCheckpoint(state.checkpoint, rng) };
-  if (action.type === 'continue' && state.kind === 'title')
-    return { kind: 'exploring', checkpoint: action.checkpoint };
-  if (action.type === 'move' && state.kind === 'exploring') {
+  if (action.type === 'returnToRoster' && rosterReturnStates.has(state.kind))
+    return { kind: GameStateKind.Title };
+  if (action.type === 'resumeDefeat' && state.kind === GameStateKind.Title)
+    return { kind: GameStateKind.Defeat, checkpoint: action.checkpoint };
+  if (action.type === 'newGame' && state.kind === GameStateKind.Title && isValidCharacter(action.character))
+    return {
+      kind: GameStateKind.Exploring,
+      checkpoint: createCheckpoint(action.world, action.character, rng),
+    };
+  if (action.type === 'restart' && state.kind === GameStateKind.Defeat)
+    return { kind: GameStateKind.Exploring, checkpoint: restartCheckpoint(state.checkpoint, rng) };
+  if (action.type === 'continue' && state.kind === GameStateKind.Title)
+    return { kind: GameStateKind.Exploring, checkpoint: action.checkpoint };
+  if (action.type === 'move' && state.kind === GameStateKind.Exploring) {
     return moveHero(state, action, rng, mode);
   }
-  if (state.kind === 'battle') return battleTransition(state, action, rng, lootRng, mode);
-  if (state.kind === 'victory' && action.type === 'acknowledgeVictory')
-    return { kind: 'exploring', checkpoint: state.checkpoint };
+  if (state.kind === GameStateKind.Battle) return battleTransition(state, action, rng, lootRng, mode);
+  if (state.kind === GameStateKind.Victory && action.type === 'acknowledgeVictory')
+    return { kind: GameStateKind.Exploring, checkpoint: state.checkpoint };
   return state;
 }
 
@@ -74,7 +83,7 @@ function moveHero(
         }
       : { kind: 'boss' as const, bossId: boss!.bossId, stats: bossStats(boss!.bossId, wave) };
     return {
-      kind: 'battle',
+      kind: GameStateKind.Battle,
       checkpoint: state.checkpoint,
       returnPosition: state.checkpoint.position,
       battle: createBattle({
@@ -91,7 +100,7 @@ function moveHero(
       encounterId: encounter?.id ?? 'boss',
     };
   }
-  return { kind: 'exploring', checkpoint: { ...state.checkpoint, position } };
+  return { kind: GameStateKind.Exploring, checkpoint: { ...state.checkpoint, position } };
 }
 
 type BattleSession = Extract<GameState, { kind: 'battle' }>;
@@ -144,7 +153,7 @@ function finishBattleTurn(
   if (battle.result === 'escaped') return escapeBattle();
   if (battle.result === 'victory') return winBattle();
   return {
-    kind: 'defeat',
+    kind: GameStateKind.Defeat,
     ...identity,
     ...(enemy.kind === 'boss' ? {} : { enemyVariant: enemy }),
     checkpoint: clampConsumableCaps({
@@ -171,7 +180,7 @@ function finishBattleTurn(
         ? battle.lastTurn
         : null;
     return {
-      kind: 'exploring',
+      kind: GameStateKind.Exploring,
       checkpoint: clampConsumableCaps({
         ...state.checkpoint,
         ...items,
@@ -200,7 +209,7 @@ function finishBattleTurn(
         };
     const rewarded = award ? applyVictoryLoot(checkpoint, award.loot) : checkpoint;
     return {
-      kind: 'victory',
+      kind: GameStateKind.Victory,
       ...identity,
       ...(enemy.kind === 'boss' ? {} : { enemyVariant: enemy }),
       lastTurn: battle.lastTurn,

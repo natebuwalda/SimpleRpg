@@ -170,10 +170,20 @@ export type BattleState = {
   result: 'active' | 'victory' | 'defeat' | 'escaped';
 };
 type MapNotice = { trap?: string; reward?: ChestReward };
+export const GameStateKind = {
+  Title: 'title',
+  Exploring: 'exploring',
+  Shopping: 'shopping',
+  Battle: 'battle',
+  Victory: 'victory',
+  Defeat: 'defeat',
+} as const;
+export type GameStateKind = (typeof GameStateKind)[keyof typeof GameStateKind];
+
 export type GameState =
-  | { kind: 'title' }
+  | { kind: typeof GameStateKind.Title }
   | {
-      kind: 'exploring';
+      kind: typeof GameStateKind.Exploring;
       checkpoint: Checkpoint;
       mapNotice?: MapNotice;
       settlement?: EncounterSettlement;
@@ -182,16 +192,16 @@ export type GameState =
       enemyBossId?: BossId;
       lastTurn?: TurnRolls | null;
     }
-  | { kind: 'shopping'; checkpoint: Checkpoint; shop: ShopKind }
+  | { kind: typeof GameStateKind.Shopping; checkpoint: Checkpoint; shop: ShopKind }
   | {
-      kind: 'battle';
+      kind: typeof GameStateKind.Battle;
       checkpoint: Checkpoint;
       returnPosition: Position;
       battle: BattleState;
       encounterId: EncounterId;
     }
   | {
-      kind: 'victory';
+      kind: typeof GameStateKind.Victory;
       checkpoint: Checkpoint;
       settlement?: EncounterSettlement;
       enemySpecies?: MonsterId;
@@ -203,7 +213,7 @@ export type GameState =
       award?: VictoryAward;
     }
   | {
-      kind: 'defeat';
+      kind: typeof GameStateKind.Defeat;
       checkpoint: Checkpoint;
       mapNotice?: MapNotice;
       settlement?: EncounterSettlement;

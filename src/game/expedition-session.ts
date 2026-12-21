@@ -15,7 +15,7 @@ import { equippedCharacter } from './gear';
 import type { VictoryAward } from './loot';
 import { adventureFields, type SharedCharacterState } from './roster';
 import { transition } from './session';
-import type { Action, Checkpoint, GameState } from './types';
+import { GameStateKind, type Action, type Checkpoint, type GameState } from './types';
 
 type ExpeditionVitals = Pick<Checkpoint, 'hp'> &
   Omit<ConsumableState, 'consumables'> & { currentResources: number };
@@ -113,12 +113,13 @@ export function transitionExpeditionMap(
 ): MapTransition | null {
   const checkpoint = projectExpeditionMap(run, shared);
   const { mapNode } = run.route;
-  if (!checkpoint || mapNode === null || play.kind === 'defeat') return null;
+  if (!checkpoint || mapNode === null || play.kind === GameStateKind.Defeat) return null;
 
-  const input: MapPlay = play.kind === 'exploring' ? { ...play, checkpoint } : play;
+  const input: MapPlay = play.kind === GameStateKind.Exploring ? { ...play, checkpoint } : play;
   const next = transition(input, action, rng, lootRng, 'expedition');
-  if (next === input || next.kind === 'title' || next.kind === 'shopping') return null;
-  if (next.kind === 'battle') return { run, shared, play: next };
+  if (next === input || next.kind === GameStateKind.Title || next.kind === GameStateKind.Shopping)
+    return null;
+  if (next.kind === GameStateKind.Battle) return { run, shared, play: next };
 
   const nodeId = run.route.nodes[mapNode].id;
   const {
@@ -135,9 +136,10 @@ export function transitionExpeditionMap(
     inventory,
     consumables,
   } = next.checkpoint;
-  const clearedMap = next.kind === 'victory' && new World(next.checkpoint).remainingMonsterCount === 0;
+  const clearedMap =
+    next.kind === GameStateKind.Victory && new World(next.checkpoint).remainingMonsterCount === 0;
   const route =
-    next.kind === 'defeat'
+    next.kind === GameStateKind.Defeat
       ? new Expedition(run.route).apply({ type: 'defeat' })!
       : clearedMap
         ? new Expedition(run.route).apply({ type: 'mapCleared' })!
@@ -157,7 +159,7 @@ export function transitionExpeditionMap(
             nodeId,
             outcome: next.settlement,
             clearedMap,
-            ...(next.kind === 'victory' ? { award: next.award, xpAwarded: next.xpAwarded } : {}),
+            ...(next.kind === GameStateKind.Victory ? { award: next.award, xpAwarded: next.xpAwarded } : {}),
           },
         }
       : {}),
