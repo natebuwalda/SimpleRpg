@@ -1,3 +1,4 @@
+import { shopViewModel } from '../presentation/shop-view-model';
 import {
   consumableBuyPrice,
   consumableSellPrice,
@@ -29,45 +30,23 @@ export function mountShop(
   let tradeFocus = false;
   const events = new AbortController();
   const query = <T extends HTMLElement>(selector: string) => root.querySelector<T>(selector);
-  const purchase = () => (consumableOffer ? shop.consumableOffers : shop.offers)[offerIndex];
-  const selection = () => (mode === 'buy' ? purchase()?.item : saleItem);
+  const previewModel = () =>
+    shopViewModel({ shop, gold: checkpoint.gold, mode, offerIndex, consumableOffer, saleItem });
 
   function renderPreview(statsOpen?: boolean) {
-    const id = selection();
-    const gear = readGear(id);
-    const consumable = readConsumable(id);
+    const model = previewModel();
     const preview = query('[aria-label="Item preview"]')!;
     const overview = query('[data-shop-preview-overview]')!;
     const details = query('[data-shop-preview-details]')!;
     const button = query<HTMLButtonElement>('[data-shop-trade]')!;
-    if (!gear && !consumable) {
+    if (!model) {
       overview.innerHTML = '<p>Your bag is empty.</p>';
       details.replaceChildren();
       button.textContent = 'Sell';
       button.disabled = true;
       return;
     }
-    const tradeBalance = () => {
-      const price = consumable
-        ? mode === 'buy'
-          ? consumableBuyPrice(consumable.id)
-          : consumableSellPrice(consumable.id)
-        : mode === 'buy'
-          ? buyPrice(shop, offerIndex)
-          : sellPrice(gear!.id);
-      const sold = mode === 'buy' && purchase().sold;
-      const balance = BigInt(checkpoint.gold);
-      const total = mode === 'buy' ? balance - BigInt(price) : balance + BigInt(price);
-      const affordable = total >= 0n;
-      const balanceText =
-        mode === 'sell'
-          ? `After sale · ${total} gold`
-          : affordable
-            ? `After purchase · ${total} gold`
-            : `Short by ${-total} gold`;
-      return { price, sold, affordable, balanceText };
-    };
-    const { price, sold, affordable, balanceText } = tradeBalance();
+    const { gear, consumable, sold, affordable, balanceText, buttonLabel } = model;
     const renderItemDetails = () => {
       const comparison =
         gear && mode === 'buy'
@@ -89,11 +68,7 @@ export function mountShop(
       ${consumable ? `<p>${consumableDescription(consumable.id)}</p>` : gear!.affixes.map((affix) => `<p><strong>${AFFIX_LABELS[affix]}</strong> · ${affixDescription(affix, gear!.tier)}</p>`).join('')}`;
     };
     renderItemDetails();
-    button.textContent = sold
-      ? 'Sold out'
-      : !affordable
-        ? `Need ${price} gold`
-        : `${mode === 'buy' ? 'Buy' : 'Sell'} for ${price} gold`;
+    button.textContent = buttonLabel;
     button.disabled = busy || !canTrade || sold || !affordable;
   }
 
@@ -193,14 +168,8 @@ export function mountShop(
         query(`[data-shop-mode="${mode}"]`)?.focus();
       } else if (button.hasAttribute('data-shop-trade') && canTrade) {
         tradeFocus = true;
-        if (mode === 'buy')
-          dispatch({ type: consumableOffer ? 'buyConsumable' : 'buyGear', shop: shop.kind, offerIndex });
-        else {
-          const gear = readGear(saleItem);
-          const item = readConsumable(saleItem);
-          if (gear) dispatch({ type: 'sellGear', shop: shop.kind, item: gear.id });
-          if (item) dispatch({ type: 'sellConsumable', shop: shop.kind, item: item.id });
-        }
+        const model = previewModel();
+        if (model) dispatch(model.command);
       }
     },
     { signal: events.signal },
