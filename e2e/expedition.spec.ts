@@ -1,7 +1,7 @@
+import { Expedition } from '../src/game/expedition';
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import { getBattlePools, resolveTurn } from '../src/game/battle';
-import { resolveScouting } from '../src/game/expedition';
 import type { ExpeditionRun } from '../src/game/expedition-session';
 import { resumeExpeditionFight } from '../src/game/expedition-transactions';
 import { equippedCharacter } from '../src/game/gear';
@@ -102,7 +102,7 @@ async function scoutForBypass(page: Page) {
   const { route } = expedition.run;
   const hero = equippedCharacter(shared);
   const seed = Array.from({ length: 2000 }, (_, seed) => seed).find((seed) => {
-    const next = resolveScouting(route, hero, featureRandom(seed))?.state;
+    const next = new Expedition(route).scout(hero, featureRandom(seed))?.state;
     return next?.nodes[route.cursor].status === 'bypassable' && next.fortitude > 0;
   });
   if (seed === undefined) throw new Error('No bypass seed');
@@ -373,7 +373,8 @@ test('zero Fortitude makes the current map required and Retreat ends it', async 
   const hero = equippedCharacter(shared);
   const seed = Array.from({ length: 2000 }, (_, seed) => seed).find(
     (seed) =>
-      resolveScouting(expedition.run.route, hero, featureRandom(seed))?.state.nodes[0].status === 'required',
+      new Expedition(expedition.run.route).scout(hero, featureRandom(seed))?.state.nodes[0].status ===
+      'required',
   );
   if (seed === undefined) throw new Error('No required map seed');
   await clickWithSeed(page, page.getByRole('button', { name: 'Scout', exact: true }), seed);
@@ -411,7 +412,7 @@ test('an early Redstone finale warns that clearing Dust Gate closes later stops'
   const { route } = expedition.run;
   const hero = equippedCharacter(shared);
   const seed = Array.from({ length: 2000 }, (_, seed) => seed).find(
-    (seed) => resolveScouting(route, hero, featureRandom(seed))?.state.nodes[0].status === 'required',
+    (seed) => new Expedition(route).scout(hero, featureRandom(seed))?.state.nodes[0].status === 'required',
   );
   if (seed === undefined) throw new Error('No required map seed');
   await clickWithSeed(page, action('Scout'), seed);

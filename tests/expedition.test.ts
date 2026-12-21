@@ -3,11 +3,9 @@ import { expect, test } from 'vitest';
 import { createStarterCharacter } from '../src/game/character';
 import { MAX_WAVE } from '../src/game/waves';
 import {
-  applyExpeditionAction,
+  Expedition,
   createOffer,
   effectiveWaves,
-  equipExpeditionKit,
-  resolveScouting,
   startExpedition,
   type ExpeditionState,
 } from '../src/game/expedition';
@@ -26,7 +24,7 @@ function roll(state: ExpeditionState, pressureSuccesses: number, attackSuccesses
   );
   const e = Array.from({ length: current.defense }, () => 0);
   const draws = [...p, ...d, ...a, ...e];
-  const result = resolveScouting(state, hero, () => {
+  const result = new Expedition(state).scout(hero, () => {
     const next = draws.shift();
     if (next === undefined) throw new Error('Unexpected extra die');
     return next;
@@ -75,8 +73,8 @@ test('scouting resolves pressure first and awards a bypass on both-zero', () => 
     nodes: [{ status: 'bypassable', health: 0 }, { status: 'hidden' }],
   });
   expect(before.nodes[0]).toMatchObject({ status: 'scouting', health: 3 });
-  expect(applyExpeditionAction(result.state, { type: 'enter', node: 0 })?.phase).toBe('map');
-  expect(applyExpeditionAction(result.state, { type: 'bypass' })?.bypassWarning).toBe(true);
+  expect(new Expedition(result.state).apply({ type: 'enter', node: 0 })?.phase).toBe('map');
+  expect(new Expedition(result.state).apply({ type: 'bypass' })?.bypassWarning).toBe(true);
 });
 
 test('depletion alone requires a clear at that node’s original Wave', () => {
@@ -89,9 +87,9 @@ test('depletion alone requires a clear at that node’s original Wave', () => {
       { status: 'hidden', effectiveWave: 8 },
     ],
   });
-  expect(applyExpeditionAction(result, { type: 'bypass' })).toBeNull();
-  expect(applyExpeditionAction(result, { type: 'enter', node: 0 })?.mapNode).toBe(0);
-  expect(equipExpeditionKit(result, 2, [1, 2], hero)).toMatchObject({
+  expect(new Expedition(result).apply({ type: 'bypass' })).toBeNull();
+  expect(new Expedition(result).apply({ type: 'enter', node: 0 })?.mapNode).toBe(0);
+  expect(new Expedition(result).equipKit(2, [1, 2], hero)).toMatchObject({
     fortitude: 0,
     maximumFortitude: 5,
     finale: 0,
@@ -110,19 +108,19 @@ test('an unresolved exchange leaves the same node available and Retreat ends imm
     fortitude: 2,
     nodes: [{ health: 2 }, { status: 'hidden' }],
   });
-  const ended = applyExpeditionAction(first, { type: 'retreat' })!;
+  const ended = new Expedition(first).apply({ type: 'retreat' })!;
   expect(ended).toMatchObject({ phase: 'ended', endReason: 'retreated' });
-  expect(resolveScouting(ended, hero, () => 0)).toBeNull();
-  expect(applyExpeditionAction(ended, { type: 'retreat' })).toBeNull();
+  expect(new Expedition(ended).scout(hero, () => 0)).toBeNull();
+  expect(new Expedition(ended).apply({ type: 'retreat' })).toBeNull();
 });
 
 test('revisits keep the active route cursor and close on depletion or final bypass', () => {
   const won = roll(begin(), 0, 3).state;
-  const bypassed = applyExpeditionAction(won, { type: 'bypass' })!;
-  const advanced = applyExpeditionAction(bypassed, { type: 'advance' })!;
-  const revisit = applyExpeditionAction(advanced, { type: 'enter', node: 0 })!;
+  const bypassed = new Expedition(won).apply({ type: 'bypass' })!;
+  const advanced = new Expedition(bypassed).apply({ type: 'advance' })!;
+  const revisit = new Expedition(advanced).apply({ type: 'enter', node: 0 })!;
   expect(revisit).toMatchObject({ phase: 'map', cursor: 1, mapNode: 0 });
-  const returned = applyExpeditionAction(revisit, { type: 'mapCleared' })!;
+  const returned = new Expedition(revisit).apply({ type: 'mapCleared' })!;
   expect(returned).toMatchObject({
     phase: 'route',
     cursor: 1,
@@ -130,25 +128,25 @@ test('revisits keep the active route cursor and close on depletion or final bypa
     nodes: [{ status: 'cleared' }, { status: 'scouting' }],
   });
   const exhausted = roll(advanced, 3, 0).state;
-  expect(applyExpeditionAction(exhausted, { type: 'enter', node: 0 })).toBeNull();
+  expect(new Expedition(exhausted).apply({ type: 'enter', node: 0 })).toBeNull();
   let final = advanced;
   for (let i = 0; i < 3; i++) final = roll(final, 0, 3).state;
-  expect(applyExpeditionAction(final, { type: 'confirmBypass' })).toBeNull();
-  const warning = applyExpeditionAction(final, { type: 'bypass' })!;
+  expect(new Expedition(final).apply({ type: 'confirmBypass' })).toBeNull();
+  const warning = new Expedition(final).apply({ type: 'bypass' })!;
   expect(warning).toMatchObject({ phase: 'route', bypassWarning: true });
-  expect(applyExpeditionAction(warning, { type: 'cancelBypass' })).toEqual(final);
-  const ended = applyExpeditionAction(warning, { type: 'confirmBypass' })!;
+  expect(new Expedition(warning).apply({ type: 'cancelBypass' })).toEqual(final);
+  const ended = new Expedition(warning).apply({ type: 'confirmBypass' })!;
   expect(ended).toMatchObject({ phase: 'ended', endReason: 'bypassed' });
-  expect(applyExpeditionAction(ended, { type: 'enter', node: 0 })).toBeNull();
+  expect(new Expedition(ended).apply({ type: 'enter', node: 0 })).toBeNull();
 });
 
 test('only owned Kit tiers can equip and increasing the cap never refills', () => {
   const low = roll(begin(), 2, 0).state;
-  expect(equipExpeditionKit(low, 2, [1], hero)).toBeNull();
-  const upgraded = equipExpeditionKit(low, 2, [1, 2], hero)!;
+  expect(new Expedition(low).equipKit(2, [1], hero)).toBeNull();
+  const upgraded = new Expedition(low).equipKit(2, [1, 2], hero)!;
   expect(upgraded).toMatchObject({ equippedKitTier: 2, fortitude: 1, maximumFortitude: 5 });
   const full = startExpedition('full-kit', offer, hero, 2);
-  expect(equipExpeditionKit(full, 1, [1, 2], hero)).toMatchObject({
+  expect(new Expedition(full).equipKit(1, [1, 2], hero)).toMatchObject({
     equippedKitTier: 1,
     fortitude: 3,
     maximumFortitude: 3,
@@ -157,17 +155,17 @@ test('only owned Kit tiers can equip and increasing the cap never refills', () =
 
 test('clearing a final map or losing a revisited fight ends the run', () => {
   const required = roll(begin(), 3, 1).state;
-  const finalMap = applyExpeditionAction(required, { type: 'enter', node: 0 })!;
-  expect(applyExpeditionAction(finalMap, { type: 'mapCleared' })).toMatchObject({
+  const finalMap = new Expedition(required).apply({ type: 'enter', node: 0 })!;
+  expect(new Expedition(finalMap).apply({ type: 'mapCleared' })).toMatchObject({
     phase: 'ended',
     endReason: 'cleared',
     mapNode: null,
     nodes: [{ status: 'cleared' }, { status: 'hidden' }],
   });
-  const bypassed = applyExpeditionAction(roll(begin(), 0, 3).state, { type: 'bypass' })!;
-  const map = applyExpeditionAction(bypassed, { type: 'enter', node: 0 })!;
+  const bypassed = new Expedition(roll(begin(), 0, 3).state).apply({ type: 'bypass' })!;
+  const map = new Expedition(bypassed).apply({ type: 'enter', node: 0 })!;
   expect(map).toMatchObject({ phase: 'map', cursor: 0, mapNode: 0 });
-  expect(applyExpeditionAction(map, { type: 'defeat' })).toMatchObject({
+  expect(new Expedition(map).apply({ type: 'defeat' })).toMatchObject({
     phase: 'ended',
     endReason: 'defeated',
     mapNode: null,

@@ -1,10 +1,10 @@
+import { Expedition } from '../src/game/expedition';
 import { expect, test } from 'vitest';
 import { createRosterStore, type RosterCommand } from '../src/game/roster-store';
 import { createStarterCharacter } from '../src/game/character';
 import { featureRandom } from '../src/game/map-features';
 import type { NodeId } from '../src/game/expedition-save';
 import { loadRoster, parseRoster } from '../src/game/save';
-import { resolveScouting } from '../src/game/expedition';
 import { equippedCharacter } from '../src/game/gear';
 import { isWalkable, STEP_OFFSETS } from '../src/game/terrain';
 import type { Direction, Position } from '../src/game/types';
@@ -55,7 +55,7 @@ async function fixture() {
     const hero = equippedCharacter(slot.shared);
     const { route } = slot.expedition.run;
     const seed = Array.from({ length: 1000 }, (_, n) => n).find(
-      (n) => resolveScouting(route, hero, featureRandom(n))?.state.nodes[0].status === 'required',
+      (n) => new Expedition(route).scout(hero, featureRandom(n))?.state.nodes[0].status === 'required',
     );
     if (seed === undefined) throw new Error('Expected a required encounter fixture');
     await send({ type: 'scout', runId, seed });
@@ -304,7 +304,7 @@ test('an earlier clear reward survives defeat on a later node', async () => {
   const hero = equippedCharacter(started.shared);
   const seeds = Array.from({ length: 1000 }, (_, seed) => seed);
   const bypassSeed = seeds.find((seed) => {
-    const result = resolveScouting(route, hero, featureRandom(seed))?.state;
+    const result = new Expedition(route).scout(hero, featureRandom(seed))?.state;
     return result && result.fortitude > 0 && result.nodes[0].status === 'bypassable';
   });
   if (bypassSeed === undefined) throw new Error('Cannot force successful scouting');
@@ -330,7 +330,8 @@ test('an earlier clear reward survives defeat on a later node', async () => {
   expect(returned.expedition.run.route).toMatchObject({ phase: 'route', cursor: 1 });
   const lastRoute = returned.expedition.run.route;
   const requiredSeed = seeds.find(
-    (seed) => resolveScouting(lastRoute, hero, featureRandom(seed))?.state.nodes[1].status === 'required',
+    (seed) =>
+      new Expedition(lastRoute).scout(hero, featureRandom(seed))?.state.nodes[1].status === 'required',
   );
   if (requiredSeed === undefined) throw new Error('Cannot force final encounter');
   await f.send({ type: 'scout', runId, seed: requiredSeed });
@@ -358,7 +359,7 @@ test('a failed or duplicated Briar clear grants its stored material exactly once
     if (slot.expedition?.kind !== 'run') throw new Error('Expected an active route');
     const { route } = slot.expedition.run;
     const seed = Array.from({ length: 2000 }, (_, seed) => seed).find((seed) => {
-      const result = resolveScouting(route, equippedCharacter(slot.shared), featureRandom(seed))?.state;
+      const result = new Expedition(route).scout(equippedCharacter(slot.shared), featureRandom(seed))?.state;
       return result?.nodes[node].status === 'bypassable' && result.fortitude > 0;
     });
     if (seed === undefined) throw new Error('Expected a bypass seed');
@@ -543,7 +544,7 @@ for (const [difficulty, kitTier] of [
       const route = slot.expedition!.run.route;
       const hero = equippedCharacter(slot.shared);
       const seed = Array.from({ length: 3000 }, (_, seed) => seed).find((seed) => {
-        const next = resolveScouting(route, hero, featureRandom(seed))?.state;
+        const next = new Expedition(route).scout(hero, featureRandom(seed))?.state;
         return next?.nodes[node].status === 'bypassable' && next.fortitude > 0;
       });
       if (seed === undefined) throw new Error('No scouting seed for finale fixture');
@@ -620,7 +621,7 @@ test('an early required Badlands map pays its material and leaves the Tier 4 kit
   const { route } = started.expedition!.run;
   const hero = equippedCharacter(started.shared);
   const seed = Array.from({ length: 1500 }, (_, seed) => seed).find(
-    (seed) => resolveScouting(route, hero, featureRandom(seed))?.state.nodes[0].status === 'required',
+    (seed) => new Expedition(route).scout(hero, featureRandom(seed))?.state.nodes[0].status === 'required',
   );
   if (seed === undefined) throw new Error('Expected an early required map');
   const scouted = await f.send({ type: 'scout', runId, seed });

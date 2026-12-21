@@ -7,7 +7,7 @@ import {
   type EncounterSettlement,
 } from './consumable-effects';
 import { readConsumable, type ConsumableId } from './consumables';
-import { applyExpeditionAction, createOffer, equipExpeditionKit, resolveScouting } from './expedition';
+import { Expedition, createOffer } from './expedition';
 import { isExpeditionDifficulty, type ExpeditionDifficulty } from './expedition-routes';
 import {
   clampExpeditionVitals,
@@ -90,7 +90,7 @@ export function changeExpedition(
       return null;
     const nextShared = { ...shared, equippedKitTier: action.tier };
     if (!active) return { shared: nextShared, expedition: save };
-    const route = equipExpeditionKit(active.run.route, action.tier, shared.ownedKitTiers, hero);
+    const route = new Expedition(active.run.route).equipKit(action.tier, shared.ownedKitTiers, hero);
     return route ? { shared: nextShared, expedition: { ...active, run: { ...active.run, route } } } : null;
   }
   if (!validExpeditionId(action.runId)) return null;
@@ -149,7 +149,7 @@ function updateRun(
   switch (action.type) {
     case 'scout': {
       if (!validExpeditionSeed(action.seed)) return null;
-      const result = resolveScouting(run.route, hero, featureRandom(action.seed));
+      const result = new Expedition(run.route).scout(hero, featureRandom(action.seed));
       if (!result) return null;
       const { pressure, scouting, state: route } = result;
       return {
@@ -251,7 +251,7 @@ function updateHeroOrRoute(
     case 'confirmBypass':
     case 'advance':
     case 'retreat': {
-      const route = applyExpeditionAction(run.route, { type: action.type });
+      const route = new Expedition(run.route).apply({ type: action.type });
       return route ? { shared, expedition: { ...active, run: { ...run, route } } } : null;
     }
   }
@@ -316,7 +316,7 @@ function settleFight(
       xp: creditedXp,
     });
     if (completedEncounterIds.length === checkpoint.world.encounters.length) {
-      nextRun = { ...nextRun, route: applyExpeditionAction(run.route, { type: 'mapCleared' })! };
+      nextRun = { ...nextRun, route: new Expedition(run.route).apply({ type: 'mapCleared' })! };
       const { kitTier, materialReward } = node;
       rewards.push({ kind: 'clear', nodeId: node.id, kitTier, materialReward });
       if (materialReward) {
@@ -335,7 +335,7 @@ function settleFight(
   } else {
     if (loot !== undefined) return null;
     if (outcome.result === 'defeat')
-      nextRun = { ...nextRun, route: applyExpeditionAction(run.route, { type: 'defeat' })! };
+      nextRun = { ...nextRun, route: new Expedition(run.route).apply({ type: 'defeat' })! };
   }
   const capped = clampExpeditionVitals(nextRun, nextShared);
   if (capped.vitals.hp !== hp || capped.vitals.currentResources !== currentResources) return null;

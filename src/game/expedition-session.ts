@@ -4,7 +4,7 @@ import { startingResources } from './combat-actions';
 import { emptyConsumableState, type ConsumableState, type EncounterSettlement } from './consumable-effects';
 import type { RandomSource } from './dice';
 import {
-  applyExpeditionAction,
+  Expedition,
   startExpedition,
   type ExpeditionNode,
   type ExpeditionOffer,
@@ -71,7 +71,7 @@ export function enterExpeditionMap(
   index: number,
   rng: RandomSource = Math.random,
 ): ExpeditionRun | null {
-  const route = applyExpeditionAction(run.route, { type: 'enter', node: index });
+  const route = new Expedition(run.route).apply({ type: 'enter', node: index });
   if (!route) return null;
   const node = route.nodes[index];
   if (run.maps[node.id]) return { ...run, route };
@@ -138,9 +138,9 @@ export function transitionExpeditionMap(
   const clearedMap = next.kind === 'victory' && new World(next.checkpoint).remainingMonsterCount === 0;
   const route =
     next.kind === 'defeat'
-      ? applyExpeditionAction(run.route, { type: 'defeat' })!
+      ? new Expedition(run.route).apply({ type: 'defeat' })!
       : clearedMap
-        ? applyExpeditionAction(run.route, { type: 'mapCleared' })!
+        ? new Expedition(run.route).apply({ type: 'mapCleared' })!
         : run.route;
   return {
     run: {

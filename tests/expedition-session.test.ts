@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { Character, createStarterCharacter } from '../src/game/character';
-import { createOffer, resolveScouting } from '../src/game/expedition';
+import { Expedition, createOffer } from '../src/game/expedition';
 import { createEncounterMap } from '../src/game/expedition-maps';
 import {
   createExpeditionRun,
@@ -23,7 +23,7 @@ const shared = { ...createSharedCharacter(base), equipment: { weapon: null, armo
 function open() {
   const run = createExpeditionRun('run', offer, shared);
   const rolls = [...Array(6).fill(0), ...Array(6).fill(0.75), ...Array(3).fill(0)];
-  const route = resolveScouting(run.route, base, () => rolls.shift() ?? 0)!.state;
+  const route = new Expedition(run.route).scout(base, () => rolls.shift() ?? 0)!.state;
   const opened = enterExpeditionMap({ ...run, route }, 0, zero)!;
   const play: GameState = { kind: 'exploring', checkpoint: projectExpeditionMap(opened, shared)! };
   return { run: opened, play };

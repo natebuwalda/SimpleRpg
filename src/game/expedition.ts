@@ -171,99 +171,96 @@ function updateNode(
   return { ...state, nodes: state.nodes.map((node, i) => (i === index ? { ...node, ...update } : node)) };
 }
 
-export function resolveScouting(
-  state: ExpeditionState,
-  hero: CharacterData,
-  rng: RandomSource = Math.random,
-): ScoutingResult | null {
-  const node = state.nodes[state.cursor];
-  if (state.phase !== 'route' || node.status !== 'scouting') return null;
-
-  const pressure = rollOpposed(
-    node.pressure,
-    cappedPool(hero.attributes.resistance, hero.skills.willpower),
-    rng,
-  );
-  const scouting = rollOpposed(cappedPool(hero.attributes.cunning, hero.skills.evasion), node.defense, rng);
-  const fortitude = Math.max(0, state.fortitude - pressure.damage);
-  const health = Math.max(0, node.health - scouting.damage);
-  const status = health === 0 ? 'bypassable' : fortitude === 0 ? 'required' : 'scouting';
-  const next = updateNode(state, state.cursor, { health, status });
-  return {
-    pressure,
-    scouting,
-    state: { ...next, fortitude, finale: fortitude === 0 ? state.cursor : state.finale },
-  };
-}
-
 function end(state: ExpeditionState, endReason: EndReason): ExpeditionState {
   return { ...state, phase: 'ended', endReason, mapNode: null, bypassWarning: false };
 }
 
-export function equipExpeditionKit(
-  state: ExpeditionState,
-  tier: KitTier,
-  ownedTiers: readonly KitTier[],
-  hero: CharacterData,
-): ExpeditionState | null {
-  if (state.phase !== 'route' || state.bypassWarning || !ownedTiers.includes(tier)) return null;
-  const maximumFortitude = maximumExpeditionFortitude(hero, tier);
-  return {
-    ...state,
-    equippedKitTier: tier,
-    maximumFortitude,
-    fortitude: Math.min(state.fortitude, maximumFortitude),
-  };
-}
+export class Expedition {
+  constructor(private readonly state: Readonly<ExpeditionState>) {}
 
-export function applyExpeditionAction(
-  state: ExpeditionState,
-  action: ExpeditionAction,
-): ExpeditionState | null {
-  if (state.phase === 'ended') return null;
-  if (action.type === 'retreat') return end(state, 'retreated');
+  scout(hero: CharacterData, rng: RandomSource = Math.random): ScoutingResult | null {
+    const state = this.state;
+    const node = state.nodes[state.cursor];
+    if (state.phase !== 'route' || node.status !== 'scouting') return null;
 
-  if (state.phase === 'map') {
-    if (state.mapNode === null) return null;
-    if (action.type === 'defeat') return end(state, 'defeated');
-    if (action.type !== 'mapCleared') return null;
-    const cleared = updateNode(state, state.mapNode, { status: 'cleared' });
-    return state.mapNode === state.finale
-      ? end(cleared, 'cleared')
-      : { ...cleared, phase: 'route', mapNode: null };
+    const pressure = rollOpposed(
+      node.pressure,
+      cappedPool(hero.attributes.resistance, hero.skills.willpower),
+      rng,
+    );
+    const scouting = rollOpposed(cappedPool(hero.attributes.cunning, hero.skills.evasion), node.defense, rng);
+    const fortitude = Math.max(0, state.fortitude - pressure.damage);
+    const health = Math.max(0, node.health - scouting.damage);
+    const status = health === 0 ? 'bypassable' : fortitude === 0 ? 'required' : 'scouting';
+    const next = updateNode(state, state.cursor, { health, status });
+    return {
+      pressure,
+      scouting,
+      state: { ...next, fortitude, finale: fortitude === 0 ? state.cursor : state.finale },
+    };
   }
 
-  if (state.bypassWarning) {
-    if (action.type === 'cancelBypass') return { ...state, bypassWarning: false };
-    if (action.type === 'confirmBypass')
-      return end(updateNode(state, state.cursor, { status: 'bypassed' }), 'bypassed');
-    return null;
+  equipKit(tier: KitTier, ownedTiers: readonly KitTier[], hero: CharacterData): ExpeditionState | null {
+    const state = this.state;
+    if (state.phase !== 'route' || state.bypassWarning || !ownedTiers.includes(tier)) return null;
+    const maximumFortitude = maximumExpeditionFortitude(hero, tier);
+    return {
+      ...state,
+      equippedKitTier: tier,
+      maximumFortitude,
+      fortitude: Math.min(state.fortitude, maximumFortitude),
+    };
   }
 
-  return applyRouteAction(state, action);
-}
-function applyRouteAction(state: ExpeditionState, action: ExpeditionAction): ExpeditionState | null {
-  const current = state.nodes[state.cursor];
-  switch (action.type) {
-    case 'bypass':
-      if (current.status !== 'bypassable') return null;
-      if (state.cursor === state.finale) return { ...state, bypassWarning: true };
-      return updateNode(state, state.cursor, { status: 'bypassed' });
-    case 'advance': {
-      if (state.cursor >= state.finale || (current.status !== 'bypassed' && current.status !== 'cleared'))
-        return null;
-      const cursor = state.cursor + 1;
-      return updateNode({ ...state, cursor }, cursor, { status: 'scouting' });
+  apply(action: ExpeditionAction): ExpeditionState | null {
+    const state = this.state;
+    if (state.phase === 'ended') return null;
+    if (action.type === 'retreat') return end(state, 'retreated');
+
+    if (state.phase === 'map') {
+      if (state.mapNode === null) return null;
+      if (action.type === 'defeat') return end(state, 'defeated');
+      if (action.type !== 'mapCleared') return null;
+      const cleared = updateNode(state, state.mapNode, { status: 'cleared' });
+      return state.mapNode === state.finale
+        ? end(cleared, 'cleared')
+        : { ...cleared, phase: 'route', mapNode: null };
     }
-    case 'enter': {
-      const target = state.nodes[action.node];
-      const currentMap =
-        action.node === state.cursor && (target?.status === 'bypassable' || target?.status === 'required');
-      const revisit = action.node <= state.cursor && target?.status === 'bypassed' && state.fortitude > 0;
-      if (!currentMap && !revisit) return null;
-      return { ...state, phase: 'map', mapNode: action.node };
-    }
-    default:
+
+    if (state.bypassWarning) {
+      if (action.type === 'cancelBypass') return { ...state, bypassWarning: false };
+      if (action.type === 'confirmBypass')
+        return end(updateNode(state, state.cursor, { status: 'bypassed' }), 'bypassed');
       return null;
+    }
+
+    return this.applyRouteAction(action);
+  }
+
+  private applyRouteAction(action: ExpeditionAction): ExpeditionState | null {
+    const state = this.state;
+    const current = state.nodes[state.cursor];
+    switch (action.type) {
+      case 'bypass':
+        if (current.status !== 'bypassable') return null;
+        if (state.cursor === state.finale) return { ...state, bypassWarning: true };
+        return updateNode(state, state.cursor, { status: 'bypassed' });
+      case 'advance': {
+        if (state.cursor >= state.finale || (current.status !== 'bypassed' && current.status !== 'cleared'))
+          return null;
+        const cursor = state.cursor + 1;
+        return updateNode({ ...state, cursor }, cursor, { status: 'scouting' });
+      }
+      case 'enter': {
+        const target = state.nodes[action.node];
+        const currentMap =
+          action.node === state.cursor && (target?.status === 'bypassable' || target?.status === 'required');
+        const revisit = action.node <= state.cursor && target?.status === 'bypassed' && state.fortitude > 0;
+        if (!currentMap && !revisit) return null;
+        return { ...state, phase: 'map', mapNode: action.node };
+      }
+      default:
+        return null;
+    }
   }
 }
