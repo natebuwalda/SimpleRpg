@@ -3,7 +3,7 @@ import { itemReason } from './consumable-effects';
 import { AFFIX_LABELS, isGearAffix } from './affixes';
 import type { BattleClassAction, BattleState, InitiativeResult, TurnOrder } from './types';
 import { GAZE_PENALTY, MURK_PENALTY, gazeInBindPreview } from './boss-combat';
-import { type CombatCommand } from './combat-actions';
+import { CombatCommand } from './combat-actions';
 import { MAX_COMBAT_POOL } from './dice';
 
 function rankInitiative(hero: InitiativeResult, enemyOrder: InitiativeResult): TurnOrder {
@@ -67,15 +67,17 @@ export function combatCommandUnavailableReason(
   amount?: number,
 ): string | null {
   if (state.result !== 'active') return 'The encounter has ended.';
-  if (command === 'run' || command === state.offense) return null;
+  if (command === CombatCommand.Run || command === state.offense) return null;
   const action = state.classAction;
   const currentResources =
-    command === 'openingPrepare' ? action.currentResources : projectHeroStart(state).currentResources;
+    command === CombatCommand.OpeningPrepare
+      ? action.currentResources
+      : projectHeroStart(state).currentResources;
   if (isGearAffix(command)) {
     const tier = state.gearActions[command];
     if (!tier) return 'Equip gear that grants this action.';
-    if (command === 'growth') return null;
-    if (command === 'bind') {
+    if (command === CombatCommand.Growth) return null;
+    if (command === CombatCommand.Bind) {
       if (currentResources === 0) return 'Bind requires at least one Resource.';
       const max = Math.min(tier, currentResources);
       return validResourceAmount(amount, max) ? null : `Enter a whole number from 1 to ${max} for Bind.`;
@@ -88,23 +90,23 @@ export function combatCommandUnavailableReason(
 
   function physicalActionReason() {
     if (action.kind === 'momentum') {
-      if (command === 'momentum') {
+      if (command === CombatCommand.Momentum) {
         if (!state.meleeWeapon) return 'Momentum requires a Melee weapon.';
         return action.stacks <= BigInt(currentResources)
           ? null
           : 'Momentum costs one Resource per current stack.';
       }
-      if (command === 'execute')
+      if (command === CombatCommand.Execute)
         return state.enemyHp < currentResources
           ? null
           : 'Execute requires less target Health than your current Resources.';
     }
     if (action.kind === 'exploit') {
-      if (command === 'openingPrepare' && !action.openingPrepareAvailable)
+      if (command === CombatCommand.OpeningPrepare && !action.openingPrepareAvailable)
         return 'Opening Prepare is available before the first round.';
-      if (command === 'prepare' || command === 'openingPrepare')
+      if (command === CombatCommand.Prepare || command === CombatCommand.OpeningPrepare)
         return currentResources > 0 ? null : 'Prepare requires one Resource.';
-      if (command === 'exploit') {
+      if (command === CombatCommand.Exploit) {
         if (state.turnOrder[0].combatant !== 'hero') return 'Exploit requires acting before the target.';
         return action.stacks > 0n ? null : 'Exploit requires at least one stack.';
       }
@@ -114,8 +116,9 @@ export function combatCommandUnavailableReason(
   function spellReason() {
     const { maxResources } = action;
     if (action.kind === 'nuke') {
-      if (command === 'nuke') return currentResources > 0 ? null : 'Nuke requires one available Resource.';
-      if (command === 'study') {
+      if (command === CombatCommand.Nuke)
+        return currentResources > 0 ? null : 'Nuke requires one available Resource.';
+      if (command === CombatCommand.Study) {
         if (action.reservedResources > 0) return null;
         if (currentResources === 0) return 'Study requires an available Resource.';
         return validResourceAmount(amount, currentResources)
@@ -124,8 +127,10 @@ export function combatCommandUnavailableReason(
       }
     }
     if (action.kind === 'cleric') {
-      if (command === 'heal') return currentResources > 0 ? null : 'Heal requires at least one Resource.';
-      if (command === 'smite') return currentResources < maxResources ? null : 'Resources are full.';
+      if (command === CombatCommand.Heal)
+        return currentResources > 0 ? null : 'Heal requires at least one Resource.';
+      if (command === CombatCommand.Smite)
+        return currentResources < maxResources ? null : 'Resources are full.';
     }
     return 'This action is unavailable for your class.';
   }

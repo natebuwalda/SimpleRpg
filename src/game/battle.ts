@@ -24,7 +24,7 @@ import {
   getClericPool,
   getNukeDamage,
   getStealthPool,
-  type CombatCommand,
+  CombatCommand,
   type OffensiveAction,
 } from './combat-actions';
 import { MAX_COMBAT_POOL, rollOpposed, rollPool, type RandomSource } from './dice';
@@ -133,7 +133,7 @@ export class Battle {
     const item = typeof action === 'string' ? null : readConsumable(action.item);
     if (command === 'useItem' ? !item || this.itemUnavailableReason(item.id) : !this.canUse(command, amount))
       return state;
-    if (command === 'openingPrepare' && state.classAction.kind === 'exploit') {
+    if (command === CombatCommand.OpeningPrepare && state.classAction.kind === 'exploit') {
       const classAction = prepareRogue(state.classAction);
       const { hero, enemy } = state.initiative;
       const successes = hero.successes + 1;
@@ -245,7 +245,7 @@ function playRound(
     const pools = getBattlePools({ heroPools, classAction, bossEffects });
     const roll = rollOpposed(pools.attack, bossCombatPools({ enemy: state.enemy, bossEffects }).defense, rng);
     const resourceGain =
-      command === 'melee' &&
+      command === CombatCommand.Melee &&
       classAction.kind === 'momentum' &&
       classAction.currentResources < classAction.maxResources
         ? 1
@@ -267,7 +267,7 @@ function playRound(
   }
 
   function castSpellOrAttack() {
-    if (command === 'study' && classAction.kind === 'nuke') {
+    if (command === CombatCommand.Study && classAction.kind === 'nuke') {
       const released = classAction.reservedResources;
       const reservedResources = released > 0 ? 0 : amount!;
       classAction = {
@@ -281,7 +281,7 @@ function playRound(
         released,
         currentResources: classAction.currentResources,
       });
-    } else if (command === 'nuke' && classAction.kind === 'nuke') {
+    } else if (command === CombatCommand.Nuke && classAction.kind === 'nuke') {
       const baseDamage = classAction.damage;
       const defense = rollPool(bossCombatPools({ enemy: state.enemy, bossEffects }).defense, rng);
       const damage = hurtEnemy(Math.max(0, baseDamage - defense.successes));
@@ -293,16 +293,22 @@ function playRound(
         damage,
         currentResources: classAction.currentResources,
       });
-    } else if ((command === 'heal' || command === 'smite') && classAction.kind === 'cleric') {
-      const roll = rollPool(command === 'heal' ? classAction.pool : classAction.smitePool, rng);
+    } else if (
+      (command === CombatCommand.Heal || command === CombatCommand.Smite) &&
+      classAction.kind === 'cleric'
+    ) {
+      const roll = rollPool(command === CombatCommand.Heal ? classAction.pool : classAction.smitePool, rng);
       const { currentResources, maxResources, maxHp } = classAction;
       let amount =
-        command === 'heal'
+        command === CombatCommand.Heal
           ? Math.min(roll.successes, currentResources, maxHp - heroHp)
           : Math.min(roll.successes, maxResources - currentResources);
-      if (command === 'heal') heroHp += amount;
+      if (command === CombatCommand.Heal) heroHp += amount;
       else amount = hurtEnemy(amount);
-      classAction = { ...classAction, currentResources: currentResources + (command === 'heal' ? -1 : 1) };
+      classAction = {
+        ...classAction,
+        currentResources: currentResources + (command === CombatCommand.Heal ? -1 : 1),
+      };
       rolls.push({ kind: command, roll, amount, currentResources: classAction.currentResources });
     } else {
       heroAttack();
@@ -354,16 +360,16 @@ function playRound(
       rolls.push({ kind: 'itemUsed', item: item.id, amount: applied });
     } else if (isGearAffix(command)) {
       const tier = state.gearActions[command]!;
-      const cost = command === 'growth' ? 0 : command === 'bind' ? amount! : tier;
-      const duration = command === 'bind' ? 1 : command === 'growth' ? tier : 2;
-      if (command === 'bind') nextBind = cost;
+      const cost = command === CombatCommand.Growth ? 0 : command === CombatCommand.Bind ? amount! : tier;
+      const duration = command === CombatCommand.Bind ? 1 : command === CombatCommand.Growth ? tier : 2;
+      if (command === CombatCommand.Bind) nextBind = cost;
       else effects[command] = { tier, remaining: duration };
       classAction = { ...classAction, currentResources: classAction.currentResources - cost };
       rolls.push({ kind: 'affixCast', affix: command, cost, duration });
-    } else if (command === 'execute') {
+    } else if (command === CombatCommand.Execute) {
       enemyHp = 0;
       rolls.push({ kind: 'execute' });
-    } else if (command === 'momentum' && classAction.kind === 'momentum') {
+    } else if (command === CombatCommand.Momentum && classAction.kind === 'momentum') {
       const cost = Number(classAction.stacks);
       classAction = {
         ...classAction,
@@ -376,7 +382,7 @@ function playRound(
         currentResources: classAction.currentResources,
         cost,
       });
-    } else if (command === 'exploit' && classAction.kind === 'exploit') {
+    } else if (command === CombatCommand.Exploit && classAction.kind === 'exploit') {
       const { stacks, currentResources, maxResources } = classAction;
       const space = BigInt(maxResources - currentResources);
       const resourceGain = Number(stacks < space ? stacks : space);
@@ -384,7 +390,7 @@ function playRound(
       classAction = { ...classAction, stacks: 0n, currentResources: balance, stealthed: false };
       const damage = hurtEnemy(balance);
       rolls.push({ kind: 'exploit', damage, stacks, resourceGain, currentResources: balance });
-    } else if (command === 'prepare' && classAction.kind === 'exploit') {
+    } else if (command === CombatCommand.Prepare && classAction.kind === 'exploit') {
       const successes = initiative.hero.successes + 1;
       initiative = { ...initiative, hero: { ...initiative.hero, successes } };
       classAction = prepareRogue(classAction);
@@ -497,7 +503,7 @@ function playRound(
 
   function heroTurn(): BattleState['result'] | BattleState {
     if (startHeroTurn()) return 'defeat';
-    if (command === 'run') return 'escaped';
+    if (command === CombatCommand.Run) return 'escaped';
     const pending = performHeroAction();
     if (pending) return pending;
     if (finishHeroTurn()) return 'defeat';

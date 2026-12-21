@@ -1,4 +1,4 @@
-import { isGearAffix, type GearAffix } from './affixes';
+import type { GearAffix } from './affixes';
 import type { CharacterRatings } from './character';
 import { MAX_COMBAT_POOL } from './dice';
 
@@ -6,13 +6,50 @@ export type OffensiveAction = 'melee' | 'magic' | 'ranged';
 export type ClassAction =
   'momentum' | 'nuke' | 'exploit' | 'heal' | 'smite' | 'execute' | 'prepare' | 'study';
 export type CombatCommand = OffensiveAction | ClassAction | GearAffix | 'run' | 'openingPrepare';
+export const CombatCommand = {
+  Melee: 'melee',
+  Magic: 'magic',
+  Ranged: 'ranged',
+  Momentum: 'momentum',
+  Nuke: 'nuke',
+  Exploit: 'exploit',
+  Heal: 'heal',
+  Smite: 'smite',
+  Execute: 'execute',
+  Prepare: 'prepare',
+  Study: 'study',
+  Aid: 'aid',
+  Harm: 'harm',
+  Growth: 'growth',
+  Bind: 'bind',
+  Run: 'run',
+  OpeningPrepare: 'openingPrepare',
+} as const satisfies { [K in CombatCommand as Capitalize<K>]: K };
+const combatCommands = new Set<string>(Object.values(CombatCommand));
+
 export type ClassId = 'warrior' | 'wizard' | 'rogue' | 'cleric';
 
 export const CLASS_DEFINITIONS = {
-  warrior: { label: 'Warrior', offense: 'melee', classActions: ['momentum', 'execute'] },
-  wizard: { label: 'Wizard', offense: 'magic', classActions: ['nuke', 'study'] },
-  rogue: { label: 'Rogue', offense: 'melee', classActions: ['exploit', 'prepare'] },
-  cleric: { label: 'Cleric', offense: 'melee', classActions: ['heal', 'smite'] },
+  warrior: {
+    label: 'Warrior',
+    offense: CombatCommand.Melee,
+    classActions: [CombatCommand.Momentum, CombatCommand.Execute],
+  },
+  wizard: {
+    label: 'Wizard',
+    offense: CombatCommand.Magic,
+    classActions: [CombatCommand.Nuke, CombatCommand.Study],
+  },
+  rogue: {
+    label: 'Rogue',
+    offense: CombatCommand.Melee,
+    classActions: [CombatCommand.Exploit, CombatCommand.Prepare],
+  },
+  cleric: {
+    label: 'Cleric',
+    offense: CombatCommand.Melee,
+    classActions: [CombatCommand.Heal, CombatCommand.Smite],
+  },
 } as const satisfies Record<
   ClassId,
   { label: string; offense: OffensiveAction; classActions: readonly ClassAction[] }
@@ -57,14 +94,8 @@ export function isClassId(value: unknown): value is ClassId {
   return typeof value === 'string' && Object.hasOwn(CLASS_DEFINITIONS, value);
 }
 
-export function isCombatCommand(value: string): value is CombatCommand {
-  return (
-    value === 'run' ||
-    value === 'openingPrepare' ||
-    Object.hasOwn(OFFENSIVE_ACTIONS, value) ||
-    Object.hasOwn(CLASS_ACTION_DEFINITIONS, value) ||
-    isGearAffix(value)
-  );
+export function isCombatCommand(value: unknown): value is CombatCommand {
+  return typeof value === 'string' && combatCommands.has(value);
 }
 
 export function getCombatPools({ attributes, skills }: CharacterRatings, action: OffensiveAction) {
