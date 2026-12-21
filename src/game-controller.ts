@@ -146,26 +146,36 @@ export class GameController {
 
   private render() {
     const gatePending = this.bossUnlockPending();
+    const canSave = this.canMutate && !this.stale;
     if (this.expeditionScreen && this.expeditionScreen !== 'map' && this.selected) {
       this.options.ui.renderExpedition({
         slot: this.selected,
         screen: this.expeditionScreen,
         previewDifficulty: this.previewDifficulty,
         saveStatus: this.saveStatus,
-        canChange: this.canMutate && !this.stale && !this.pendingExpedition,
+        canChange: canSave && !this.pendingExpedition,
         retry: !!this.pendingExpedition,
       });
     } else {
-      this.options.ui.render(
-        this.state,
-        this.saveStatus,
-        this.dirty || !!this.pendingFeature || !!this.pendingExpedition,
-        this.canMutate && !this.stale,
-        !!this.pendingFeature || !!this.pendingExpedition,
+      const featurePending = !!this.pendingFeature || !!this.pendingExpedition;
+      const unsavedProgress = this.dirty || featurePending;
+      const expedition = this.expeditionScreen === 'map' ? this.expeditionMapDisplay() : undefined;
+      const canRetrySave =
+        unsavedProgress &&
+        canSave &&
+        this.saveStatus.includes('cannot be saved') &&
+        (this.state.kind !== 'battle' || !!expedition);
+      this.options.ui.render({
+        state: this.state,
+        saveStatus: this.saveStatus,
+        unsavedProgress,
+        canRetrySave,
+        canSave,
+        featurePending,
         gatePending,
-        this.history,
-        this.expeditionScreen === 'map' ? this.expeditionMapDisplay() : undefined,
-      );
+        history: this.history,
+        expedition,
+      });
     }
     this.options.scene.renderState(this.state, gatePending);
     this.options.ui.setBusy(this.busy || this.pending > 0);

@@ -55,17 +55,20 @@ import { battleScreen } from './battle-screen';
 import { outcomeScreen } from './outcome-screen';
 import { createTurnAnnouncer } from './turn-announcer';
 
+interface RenderOptions {
+  readonly state: GameState;
+  readonly saveStatus: string;
+  readonly unsavedProgress: boolean;
+  readonly canSave: boolean;
+  readonly canRetrySave: boolean;
+  readonly featurePending: boolean;
+  readonly gatePending: boolean;
+  readonly history: readonly EncounterLogEntry[];
+  readonly expedition?: ExpeditionMapDisplay;
+}
+
 export interface Ui {
-  render(
-    state: GameState,
-    saveStatus: string,
-    unsavedProgress?: boolean,
-    canSave?: boolean,
-    featurePending?: boolean,
-    gatePending?: boolean,
-    history?: readonly EncounterLogEntry[],
-    expedition?: ExpeditionMapDisplay,
-  ): void;
+  render(options: RenderOptions): void;
   renderExpedition(panel: ExpeditionPanel): void;
   selectCharacter(id: CharacterId): void;
   focusMap(): void;
@@ -173,7 +176,16 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         },
         onCancel() {
           closeCreation();
-          api.render(currentState, currentStatus);
+          api.render({
+            state: currentState,
+            saveStatus: currentStatus,
+            unsavedProgress: false,
+            canSave: true,
+            canRetrySave: false,
+            featurePending: false,
+            gatePending: false,
+            history: [],
+          });
           root.querySelector<HTMLButtonElement>('[data-roster="create"]')?.focus();
         },
       },
@@ -598,6 +610,41 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       : '';
     return { roomStatus, findLabel, roomNotice, bossNotice };
   };
+  function updateDrafts(state: GameState) {
+    const enteringBattle = state.kind === 'battle' && currentState.kind !== 'battle';
+    if (enteringBattle) bindDraft = '1';
+    if (
+      enteringBattle ||
+      (state.kind === 'battle' &&
+        state.battle.classAction.kind === 'nuke' &&
+        state.battle.classAction.reservedResources > 0)
+    )
+      studyDraft = '1';
+    if (state.kind !== 'title' && !focusNewAdventure) return;
+    equipmentDraft = null;
+    chosenItem = undefined;
+    for (const side of sides) delete selectedChits[side];
+  }
+
+  function updateWaveIndicator(state: GameState, expedition?: ExpeditionMapDisplay) {
+    const waveIndicator = root.querySelector<HTMLElement>('.wave-indicator')!;
+    waveIndicator.hidden = state.kind === 'title';
+    waveIndicator.textContent =
+      state.kind === 'title' ? '' : `${expedition ? 'Effective Wave' : 'Wave'} ${state.checkpoint.wave}`;
+    return waveIndicator.textContent;
+  }
+
+  function updateShell(mode: GameState['kind'], featurePending: boolean) {
+    const shell = root.querySelector<HTMLElement>('.game-shell')!;
+    shell.dataset.mode = mode;
+    shell.toggleAttribute(
+      'data-recovering-expedition',
+      currentExpedition && (!currentCanSave || featurePending),
+    );
+    shell.classList.toggle('shop-visible', mode === 'shopping');
+    return shell;
+  }
+
   const api: Ui = {
     isConfirming() {
       return !!discard;
@@ -721,16 +768,17 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         pendingFocus = null;
       }
     },
-    render(
+    render({
       state,
       saveStatus,
-      unsavedProgress = false,
-      canSave = true,
-      featurePending = false,
-      gatePending = false,
-      history = [],
+      unsavedProgress,
+      canSave,
+      canRetrySave,
+      featurePending,
+      gatePending,
+      history,
       expedition,
-    ) {
+    }) {
       const {
         previousKind,
         recoveredSave,
@@ -742,40 +790,14 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       } = captureTransition(state, unsavedProgress);
 
       const { remaining, remainingText } = remainingMonsters(state);
-      const updateDraftsAndState = () => {
-        if (
-          state.kind === 'battle' &&
-          (currentState.kind !== 'battle' ||
-            (state.battle.classAction.kind === 'nuke' && state.battle.classAction.reservedResources > 0))
-        )
-          studyDraft = '1';
-        if (state.kind === 'battle' && currentState.kind !== 'battle') bindDraft = '1';
-        if (state.kind === 'title' || focusNewAdventure) {
-          equipmentDraft = null;
-          chosenItem = undefined;
-          for (const side of sides) delete selectedChits[side];
-        }
-        currentState = state;
-        currentStatus = saveStatus;
-        currentDirty = unsavedProgress;
-        currentCanSave = canSave;
-        currentExpedition = !!expedition;
-      };
-      updateDraftsAndState();
-      const updateWaveAndPermissions = () => {
-        const waveIndicator = root.querySelector<HTMLElement>('.wave-indicator')!;
-        waveIndicator.hidden = state.kind === 'title';
-        waveIndicator.textContent =
-          state.kind === 'title' ? '' : `${expedition ? 'Effective Wave' : 'Wave'} ${state.checkpoint.wave}`;
-        const canChange = canSave && !unsavedProgress;
-        const canRetrySave =
-          unsavedProgress &&
-          canSave &&
-          saveStatus.includes('cannot be saved') &&
-          (state.kind !== 'battle' || !!expedition);
-        return { waveIndicator, canChange, canRetrySave };
-      };
-      const { waveIndicator, canChange, canRetrySave } = updateWaveAndPermissions();
+      updateDrafts(state);
+      currentState = state;
+      currentStatus = saveStatus;
+      currentDirty = unsavedProgress;
+      currentCanSave = canSave;
+      currentExpedition = !!expedition;
+      const waveLabel = updateWaveIndicator(state, expedition);
+      const canChange = canSave && !unsavedProgress;
 
       const {
         keepMonstersOpen,
@@ -791,13 +813,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       const saveMessage = root.querySelector('[role="status"][aria-label="Save status"]')!;
       if (saveMessage.textContent !== saveStatus) saveMessage.textContent = saveStatus;
       if (discard) return;
-      const updateShell = () => {
-        const shell = root.querySelector<HTMLElement>('.game-shell')!;
-        shell.dataset.mode = state.kind;
-        shell.toggleAttribute('data-recovering-expedition', !!expedition && (!canSave || featurePending));
-        root.querySelector('.game-shell')!.classList.toggle('shop-visible', state.kind === 'shopping');
-      };
-      updateShell();
+      const shell = updateShell(state.kind, featurePending);
       if (state.kind === 'shopping') {
         const merchant = state.checkpoint.shops.find((shop) => shop.kind === state.shop)!;
         shopView ??= mountShop(root.querySelector<HTMLElement>('#screen')!, handler, claimClick);
@@ -812,7 +828,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       }
       roster?.destroy();
       roster = null;
-      root.querySelector('.game-shell')!.classList.remove('roster-visible');
+      shell.classList.remove('roster-visible');
 
       const { previousChits, chitsFor, chitDetail } = updateStatusChits(state);
 
@@ -869,7 +885,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
             studyDraft,
             bindDraft,
             heroPortrait,
-            waveLabel: waveIndicator.textContent,
+            waveLabel,
             heroStatus: chitsFor('hero') + chitDetail('hero'),
             enemyStatus: chitsFor('enemy') + chitDetail('enemy'),
           });
