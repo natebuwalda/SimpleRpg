@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { advanceEncounterLog } from '../src/view/encounter-log';
+import { advanceEncounterLog } from '../src/application/encounter-log';
 import { transition } from '../src/game/session';
 import { createBattle } from '../src/game/battle';
 import { emptyConsumableState } from '../src/game/consumable-effects';

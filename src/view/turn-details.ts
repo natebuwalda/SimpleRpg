@@ -1,6 +1,6 @@
 import type { TurnRolls } from '../game/types';
 import { healthOutcome, type HealthOutcomeKind } from './health-outcome';
-import type { EncounterLogEntry } from './encounter-log';
+import type { EncounterLogEntry } from '../application/encounter-log';
 import { consumableLabel, describeConsumableUse } from './items';
 import { readConsumable } from '../game/consumables';
 import { AFFIX_LABELS } from '../game/affixes';

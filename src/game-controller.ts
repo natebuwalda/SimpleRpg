@@ -3,7 +3,7 @@ import { World } from './game/world';
 import { Progression } from './game/progression';
 import type { EncounterSettlement } from './game/consumable-effects';
 import { isCombatCommand } from './game/combat-actions';
-import { advanceEncounterLog, type EncounterLogEntry } from './view/encounter-log';
+import { advanceEncounterLog, type EncounterLogEntry } from './application/encounter-log';
 import {
   GameStateKind,
   type UiAction,
@@ -25,8 +25,9 @@ import type { VictoryAward } from './game/loot';
 import { isUnspentFloorTrapAt, type MapFeatureAction } from './game/map-features';
 import { projectExpeditionMap, transitionExpeditionMap } from './game/expedition-session';
 import { resumeExpeditionFight, type ExpeditionStoreAction } from './game/expedition-transactions';
-import { EXPEDITION_ROUTES, type ExpeditionDifficulty } from './game/expedition-routes';
-import type { ExpeditionPanel } from './view/expedition';
+import { type ExpeditionDifficulty } from './game/expedition-routes';
+import type { GameSnapshot, ExpeditionScreen, SaveNotice } from './application/game-snapshot';
+import { screenViewModel } from './presentation/game-view-model';
 import { getBossRoomState, isBossRoomTile } from './game/boss-room';
 import type { Ui } from './view/ui';
 import type { RandomSource } from './game/dice';
@@ -42,11 +43,6 @@ interface ControllerOptions {
   readonly newRunId: () => string;
 }
 type PendingFeature = MapFeatureAction & SlotRevision;
-
-interface SaveNotice {
-  readonly message: string;
-  readonly retryable?: boolean;
-}
 
 const unsaved: SaveNotice = {
   message: 'Progress cannot be saved in this browser. You can still play.',
@@ -121,7 +117,7 @@ export class GameController {
   private pending = 0;
   private queue = Promise.resolve();
   private saveNotice: SaveNotice = { message: '' };
-  private expeditionScreen: ExpeditionPanel['screen'] | 'map' | null = null;
+  private expeditionScreen: ExpeditionScreen | null = null;
   private previewDifficulty: ExpeditionDifficulty = 'easy';
   private pendingExpedition: {
     action: ExpeditionStoreAction;
@@ -163,40 +159,28 @@ export class GameController {
     );
   }
 
+  private snapshot(): GameSnapshot {
+    return {
+      state: this.state,
+      selected: this.selected,
+      history: this.history,
+      saveNotice: this.saveNotice,
+      canSave: this.canMutate && !this.stale,
+      dirty: this.dirty,
+      gatePending: this.bossUnlockPending(),
+      pendingFeature: !!this.pendingFeature,
+      pendingExpedition: !!this.pendingExpedition,
+      expeditionScreen: this.expeditionScreen,
+      previewDifficulty: this.previewDifficulty,
+    };
+  }
+
   private render() {
-    const gatePending = this.bossUnlockPending();
-    const canSave = this.canMutate && !this.stale;
-    if (this.expeditionScreen && this.expeditionScreen !== 'map' && this.selected) {
-      this.options.ui.renderExpedition({
-        slot: this.selected,
-        screen: this.expeditionScreen,
-        previewDifficulty: this.previewDifficulty,
-        saveStatus: this.saveNotice.message,
-        canChange: canSave && !this.pendingExpedition,
-        retry: !!this.pendingExpedition,
-      });
-    } else {
-      const featurePending = !!this.pendingFeature || !!this.pendingExpedition;
-      const unsavedProgress = this.dirty || featurePending;
-      const expedition = this.expeditionScreen === 'map' ? this.expeditionMapDisplay() : undefined;
-      const canRetrySave =
-        unsavedProgress &&
-        canSave &&
-        !!this.saveNotice.retryable &&
-        (this.state.kind !== GameStateKind.Battle || !!expedition);
-      this.options.ui.render({
-        state: this.state,
-        saveStatus: this.saveNotice.message,
-        unsavedProgress,
-        canRetrySave,
-        canSave,
-        featurePending,
-        gatePending,
-        history: this.history,
-        expedition,
-      });
-    }
-    this.options.scene.renderState(this.state, gatePending);
+    const snapshot = this.snapshot();
+    const screen = screenViewModel(snapshot);
+    if (screen.kind === 'expedition') this.options.ui.renderExpedition(screen.panel);
+    else this.options.ui.render(screen.game);
+    this.options.scene.renderState(snapshot.state, snapshot.gatePending);
     this.options.ui.setBusy(this.busy || this.pending > 0);
   }
 
@@ -347,26 +331,6 @@ export class GameController {
       checkpoint,
     };
     this.expeditionScreen = 'map';
-  }
-
-  private expeditionMapDisplay() {
-    const save = this.selected?.expedition;
-    if (save?.kind !== 'run') return;
-    const { route } = save.run;
-    const afterBattle =
-      this.state.kind === GameStateKind.Defeat ||
-      (this.state.kind === GameStateKind.Victory && route.phase === 'ended')
-        ? 'View expedition summary'
-        : this.state.kind === GameStateKind.Victory && route.phase === 'route'
-          ? 'Return to route'
-          : undefined;
-    return {
-      node: route.nodes[route.mapNode ?? route.cursor].name,
-      routeName: EXPEDITION_ROUTES[route.offer.difficulty].name,
-      fortitude: route.fortitude,
-      maximumFortitude: route.maximumFortitude,
-      afterBattle,
-    };
   }
 
   private async saveExpedition(

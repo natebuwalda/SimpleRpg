@@ -1,6 +1,6 @@
 import { uiArtIcon } from './ui-art';
 import { restartNote } from './save-recovery';
-import { type ExpeditionMapDisplay } from './expedition';
+import type { ExpeditionMapDisplay } from '../presentation/game-view-model';
 import { GameStateKind, type GameState } from '../game/types';
 import { gearDetail, gearLabel } from './equipment';
 import { turnResult } from './turn-details';

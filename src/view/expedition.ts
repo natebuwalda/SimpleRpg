@@ -1,3 +1,4 @@
+import type { ExpeditionPanel } from '../presentation/game-view-model';
 import { Progression } from '../game/progression';
 import { encounterCardArt, materialArt, routeCardArt, uiArtIcon } from './ui-art';
 import { maximumExpeditionFortitude } from '../game/expedition';
@@ -15,23 +16,6 @@ import { unusedSkillSummary } from './unused-skills';
 import { advancementControls } from './advancement';
 import { gearDetail } from './equipment';
 import { saveRecovery } from './save-recovery';
-
-export type ExpeditionPanel = {
-  slot: RosterSlot;
-  previewDifficulty: ExpeditionDifficulty;
-  screen: 'overview' | 'preview' | 'route' | 'summary';
-  saveStatus: string;
-  canChange: boolean;
-  retry: boolean;
-};
-
-export type ExpeditionMapDisplay = {
-  node: string;
-  routeName: string;
-  fortitude: number;
-  maximumFortitude: number;
-  afterBattle?: string;
-};
 
 const statuses = {
   hidden: 'Ahead',

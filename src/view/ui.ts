@@ -5,7 +5,7 @@ import { World } from '../game/world';
 import { Character } from '../game/character';
 import { uiArtIcon } from './ui-art';
 import { saveRecovery } from './save-recovery';
-import { renderExpeditionPanel, type ExpeditionPanel, type ExpeditionMapDisplay } from './expedition';
+import { renderExpeditionPanel } from './expedition';
 import { projectAdventure } from '../game/roster';
 import { CURRENT_ROSTER_VERSION } from '../game/save-keys';
 import { GameStateKind, type UiAction, type CharacterData, type GameState } from '../game/types';
@@ -13,7 +13,7 @@ import { SHOP_LABELS } from '../game/shops';
 import { canReachShop } from '../game/shop-placement';
 import { canOpenChest } from '../game/map-features';
 import { iconMarkup } from './icons';
-import type { EncounterLogEntry } from './encounter-log';
+import type { GameViewModel, ExpeditionPanel, ExpeditionMapDisplay } from '../presentation/game-view-model';
 import { consumableDescription, consumableDetail, itemPanel, ownedConsumables } from './items';
 import { readConsumable, type ConsumableId } from '../game/consumables';
 import { adventureCharacter, explorationItemReason } from '../game/consumable-effects';
@@ -51,20 +51,8 @@ import { battleScreen } from './battle-screen';
 import { outcomeScreen } from './outcome-screen';
 import { createTurnAnnouncer } from './turn-announcer';
 
-interface RenderOptions {
-  readonly state: GameState;
-  readonly saveStatus: string;
-  readonly unsavedProgress: boolean;
-  readonly canSave: boolean;
-  readonly canRetrySave: boolean;
-  readonly featurePending: boolean;
-  readonly gatePending: boolean;
-  readonly history: readonly EncounterLogEntry[];
-  readonly expedition?: ExpeditionMapDisplay;
-}
-
 export interface Ui {
-  render(options: RenderOptions): void;
+  render(options: GameViewModel): void;
   renderExpedition(panel: ExpeditionPanel): void;
   selectCharacter(id: CharacterId): void;
   focusMap(): void;
