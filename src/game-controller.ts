@@ -5,8 +5,14 @@ import { isCombatCommand } from './game/combat-actions';
 import { advanceEncounterLog, type EncounterLogEntry } from './view/encounter-log';
 import type { UiAction, Action, GameState, Checkpoint, ExpeditionUiAction } from './game/types';
 import { createSession, transition } from './game/session';
-import type { RosterStore, RosterResult } from './game/roster-store';
-import { projectAdventure, type CharacterId, type RosterSlot } from './game/roster';
+import {
+  slotRevision,
+  type SlotRevision,
+  type RosterCommand,
+  type RosterStore,
+  type RosterResult,
+} from './game/roster-store';
+import { MAX_CHARACTERS, projectAdventure, type CharacterId, type RosterSlot } from './game/roster';
 import { canReachShop } from './game/shop-placement';
 import type { VictoryAward } from './game/loot';
 import { isUnspentFloorTrapAt, type MapFeatureAction } from './game/map-features';
@@ -28,12 +34,12 @@ interface ControllerOptions {
   readonly random: RandomSource;
   readonly newRunId: () => string;
 }
-type PendingFeature = MapFeatureAction & { id: CharacterId; expectedRevision: number };
+type PendingFeature = MapFeatureAction & SlotRevision;
 
 const unsaved = 'Progress cannot be saved in this browser. You can still play.';
 
 const messages: Record<Exclude<RosterResult['kind'], 'saved'>, string> = {
-  full: 'All 10 slots are in use. Return to characters and delete one to make room.',
+  full: `All ${MAX_CHARACTERS} slots are in use. Return to characters and delete one to make room.`,
   stale: 'This adventure changed in another tab. Return to characters to load the latest save.',
   missing: 'This character was deleted in another tab. Return to characters.',
   invalid: 'Saved data could not be read or this change is invalid.',
@@ -236,8 +242,7 @@ export class GameController {
     }
     const result = await this.options.store.transact({
       type: 'update',
-      id: this.selected.id,
-      expectedRevision: this.selected.revision,
+      ...slotRevision(this.selected),
       checkpoint: this.state.checkpoint,
       awards: this.pendingAwards,
       settlements: this.pendingSettlements.length ? this.pendingSettlements : undefined,
@@ -329,8 +334,7 @@ export class GameController {
     const previousScreen = this.expeditionScreen;
     const result = await this.options.store.transact({
       type: 'updateExpedition',
-      id: this.selected.id,
-      expectedRevision: this.selected.revision,
+      ...slotRevision(this.selected),
       action,
     });
     if (result.kind === 'saved' && result.slot) {
@@ -552,8 +556,7 @@ export class GameController {
       return;
     const result = await this.options.store.transact({
       ...action,
-      id: this.selected.id,
-      expectedRevision: this.selected.revision,
+      ...slotRevision(this.selected),
     });
     if (result.kind === 'saved' && result.slot) {
       this.selected = result.slot;
@@ -586,7 +589,7 @@ export class GameController {
       this.saveStatus = 'Progress cannot be saved yet. Retry save before continuing.';
       return;
     }
-    await this.useMapFeature({ ...feature, id: this.selected.id, expectedRevision: this.selected.revision });
+    await this.useMapFeature({ ...feature, ...slotRevision(this.selected) });
   }
 
   private async startAdventure(
@@ -604,15 +607,13 @@ export class GameController {
       }
       return;
     }
-    const o = this.observation(),
-      slot = o.roster?.slots.find((s) => s.id === action.id);
+    const slot = this.observation().roster?.slots.find((candidate) => candidate.id === action.id);
     if (slot?.adventure) {
       this.enter(slot);
     } else if (slot) {
       const result = await this.options.store.transact({
         type: 'newAdventure',
-        id: slot.id,
-        expectedRevision: slot.revision,
+        ...slotRevision(slot),
       });
       if (result.kind === 'saved' && result.slot) this.enter(result.slot);
       else if (result.kind !== 'saved') this.failed(result);
@@ -630,12 +631,11 @@ export class GameController {
       return;
     if (!this.selected || this.state.kind !== 'exploring' || this.dirty || this.stale || !this.canMutate)
       return;
-    const id = this.selected.id,
-      expectedRevision = this.selected.revision;
+    const revision = slotRevision(this.selected);
     const result = await this.options.store.transact(
       action.type === 'findMoreMonsters' || action.type === 'findInNextBiome'
-        ? { type: 'findMoreMonsters', id, expectedRevision, early: action.type === 'findInNextBiome' }
-        : { ...action, id, expectedRevision },
+        ? { type: 'findMoreMonsters', ...revision, early: action.type === 'findInNextBiome' }
+        : { ...action, ...revision },
     );
     if (result.kind === 'saved' && result.slot) {
       const checkpoint = projectAdventure(result.slot)!;
@@ -649,30 +649,31 @@ export class GameController {
     } else if (result.kind !== 'saved') this.failed(result);
   }
 
-  private rosterCommand(action: RosterAction) {
-    return action.type === 'resetRoster'
-      ? { type: 'reset' as const, expectedRaw: action.raw, source: action.source }
-      : !('id' in action)
-        ? { type: 'restart' as const, id: this.selected!.id, expectedRevision: this.selected!.revision }
-        : {
-            type: action.type === 'deleteSlot' ? ('delete' as const) : ('restart' as const),
-            id: action.id,
-            expectedRevision: action.revision,
-          };
+  private rosterCommand(action: RosterAction): RosterCommand | null {
+    if (action.type === 'restart') {
+      if (!this.selected || this.state.kind !== 'defeat' || this.dirty || this.stale || !this.canMutate)
+        return null;
+      return { type: 'restart', ...slotRevision(this.selected) };
+    }
+    if (this.state.kind !== 'title') return null;
+    switch (action.type) {
+      case 'resetRoster':
+        return { type: 'reset', expectedRaw: action.raw, source: action.source };
+      case 'deleteSlot':
+        return { type: 'delete', ...slotRevision(action) };
+      case 'restartSlot':
+        return { type: 'restart', ...slotRevision(action) };
+    }
   }
 
   private async manageRoster(action: RosterAction) {
-    if (
-      action.type === 'restart' &&
-      (!this.selected || this.state.kind !== 'defeat' || this.dirty || this.stale || !this.canMutate)
-    )
-      return;
-    if (action.type !== 'restart' && this.state.kind !== 'title') return;
-    const result = await this.options.store.transact(this.rosterCommand(action));
+    const command = this.rosterCommand(action);
+    if (!command) return;
+    const result = await this.options.store.transact(command);
     if (result.kind === 'saved') {
       if (result.slot) this.enter(result.slot);
       else {
-        this.saveStatus = `${action.type === 'deleteSlot' ? 'Character and adventure deleted.' : 'Roster reset.'} ${result.roster.slots.length} / 10 slots.`;
+        this.saveStatus = `${action.type === 'deleteSlot' ? 'Character and adventure deleted.' : 'Roster reset.'} ${result.roster.slots.length} / ${MAX_CHARACTERS} slots.`;
         this.observation();
         this.options.ui.showRosterMessage(this.saveStatus);
       }
