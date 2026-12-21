@@ -2,8 +2,7 @@ import { battleViewModel } from '../presentation/battle-view-model';
 import { capturePanelState, restorePanelFocus } from './panel-focus';
 import { Battle } from '../game/battle';
 import { buttonCommand } from './button-command';
-import { World } from '../game/world';
-import { Character } from '../game/character';
+import { adventureViewModel, characterVitals } from '../presentation/adventure-view-model';
 import { uiArtIcon } from './ui-art';
 import { saveRecovery } from './save-recovery';
 import { renderExpeditionPanel } from './expedition';
@@ -11,13 +10,11 @@ import { projectAdventure } from '../game/roster';
 import { CURRENT_ROSTER_VERSION } from '../game/save-keys';
 import { GameStateKind, type UiAction, type CharacterData, type GameState } from '../game/types';
 import { SHOP_LABELS } from '../game/shops';
-import { canReachShop } from '../game/shop-placement';
-import { canOpenChest } from '../game/map-features';
 import { iconMarkup } from './icons';
 import type { GameViewModel, ExpeditionPanel, ExpeditionMapDisplay } from '../presentation/game-view-model';
 import { consumableDescription, consumableDetail, itemPanel, ownedConsumables } from './items';
 import { readConsumable, type ConsumableId } from '../game/consumables';
-import { adventureCharacter, explorationItemReason } from '../game/consumable-effects';
+import { explorationItemReason } from '../game/consumable-effects';
 import { mountShop } from './shop';
 import { CombatCommand, CLASS_DEFINITIONS } from '../game/combat-actions';
 import { BESTIARY } from '../game/monsters';
@@ -30,8 +27,7 @@ import {
   gearDetail,
   selectedEquipment,
 } from './equipment';
-import { BOSSES, TUTORIAL_BOSS_ID } from '../game/bosses';
-import { getBossRoomState } from '../game/boss-room';
+import { BOSSES } from '../game/bosses';
 import {
   combatStatusChits,
   mapStatusChits,
@@ -456,13 +452,6 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     };
   };
 
-  const remainingMonsters = (state: GameState) => {
-    const remaining =
-      state.kind === GameStateKind.Title ? 3 : new World(state.checkpoint).remainingMonsterCount;
-    const remainingText = `${remaining} ${remaining === 1 ? 'monster remains' : 'monsters remain'}.`;
-    return { remaining, remainingText };
-  };
-
   const renderRoster = () => {
     root.querySelector('.game-shell')!.classList.add('roster-visible');
     if (creation) return;
@@ -507,7 +496,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   };
 
   const describeParticipants = (state: AdventureState) => {
-    const { maxHp, resourceCapacity } = new Character(adventureCharacter(state.checkpoint)).stats;
+    const { maxHp, resourceCapacity } = characterVitals(state.checkpoint);
     const { character, progression } = state.checkpoint;
     const heroPortrait = `${import.meta.env.BASE_URL}sprites/classes/${character.classId}-portrait.png`;
     const heroIdentity = `<p class="desktop-hero"><strong data-hero-name></strong><span>${CLASS_DEFINITIONS[character.classId].label} · Level ${progression.level}</span></p>`;
@@ -527,28 +516,6 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     return { maxHp, character, heroPortrait, heroIdentity, checkpointResources, enemyName };
   };
 
-  const describeBossRoom = (state: AdventureState, gatePending: boolean) => {
-    const roomStatus = getBossRoomState(state.checkpoint);
-    const room = state.checkpoint.world.bossRoom;
-    const optionalBoss = room?.bossId === TUTORIAL_BOSS_ID;
-    const findLabel = new World(state.checkpoint).willFindChangeBiome
-      ? 'Find in next biome'
-      : 'Find more monsters';
-    const entranceLocation = room ? `Entrance at ${room.entrance.x}, ${room.entrance.y}.` : '';
-    const roomNotice = !room
-      ? ''
-      : gatePending
-        ? `Retry save to unlock the boss room. ${entranceLocation}`
-        : roomStatus === 'sealed'
-          ? `Boss room sealed. ${entranceLocation}`
-          : roomStatus === 'open'
-            ? `Boss room unlocked. ${entranceLocation}${optionalBoss ? ` Fight Slymok or choose ${findLabel} to move on.` : ''}`
-            : `${BOSSES[room.bossId].name} defeated.`;
-    const bossNotice = roomNotice
-      ? `<p class="boss-notice" role="status" aria-label="Boss room status">${roomNotice}</p>`
-      : '';
-    return { roomStatus, findLabel, roomNotice, bossNotice };
-  };
   function updateDrafts(state: GameState) {
     const enteringBattle = state.kind === GameStateKind.Battle && currentState.kind !== GameStateKind.Battle;
     if (enteringBattle) bindDraft = '1';
@@ -731,7 +698,6 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         returningFromShop,
       } = captureTransition(state, unsavedProgress);
 
-      const { remaining, remainingText } = remainingMonsters(state);
       updateDrafts(state);
       currentState = state;
       currentStatus = saveStatus;
@@ -769,19 +735,20 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       const { maxHp, character, heroPortrait, heroIdentity, checkpointResources, enemyName } =
         describeParticipants(state);
 
-      const { roomStatus, findLabel, roomNotice, bossNotice } = describeBossRoom(state, gatePending);
+      const adventure = adventureViewModel(state, gatePending);
+      const { roomStatus, findLabel, roomNotice, remaining, remainingText } = adventure;
+      const bossNotice = roomNotice
+        ? `<p class="boss-notice" role="status" aria-label="Boss room status">${roomNotice}</p>`
+        : '';
+
       const buildFindControls = () => {
-        const canFind =
-          state.kind === GameStateKind.Exploring &&
-          !expedition &&
-          !gatePending &&
-          new World(state.checkpoint).canFindMoreMonsters;
+        const canFind = adventure.canFind && !expedition;
         const findControls = !canFind
           ? ''
           : `<div class="find-controls">
         <button class="roster-wide" data-find-command data-action="findMoreMonsters" ${canChange ? '' : 'disabled data-unavailable'}>${findLabel}</button>
         ${allowEarlyBiome ? `<button class="roster-wide" data-find-command data-action="findAndSpawnBoss" ${canChange ? '' : 'disabled data-unavailable'}>Find and Spawn Boss</button>` : ''}
-        ${allowEarlyBiome && new World(state.checkpoint).canFindInNextBiome ? `<button class="roster-wide" data-find-command data-action="findInNextBiome" ${canChange ? '' : 'disabled data-unavailable'}>Skip to next biome</button>` : ''}
+        ${allowEarlyBiome && adventure.canFindInNextBiome ? `<button class="roster-wide" data-find-command data-action="findInNextBiome" ${canChange ? '' : 'disabled data-unavailable'}>Skip to next biome</button>` : ''}
       </div>`;
         return { canFind, findControls };
       };
@@ -850,7 +817,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         const details = screen.querySelector('.detail-region') ?? screen;
         const insertChestAndNotice = () => {
           if (state.kind === GameStateKind.Exploring) {
-            if (canOpenChest(state.checkpoint)) {
+            if (adventure.chestAvailable) {
               const trap = state.checkpoint.world.features?.trap;
               const warning =
                 trap?.kind === 'chest' &&
@@ -909,9 +876,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
             anchor?.insertAdjacentHTML('afterend', findControls);
           }
           if (state.kind === GameStateKind.Exploring) {
-            const nearby = state.checkpoint.shops.filter((shop) =>
-              canReachShop(state.checkpoint.position, shop),
-            );
+            const nearby = adventure.nearbyShops;
             if (nearby.length)
               context.insertAdjacentHTML(
                 'beforeend',

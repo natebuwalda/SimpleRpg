@@ -1,16 +1,12 @@
-import { World } from '../game/world';
-import { Character } from '../game/character';
 import { modeCardArt, uiArtIcon, uiArtPath } from './ui-art';
 import { CHARACTER_SECTIONS, characterManagement, type CharacterSection } from './character-management';
 import { CURRENT_ROSTER_VERSION } from '../game/save-keys';
-import type { Checkpoint } from '../game/types';
-import { MAX_CHARACTERS, projectAdventure, type RosterObservation } from '../game/roster';
-import { adventureCharacter } from '../game/consumable-effects';
+import { MAX_CHARACTERS, type RosterObservation } from '../game/roster';
 import type { CharacterId, RosterSlot } from '../game/roster';
 import { mountConfirmation } from './confirmation';
 import { restartNote } from './save-recovery';
-import { getBossRoomState } from '../game/boss-room';
 import { CLASS_DEFINITIONS, type ClassId } from '../game/combat-actions';
+import { rosterSlotViewModel } from '../presentation/roster-view-model';
 type Callbacks = {
   onCreate(): void;
   onExplore(id: CharacterId): void;
@@ -20,22 +16,8 @@ type Callbacks = {
   onDelete(id: CharacterId, revision: number): void;
   onReset(raw: string, source?: RosterObservation['source']): void;
 };
-const title = (text: string) => text[0].toUpperCase() + text.slice(1);
 const classSprite = (id: ClassId) =>
   `<img class="class-sprite class-${id}" src="${import.meta.env.BASE_URL}sprites/classes/${id}-portrait.png" width="48" height="48" alt="">`;
-function waveProgress(checkpoint: Checkpoint): string {
-  const count = checkpoint.world.encounters.length;
-  const room = getBossRoomState(checkpoint);
-  const status =
-    room === 'none'
-      ? ''
-      : room === 'defeated'
-        ? ' · Boss defeated'
-        : room === 'open'
-          ? ' · Boss room unlocked'
-          : ' · Boss room sealed';
-  return `${count - new World(checkpoint).remainingMonsterCount} / ${count} monsters defeated${status}`;
-}
 export function mountRoster(root: HTMLElement, callbacks: Callbacks) {
   let observation: RosterObservation = {
       status: 'empty',
@@ -57,16 +39,9 @@ export function mountRoster(root: HTMLElement, callbacks: Callbacks) {
   const find = () => observation.roster?.slots.find((s) => s.id === selected);
   function renderCharacter(slot: RosterSlot) {
     const { character: c } = slot.shared;
-    const checkpoint = projectAdventure(slot);
+    const { status, playLabel } = rosterSlotViewModel(slot);
     const choosing = mode === 'choose';
     const modeButtons = () => {
-      const playLabel = slot.needsSkillRespec
-        ? 'Choose Skills'
-        : slot.adventure?.status === 'defeated'
-          ? 'Restart adventure'
-          : checkpoint
-            ? 'Resume adventure'
-            : 'New Adventure';
       const play = `<button class="primary${choosing && !slot.needsSkillRespec ? ' mode-choice' : ''}" data-roster="play" data-focus="detail-play">${choosing && !slot.needsSkillRespec ? `${modeCardArt('adventure')}<span>${playLabel}</span>` : playLabel}</button>`;
       const explore = slot.needsSkillRespec
         ? ''
@@ -75,9 +50,6 @@ export function mountRoster(root: HTMLElement, callbacks: Callbacks) {
       return { play, explore, back };
     };
     const { play, explore, back } = modeButtons();
-    const status = checkpoint
-      ? `${slot.adventure?.status === 'defeated' ? 'Defeated' : title(checkpoint.world.tileset)} · ${waveProgress(checkpoint)}`
-      : 'Adventure ready to start';
     root.innerHTML = choosing
       ? `<div class="roster-identity">${classSprite(c.classId)}<div><h1 tabindex="-1" data-name></h1><p class="roster-class">${CLASS_DEFINITIONS[c.classId].label}</p></div></div>
      <p class="description">${status}</p><div class="actions roster-mode-actions"><div class="mode-choices">${play}${explore}</div>${back}</div><p class="roster-message" role="status"></p>`
@@ -107,11 +79,11 @@ export function mountRoster(root: HTMLElement, callbacks: Callbacks) {
         article.className = 'roster-slot';
         article.setAttribute('aria-label', s.shared.character.name);
         const { character, progression } = s.shared;
-        const checkpoint = projectAdventure(s);
+        const { checkpoint, location, maxHp, progress, shortLabel, defeated } = rosterSlotViewModel(s);
         article.innerHTML = `<div class="roster-identity">${classSprite(character.classId)}<div><h2></h2><p class="roster-class">${CLASS_DEFINITIONS[character.classId].label} · Level ${progression.level}</p></div></div>
-     <p>${checkpoint ? `${s.adventure?.status === 'defeated' ? '<strong class="roster-defeated">Defeated</strong>' : `${title(checkpoint.world.tileset)} · ${checkpoint.hp} / ${new Character(adventureCharacter(checkpoint)).stats.maxHp} Health`} · ${waveProgress(checkpoint)}` : 'Adventure ready to start'}</p>
-     ${s.adventure?.status === 'defeated' ? '<p class="defeat-next">Restart from Wave 1 with your character and gear.</p>' : ''}
-     <div class="actions"><button class="primary" data-roster="slot-play">${s.needsSkillRespec ? 'Choose Skills' : s.adventure?.status === 'defeated' ? 'Restart' : checkpoint ? 'Resume' : 'New Adventure'}</button><button data-roster="view">View</button></div>`;
+     <p>${checkpoint ? `${defeated ? '<strong class="roster-defeated">Defeated</strong>' : `${location} · ${checkpoint.hp} / ${maxHp} Health`} · ${progress}` : 'Adventure ready to start'}</p>
+     ${defeated ? '<p class="defeat-next">Restart from Wave 1 with your character and gear.</p>' : ''}
+     <div class="actions"><button class="primary" data-roster="slot-play">${shortLabel}</button><button data-roster="view">View</button></div>`;
         article.querySelector('h2')!.textContent = s.shared.character.name;
         for (const b of article.querySelectorAll<HTMLButtonElement>('button')) {
           b.dataset.id = s.id;
