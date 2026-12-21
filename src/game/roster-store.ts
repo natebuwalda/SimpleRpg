@@ -31,7 +31,7 @@ import {
   generateWorld,
   restartCheckpoint,
 } from './world';
-import { awardXp, effectiveCharacter, spendPoint, type Rating } from './progression';
+import { Progression, type Rating } from './progression';
 import { monsterStats } from './waves';
 import { monsterThreat } from './monster-rarity';
 import { equippedCharacter, swapGear, type GearLoadout } from './gear';
@@ -176,10 +176,11 @@ export function createRosterStore(
         break;
       }
       case 'spendPoint': {
-        const progression = spendPoint(savedAdventure.progression, command.rating);
+        const progression = new Progression(savedAdventure.progression).spendPoint(command.rating);
         if (
           progression === savedAdventure.progression ||
-          !new Character(effectiveCharacter(savedAdventure.character, progression)).hasSupportedCombatPools
+          !new Character(new Progression(progression).applyTo(savedAdventure.character))
+            .hasSupportedCombatPools
         )
           return null;
         checkpoint = discoverMapTrap({ ...savedAdventure, progression });
@@ -378,7 +379,7 @@ function validUpdate(
     expected = applyVictoryLoot(expected, award.loot);
   }
   return (
-    same(awardXp(previous.progression, xp), next.progression) &&
+    same(new Progression(previous.progression).awardXp(xp), next.progression) &&
     expected.gold === next.gold &&
     same(Object.entries(expected.inventory).sort(), Object.entries(next.inventory).sort())
   );

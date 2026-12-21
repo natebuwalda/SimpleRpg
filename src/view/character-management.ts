@@ -3,7 +3,7 @@ import { CLASS_DEFINITIONS, OFFENSIVE_ACTIONS } from '../game/combat-actions';
 import { adventureCharacter } from '../game/consumable-effects';
 import { attackForLoadout, equippedCharacter, readGear } from '../game/gear';
 import { isMaterialId, materialLabel } from '../game/materials';
-import { progressionSummary, xpForLevel } from '../game/progression';
+import { Progression, xpForLevel } from '../game/progression';
 import { projectAdventure, type RosterSlot } from '../game/roster';
 import { SKILL_DESCRIPTIONS, SKILL_GROUPS, UNUSED_SKILLS } from '../game/skills';
 import { classActionDetails } from './class-action';
@@ -152,7 +152,7 @@ export function characterManagement(slot: RosterSlot, section: CharacterSection,
       <img class="character-portrait" src="${import.meta.env.BASE_URL}sprites/classes/${character.classId}-portrait.png" width="128" height="128" alt="">
       <h1 tabindex="-1" data-name></h1>
       <p aria-label="Character class">${CLASS_DEFINITIONS[character.classId].label}</p>
-      <p class="description" aria-label="Character progression">${progressionSummary(progression)}</p>
+      <p class="description" aria-label="Character progression">${new Progression(progression).summary}</p>
       <progress aria-label="Experience toward the next level" value="${progression.xp}" max="${levelXp}"></progress>
       <p class="character-gold" aria-label="Gold balance">${itemArtIcon('gold')}Gold <strong>${gold}</strong></p>
     </section>

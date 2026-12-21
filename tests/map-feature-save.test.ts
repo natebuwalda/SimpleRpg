@@ -1,3 +1,4 @@
+import { Progression } from '../src/game/progression';
 import { currentRosterFixture } from './fixtures';
 import { adventureSnapshot } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
@@ -10,7 +11,6 @@ import {
   type DetectionPair,
   type MapFeatureLayout,
 } from '../src/game/map-features';
-import { awardXp } from '../src/game/progression';
 import { createRosterStore, type RosterCommand } from '../src/game/roster-store';
 import { createCheckpoint, findMoreMonsters, generateWorld } from '../src/game/world';
 import { makeCheckpoint } from './fixtures';
@@ -179,7 +179,7 @@ test('ordinary movement preserves discovery while gear, Skills, and map elixirs 
       ...base,
       inventory: { [armor]: 1 },
       consumables: { [elixir]: 1 },
-      progression: awardXp(base.progression, 5),
+      progression: new Progression(base.progression).awardXp(5),
     },
     [
       { cunning: 3, detection: 2 },
@@ -259,7 +259,7 @@ test('combat settlement checks an elixir replacement and its expiry before publi
       consumables: {},
       activeElixir: null,
       completedEncounterIds: ids,
-      progression: awardXp(cp.progression, 2),
+      progression: new Progression(cp.progression).awardXp(2),
       gold: '2',
     },
     awards: ids.map((encounterId) => ({ encounterId, loot: { gold: 1, gear: null } })),

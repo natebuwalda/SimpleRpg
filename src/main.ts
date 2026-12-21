@@ -1,3 +1,4 @@
+import { Progression } from './game/progression';
 import type { EncounterSettlement } from './game/consumable-effects';
 import { isCombatCommand } from './game/combat-actions';
 import Phaser from 'phaser';
@@ -18,7 +19,6 @@ import './view/shop-art.css';
 import './view/character-art.css';
 import './view/expedition-summary.css';
 import './view/outcome-recovery.css';
-import { availablePoints, effectiveCharacter } from './game/progression';
 import { canReachShop } from './game/shop-placement';
 import type { VictoryAward } from './game/loot';
 import { isUnspentFloorTrapAt, type MapFeatureAction } from './game/map-features';
@@ -544,10 +544,10 @@ function adventureUpdateMessage(action: AdventureUpdate, checkpoint: Checkpoint)
       return 'Boss room unlocked.';
     case 'spendPoint': {
       const { group, key } = action.rating;
-      const hero = effectiveCharacter(checkpoint.character, checkpoint.progression);
+      const hero = new Progression(checkpoint.progression).applyTo(checkpoint.character);
       const rating = group === 'attributes' ? hero.attributes[key] : hero.skills[key];
       const label = key[0].toUpperCase() + key.slice(1);
-      return `${label} raised to ${rating}. ${availablePoints(checkpoint.progression)} points available.`;
+      return `${label} raised to ${rating}. ${new Progression(checkpoint.progression).availablePoints} points available.`;
     }
     default:
       return 'More monsters appeared.';

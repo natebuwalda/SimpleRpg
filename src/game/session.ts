@@ -1,3 +1,4 @@
+import { Progression } from './progression';
 import { isCombatCommand } from './combat-actions';
 import type { Action, GameState } from './types';
 import { createCheckpoint, getLivingEncounterAt, moveAdventure, restartCheckpoint } from './world';
@@ -10,7 +11,6 @@ import {
 import { isValidCharacter } from './character';
 import type { RandomSource } from './dice';
 import { createBattle, resolveTurn } from './battle';
-import { creditXp } from './progression';
 import { attackForLoadout, equippedCharacter, getGearActionTiers } from './gear';
 import { applyVictoryLoot, rollBossVictoryLoot, rollVictoryLoot } from './loot';
 import { monsterAffixTier, monsterThreat } from './monster-rarity';
@@ -186,8 +186,7 @@ function finishBattleTurn(
   function winBattle(): GameState {
     const { checkpoint } = state;
     const completed = checkpoint.completedEncounterIds.includes(state.encounterId);
-    const { progression, creditedXp } = creditXp(
-      checkpoint.progression,
+    const { progression, creditedXp } = new Progression(checkpoint.progression).creditXp(
       completed ? 0 : battle.enemy.stats.xp,
     );
     const award = completed

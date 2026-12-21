@@ -1,7 +1,7 @@
+import { Progression } from '../src/game/progression';
 import { currentRosterFixture } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
-import { awardXp } from '../src/game/progression';
 import { createRosterStore } from '../src/game/roster-store';
 import type { SaveLocks } from '../src/game/save-coordinator';
 import { MAX_WAVE } from '../src/game/waves';
@@ -75,7 +75,7 @@ test('a grouped retry matches sequential wins at the player numeric ceiling', as
   checkpoint.progression.xp = 3;
   const { store } = fixture(checkpoint);
   let progression = checkpoint.progression;
-  for (const xp of [3, 2, 1]) progression = awardXp(progression, xp);
+  for (const xp of [3, 2, 1]) progression = new Progression(progression).awardXp(xp);
   const next = {
     ...checkpoint,
     progression,

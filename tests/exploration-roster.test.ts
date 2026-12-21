@@ -1,6 +1,6 @@
+import { Progression } from '../src/game/progression';
 import { expect, test } from 'vitest';
 import { createRosterStore } from '../src/game/roster-store';
-import { spendPoint, awardXp } from '../src/game/progression';
 import { makeCheckpoint, makeWorld } from './fixtures';
 
 const key = 'test.save.v29';
@@ -29,7 +29,7 @@ test('migrates v26 to a shared character without changing the saved Adventure or
   checkpoint.position = { x: 4, y: 3 };
   checkpoint.gold = '17';
   checkpoint.inventory = { 'armor:resistance:1': 2 };
-  checkpoint.progression = spendPoint(awardXp(checkpoint.progression, 999), {
+  checkpoint.progression = new Progression(new Progression(checkpoint.progression).awardXp(999)).spendPoint({
     group: 'skills',
     key: 'evasion',
   });

@@ -1,9 +1,10 @@
+import { Progression } from '../src/game/progression';
 import { it, expect, vi } from 'vitest';
 import { createRosterStore } from '../src/game/roster-store';
 import type { SaveLocks } from '../src/game/save-coordinator';
 import { currentRosterFixture, makeCheckpoint, makeWorld } from './fixtures';
 import { projectAdventure, type RosterSave } from '../src/game/roster';
-import { awardXp } from '../src/game/progression';
+
 const id = (i: number) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
 function setup(count = 0) {
   let raw = JSON.stringify(
@@ -115,7 +116,7 @@ it('restart preserves identity/order/world/build and XP and resets only target',
   const cp = makeCheckpoint();
   cp.hp = 2;
   cp.completedEncounterIds = ['slime-2'];
-  cp.progression = awardXp(cp.progression, 1);
+  cp.progression = new Progression(cp.progression).awardXp(1);
   cp.gold = '1';
   expect(
     (

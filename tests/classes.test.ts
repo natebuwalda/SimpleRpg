@@ -1,7 +1,7 @@
+import { Progression } from '../src/game/progression';
 import { expect, test, vi } from 'vitest';
 import { resolveTurn } from '../src/game/battle';
 import { createCharacterDraft, finishCharacter } from '../src/game/creation';
-import { effectiveCharacter, spendPoint } from '../src/game/progression';
 import { transition } from '../src/game/session';
 import { createSlimeBattle as createBattle, makeCheckpoint } from './fixtures';
 
@@ -11,9 +11,12 @@ test('starter weapon selects offense and Magic improves only that attack', () =>
   const wizard = { ...warrior, classId: 'wizard' as const };
   expect(createBattle(5, warrior)).toMatchObject({ offense: 'melee', heroPools: { attack: 5, defense: 4 } });
   expect(createBattle(5, wizard)).toMatchObject({ offense: 'magic', heroPools: { attack: 4, defense: 4 } });
-  const progress = spendPoint({ ...checkpoint.progression, level: 2 }, { group: 'skills', key: 'magic' });
-  expect(createBattle(5, effectiveCharacter(wizard, progress)).heroPools.attack).toBe(5);
-  expect(createBattle(5, effectiveCharacter(warrior, progress)).heroPools.attack).toBe(5);
+  const progress = new Progression({ ...checkpoint.progression, level: 2 }).spendPoint({
+    group: 'skills',
+    key: 'magic',
+  });
+  expect(createBattle(5, new Progression(progress).applyTo(wizard)).heroPools.attack).toBe(5);
+  expect(createBattle(5, new Progression(progress).applyTo(warrior)).heroPools.attack).toBe(5);
 });
 
 test('unauthorized attacks consume neither turns nor RNG, and Magic uses the usual damage rule', () => {

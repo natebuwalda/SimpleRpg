@@ -1,3 +1,4 @@
+import { Progression } from '../game/progression';
 import { encounterCardArt, materialArt, routeCardArt, uiArtIcon } from './ui-art';
 import { maximumExpeditionFortitude } from '../game/expedition';
 import {
@@ -9,7 +10,6 @@ import {
 import type { ExpeditionProgress } from '../game/expedition-save';
 import { materialLabel, type MaterialId } from '../game/materials';
 import { equippedCharacter } from '../game/gear';
-import { progressionSummary } from '../game/progression';
 import type { KitTier, RosterSlot } from '../game/roster';
 import type { ExpeditionUiAction } from '../game/types';
 import { unusedSkillSummary } from './unused-skills';
@@ -156,7 +156,7 @@ function routeMarkup(save: ExpeditionProgress, slot: RosterSlot, canChange: bool
     </section>
     <aside class="expedition-panel" aria-label="Expedition supplies">${kits(slot, canChange && !warning)}
       <details class="game-details" data-expedition-detail="character"><summary>${uiArtIcon('character')}Character</summary>
-        <div class="detail-content"><p aria-label="Character progression">${progressionSummary(slot.shared.progression)}</p>
+        <div class="detail-content"><p aria-label="Character progression">${new Progression(slot.shared.progression).summary}</p>
         ${advancementControls(slot.shared, canChange && !warning)}${unusedSkillSummary()}</div></details></aside></div>`;
 }
 

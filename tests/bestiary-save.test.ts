@@ -1,10 +1,10 @@
+import { Progression } from '../src/game/progression';
 import { currentRosterFixture } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
 import { createBattle, getBattlePools, resolveTurn } from '../src/game/battle';
 import type { MonsterId } from '../src/game/monsters';
 import type { VictoryAward } from '../src/game/loot';
-import { awardXp } from '../src/game/progression';
 import { createRosterStore } from '../src/game/roster-store';
 import { parseCheckpoint } from '../src/game/save';
 import { transition } from '../src/game/session';
@@ -109,12 +109,12 @@ test('a grouped retry sums newly defeated species and cannot exchange monsters',
     loot: { gold: 1, gear: null },
   }));
   const update = { type: 'update', awards, id, expectedRevision: 1, status: 'active' } as const;
-  const earned = { ...cleared, gold: '2', progression: awardXp(checkpoint.progression, 4) };
+  const earned = { ...cleared, gold: '2', progression: new Progression(checkpoint.progression).awardXp(4) };
   expect(
     (
       await store.transact({
         ...update,
-        checkpoint: { ...cleared, progression: awardXp(checkpoint.progression, 2) },
+        checkpoint: { ...cleared, progression: new Progression(checkpoint.progression).awardXp(2) },
       })
     ).kind,
   ).toBe('invalid');
@@ -167,7 +167,7 @@ test.each([
   [14, ['pudding', 'cerberus', 'mantis'], 9],
 ] as const)('a full clear at wave %i with %j persists %i XP', async (wave, species, xp) => {
   let checkpoint = waveCheckpoint(wave, [...species]);
-  checkpoint.progression = awardXp(checkpoint.progression, 1050);
+  checkpoint.progression = new Progression(checkpoint.progression).awardXp(1050);
   checkpoint.progression.investments.skills.melee = 20;
   const { store } = open(new Map([[key, stored(checkpoint)]]));
   let rewards = 0;
@@ -255,7 +255,7 @@ test('running returns to the prior tile and each Easy, Medium, or Hard victory p
   ] as const) {
     const checkpoint = waveCheckpoint(wave, [...species]);
     checkpoint.position = { x: 14, y: 15 };
-    checkpoint.progression = awardXp(checkpoint.progression, 105);
+    checkpoint.progression = new Progression(checkpoint.progression).awardXp(105);
     checkpoint.progression.investments.skills.melee = 6;
     const encounter = transition({ kind: 'exploring', checkpoint }, step, miss);
     const escaped = transition(encounter, { type: 'run' }, miss);

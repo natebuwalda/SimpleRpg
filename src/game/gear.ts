@@ -1,3 +1,4 @@
+import { Progression } from './progression';
 import {
   AFFIX_COUNT,
   GEAR_AFFIXES,
@@ -8,7 +9,6 @@ import {
 } from './affixes';
 import type { CharacterData, CharacterRatings } from './character';
 import type { ClassId } from './combat-actions';
-import { effectiveCharacter } from './progression';
 import type { Checkpoint } from './types';
 import { MAX_WAVE } from './waves';
 
@@ -166,7 +166,10 @@ export function withGear(character: CharacterData, loadout: GearLoadout): Charac
 export function equippedCharacter(
   checkpoint: Pick<Checkpoint, 'character' | 'progression' | 'equipment'>,
 ): CharacterData {
-  return withGear(effectiveCharacter(checkpoint.character, checkpoint.progression), checkpoint.equipment);
+  return withGear(
+    new Progression(checkpoint.progression).applyTo(checkpoint.character),
+    checkpoint.equipment,
+  );
 }
 
 export function swapGear(current: GearLoadout, inventory: GearInventory, proposal: GearLoadout) {

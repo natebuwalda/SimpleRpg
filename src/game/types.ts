@@ -8,7 +8,7 @@ import type { GearActionTiers, GearAffix } from './affixes';
 import type { CombatCommand, OffensiveAction } from './combat-actions';
 import type { CharacterData } from './character';
 import type { OpposedRoll, PoolRoll } from './dice';
-import type { Progression, Rating } from './progression';
+import type { ProgressionData, Rating } from './progression';
 import type { GearInventory, GearLoadout } from './gear';
 import type { VictoryAward } from './loot';
 import type { MonsterId, MonsterStats } from './monsters';
@@ -62,7 +62,7 @@ export type Checkpoint = ConsumableState & {
   hp: number;
   currentResources?: number;
   completedEncounterIds: EncounterId[];
-  progression: Progression;
+  progression: ProgressionData;
   initialWorld: WorldDefinition;
   wave: number;
   waveRules: WaveRules;

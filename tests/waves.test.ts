@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { BESTIARY } from '../src/game/monsters';
-import { awardXp, createProgression, progressionSummary } from '../src/game/progression';
+import { Progression, createProgression } from '../src/game/progression';
 import {
   isValidWaveRoster,
   isWave,
@@ -67,9 +67,9 @@ test('fourteen clears award 81 XP and reach level six on the current curve', () 
   let progression = createProgression();
   for (let wave = 1; wave <= 14; wave++) {
     for (const species of selectBestiaryMonsters(wave, () => 0.5)) {
-      progression = awardXp(progression, monsterStats(species, wave, 'bestiary').xp);
+      progression = new Progression(progression).awardXp(monsterStats(species, wave, 'bestiary').xp);
     }
   }
   expect(progression.level).toBe(6);
-  expect(progressionSummary(progression)).toContain('81 / 105 total XP');
+  expect(new Progression(progression).summary).toContain('81 / 105 total XP');
 });

@@ -1,3 +1,4 @@
+import { Progression } from '../src/game/progression';
 import { currentRosterFixture } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
@@ -14,7 +15,6 @@ import {
 import { loadRoster, parseCheckpoint } from '../src/game/save';
 import { createRosterStore } from '../src/game/roster-store';
 import { applyVictoryLoot, rollBossVictoryLoot } from '../src/game/loot';
-import { awardXp } from '../src/game/progression';
 import { makeCheckpoint } from './fixtures';
 import { monsterThreat } from '../src/game/monster-rarity';
 import type { Checkpoint } from '../src/game/types';
@@ -88,14 +88,14 @@ test('the original tutorial saves Slymok, unlocks it durably, and pays once on v
   const before = {
     ...initial,
     completedEncounterIds: ids.slice(0, 2),
-    progression: awardXp(initial.progression, 2),
+    progression: new Progression(initial.progression).awardXp(2),
   };
   const { store, snapshot, block } = storeWith(before);
   const slimeLoot = { gold: 1, gear: null };
   const cleared = {
     ...applyVictoryLoot(before, slimeLoot),
     completedEncounterIds: ids,
-    progression: awardXp(before.progression, 1),
+    progression: new Progression(before.progression).awardXp(1),
   };
   const clear = {
     type: 'update',
@@ -126,7 +126,7 @@ test('the original tutorial saves Slymok, unlocks it durably, and pays once on v
   const victory = {
     ...applyVictoryLoot(cleared, loot),
     completedEncounterIds: [...ids, 'boss' as const],
-    progression: awardXp(cleared.progression, 1),
+    progression: new Progression(cleared.progression).awardXp(1),
   };
   const finish = {
     ...clear,
@@ -183,7 +183,7 @@ test('the Acceptance shortcut opens a durable boss-only map and resumes the rota
   const loot = rollBossVictoryLoot(8, 13, () => 0.999);
   const victory: Checkpoint = {
     ...applyVictoryLoot(open, loot),
-    progression: awardXp(open.progression, 13),
+    progression: new Progression(open.progression).awardXp(13),
     completedEncounterIds: ['boss'],
   };
   const finish = {
@@ -275,7 +275,7 @@ test('last ordinary victory and its unlock survive a retry, then an Epic boss aw
   const xp = monsterThreat(missing);
   const ordinary: Checkpoint = {
     ...applyVictoryLoot(before, plain),
-    progression: awardXp(before.progression, xp),
+    progression: new Progression(before.progression).awardXp(xp),
     completedEncounterIds: [...before.completedEncounterIds, missing.id],
   };
   const update = {
@@ -299,7 +299,7 @@ test('last ordinary victory and its unlock survive a retry, then an Epic boss aw
   expect(loot).toEqual({ gold: 77, gear: expect.stringContaining(':epic:') });
   const after: Checkpoint = {
     ...applyVictoryLoot(ordinary, loot),
-    progression: awardXp(ordinary.progression, 11),
+    progression: new Progression(ordinary.progression).awardXp(11),
     completedEncounterIds: [...ordinary.completedEncounterIds, 'boss'],
   };
   const boss = {

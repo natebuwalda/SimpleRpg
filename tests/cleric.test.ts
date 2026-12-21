@@ -1,7 +1,7 @@
+import { Progression } from '../src/game/progression';
 import { expect, test, vi } from 'vitest';
 import { canUseCombatCommand, resolveTurn } from '../src/game/battle';
 import { getClericPool } from '../src/game/combat-actions';
-import { effectiveCharacter } from '../src/game/progression';
 import { createSlimeBattle as createBattle, makeCheckpoint } from './fixtures';
 import { scriptedFaces } from './rolls';
 
@@ -117,7 +117,7 @@ test('earned Resistance, Medicine, and Arcana contribute, and both actions cap t
   progress.investments.attributes.resistance = 1;
   progress.investments.skills.arcana = 1;
   progress.investments.skills.medicine = 1;
-  expect(getClericPool(effectiveCharacter(cleric, progress))).toBe(5);
+  expect(getClericPool(new Progression(progress).applyTo(cleric))).toBe(5);
   const large = { ...cleric, skills: { ...cleric.skills, medicine: 2_000, arcana: 2_000 } };
   for (const command of ['heal', 'smite'] as const) {
     const rng = vi.fn(miss);

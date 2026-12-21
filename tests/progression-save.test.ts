@@ -3,7 +3,7 @@ import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
 import { createRosterStore } from '../src/game/roster-store';
 import { parseCheckpoint } from '../src/game/save';
-import { awardXp, createProgression } from '../src/game/progression';
+import { Progression, createProgression } from '../src/game/progression';
 import { makeCheckpoint } from './fixtures';
 
 const id = '00000000-0000-4000-8000-000000000001';
@@ -30,7 +30,7 @@ test('only modern checkpoints read curve identifiers and each curve bounds its X
 });
 test('autosave accepts accumulated victories once and guards transactional spends and waves', async () => {
   const checkpoint = makeCheckpoint();
-  checkpoint.progression = awardXp(createProgression(), 4);
+  checkpoint.progression = new Progression(createProgression()).awardXp(4);
   let raw = JSON.stringify(
     currentRosterFixture({ version: 26, slots: [{ id, revision: 1, status: 'active', checkpoint }] }),
   );
@@ -63,7 +63,11 @@ test('autosave accepts accumulated victories once and guards transactional spend
     (
       await store.transact({
         ...update,
-        checkpoint: { ...cleared, gold: '3', progression: awardXp(checkpoint.progression, 3) },
+        checkpoint: {
+          ...cleared,
+          gold: '3',
+          progression: new Progression(checkpoint.progression).awardXp(3),
+        },
       })
     ).kind,
   ).toBe('saved');

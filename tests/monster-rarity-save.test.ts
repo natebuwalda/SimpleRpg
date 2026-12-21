@@ -1,8 +1,8 @@
+import { Progression } from '../src/game/progression';
 import { currentRosterFixture } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
 import { createRosterStore } from '../src/game/roster-store';
-import { awardXp } from '../src/game/progression';
 import { applyVictoryLoot } from '../src/game/loot';
 import { RARITY_ENCOUNTER_IDS, type Checkpoint } from '../src/game/types';
 import { loadRoster, parseCheckpoint } from '../src/game/save';
@@ -155,7 +155,7 @@ test('an Epic award saves exactly once and rejects missing, downgraded or oversi
   const encounterId = 'monster-1';
   const after: Checkpoint = {
     ...applyVictoryLoot(checkpoint, loot),
-    progression: awardXp(checkpoint.progression, 5),
+    progression: new Progression(checkpoint.progression).awardXp(5),
     completedEncounterIds: [encounterId],
   };
   const update = {

@@ -1,9 +1,9 @@
+import { Progression } from '../src/game/progression';
 import { currentRosterFixture } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
 import { legacyIdentity } from './skill-fixtures';
 import { expect, test } from 'vitest';
 import { applyVictoryLoot, type VictoryAward } from '../src/game/loot';
-import { awardXp, availablePoints } from '../src/game/progression';
 import { createRosterStore, type RosterCommand } from '../src/game/roster-store';
 import { loadRoster } from '../src/game/save';
 import type { Checkpoint } from '../src/game/types';
@@ -39,7 +39,7 @@ test('grouped awards preserve exact gold, reject unauthorized changes, and save 
   }));
   const next = {
     ...awards.reduce((cp, award) => applyVictoryLoot(cp, award.loot), checkpoint),
-    progression: awardXp(checkpoint.progression, 2),
+    progression: new Progression(checkpoint.progression).awardXp(2),
     completedEncounterIds: awards.map((award) => award.encounterId),
   };
   const command = {
@@ -150,7 +150,7 @@ test('v18 validates old maxima and budgets before refunding and converting the s
       },
     },
   });
-  expect(availablePoints(migrated.progression)).toBe(48n);
+  expect(new Progression(migrated.progression).availablePoints).toBe(48n);
   expect(data.get('game.save.v18')).toBe(before);
   for (const invalid of [
     { ...checkpoint, hp: 16 },

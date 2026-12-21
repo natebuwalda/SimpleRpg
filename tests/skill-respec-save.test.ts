@@ -1,8 +1,8 @@
+import { Progression } from '../src/game/progression';
 import { adventureSnapshot } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
 import { createRosterStore } from '../src/game/roster-store';
-import { availablePoints } from '../src/game/progression';
 import { createCheckpoint, findMoreMonsters, generateWorld, placeMonsters } from '../src/game/world';
 import { legacyWorld, sampleSkills } from './skill-fixtures';
 
@@ -122,7 +122,7 @@ test('respec converts saved gear and preserves each adventure across retries and
   expect(results.map((result) => result.kind)).toEqual(['saved', 'stale']);
   const [active, defeated] = store.read().roster!.slots;
   expect(active.needsSkillRespec).toBeUndefined();
-  expect(availablePoints(projectAdventure(active!)!.progression)).toBe(8n);
+  expect(new Progression(projectAdventure(active!)!.progression).availablePoints).toBe(8n);
   expect(projectAdventure(active!)!).toMatchObject({
     hp: 3,
     gold: '30',

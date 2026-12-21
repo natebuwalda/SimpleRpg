@@ -6,7 +6,7 @@ const attributeKeys = ['prowess', 'cunning', 'resistance'] as const;
 export type Rating =
   { group: 'attributes'; key: (typeof attributeKeys)[number] } | { group: 'skills'; key: SkillKey };
 export type XpCurve = 'flat-v1' | 'linear-v1';
-export type Progression = { curve: XpCurve; level: number; xp: number; investments: CharacterRatings };
+export type ProgressionData = { curve: XpCurve; level: number; xp: number; investments: CharacterRatings };
 
 const MAX_PLAYER_LEVEL = Number.MAX_SAFE_INTEGER - 10;
 const LEGACY_XP_PER_LEVEL = 5n;
@@ -26,7 +26,7 @@ export function xpForLevel(level: number, curve: XpCurve): bigint {
     : (LINEAR_XP_MULTIPLIER * levelsGained * (levelsGained + 1n)) / 2n;
 }
 
-export function createProgression(curve: XpCurve = 'linear-v1'): Progression {
+export function createProgression(curve: XpCurve = 'linear-v1'): ProgressionData {
   return {
     curve,
     level: 1,
@@ -38,95 +38,102 @@ export function createProgression(curve: XpCurve = 'linear-v1'): Progression {
   };
 }
 
-export function awardXp(progress: Progression, amount: number): Progression {
-  return creditXp(progress, amount).progression;
-}
-
-function totalXp(progress: Progression): bigint {
-  return xpForLevel(progress.level, progress.curve) + BigInt(progress.xp);
-}
-
-export function creditXp(
-  progress: Progression,
-  amount: number,
-): { progression: Progression; creditedXp: number } {
-  if (!Number.isSafeInteger(amount) || amount <= 0) {
-    return { progression: progress, creditedXp: 0 };
+export class Progression {
+  constructor(private readonly data: Readonly<ProgressionData>) {}
+  awardXp(amount: number): ProgressionData {
+    return this.creditXp(amount).progression;
   }
-  const { curve } = progress;
-  const previousTotal = totalXp(progress);
-  const lastLevel = maxLevel(curve);
-  const cappedTotal = xpForLevel(lastLevel + 1, curve) - 1n;
-  const requestedTotal = previousTotal + BigInt(amount);
-  const nextTotal = requestedTotal > cappedTotal ? cappedTotal : requestedTotal;
-  const creditedXp = Number(nextTotal - previousTotal);
-  if (creditedXp <= 0) return { progression: progress, creditedXp: 0 };
 
-  let level = progress.level;
-  let upper = lastLevel;
-  while (level < upper) {
-    const middle = level + Math.ceil((upper - level) / 2);
-    if (xpForLevel(middle, curve) <= nextTotal) level = middle;
-    else upper = middle - 1;
+  private get totalXp(): bigint {
+    return xpForLevel(this.data.level, this.data.curve) + BigInt(this.data.xp);
   }
-  const xp = Number(nextTotal - xpForLevel(level, curve));
-  return { progression: { ...progress, level, xp }, creditedXp };
-}
 
-export function availablePoints(progress: Progression): bigint {
-  const { attributes, skills } = progress.investments;
-  return (
-    BigInt(progress.level - 1) * BigInt(SKILL_POINTS_PER_LEVEL) -
-    [...Object.values(attributes), ...Object.values(skills)].reduce((sum, rating) => sum + BigInt(rating), 0n)
-  );
-}
+  creditXp(amount: number): { progression: ProgressionData; creditedXp: number } {
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      return { progression: this.data, creditedXp: 0 };
+    }
+    const { curve } = this.data;
+    const previousTotal = this.totalXp;
+    const lastLevel = maxLevel(curve);
+    const cappedTotal = xpForLevel(lastLevel + 1, curve) - 1n;
+    const requestedTotal = previousTotal + BigInt(amount);
+    const nextTotal = requestedTotal > cappedTotal ? cappedTotal : requestedTotal;
+    const creditedXp = Number(nextTotal - previousTotal);
+    if (creditedXp <= 0) return { progression: this.data, creditedXp: 0 };
 
-export function progressionSummary(progress: Progression): string {
-  const points = availablePoints(progress);
-  const next = xpForLevel(progress.level + 1, progress.curve);
-  return `Level ${progress.level} · ${totalXp(progress)} / ${next} total XP · ${points} ${points === 1n ? 'point' : 'points'} available`;
-}
+    let level = this.data.level;
+    let upper = lastLevel;
+    while (level < upper) {
+      const middle = level + Math.ceil((upper - level) / 2);
+      if (xpForLevel(middle, curve) <= nextTotal) level = middle;
+      else upper = middle - 1;
+    }
+    const xp = Number(nextTotal - xpForLevel(level, curve));
+    return { progression: { ...this.data, level, xp }, creditedXp };
+  }
 
-export function effectiveCharacter(base: CharacterData, { investments }: Progression): CharacterData {
-  const { attributes, skills } = base;
-  return {
-    name: base.name,
-    classId: base.classId,
-    attributes: {
-      prowess: attributes.prowess + investments.attributes.prowess,
-      cunning: attributes.cunning + investments.attributes.cunning,
-      resistance: attributes.resistance + investments.attributes.resistance,
-    },
-    skills: Object.fromEntries(
-      SKILL_KEYS.map((key) => [key, skills[key] + investments.skills[key]]),
-    ) as CharacterData['skills'],
-  };
-}
+  get availablePoints(): bigint {
+    const { attributes, skills } = this.data.investments;
+    return (
+      BigInt(this.data.level - 1) * BigInt(SKILL_POINTS_PER_LEVEL) -
+      [...Object.values(attributes), ...Object.values(skills)].reduce(
+        (sum, rating) => sum + BigInt(rating),
+        0n,
+      )
+    );
+  }
 
-export function spendPoint(progress: Progression, rating: Rating): Progression {
-  if (availablePoints(progress) <= 0) return progress;
-  const { skills } = progress.investments;
-  if (
-    rating.group === 'skills' &&
-    SKILL_KEYS.includes(rating.key) &&
-    skills[rating.key] < Number.MAX_SAFE_INTEGER
-  ) {
+  get summary(): string {
+    const points = this.availablePoints;
+    const next = xpForLevel(this.data.level + 1, this.data.curve);
+    return `Level ${this.data.level} · ${this.totalXp} / ${next} total XP · ${points} ${points === 1n ? 'point' : 'points'} available`;
+  }
+
+  applyTo(base: CharacterData): CharacterData {
+    const { investments } = this.data;
+    const { attributes, skills } = base;
     return {
-      ...progress,
-      investments: { ...progress.investments, skills: { ...skills, [rating.key]: skills[rating.key] + 1 } },
+      name: base.name,
+      classId: base.classId,
+      attributes: {
+        prowess: attributes.prowess + investments.attributes.prowess,
+        cunning: attributes.cunning + investments.attributes.cunning,
+        resistance: attributes.resistance + investments.attributes.resistance,
+      },
+      skills: Object.fromEntries(
+        SKILL_KEYS.map((key) => [key, skills[key] + investments.skills[key]]),
+      ) as CharacterData['skills'],
     };
   }
-  return progress;
+
+  spendPoint(rating: Rating): ProgressionData {
+    if (this.availablePoints <= 0) return this.data;
+    const { skills } = this.data.investments;
+    if (
+      rating.group === 'skills' &&
+      SKILL_KEYS.includes(rating.key) &&
+      skills[rating.key] < Number.MAX_SAFE_INTEGER
+    ) {
+      return {
+        ...this.data,
+        investments: {
+          ...this.data.investments,
+          skills: { ...skills, [rating.key]: skills[rating.key] + 1 },
+        },
+      };
+    }
+    return this.data;
+  }
+
+  refundAttributePoints(): ProgressionData {
+    return {
+      ...this.data,
+      investments: { ...this.data.investments, attributes: { prowess: 0, cunning: 0, resistance: 0 } },
+    };
+  }
 }
 
-export function refundAttributePoints(progress: Progression): Progression {
-  return {
-    ...progress,
-    investments: { ...progress.investments, attributes: { prowess: 0, cunning: 0, resistance: 0 } },
-  };
-}
-
-function parseLevel(input: Partial<Progression>, legacy: boolean) {
+function parseLevel(input: Partial<ProgressionData>, legacy: boolean) {
   const { level, xp } = input;
   const curve = legacy ? 'flat-v1' : input.curve;
   if (curve !== 'flat-v1' && curve !== 'linear-v1') return null;
@@ -149,9 +156,9 @@ export function parseProgression(
   legacy = false,
   oldSkills = legacy,
   legacyCharacter?: LegacyCharacter,
-): Progression | null {
+): ProgressionData | null {
   if (!value || typeof value !== 'object') return null;
-  const input = value as Partial<Progression>;
+  const input = value as Partial<ProgressionData>;
   const progression = parseLevel(input, legacy);
   if (!progression) return null;
   const { level, xp, curve } = progression;

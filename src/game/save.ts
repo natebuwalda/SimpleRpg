@@ -28,7 +28,7 @@ import {
   type RosterObservation,
   type SharedCharacterState,
 } from './roster';
-import { effectiveCharacter, parseProgression, refundAttributePoints } from './progression';
+import { Progression, parseProgression } from './progression';
 import { isWave, isValidRarityRoster, isValidWaveRoster } from './waves';
 import { SKILL_KEYS, type SkillRatings } from './skills';
 import { readFeatureLayout, readFeatureProgress } from './map-feature-save';
@@ -283,7 +283,7 @@ function parseHeroState(v: RawSave, version: SaveVersion) {
   const belongings = parseBelongings(v, version, wave, classId);
   if (!belongings) return null;
   const { equipment, items } = belongings;
-  const savedHero = effectiveCharacter(character, savedProgression);
+  const savedHero = new Progression(savedProgression).applyTo(character);
   if (expandedSkills && !new Character(savedHero).hasSupportedCombatPools) return null;
   const { maxHp, resourceCapacity } = new Character(
     legacy ? savedHero : withElixir(withGear(savedHero, equipment), items.activeElixir),
@@ -336,9 +336,9 @@ function parseVersionedCheckpoint(
   const features = parseMapState(v, version, wave, location, layouts);
   if (!features) return null;
   const { mapFeatures, initialChestOpened } = features;
-  const progression = legacy ? refundAttributePoints(savedProgression) : savedProgression;
+  const progression = legacy ? new Progression(savedProgression).refundAttributePoints() : savedProgression;
   const limits = legacy
-    ? new Character(withGear(effectiveCharacter(character, progression), equipment)).stats
+    ? new Character(withGear(new Progression(progression).applyTo(character), equipment)).stats
     : { maxHp, resourceCapacity };
   return {
     ...progress,
@@ -391,7 +391,7 @@ function parseShared(value: unknown, legacyMaterials: boolean): SharedCharacterS
   if (
     !progression ||
     Object.values(progression.investments.attributes).some(Boolean) ||
-    !new Character(effectiveCharacter(character, progression)).hasSupportedCombatPools ||
+    !new Character(new Progression(progression).applyTo(character)).hasSupportedCombatPools ||
     !equipment ||
     !inventory ||
     !consumables ||

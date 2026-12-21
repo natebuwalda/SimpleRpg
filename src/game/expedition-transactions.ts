@@ -26,7 +26,7 @@ import { equippedCharacter, swapGear, type GearLoadout } from './gear';
 import { applyVictoryLoot, isValidVictoryLoot, type VictoryAward } from './loot';
 import { featureRandom } from './map-features';
 import { monsterThreat } from './monster-rarity';
-import { creditXp, effectiveCharacter, spendPoint, type Rating } from './progression';
+import { Progression, type Rating } from './progression';
 import type { KitTier, SharedCharacterState } from './roster';
 import { STEP_OFFSETS } from './terrain';
 import type { Direction, GameState } from './types';
@@ -237,10 +237,10 @@ function updateHeroOrRoute(
       return { shared: nextShared, expedition: { ...active, run: clampExpeditionVitals(run, nextShared) } };
     }
     case 'spend': {
-      const progression = spendPoint(shared.progression, action.rating);
+      const progression = new Progression(shared.progression).spendPoint(action.rating);
       if (
         progression === shared.progression ||
-        !new Character(effectiveCharacter(shared.character, progression)).hasSupportedCombatPools
+        !new Character(new Progression(progression).applyTo(shared.character)).hasSupportedCombatPools
       )
         return null;
       const nextShared = { ...shared, progression };
@@ -296,8 +296,7 @@ function settleFight(
   if (outcome.result === 'victory') {
     if (!loot || !isValidVictoryLoot(loot, node.effectiveWave, monsterThreat(encounter), encounter.rarity))
       return null;
-    const { progression, creditedXp } = creditXp(
-      shared.progression,
+    const { progression, creditedXp } = new Progression(shared.progression).creditXp(
       monsterStats(encounter, node.effectiveWave, 'rarity').xp,
     );
     const { gold, inventory } = applyVictoryLoot(checkpoint, loot);

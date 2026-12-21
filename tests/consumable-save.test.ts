@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 import { createRosterStore } from '../src/game/roster-store';
 import { nextBiome } from '../src/game/biome-rotation';
 import { stockShop } from '../src/game/shops';
-import { createProgression, awardXp } from '../src/game/progression';
+import { Progression, createProgression } from '../src/game/progression';
 import { makeCheckpoint, worldWithSpecies } from './fixtures';
 import type { Checkpoint } from '../src/game/types';
 
@@ -137,7 +137,7 @@ test('an ordered retry applies each outcome and item only once across escape, vi
     overextended: 0,
     activeElixir: { item: elixir, remaining: 1 },
     gold: '1',
-    progression: awardXp(createProgression(), 1),
+    progression: new Progression(createProgression()).awardXp(1),
     completedEncounterIds: ['slime-1'],
   };
   const update = {

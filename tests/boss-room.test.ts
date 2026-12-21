@@ -12,7 +12,7 @@ import {
 } from '../src/game/world';
 import type { BiomeRotation } from '../src/game/biome-rotation';
 import { MAX_WAVE, rarityWaveBudget } from '../src/game/waves';
-import { awardXp, createProgression, progressionSummary } from '../src/game/progression';
+import { Progression, createProgression } from '../src/game/progression';
 import { makeCheckpoint } from './fixtures';
 import type { Checkpoint } from '../src/game/types';
 
@@ -45,14 +45,17 @@ test('Dire Boar gains three base stats by Wave 13 and six by Wave 16', () => {
 test('a normal full clear enters Wave 15 at Level 9 with 222 or 223 total XP', () => {
   let progress = createProgression();
   for (let wave = 1; wave < 15; wave++) {
-    progress = awardXp(progress, rarityWaveBudget(wave));
-    if ([4, 7, 10, 13].includes(wave)) progress = awardXp(progress, bossStats('dire-boar', wave).xp);
+    progress = new Progression(progress).awardXp(rarityWaveBudget(wave));
+    if ([4, 7, 10, 13].includes(wave))
+      progress = new Progression(progress).awardXp(bossStats('dire-boar', wave).xp);
   }
-  expect(progressionSummary(progress)).toContain('Level 9 · 222 / 225 total XP');
-  expect(progressionSummary(awardXp(progress, bossStats('slymok', 1).xp))).toContain(
+  expect(new Progression(progress).summary).toContain('Level 9 · 222 / 225 total XP');
+  expect(new Progression(new Progression(progress).awardXp(bossStats('slymok', 1).xp)).summary).toContain(
     'Level 9 · 223 / 225 total XP',
   );
-  expect(progressionSummary(awardXp(progress, 3))).toContain('Level 10 · 225 / 275 total XP');
+  expect(new Progression(new Progression(progress).awardXp(3)).summary).toContain(
+    'Level 10 · 225 / 275 total XP',
+  );
 });
 
 test('all biome terrain can reserve a singly gated 3x3 room without blocking existing features', () => {
