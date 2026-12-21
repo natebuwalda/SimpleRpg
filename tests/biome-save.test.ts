@@ -1,9 +1,9 @@
+import { RosterStore } from '../src/game/roster-store';
 import { currentRosterFixture } from './fixtures';
 import { adventureSnapshot } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
 import { legacyIdentity } from './skill-fixtures';
 import { expect, test } from 'vitest';
-import { createRosterStore } from '../src/game/roster-store';
 import { parseCheckpoint } from '../src/game/save';
 import { getSaveKeys } from '../src/game/save-keys';
 import { World, restartCheckpoint } from '../src/game/world';
@@ -67,24 +67,25 @@ function storageFixture(checkpoint: Checkpoint, version: 16 | 26 = 16, allowEarl
   const data = new Map([[version === 16 ? source : keys.current, raw]]);
   let blocked = false;
   let queue = Promise.resolve();
-  const store = createRosterStore(
-    {
+  const store = new RosterStore({
+    storage: {
       getItem: (key) => data.get(key) ?? null,
       setItem(key, value) {
         if (blocked) throw Error('quota');
         data.set(key, value);
       },
     },
-    {
+    locks: {
       request<T>(_key: string, run: () => T | Promise<T>) {
         const next = queue.then(run);
         queue = next.then(() => undefined);
         return next;
       },
     },
-    keys.current,
-    { newWaveRandom: fixed, allowEarlyBiome },
-  );
+    key: keys.current,
+    newWaveRandom: fixed,
+    allowEarlyBiome,
+  });
   return {
     data,
     raw,

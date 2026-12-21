@@ -1,6 +1,6 @@
 import { Expedition } from '../src/game/expedition';
 import { expect, test } from 'vitest';
-import { createRosterStore, type RosterCommand } from '../src/game/roster-store';
+import { RosterStore, type RosterCommand } from '../src/game/roster-store';
 import { createStarterCharacter } from '../src/game/character';
 import { featureRandom } from '../src/game/map-features';
 import type { NodeId } from '../src/game/expedition-save';
@@ -27,7 +27,10 @@ async function fixture() {
     },
   };
   const makeStore = () =>
-    createRosterStore(storage, locks, key, {
+    new RosterStore({
+      storage,
+      locks,
+      key,
       newId: () => id,
       newWorld: makeWorld,
       newAdventureRandom: () => 0,

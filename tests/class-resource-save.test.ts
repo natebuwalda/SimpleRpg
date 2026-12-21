@@ -1,8 +1,8 @@
+import { RosterStore } from '../src/game/roster-store';
 import { adventureSnapshot } from './fixtures';
 import { currentRosterFixture } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
-import { createRosterStore } from '../src/game/roster-store';
 import { parseCheckpoint, parseRoster } from '../src/game/save';
 import { transition } from '../src/game/session';
 import { createCheckpoint, restartCheckpoint } from '../src/game/world';
@@ -27,16 +27,16 @@ test('Rogue balances are required in current saves, persist through advancement,
   let raw = JSON.stringify(
     currentRosterFixture({ version: 26, slots: [{ id: id(0), revision: 1, status: 'active', checkpoint }] }),
   );
-  const store = createRosterStore(
-    {
+  const store = new RosterStore({
+    storage: {
       getItem: () => raw,
       setItem: (_key, value) => {
         raw = value;
       },
     },
     locks,
-    current,
-  );
+    key: current,
+  });
   const result = await store.transact({
     type: 'spendPoint',
     id: id(0),
@@ -80,8 +80,8 @@ test('Rogue escape and victory carry balances, and a failed write retries the co
     currentRosterFixture({ version: 26, slots: [{ id: id(0), revision: 1, status: 'active', checkpoint }] }),
   );
   let blocked = true;
-  const store = createRosterStore(
-    {
+  const store = new RosterStore({
+    storage: {
       getItem: () => raw,
       setItem: (_key, value) => {
         if (blocked) throw Error('quota');
@@ -89,8 +89,8 @@ test('Rogue escape and victory carry balances, and a failed write retries the co
       },
     },
     locks,
-    current,
-  );
+    key: current,
+  });
   const update = {
     type: 'update',
     awards: [victory.award!],

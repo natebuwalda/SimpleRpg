@@ -1,9 +1,9 @@
+import { RosterStore } from '../src/game/roster-store';
 import { currentRosterFixture } from './fixtures';
 import { adventureSnapshot } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
 import { legacyIdentity } from './skill-fixtures';
 import { expect, test } from 'vitest';
-import { createRosterStore } from '../src/game/roster-store';
 import { nextBiome } from '../src/game/biome-rotation';
 import { stockShop } from '../src/game/shops';
 import { Progression, createProgression } from '../src/game/progression';
@@ -37,8 +37,8 @@ function setup(checkpoint: unknown, source = key, version = 26) {
   const raw = rosterRaw(checkpoint, version);
   const data = new Map([[source, raw]]);
   let fail = false;
-  const store = createRosterStore(
-    {
+  const store = new RosterStore({
+    storage: {
       getItem: (name) => data.get(name) ?? null,
       setItem: (name, value) => {
         if (fail) throw Error('Quota');
@@ -47,7 +47,7 @@ function setup(checkpoint: unknown, source = key, version = 26) {
     },
     locks,
     key,
-  );
+  });
   return {
     store,
     data,

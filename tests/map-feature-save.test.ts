@@ -11,7 +11,7 @@ import {
   type DetectionPair,
   type MapFeatureLayout,
 } from '../src/game/map-features';
-import { createRosterStore, type RosterCommand } from '../src/game/roster-store';
+import { RosterStore, type RosterCommand } from '../src/game/roster-store';
 import { World, createCheckpoint, generateWorld } from '../src/game/world';
 import { makeCheckpoint } from './fixtures';
 import type { Checkpoint } from '../src/game/types';
@@ -38,8 +38,8 @@ function fixture(checkpoint: unknown, source = key, version = 26) {
   );
   const data = new Map([[source, raw]]);
   let fail = false;
-  const store = createRosterStore(
-    {
+  const store = new RosterStore({
+    storage: {
       getItem: (name) => data.get(name) ?? null,
       setItem(name, value) {
         if (fail) throw Error('quota');
@@ -48,8 +48,8 @@ function fixture(checkpoint: unknown, source = key, version = 26) {
     },
     locks,
     key,
-    { newAdventureRandom: () => 0 },
-  );
+    newAdventureRandom: () => 0,
+  });
   return {
     store,
     data,

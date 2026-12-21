@@ -1,3 +1,4 @@
+import { RosterStore } from '../src/game/roster-store';
 import { Progression } from '../src/game/progression';
 import { currentRosterFixture } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
@@ -5,7 +6,6 @@ import { expect, test } from 'vitest';
 import { createBattle, getBattlePools, resolveTurn } from '../src/game/battle';
 import type { MonsterId } from '../src/game/monsters';
 import type { VictoryAward } from '../src/game/loot';
-import { createRosterStore } from '../src/game/roster-store';
 import { parseCheckpoint } from '../src/game/save';
 import { transition } from '../src/game/session';
 import type { Checkpoint } from '../src/game/types';
@@ -62,7 +62,7 @@ function open(values: Map<string, string>) {
     },
   };
   return {
-    store: createRosterStore(storage, locks, key, { newWaveRandom: miss }),
+    store: new RosterStore({ storage, locks, key, newWaveRandom: miss }),
     block: (value: boolean) => {
       writesBlocked = value;
     },

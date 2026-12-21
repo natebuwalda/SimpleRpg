@@ -1,6 +1,6 @@
+import { RosterStore } from '../src/game/roster-store';
 import { Progression } from '../src/game/progression';
 import { expect, test } from 'vitest';
-import { createRosterStore } from '../src/game/roster-store';
 import { makeCheckpoint, makeWorld } from './fixtures';
 
 const key = 'test.save.v29';
@@ -15,7 +15,10 @@ function fixture(values = new Map<string, string>()) {
       values.set(name, value);
     },
   };
-  const store = createRosterStore(storage, locks, key, {
+  const store = new RosterStore({
+    storage,
+    locks,
+    key,
     newId: () => id,
     newWorld: () => makeWorld(),
     newAdventureRandom: () => 0,

@@ -1,9 +1,9 @@
+import { RosterStore } from '../src/game/roster-store';
 import { currentRosterFixture } from './fixtures';
 import { expect, test } from 'vitest';
 import { createProgression } from '../src/game/progression';
 import { parseCheckpoint } from '../src/game/save';
 import { MAX_COMBAT_POOL } from '../src/game/dice';
-import { createRosterStore } from '../src/game/roster-store';
 import { restartCheckpoint } from '../src/game/world';
 import { makeCheckpoint, worldWithSpecies } from './fixtures';
 
@@ -40,16 +40,16 @@ test('weapon Skill investments are capped even when the weapon is unequipped', a
       currentRosterFixture({ version: 26, slots: [{ id, revision: 1, status: 'active', checkpoint }] }),
     );
     let raw = before;
-    const store = createRosterStore(
-      {
+    const store = new RosterStore({
+      storage: {
         getItem: () => raw,
         setItem: (_key, value) => {
           raw = value;
         },
       },
-      { request: async (_key, run) => run() },
+      locks: { request: async (_key, run) => run() },
       key,
-    );
+    });
     const result = await store.transact({
       type: 'spendPoint',
       id,
@@ -67,16 +67,16 @@ test('both current and stale autosaves cannot switch the class', async () => {
     currentRosterFixture({ version: 26, slots: [{ id, revision: 2, status: 'active', checkpoint }] }),
   );
   let raw = before;
-  const store = createRosterStore(
-    {
+  const store = new RosterStore({
+    storage: {
       getItem: () => raw,
       setItem: (_key, value) => {
         raw = value;
       },
     },
-    { request: async (_key, run) => run() },
+    locks: { request: async (_key, run) => run() },
     key,
-  );
+  });
   const switched = { ...checkpoint, character: { ...checkpoint.character, classId: 'wizard' as const } };
   for (const [expectedRevision, kind] of [
     [1, 'stale'],

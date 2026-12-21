@@ -8,7 +8,7 @@ import { mountUi } from './view/ui';
 import { advanceEncounterLog, type EncounterLogEntry } from './view/encounter-log';
 import type { UiAction, Action, Direction, GameState, Checkpoint, ExpeditionUiAction } from './game/types';
 import { createSession, transition } from './game/session';
-import { createRosterStore, type RosterResult } from './game/roster-store';
+import { RosterStore, type RosterResult } from './game/roster-store';
 import { projectAdventure, type RosterSlot } from './game/roster';
 import { ROSTER_KEY } from './game/save';
 import { isAcceptanceBase } from './game/save-keys';
@@ -51,7 +51,7 @@ try {
 } catch {
   /* Browsers without locks can resume read-only. */
 }
-const store = createRosterStore(storage, locks, ROSTER_KEY, { allowEarlyBiome });
+const store = new RosterStore({ storage, locks, key: ROSTER_KEY, allowEarlyBiome });
 let canMutate = !!storage && !!locks,
   dirty = false,
   stale = false,

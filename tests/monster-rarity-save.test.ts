@@ -1,8 +1,8 @@
+import { RosterStore } from '../src/game/roster-store';
 import { Progression } from '../src/game/progression';
 import { currentRosterFixture } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
-import { createRosterStore } from '../src/game/roster-store';
 import { applyVictoryLoot } from '../src/game/loot';
 import { RARITY_ENCOUNTER_IDS, type Checkpoint } from '../src/game/types';
 import { loadRoster, parseCheckpoint } from '../src/game/save';
@@ -131,15 +131,15 @@ test('an Epic award saves exactly once and rejects missing, downgraded or oversi
   let raw = original;
   let quota = true;
   let queue = Promise.resolve();
-  const store = createRosterStore(
-    {
+  const store = new RosterStore({
+    storage: {
       getItem: () => raw,
       setItem(_key, value) {
         if (quota) throw Error('quota');
         raw = value;
       },
     },
-    {
+    locks: {
       request<T>(_key: string, run: () => T | Promise<T>) {
         const job = queue.then(run);
         queue = job.then(() => undefined);
@@ -147,7 +147,7 @@ test('an Epic award saves exactly once and rejects missing, downgraded or oversi
       },
     },
     key,
-  );
+  });
   const loot = { gold: 65, gear: 'weapon:melee:prowess:4:rare:aid' } as const;
   const encounterId = 'monster-1';
   const after: Checkpoint = {

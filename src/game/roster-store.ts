@@ -1,3 +1,4 @@
+import type { RandomSource } from './dice';
 import { clampSavedExpedition } from './expedition-save';
 import { changeExpedition, type ExpeditionStoreAction } from './expedition-transactions';
 import { bossStats } from './bosses';
@@ -93,24 +94,81 @@ function updateExpedition(previous: RosterSlot, action: ExpeditionStoreAction) {
     slot = withAdventure(slot, clampConsumableCaps(adventure), previous.adventure.status);
   return slot;
 }
+export interface RosterStoreOptions {
+  readonly storage: Pick<Storage, 'getItem' | 'setItem'> | null;
+  readonly locks?: SaveLocks;
+  readonly key: string;
+  readonly newId?: () => string;
+  readonly newWorld?: () => WorldDefinition;
+  readonly newWaveRandom?: RandomSource;
+  readonly newAdventureRandom?: RandomSource;
+  readonly allowEarlyBiome?: boolean;
+}
 
-export function createRosterStore(
-  storage: Pick<Storage, 'getItem' | 'setItem'> | null,
-  locks: SaveLocks | undefined,
-  key: string,
-  dependencies: {
-    newId?: () => string;
-    newWorld?: () => WorldDefinition;
-    newWaveRandom?: () => number;
-    newAdventureRandom?: () => number;
-    allowEarlyBiome?: boolean;
-  } = {},
-) {
-  function startAdventure(shared: SharedCharacterState): Checkpoint {
+export class RosterStore {
+  private readonly coordinator: ReturnType<typeof createSaveCoordinator>;
+
+  constructor(private readonly options: RosterStoreOptions) {
+    this.coordinator = createSaveCoordinator(options.locks, options.key.replace(/\.v\d+$/, ''));
+  }
+
+  read(): RosterObservation {
+    const { storage, key } = this.options;
+    return storage ? loadRoster(storage, key) : { status: 'unavailable', raw: null, roster: null };
+  }
+
+  transact(command: RosterCommand): Promise<RosterResult> {
+    const { storage, key } = this.options;
+    return this.coordinator.run((canWrite) => {
+      const observation = this.read();
+      const fail = (kind: Exclude<RosterResult['kind'], 'saved'>): RosterResult => ({ kind, observation });
+      if (!canWrite || !storage || observation.status === 'unavailable') return fail('unavailable');
+      let roster = observation.roster,
+        slot: RosterSlot | null = null;
+      let featureOutcome: MapFeatureOutcome | undefined;
+      if (command.type === 'reset') {
+        if (observation.raw !== command.expectedRaw || observation.source !== command.source)
+          return fail('stale');
+        if (observation.status !== 'invalid') return fail('invalid');
+        roster = { version: CURRENT_ROSTER_VERSION, slots: [] };
+      } else {
+        if (!roster) return fail('invalid');
+        if (command.type === 'create' || command.type === 'createCharacter') {
+          if (roster.slots.length >= MAX_CHARACTERS) return fail('full');
+          slot = this.createSlot(command);
+          if (!slot) return fail('invalid');
+          roster = { ...roster, slots: [...roster.slots, slot] };
+        } else {
+          const index = roster.slots.findIndex((s) => s.id === command.id),
+            previous = roster.slots[index];
+          if (!previous) return fail('missing');
+          if (previous.revision !== command.expectedRevision) return fail('stale');
+          if (command.type === 'delete')
+            roster = { ...roster, slots: roster.slots.filter((s) => s.id !== command.id) };
+          else {
+            const update = this.updateSlot(previous, command);
+            if (!update) return fail('invalid');
+            slot = update.slot;
+            featureOutcome = update.featureOutcome;
+            roster = { ...roster, slots: roster.slots.map((s, i) => (i === index ? update.slot : s)) };
+          }
+        }
+      }
+      if (!writeRoster(storage, roster!, key)) return fail('write-failed');
+      return {
+        kind: 'saved',
+        roster: structuredClone(roster!),
+        slot: slot ? structuredClone(slot) : null,
+        ...(featureOutcome ? { featureOutcome } : {}),
+      };
+    });
+  }
+
+  private startAdventure(shared: SharedCharacterState): Checkpoint {
     const initial = createCheckpoint(
-      (dependencies.newWorld ?? generateWorld)(),
+      (this.options.newWorld ?? generateWorld)(),
       shared.character,
-      dependencies.newAdventureRandom,
+      this.options.newAdventureRandom,
     );
     const checkpoint = { ...initial, ...adventureFields(shared) };
     const stats = new Character(equippedCharacter(checkpoint)).stats;
@@ -122,23 +180,23 @@ export function createRosterStore(
         : {}),
     });
   }
-  function changeActiveAdventure(savedAdventure: Checkpoint, command: ActiveCommand): AdventureChange | null {
+  private changeActiveAdventure(savedAdventure: Checkpoint, command: ActiveCommand): AdventureChange | null {
     let checkpoint: Checkpoint;
     switch (command.type) {
       case 'findMoreMonsters':
       case 'findAndSpawnBoss': {
-        if (command.type === 'findAndSpawnBoss' && !dependencies.allowEarlyBiome) return null;
+        if (command.type === 'findAndSpawnBoss' && !this.options.allowEarlyBiome) return null;
         if (
           command.type === 'findMoreMonsters' &&
           command.early &&
-          (!dependencies.allowEarlyBiome || savedAdventure.wave < 2)
+          (!this.options.allowEarlyBiome || savedAdventure.wave < 2)
         )
           return null;
         checkpoint =
           command.type === 'findAndSpawnBoss'
-            ? new World(savedAdventure).findAndSpawnBoss(dependencies.newWaveRandom)
+            ? new World(savedAdventure).findAndSpawnBoss(this.options.newWaveRandom)
             : new World(savedAdventure).findMoreMonsters({
-                random: dependencies.newWaveRandom,
+                random: this.options.newWaveRandom,
                 early: command.early,
               });
         if (checkpoint === savedAdventure) return null;
@@ -199,14 +257,14 @@ export function createRosterStore(
     return { checkpoint, status: 'active' };
   }
 
-  function changeAdventure(previous: RosterSlot, command: AdventureCommand): AdventureChange | null {
+  private changeAdventure(previous: RosterSlot, command: AdventureCommand): AdventureChange | null {
     if (previous.revision === Number.MAX_SAFE_INTEGER) return null;
     let checkpoint: Checkpoint;
     const savedAdventure = projectAdventure(previous);
     let status = previous.adventure?.status ?? 'active';
     if (command.type === 'newAdventure') {
       if (savedAdventure || previous.needsSkillRespec) return null;
-      checkpoint = startAdventure(previous.shared);
+      checkpoint = this.startAdventure(previous.shared);
     } else {
       if (!savedAdventure) return null;
       if (command.type === 'respecSkills') {
@@ -224,32 +282,32 @@ export function createRosterStore(
         }
       } else if (previous.needsSkillRespec) return null;
       else if (command.type === 'restart') {
-        checkpoint = restartCheckpoint(savedAdventure, dependencies.newAdventureRandom);
+        checkpoint = restartCheckpoint(savedAdventure, this.options.newAdventureRandom);
         status = 'active';
       } else {
         if (status === 'defeated') return null;
-        return changeActiveAdventure(savedAdventure, command);
+        return this.changeActiveAdventure(savedAdventure, command);
       }
     }
     return { checkpoint, status };
   }
 
-  function createSlot(command: Extract<RosterCommand, { type: 'create' | 'createCharacter' }>) {
+  private createSlot(command: Extract<RosterCommand, { type: 'create' | 'createCharacter' }>) {
     if (!isValidCharacter(command.character)) return null;
     let slot: RosterSlot = {
-      id: (dependencies.newId ?? (() => crypto.randomUUID()))(),
+      id: (this.options.newId ?? (() => crypto.randomUUID()))(),
       revision: 1,
       shared: createSharedCharacter(command.character),
       adventure: null,
       expedition: null,
       expeditionOffers: {},
     };
-    if (command.type === 'create') slot = withAdventure(slot, startAdventure(slot.shared), 'active');
+    if (command.type === 'create') slot = withAdventure(slot, this.startAdventure(slot.shared), 'active');
 
     return slot;
   }
 
-  function updateSlot(
+  private updateSlot(
     previous: RosterSlot,
     command: AdventureCommand | Extract<RosterCommand, { type: 'updateExpedition' }>,
   ): { slot: RosterSlot; featureOutcome?: MapFeatureOutcome } | null {
@@ -257,7 +315,7 @@ export function createRosterStore(
       const slot = updateExpedition(previous, command.action);
       return slot ? { slot } : null;
     }
-    const change = changeAdventure(previous, command);
+    const change = this.changeAdventure(previous, command);
     if (!change) return null;
     const { checkpoint, status, featureOutcome } = change;
     const slot = withAdventure({ ...previous, revision: previous.revision + 1 }, checkpoint, status);
@@ -265,57 +323,6 @@ export function createRosterStore(
     if (command.type === 'respecSkills') delete slot.needsSkillRespec;
     return { slot, featureOutcome };
   }
-  const coordinator = createSaveCoordinator(locks, key.replace(/\.v\d+$/, ''));
-  const read = (): RosterObservation =>
-    storage ? loadRoster(storage, key) : { status: 'unavailable', raw: null, roster: null };
-  return {
-    read,
-    transact(command: RosterCommand): Promise<RosterResult> {
-      return coordinator.run((canWrite) => {
-        const observation = read();
-        const fail = (kind: Exclude<RosterResult['kind'], 'saved'>): RosterResult => ({ kind, observation });
-        if (!canWrite || !storage || observation.status === 'unavailable') return fail('unavailable');
-        let roster = observation.roster,
-          slot: RosterSlot | null = null;
-        let featureOutcome: MapFeatureOutcome | undefined;
-        if (command.type === 'reset') {
-          if (observation.raw !== command.expectedRaw || observation.source !== command.source)
-            return fail('stale');
-          if (observation.status !== 'invalid') return fail('invalid');
-          roster = { version: CURRENT_ROSTER_VERSION, slots: [] };
-        } else {
-          if (!roster) return fail('invalid');
-          if (command.type === 'create' || command.type === 'createCharacter') {
-            if (roster.slots.length >= MAX_CHARACTERS) return fail('full');
-            slot = createSlot(command);
-            if (!slot) return fail('invalid');
-            roster = { ...roster, slots: [...roster.slots, slot] };
-          } else {
-            const index = roster.slots.findIndex((s) => s.id === command.id),
-              previous = roster.slots[index];
-            if (!previous) return fail('missing');
-            if (previous.revision !== command.expectedRevision) return fail('stale');
-            if (command.type === 'delete')
-              roster = { ...roster, slots: roster.slots.filter((s) => s.id !== command.id) };
-            else {
-              const update = updateSlot(previous, command);
-              if (!update) return fail('invalid');
-              slot = update.slot;
-              featureOutcome = update.featureOutcome;
-              roster = { ...roster, slots: roster.slots.map((s, i) => (i === index ? update.slot : s)) };
-            }
-          }
-        }
-        if (!writeRoster(storage, roster!, key)) return fail('write-failed');
-        return {
-          kind: 'saved',
-          roster: structuredClone(roster!),
-          slot: slot ? structuredClone(slot) : null,
-          ...(featureOutcome ? { featureOutcome } : {}),
-        };
-      });
-    },
-  };
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);

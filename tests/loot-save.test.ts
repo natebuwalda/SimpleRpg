@@ -4,7 +4,7 @@ import { projectAdventure } from '../src/game/roster';
 import { legacyIdentity } from './skill-fixtures';
 import { expect, test } from 'vitest';
 import { applyVictoryLoot, type VictoryAward } from '../src/game/loot';
-import { createRosterStore, type RosterCommand } from '../src/game/roster-store';
+import { RosterStore, type RosterCommand } from '../src/game/roster-store';
 import { loadRoster } from '../src/game/save';
 import type { Checkpoint } from '../src/game/types';
 import { makeCheckpoint } from './fixtures';
@@ -22,8 +22,8 @@ test('grouped awards preserve exact gold, reject unauthorized changes, and save 
   );
   let raw = prior;
   let blocked = true;
-  const store = createRosterStore(
-    {
+  const store = new RosterStore({
+    storage: {
       getItem: () => raw,
       setItem: (_key, value) => {
         if (blocked) throw Error('Quota');
@@ -32,7 +32,7 @@ test('grouped awards preserve exact gold, reject unauthorized changes, and save 
     },
     locks,
     key,
-  );
+  });
   const awards: VictoryAward[] = (['slime-2', 'slime-1'] as const).map((encounterId) => ({
     encounterId,
     loot: { gold: 1, gear: encounterId === 'slime-1' ? other : gear },
@@ -184,8 +184,8 @@ test('v19 migrates Canonical Common equipment, empty slots, exact gold and bag q
   const before = envelope(legacy);
   const data = new Map([[source, before]]);
   let blocked = true;
-  const store = createRosterStore(
-    {
+  const store = new RosterStore({
+    storage: {
       getItem: (name) => data.get(name) ?? null,
       setItem: (name, value) => {
         if (blocked) throw Error('Quota');
@@ -193,8 +193,8 @@ test('v19 migrates Canonical Common equipment, empty slots, exact gold and bag q
       },
     },
     locks,
-    target,
-  );
+    key: target,
+  });
   const observation = store.read();
   expect(observation).toMatchObject({ status: 'ready', source: 19 });
   const checkpoint = projectAdventure(observation.roster!.slots[0])!;

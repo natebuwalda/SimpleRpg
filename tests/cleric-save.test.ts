@@ -1,8 +1,8 @@
+import { RosterStore } from '../src/game/roster-store';
 import { adventureSnapshot } from './fixtures';
 import { currentRosterFixture } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
-import { createRosterStore } from '../src/game/roster-store';
 import { parseCheckpoint, parseRoster } from '../src/game/save';
 import { transition } from '../src/game/session';
 import { createCheckpoint, restartCheckpoint } from '../src/game/world';
@@ -46,8 +46,8 @@ test('spending advancement on a Skill preserves Resources', async () => {
   checkpoint.progression.level = 2;
   checkpoint.currentResources = 1;
   let raw = JSON.stringify(roster(checkpoint));
-  const store = createRosterStore(
-    {
+  const store = new RosterStore({
+    storage: {
       getItem: () => raw,
       setItem: (_key, value) => {
         raw = value;
@@ -55,7 +55,7 @@ test('spending advancement on a Skill preserves Resources', async () => {
     },
     locks,
     key,
-  );
+  });
   const updated = await store.transact({
     type: 'spendPoint',
     id,
@@ -96,8 +96,8 @@ test('victory and escape keep battle Resources and a failed save can retry atomi
   });
   let raw = JSON.stringify(roster(checkpoint));
   let blocked = true;
-  const store = createRosterStore(
-    {
+  const store = new RosterStore({
+    storage: {
       getItem: () => raw,
       setItem: (_key, value) => {
         if (blocked) throw Error('quota');
@@ -106,7 +106,7 @@ test('victory and escape keep battle Resources and a failed save can retry atomi
     },
     locks,
     key,
-  );
+  });
   const update = {
     type: 'update',
     awards: [victory.award!],

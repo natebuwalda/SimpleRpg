@@ -1,3 +1,4 @@
+import { RosterStore } from '../src/game/roster-store';
 import { Progression } from '../src/game/progression';
 import { currentRosterFixture } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
@@ -6,7 +7,6 @@ import { BIOME_IDS } from '../src/game/biomes';
 import { getBossRoomState } from '../src/game/boss-room';
 import { World, createCheckpoint, generateWorld, restartCheckpoint } from '../src/game/world';
 import { loadRoster, parseCheckpoint } from '../src/game/save';
-import { createRosterStore } from '../src/game/roster-store';
 import { applyVictoryLoot, rollBossVictoryLoot } from '../src/game/loot';
 import { makeCheckpoint } from './fixtures';
 import { monsterThreat } from '../src/game/monster-rarity';
@@ -39,24 +39,25 @@ function storeWith(checkpoint: Checkpoint, allowEarlyBiome = false) {
   );
   let failing = false;
   let queue = Promise.resolve();
-  const store = createRosterStore(
-    {
+  const store = new RosterStore({
+    storage: {
       getItem: () => raw,
       setItem(_key, value) {
         if (failing) throw Error('quota');
         raw = value;
       },
     },
-    {
+    locks: {
       request<T>(_key: string, run: () => T | Promise<T>) {
         const next = queue.then(run);
         queue = next.then(() => undefined);
         return next;
       },
     },
-    rosterKey,
-    { allowEarlyBiome, newWaveRandom: () => 0 },
-  );
+    key: rosterKey,
+    allowEarlyBiome,
+    newWaveRandom: () => 0,
+  });
   return {
     store,
     snapshot: () => raw,

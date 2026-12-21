@@ -1,8 +1,8 @@
+import { RosterStore } from '../src/game/roster-store';
 import { Progression } from '../src/game/progression';
 import { adventureSnapshot } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
-import { createRosterStore } from '../src/game/roster-store';
 import { World, createCheckpoint, generateWorld, placeMonsters } from '../src/game/world';
 import { legacyWorld, sampleSkills } from './skill-fixtures';
 
@@ -82,8 +82,8 @@ test('respec converts saved gear and preserves each adventure across retries and
   });
   const values = new Map([[oldKey, bytes]]);
   let failing = true;
-  const store = createRosterStore(
-    {
+  const store = new RosterStore({
+    storage: {
       getItem: (name) => values.get(name) ?? null,
       setItem(name, value) {
         if (failing) throw Error('quota');
@@ -92,7 +92,7 @@ test('respec converts saved gear and preserves each adventure across retries and
     },
     locks,
     key,
-  );
+  });
   expect(adventureSnapshot(store.read())).toMatchObject({
     status: 'ready',
     source: 23,

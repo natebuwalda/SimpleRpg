@@ -1,3 +1,4 @@
+import { RosterStore } from '../src/game/roster-store';
 import { Character } from '../src/game/character';
 import { adventureSnapshot } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
@@ -5,7 +6,6 @@ import { legacyIdentity } from './skill-fixtures';
 import { expect, test } from 'vitest';
 import { iteration20World } from '../e2e/iteration20-world';
 import { sidePathWorld } from '../e2e/side-path-world';
-import { createRosterStore } from '../src/game/roster-store';
 import type { SaveLocks } from '../src/game/save-coordinator';
 import { loadRoster, parseCheckpoint } from '../src/game/save';
 import { getSaveKeys } from '../src/game/save-keys';
@@ -139,8 +139,8 @@ test('two first writes produce one current record and preserve both older source
       return next;
     },
   };
-  const store = createRosterStore(storage, locks, key, { newAdventureRandom: () => 0 });
-  const otherTab = createRosterStore(storage, locks, key, { newAdventureRandom: () => 0 });
+  const store = new RosterStore({ storage, locks, key, newAdventureRandom: () => 0 });
+  const otherTab = new RosterStore({ storage, locks, key, newAdventureRandom: () => 0 });
   const respec = {
     type: 'respecSkills',
     id,
@@ -167,16 +167,16 @@ test('two first writes produce one current record and preserve both older source
 
 test('identical unreadable bytes from a different key require fresh confirmation', async () => {
   const data = new Map([[old, 'broken']]);
-  const store = createRosterStore(
-    {
+  const store = new RosterStore({
+    storage: {
       getItem: (name) => data.get(name) ?? null,
       setItem(name, value) {
         data.set(name, value);
       },
     },
-    { request: async (_name, run) => run() },
+    locks: { request: async (_name, run) => run() },
     key,
-  );
+  });
   expect(store.read()).toMatchObject({ status: 'invalid', source: 16 });
   data.set(recent, 'broken');
   expect((await store.transact({ type: 'reset', expectedRaw: 'broken', source: 16 })).kind).toBe('stale');

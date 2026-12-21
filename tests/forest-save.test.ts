@@ -1,7 +1,7 @@
+import { RosterStore } from '../src/game/roster-store';
 import { projectAdventure } from '../src/game/roster';
 import { currentRosterFixture } from './fixtures';
 import { expect, test } from 'vitest';
-import { createRosterStore } from '../src/game/roster-store';
 import { parseCheckpoint, loadRoster } from '../src/game/save';
 import { getSaveKeys } from '../src/game/save-keys';
 import { World, createCheckpoint, generateWorld, restartCheckpoint } from '../src/game/world';
@@ -70,15 +70,15 @@ test('failed and competing Find requests keep the prior durable map until exactl
   let value = raw;
   let writable = false;
   let queue = Promise.resolve();
-  const store = createRosterStore(
-    {
+  const store = new RosterStore({
+    storage: {
       getItem: () => value,
       setItem: (_key, next) => {
         if (!writable) throw Error('quota');
         value = next;
       },
     },
-    {
+    locks: {
       request<T>(_key: string, run: () => T | Promise<T>) {
         const next = queue.then(run);
         queue = next.then(() => undefined);
@@ -86,8 +86,8 @@ test('failed and competing Find requests keep the prior durable map until exactl
       },
     },
     key,
-    { newWaveRandom: () => 0.99 },
-  );
+    newWaveRandom: () => 0.99,
+  });
   const find = { type: 'findMoreMonsters', id, expectedRevision: 1 } as const;
   const update = { type: 'update', awards: [], id, expectedRevision: 1, status: 'active' } as const;
   const otherWorld = generateWorld(() => 0.99);

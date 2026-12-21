@@ -1,7 +1,7 @@
+import { RosterStore } from '../src/game/roster-store';
 import { currentRosterFixture } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
-import { createRosterStore } from '../src/game/roster-store';
 import { parseCheckpoint } from '../src/game/save';
 import { Progression, createProgression } from '../src/game/progression';
 import { makeCheckpoint } from './fixtures';
@@ -34,17 +34,17 @@ test('autosave accepts accumulated victories once and guards transactional spend
   let raw = JSON.stringify(
     currentRosterFixture({ version: 26, slots: [{ id, revision: 1, status: 'active', checkpoint }] }),
   );
-  const store = createRosterStore(
-    {
+  const store = new RosterStore({
+    storage: {
       getItem: () => raw,
       setItem: (_key, next) => {
         raw = next;
       },
     },
-    { request: async (_name, fn) => fn() },
+    locks: { request: async (_name, fn) => fn() },
     key,
-    { newWaveRandom: () => 0 },
-  );
+    newWaveRandom: () => 0,
+  });
   const cleared = { ...checkpoint, completedEncounterIds: checkpoint.world.encounters.map((s) => s.id) };
   const awards = cleared.completedEncounterIds.map((encounterId) => ({
     encounterId,
@@ -115,16 +115,16 @@ test('a spend at the dice pool limit does not consume the point', async () => {
   const raw = JSON.stringify(
     currentRosterFixture({ version: 26, slots: [{ id, revision: 1, status: 'active', checkpoint }] }),
   );
-  const store = createRosterStore(
-    {
+  const store = new RosterStore({
+    storage: {
       getItem: () => raw,
       setItem: () => {
         throw Error('Unexpected write');
       },
     },
-    { request: async (_name, fn) => fn() },
+    locks: { request: async (_name, fn) => fn() },
     key,
-  );
+  });
   expect(store.read().roster?.slots).toHaveLength(1);
   expect(
     (

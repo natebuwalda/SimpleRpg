@@ -1,8 +1,8 @@
+import { RosterStore } from '../src/game/roster-store';
 import { Progression } from '../src/game/progression';
 import { currentRosterFixture } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
-import { createRosterStore } from '../src/game/roster-store';
 import type { SaveLocks } from '../src/game/save-coordinator';
 import { MAX_WAVE } from '../src/game/waves';
 import { makeCheckpoint, worldWithSpecies } from './fixtures';
@@ -35,7 +35,7 @@ function fixture(checkpoint: Checkpoint) {
     block: (value: boolean) => {
       blocked = value;
     },
-    store: createRosterStore(storage, locks, key, { newWaveRandom: () => 0 }),
+    store: new RosterStore({ storage, locks, key, newWaveRandom: () => 0 }),
   };
 }
 

@@ -1,8 +1,8 @@
+import { RosterStore } from '../src/game/roster-store';
 import { adventureSnapshot } from './fixtures';
 import { currentRosterFixture } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
-import { createRosterStore } from '../src/game/roster-store';
 import { parseCheckpoint } from '../src/game/save';
 import { starterGear } from '../src/game/gear';
 import { createCheckpoint } from '../src/game/world';
@@ -47,17 +47,17 @@ test('gear changes conserve the bag and clamp health and Resources without refil
     currentRosterFixture({ version: 26, slots: [{ id, revision: 1, status: 'active', checkpoint }] }),
   );
   let blocked = true;
-  const store = createRosterStore(
-    {
+  const store = new RosterStore({
+    storage: {
       getItem: () => raw,
       setItem: (_key, value) => {
         if (blocked) throw Error('Quota');
         raw = value;
       },
     },
-    { request: async (_name, run) => run() },
+    locks: { request: async (_name, run) => run() },
     key,
-  );
+  });
   const remove = { type: 'equip', id, expectedRevision: 1, loadout: { weapon: null, armor: null } } as const;
   expect((await store.transact(remove)).kind).toBe('write-failed');
   expect(projectAdventure(store.read().roster!.slots[0])!).toEqual(checkpoint);
