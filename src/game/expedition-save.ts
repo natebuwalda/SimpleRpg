@@ -3,6 +3,8 @@ import { withElixir } from './consumable-effects';
 import { parseConsumables } from './consumable-save';
 import { MAX_COMBAT_POOL, type OpposedRoll, type PoolRoll } from './dice';
 import {
+  isNodeStatus,
+  isEndReason,
   maximumExpeditionFortitude,
   offerFromDiscovery,
   type ExpeditionNode,
@@ -17,7 +19,7 @@ import { featureRandom } from './map-features';
 import { isMaterialId, type MaterialId } from './materials';
 import { monsterThreat } from './monster-rarity';
 import type { KitTier, SharedCharacterState } from './roster';
-import { isWalkable, STEP_OFFSETS } from './terrain';
+import { isDirection, isWalkable, STEP_OFFSETS } from './terrain';
 import type { Direction, EncounterId } from './types';
 import { monsterStats } from './waves';
 
@@ -37,9 +39,6 @@ export type ExpeditionProgress = {
 };
 export type ExpeditionPreview = { kind: 'offer'; runId: string; offer: ExpeditionOffer };
 export type ExpeditionOffers = Partial<Record<ExpeditionDifficulty, ExpeditionPreview>>;
-
-const nodeStatuses = new Set(['hidden', 'scouting', 'bypassable', 'bypassed', 'required', 'cleared']);
-const endings = new Set(['cleared', 'bypassed', 'defeated', 'retreated']);
 
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -277,7 +276,7 @@ function validRoute(route: Record<string, unknown>, shared: SharedCharacterState
     return false;
   return (
     validFortitude(route, shared) &&
-    (route.phase === 'ended' ? endings.has(route.endReason as string) : route.endReason === null) &&
+    (route.phase === 'ended' ? isEndReason(route.endReason) : route.endReason === null) &&
     (route.phase === 'map' ? natural(route.mapNode) && route.mapNode <= route.cursor : route.mapNode === null)
   );
 }
@@ -301,7 +300,7 @@ function validNodes(route: ExpeditionRun['route']): boolean {
       const { status, health, ...definition } = value;
       return (
         same(definition, offerNodes[i]) &&
-        nodeStatuses.has(status as string) &&
+        isNodeStatus(status) &&
         natural(health) &&
         health <= offerNodes[i].maximumHealth &&
         (i > Number(route.cursor)
@@ -425,8 +424,7 @@ function validPendingActions(value: RawExpedition, typed: ExpeditionProgress): b
       route.phase !== 'map' ||
       !record(value.pendingFight) ||
       !validExpeditionSeed(value.pendingFight.seed) ||
-      typeof value.pendingFight.direction !== 'string' ||
-      !Object.hasOwn(STEP_OFFSETS, value.pendingFight.direction)
+      !isDirection(value.pendingFight.direction)
     )
       return false;
     const pending = typed.pendingFight!;

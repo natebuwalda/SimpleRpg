@@ -10,6 +10,10 @@ export const STEP_OFFSETS: Record<Direction, Position> = {
   left: { x: -1, y: 0 },
   right: { x: 1, y: 0 },
 };
+export function isDirection(value: unknown): value is Direction {
+  return typeof value === 'string' && Object.hasOwn(STEP_OFFSETS, value);
+}
+
 const cardinal = Object.values(STEP_OFFSETS);
 
 export function isWalkable(world: WorldGeometry, { x, y }: Position): boolean {

@@ -1,5 +1,6 @@
 import { capturePanelState, restorePanelFocus } from './panel-focus';
 import { Battle } from '../game/battle';
+import { isDirection } from '../game/terrain';
 import { World } from '../game/world';
 import { Character } from '../game/character';
 import { uiArtIcon } from './ui-art';
@@ -12,7 +13,7 @@ import {
 } from './expedition';
 import { projectAdventure } from '../game/roster';
 import { CURRENT_ROSTER_VERSION } from '../game/save-keys';
-import type { UiAction, CharacterData, Direction, GameState } from '../game/types';
+import type { UiAction, CharacterData, GameState } from '../game/types';
 import { SHOP_LABELS, type ShopKind } from '../game/shops';
 import { canReachShop } from '../game/shop-placement';
 import { canOpenChest } from '../game/map-features';
@@ -410,8 +411,8 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   const dispatchAction = (button: HTMLButtonElement) => {
     const key = SKILL_KEYS.find((key) => key === button.dataset.rating);
     if (key) handler({ type: 'spendPoint', rating: { group: 'skills', key } });
-    else if (button.dataset.direction)
-      handler({ type: 'move', direction: button.dataset.direction as Direction });
+    else if (isDirection(button.dataset.direction))
+      handler({ type: 'move', direction: button.dataset.direction });
     else if (
       button.dataset.action === 'openShop' &&
       button.dataset.shop &&

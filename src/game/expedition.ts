@@ -27,7 +27,11 @@ type NodeDefinition = ExpeditionSite &
     pressure: number;
   };
 
-type NodeStatus = 'hidden' | 'scouting' | 'bypassable' | 'bypassed' | 'required' | 'cleared';
+const nodeStatuses = ['hidden', 'scouting', 'bypassable', 'bypassed', 'required', 'cleared'] as const;
+type NodeStatus = (typeof nodeStatuses)[number];
+export function isNodeStatus(value: unknown): value is NodeStatus {
+  return nodeStatuses.some((candidate) => candidate === value);
+}
 
 export type ExpeditionNode = NodeDefinition & { health: number; status: NodeStatus };
 export type ExpeditionOffer = {
@@ -37,7 +41,11 @@ export type ExpeditionOffer = {
   nodes: readonly NodeDefinition[];
 };
 
-type EndReason = 'cleared' | 'bypassed' | 'defeated' | 'retreated';
+const endReasons = ['cleared', 'bypassed', 'defeated', 'retreated'] as const;
+type EndReason = (typeof endReasons)[number];
+export function isEndReason(value: unknown): value is EndReason {
+  return endReasons.some((candidate) => candidate === value);
+}
 
 export type ExpeditionState = {
   runId: string;

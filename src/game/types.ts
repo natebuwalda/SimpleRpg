@@ -24,7 +24,8 @@ import type { BiomeId } from './biomes';
 import type { WaveRules } from './waves';
 export type { CharacterData } from './character';
 export type Position = { x: number; y: number };
-export type Direction = 'up' | 'down' | 'left' | 'right';
+export const Direction = { Up: 'up', Down: 'down', Left: 'left', Right: 'right' } as const;
+export type Direction = (typeof Direction)[keyof typeof Direction];
 export const ENCOUNTER_IDS = ['slime-1', 'slime-2', 'slime-3'] as const;
 export const RARITY_ENCOUNTER_IDS = [
   'monster-1',

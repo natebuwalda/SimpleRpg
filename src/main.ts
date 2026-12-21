@@ -5,7 +5,7 @@ import { ROSTER_KEY } from './game/save';
 import { isAcceptanceBase } from './game/save-keys';
 import type { SaveLocks } from './game/save-coordinator';
 import { RENDER_SCALE, WORLD_STAGE } from './view/stage-layout';
-import type { Direction } from './game/types';
+import { Direction } from './game/types';
 import { RosterStore } from './game/roster-store';
 import { GameController } from './game-controller';
 import './style.css';
@@ -51,14 +51,14 @@ window.addEventListener('focus', () => controller.setActive(true));
 document.addEventListener('visibilitychange', () => controller.setActive(!document.hidden));
 
 const directions: Record<string, Direction> = {
-  ArrowUp: 'up',
-  w: 'up',
-  ArrowDown: 'down',
-  s: 'down',
-  ArrowLeft: 'left',
-  a: 'left',
-  ArrowRight: 'right',
-  d: 'right',
+  ArrowUp: Direction.Up,
+  w: Direction.Up,
+  ArrowDown: Direction.Down,
+  s: Direction.Down,
+  ArrowLeft: Direction.Left,
+  a: Direction.Left,
+  ArrowRight: Direction.Right,
+  d: Direction.Right,
 };
 window.addEventListener('keydown', (event) => {
   if (ui.isConfirming()) return;
