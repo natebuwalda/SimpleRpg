@@ -34,7 +34,7 @@ import {
 import { Progression, type Rating } from './progression';
 import { monsterStats } from './waves';
 import { monsterThreat } from './monster-rarity';
-import { equippedCharacter, swapGear, type GearLoadout } from './gear';
+import { Equipment, equippedCharacter, type GearLoadout } from './gear';
 import { applyVictoryLoot, isValidBossVictoryLoot, isValidVictoryLoot, type VictoryAward } from './loot';
 import {
   discoverMapTrap,
@@ -170,7 +170,7 @@ export function createRosterStore(
       }
       case 'equip': {
         const { equipment, inventory } = savedAdventure;
-        const swapped = swapGear(equipment, inventory, command.loadout);
+        const swapped = new Equipment(equipment).swap(inventory, command.loadout);
         if (!swapped) return null;
         checkpoint = discoverMapTrap(clampConsumableCaps({ ...savedAdventure, ...swapped }));
         break;

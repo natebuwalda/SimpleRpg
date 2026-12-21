@@ -1,4 +1,4 @@
-import { attackForLoadout, starterGear, withGear } from '../game/gear';
+import { Equipment, starterGear } from '../game/gear';
 import { equipmentSummary } from './equipment';
 import { Character, type CharacterData } from '../game/character';
 import {
@@ -66,14 +66,14 @@ export function mountCharacterCreation(root: HTMLElement, callbacks: Callbacks, 
         : !!finishCharacter(draft);
   function attackPreview(build = draft) {
     if (!draft.classId) return null;
-    const offense = attackForLoadout(respec?.equipment ?? starterGear(draft.classId));
+    const offense = new Equipment(respec?.equipment ?? starterGear(draft.classId)).offense;
     return { ...getCombatPools(build, offense), label: OFFENSIVE_ACTIONS[offense].label };
   }
   function previewBuild() {
     if (!draft.classId) return { gear: null, build: draft };
     const gear = respec?.equipment ?? starterGear(draft.classId);
     const character = { ...draft, classId: draft.classId };
-    return { gear, build: withElixir(withGear(character, gear), respec?.activeElixir ?? null) };
+    return { gear, build: withElixir(new Equipment(gear).applyTo(character), respec?.activeElixir ?? null) };
   }
   function stats() {
     const { build, gear } = previewBuild();

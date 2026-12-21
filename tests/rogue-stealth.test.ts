@@ -1,4 +1,4 @@
-import { withGear } from '../src/game/gear';
+import { Equipment } from '../src/game/gear';
 import { expect, test, vi } from 'vitest';
 import { canUseCombatCommand, resolveTurn } from '../src/game/battle';
 import { MAX_COMBAT_POOL } from '../src/game/dice';
@@ -143,7 +143,7 @@ test('an earlier lethal attack cancels normal Prepare, and Exploit breaks existi
 test('detection uses effective Cunning including gear and respects the dice limit', () => {
   const veteran = { ...rogue, attributes: { ...rogue.attributes, cunning: 2049 } };
   const loadout = { weapon: 'weapon:melee:cunning:2', armor: 'armor:prowess:3' } as const;
-  const battle = createBattle(5, withGear(veteran, loadout), 1022, miss, 3);
+  const battle = createBattle(5, new Equipment(loadout).applyTo(veteran), 1022, miss, 3);
   const rng = vi.fn(miss);
   const round = resolveTurn(battle, 'prepare', rng);
   expect(round.lastTurn?.[1]).toMatchObject({
@@ -156,7 +156,7 @@ test('detection uses effective Cunning including gear and respects the dice limi
   expect(stealth.cunning.original).toHaveLength(MAX_COMBAT_POOL);
   expect(stealth.detection.original).toHaveLength(MAX_COMBAT_POOL);
   const ordinary = resolveTurn(
-    createBattle(5, withGear(rogue, loadout), 1, miss, 3),
+    createBattle(5, new Equipment(loadout).applyTo(rogue), 1, miss, 3),
     'prepare',
     scriptedFaces(8, 1, 1, 1, 1, 1, 1, 1, 1, 1),
   );

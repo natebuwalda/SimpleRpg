@@ -22,7 +22,7 @@ import { mountShop } from './shop';
 import { CLASS_DEFINITIONS } from '../game/combat-actions';
 import { combatCommandUnavailableReason, itemUnavailableReason, projectHeroStart } from '../game/battle';
 import { BESTIARY } from '../game/monsters';
-import { parseGearLoadout, swapGear, type GearLoadout } from '../game/gear';
+import { Equipment, parseGearLoadout, type GearLoadout } from '../game/gear';
 import { bindPreviewText } from './gear-actions';
 import {
   compareLoadouts,
@@ -342,7 +342,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       picker.querySelector<HTMLButtonElement>('[data-action="equip"]')!.disabled = true;
       return;
     }
-    const swapped = swapGear(checkpoint.equipment, checkpoint.inventory, proposed);
+    const swapped = new Equipment(checkpoint.equipment).swap(checkpoint.inventory, proposed);
     equipmentDraft = swapped?.equipment ?? checkpoint.equipment;
     picker.querySelector('[aria-label="Selected equipment"]')!.innerHTML = selectedEquipment(
       checkpoint,

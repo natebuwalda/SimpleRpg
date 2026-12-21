@@ -11,7 +11,7 @@ import {
 import { isValidCharacter } from './character';
 import type { RandomSource } from './dice';
 import { createBattle, resolveTurn } from './battle';
-import { attackForLoadout, equippedCharacter, getGearActionTiers } from './gear';
+import { Equipment, equippedCharacter } from './gear';
 import { applyVictoryLoot, rollBossVictoryLoot, rollVictoryLoot } from './loot';
 import { monsterAffixTier, monsterThreat } from './monster-rarity';
 import { bossStats } from './bosses';
@@ -59,7 +59,8 @@ function moveHero(
   const boss = livingBossAt(state.checkpoint, position);
   if (encounter || boss) {
     const { equipment } = state.checkpoint;
-    const offense = attackForLoadout(equipment);
+    const loadout = new Equipment(equipment);
+    const offense = loadout.offense;
     const hero = equippedCharacter(state.checkpoint);
     const { wave, waveRules } = state.checkpoint;
     const enemy = encounter
@@ -81,7 +82,7 @@ function moveHero(
         enemy,
         rng,
         state.checkpoint.currentResources,
-        getGearActionTiers(state.checkpoint.equipment),
+        loadout.actionTiers,
         consumableState(state.checkpoint),
         { offense, meleeWeapon: !!equipment.weapon && offense === 'melee' },
         mode,

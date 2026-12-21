@@ -6,7 +6,7 @@ import { uiArtIcon } from './ui-art';
 import type { Checkpoint, BattleState } from '../game/types';
 import { adventureCharacter, withElixir } from '../game/consumable-effects';
 import { CLASS_DEFINITIONS, OFFENSIVE_ACTIONS } from '../game/combat-actions';
-import { attackForLoadout, type GearLoadout } from '../game/gear';
+import { Equipment, type GearLoadout } from '../game/gear';
 import { equipmentPicker, equipmentSummary, initiativeText } from './equipment';
 import { classActionDetails } from './class-action';
 import { SKILL_KEYS, SKILL_DESCRIPTIONS } from '../game/skills';
@@ -29,7 +29,7 @@ export function characterDetails(
   const { attributes, skills } = character;
   const heroStats = new Character(character);
   const stats = heroStats.stats;
-  const offense = battle?.offense ?? attackForLoadout(equipment);
+  const offense = battle?.offense ?? new Equipment(equipment).offense;
   const pools = heroStats.combatStats(offense);
   const controls = advancementControls(checkpoint, canSpend);
   return `<details class="game-details" data-character-sheet ${open ? 'open' : ''}><summary>${uiArtIcon('character')}Character</summary><div class="detail-content">

@@ -49,10 +49,6 @@ export function starterWeaponType(classId: ClassId): WeaponType {
   return classId === 'wizard' ? 'magic' : 'melee';
 }
 
-export function attackForLoadout(loadout: GearLoadout): WeaponType {
-  return readGear(loadout.weapon)?.weaponType ?? 'melee';
-}
-
 type GearItem = {
   id: GearId;
   variant: GearVariant;
@@ -106,15 +102,6 @@ export function readLegacyGear(id: unknown, classId: ClassId): GearItem | null {
   );
 }
 
-export function getGearActionTiers(loadout: GearLoadout): GearActionTiers {
-  const tiers: GearActionTiers = {};
-  for (const slot of GEAR_SLOTS) {
-    const item = readGear(loadout[slot]);
-    if (item) for (const affix of item.affixes) tiers[affix] = Math.max(tiers[affix] ?? 0, item.tier);
-  }
-  return tiers;
-}
-
 function fitsSlot(slot: GearSlot, id: unknown, item: GearItem | null): boolean {
   return id === null || item?.slot === slot;
 }
@@ -154,44 +141,59 @@ export function gearBonuses({ variant, tier }: NonNullable<ReturnType<typeof rea
   return keys.map((key) => ({ key, amount: keys.length === 1 ? 2 * tier : tier }));
 }
 
-export function withGear(character: CharacterData, loadout: GearLoadout): CharacterData {
-  const attributes = { ...character.attributes };
-  for (const slot of GEAR_SLOTS) {
-    const item = readGear(loadout[slot]);
-    if (item) for (const { key, amount } of gearBonuses(item)) attributes[key] += amount;
+export class Equipment {
+  constructor(private readonly loadout: Readonly<GearLoadout>) {}
+  get offense(): WeaponType {
+    return readGear(this.loadout.weapon)?.weaponType ?? 'melee';
   }
-  return { ...character, attributes };
+
+  get actionTiers(): GearActionTiers {
+    const tiers: GearActionTiers = {};
+    for (const slot of GEAR_SLOTS) {
+      const item = readGear(this.loadout[slot]);
+      if (item) for (const affix of item.affixes) tiers[affix] = Math.max(tiers[affix] ?? 0, item.tier);
+    }
+    return tiers;
+  }
+
+  applyTo(character: CharacterData): CharacterData {
+    const attributes = { ...character.attributes };
+    for (const slot of GEAR_SLOTS) {
+      const item = readGear(this.loadout[slot]);
+      if (item) for (const { key, amount } of gearBonuses(item)) attributes[key] += amount;
+    }
+    return { ...character, attributes };
+  }
+
+  swap(inventory: Readonly<GearInventory>, proposal: GearLoadout) {
+    const equipment = parseGearLoadout(proposal);
+    if (!equipment) return null;
+    const changed = GEAR_SLOTS.filter((slot) => this.loadout[slot] !== equipment[slot]);
+    if (changed.length === 0) return null;
+    const bag = { ...inventory };
+    for (const slot of changed) {
+      const incoming = equipment[slot];
+      if (incoming) {
+        const count = bag[incoming] ?? 0;
+        if (count <= 0) return null;
+        if (count === 1) delete bag[incoming];
+        else bag[incoming] = count - 1;
+      }
+      const outgoing = this.loadout[slot];
+      if (outgoing) {
+        const count = (bag[outgoing] ?? 0) + 1;
+        if (!Number.isSafeInteger(count)) return null;
+        bag[outgoing] = count;
+      }
+    }
+    return { equipment, inventory: bag };
+  }
 }
 
 export function equippedCharacter(
   checkpoint: Pick<Checkpoint, 'character' | 'progression' | 'equipment'>,
 ): CharacterData {
-  return withGear(
+  return new Equipment(checkpoint.equipment).applyTo(
     new Progression(checkpoint.progression).applyTo(checkpoint.character),
-    checkpoint.equipment,
   );
-}
-
-export function swapGear(current: GearLoadout, inventory: GearInventory, proposal: GearLoadout) {
-  const equipment = parseGearLoadout(proposal);
-  if (!equipment) return null;
-  const changed = GEAR_SLOTS.filter((slot) => current[slot] !== equipment[slot]);
-  if (changed.length === 0) return null;
-  const bag = { ...inventory };
-  for (const slot of changed) {
-    const incoming = equipment[slot];
-    if (incoming) {
-      const count = bag[incoming] ?? 0;
-      if (count <= 0) return null;
-      if (count === 1) delete bag[incoming];
-      else bag[incoming] = count - 1;
-    }
-    const outgoing = current[slot];
-    if (outgoing) {
-      const count = (bag[outgoing] ?? 0) + 1;
-      if (!Number.isSafeInteger(count)) return null;
-      bag[outgoing] = count;
-    }
-  }
-  return { equipment, inventory: bag };
 }

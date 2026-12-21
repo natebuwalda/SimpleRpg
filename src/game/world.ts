@@ -13,7 +13,7 @@ import { emptyConsumableState } from './consumable-effects';
 import { starterConsumables } from './consumables';
 import { Character, createStarterCharacter, type CharacterData } from './character';
 import { startingResources } from './combat-actions';
-import { equippedCharacter, starterGear, withGear } from './gear';
+import { Equipment, equippedCharacter, starterGear } from './gear';
 import { canEnterBossRoom, getBossRoomState, type BossRoom } from './boss-room';
 import { BOSS_IDS_BY_BIOME, TUTORIAL_BOSS_ID, type BossId } from './bosses';
 import { generateTerrainWithFeatures } from './forest';
@@ -115,7 +115,7 @@ export function createCheckpoint(
     skills: { ...chosen.skills },
   };
   const equipment = starterGear(character.classId);
-  const stats = new Character(withGear(character, equipment)).stats;
+  const stats = new Character(new Equipment(equipment).applyTo(character)).stats;
   return initializeMapFeatures({
     ...emptyConsumableState(),
     consumables: starterConsumables(),

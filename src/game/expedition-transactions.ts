@@ -22,7 +22,7 @@ import {
   projectExpeditionMap,
   transitionExpeditionMap,
 } from './expedition-session';
-import { equippedCharacter, swapGear, type GearLoadout } from './gear';
+import { Equipment, equippedCharacter, type GearLoadout } from './gear';
 import { applyVictoryLoot, isValidVictoryLoot, type VictoryAward } from './loot';
 import { featureRandom } from './map-features';
 import { monsterThreat } from './monster-rarity';
@@ -231,7 +231,7 @@ function updateHeroOrRoute(
       };
     }
     case 'gear': {
-      const swapped = swapGear(shared.equipment, shared.inventory, action.loadout);
+      const swapped = new Equipment(shared.equipment).swap(shared.inventory, action.loadout);
       if (!swapped) return null;
       const nextShared = { ...shared, ...swapped };
       return { shared: nextShared, expedition: { ...active, run: clampExpeditionVitals(run, nextShared) } };

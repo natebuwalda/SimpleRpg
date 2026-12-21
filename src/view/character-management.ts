@@ -1,7 +1,7 @@
 import { Character } from '../game/character';
 import { CLASS_DEFINITIONS, OFFENSIVE_ACTIONS } from '../game/combat-actions';
 import { adventureCharacter } from '../game/consumable-effects';
-import { attackForLoadout, equippedCharacter, readGear } from '../game/gear';
+import { Equipment, equippedCharacter, readGear } from '../game/gear';
 import { isMaterialId, materialLabel } from '../game/materials';
 import { Progression, xpForLevel } from '../game/progression';
 import { projectAdventure, type RosterSlot } from '../game/roster';
@@ -99,7 +99,7 @@ export function characterManagement(slot: RosterSlot, section: CharacterSection,
   const { equipment, gold, progression } = slot.shared;
   const heroStats = new Character(character);
   const stats = heroStats.stats;
-  const offense = attackForLoadout(equipment);
+  const offense = new Equipment(equipment).offense;
   const pools = heroStats.combatStats(offense);
   const hp = checkpoint?.hp ?? stats.maxHp;
   const resources = checkpoint?.currentResources;

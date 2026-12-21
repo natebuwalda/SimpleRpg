@@ -2,16 +2,7 @@ import { Character } from '../game/character';
 import { AFFIX_LABELS } from '../game/affixes';
 import { OFFENSIVE_ACTIONS } from '../game/combat-actions';
 import { adventureCharacter, clampConsumableCaps } from '../game/consumable-effects';
-import {
-  attackForLoadout,
-  gearBonuses,
-  getGearActionTiers,
-  readGear,
-  swapGear,
-  type GearId,
-  type GearLoadout,
-  type GearSlot,
-} from '../game/gear';
+import { Equipment, gearBonuses, readGear, type GearId, type GearLoadout, type GearSlot } from '../game/gear';
 import type { Checkpoint } from '../game/types';
 import { rarityFrameClass, rarityTextMarkup } from './rarity';
 import { itemArtIcon } from './ui-art';
@@ -68,8 +59,10 @@ export function compareLoadouts(checkpoint: Checkpoint, draft: GearLoadout): Equ
   const current = currentCharacter.stats;
   const nextCharacter = new Character(nextHero);
   const next = nextCharacter.stats;
-  const offense = attackForLoadout(checkpoint.equipment);
-  const nextOffense = attackForLoadout(draft);
+  const equipped = new Equipment(checkpoint.equipment);
+  const candidate = new Equipment(draft);
+  const offense = equipped.offense;
+  const nextOffense = candidate.offense;
   const currentPools = currentCharacter.combatStats(offense);
   const nextPools = nextCharacter.combatStats(nextOffense);
   const stats: StatChange[] = [];
@@ -119,8 +112,8 @@ export function compareLoadouts(checkpoint: Checkpoint, draft: GearLoadout): Equ
     compare('Banked Resources', checkpoint.warriorCharge, proposed.warriorCharge);
   }
 
-  const oldActions = getGearActionTiers(checkpoint.equipment);
-  const nextActions = getGearActionTiers(draft);
+  const oldActions = equipped.actionTiers;
+  const nextActions = candidate.actionTiers;
   const actions = Object.entries(AFFIX_LABELS).flatMap(([affix, label]) => {
     const key = affix as keyof typeof AFFIX_LABELS;
     const before = oldActions[key] ?? null,
@@ -193,7 +186,7 @@ export function equipmentPicker(checkpoint: Checkpoint, draft: GearLoadout, canC
     <div class="selected-equipment" aria-label="Selected equipment" aria-live="polite">${selectedEquipment(checkpoint, draft)}</div>
     <p class="equipment-preview" role="status" aria-label="Equipment preview">${equipmentPreview(comparison)}</p>
     <details class="equipment-stats"><summary>Effective stats</summary><ul>${equipmentStats(comparison)}</ul></details>
-    <button type="button" data-action="equip" ${swapGear(equipment, inventory, draft) ? '' : 'disabled'}>Apply equipment</button>
+    <button type="button" data-action="equip" ${new Equipment(equipment).swap(inventory, draft) ? '' : 'disabled'}>Apply equipment</button>
     <div aria-label="Inventory"><p>Inventory</p>${items.length ? `<ul>${items.map(({ id }) => `<li>${gearDetail(id)} ×${inventory[id]}</li>`).join('')}</ul>` : '<p>Empty</p>'}</div>
   </fieldset>`;
 }

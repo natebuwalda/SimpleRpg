@@ -11,7 +11,7 @@ import type { Checkpoint } from './types';
 import { decodeRecord, parsePlacedProgress, parseInitialWorld } from './save-validation';
 import { Character, createStarterCharacter, isValidCharacter, isValidLegacyCharacter } from './character';
 import { migrateEquipment } from './legacy-equipment';
-import { parseGearInventory, parseGearLoadout, withGear } from './gear';
+import { Equipment, parseGearInventory, parseGearLoadout } from './gear';
 import {
   CURRENT_ROSTER_VERSION,
   getSaveKeys,
@@ -286,7 +286,7 @@ function parseHeroState(v: RawSave, version: SaveVersion) {
   const savedHero = new Progression(savedProgression).applyTo(character);
   if (expandedSkills && !new Character(savedHero).hasSupportedCombatPools) return null;
   const { maxHp, resourceCapacity } = new Character(
-    legacy ? savedHero : withElixir(withGear(savedHero, equipment), items.activeElixir),
+    legacy ? savedHero : withElixir(new Equipment(equipment).applyTo(savedHero), items.activeElixir),
   ).stats;
   const resources = parseResources(v.currentResources, classId, resourceCapacity, items);
   if (!resources) return null;
@@ -338,7 +338,7 @@ function parseVersionedCheckpoint(
   const { mapFeatures, initialChestOpened } = features;
   const progression = legacy ? new Progression(savedProgression).refundAttributePoints() : savedProgression;
   const limits = legacy
-    ? new Character(withGear(new Progression(progression).applyTo(character), equipment)).stats
+    ? new Character(new Equipment(equipment).applyTo(new Progression(progression).applyTo(character))).stats
     : { maxHp, resourceCapacity };
   return {
     ...progress,
