@@ -22,6 +22,8 @@ Equipment and shops show which actions and stats a piece would change if equippe
 
 ## Development
 
+See [Game architecture](docs/design/Architecture.md) for the command flow, save boundaries, and service tests.
+
 Use Node 24.21.0 (see `.nvmrc`), then `npm ci` and `npm run dev`. Append `/SimpleRpg/` to the printed URL.
 
 Run `npm run lint` and `npm run format:check` locally before every commit. Apply Prettier with `npm run format` and rerun both checks after edits. Pull requests run the same checks.
