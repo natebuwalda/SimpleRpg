@@ -1,3 +1,4 @@
+import { capturePanelState, restorePanelFocus } from './panel-focus';
 import { Battle } from '../game/battle';
 import { World } from '../game/world';
 import { Character } from '../game/character';
@@ -484,46 +485,6 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     return { remaining, remainingText };
   };
 
-  const capturePanelState = () => {
-    const keepMonstersOpen = !!root.querySelector('[data-wave-monsters][open]');
-    const keepMapDetailsOpen = !!root.querySelector('[data-map-details][open]');
-    const focusedMapDetail =
-      document.activeElement instanceof Element && document.activeElement.closest('[data-map-details]')
-        ? document.activeElement.matches('summary')
-          ? 'summary'
-          : '[data-close-map-details]'
-        : null;
-    const keepItemsOpen = !!root.querySelector('[data-items-panel][open]');
-    const focusedItem = document.activeElement === root.querySelector('[data-item-choice]');
-    const keepSheetOpen = !!root.querySelector('[data-character-sheet][open]');
-    const keepEquipmentStatsOpen = !!root.querySelector('[data-equipment-picker] .equipment-stats[open]');
-    const focused =
-      document.activeElement instanceof HTMLButtonElement && root.contains(document.activeElement)
-        ? {
-            action: document.activeElement.dataset.action,
-            direction: document.activeElement.dataset.direction,
-            rating: document.activeElement.dataset.rating,
-            side: document.activeElement.dataset.statusSide,
-            chit: document.activeElement.dataset.statusId,
-          }
-        : null;
-    const focusedEquipment =
-      document.activeElement instanceof HTMLSelectElement && root.contains(document.activeElement)
-        ? document.activeElement.dataset.equipmentSlot
-        : undefined;
-    return {
-      keepMonstersOpen,
-      keepMapDetailsOpen,
-      focusedMapDetail,
-      keepItemsOpen,
-      focusedItem,
-      keepSheetOpen,
-      keepEquipmentStatsOpen,
-      focused,
-      focusedEquipment,
-    };
-  };
-
   const renderRoster = () => {
     root.querySelector('.game-shell')!.classList.add('roster-visible');
     if (creation) return;
@@ -799,17 +760,9 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       const waveLabel = updateWaveIndicator(state, expedition);
       const canChange = canSave && !unsavedProgress;
 
-      const {
-        keepMonstersOpen,
-        keepMapDetailsOpen,
-        focusedMapDetail,
-        keepItemsOpen,
-        focusedItem,
-        keepSheetOpen,
-        keepEquipmentStatsOpen,
-        focused,
-        focusedEquipment,
-      } = capturePanelState();
+      const panels = capturePanelState(root);
+      const { keepMonstersOpen, keepMapDetailsOpen, keepItemsOpen, keepSheetOpen, keepEquipmentStatsOpen } =
+        panels;
       const saveMessage = root.querySelector('[role="status"][aria-label="Save status"]')!;
       if (saveMessage.textContent !== saveStatus) saveMessage.textContent = saveStatus;
       if (discard) return;
@@ -1038,7 +991,6 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       };
       renderDetails();
       for (const side of sides) refreshChitDisclosure(side);
-      type FocusedButton = NonNullable<typeof focused>;
       const restoreTransitionFocus = () => {
         if (returningFromShop) {
           root
@@ -1063,72 +1015,15 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
           window.scrollTo(0, 0);
           root.querySelector<HTMLButtonElement>('[data-direction="up"]')?.focus({ preventScroll: true });
           focusNewAdventure = false;
-        } else restorePanelFocus();
-      };
-      const restorePanelFocus = () => {
-        if (focusedItem) {
-          root
-            .querySelector<HTMLElement>('[data-item-choice]:not(:disabled)')
-            ?.focus({ preventScroll: true });
-        } else if (focusedMapDetail && state.kind === 'exploring') {
-          root
-            .querySelector<HTMLElement>(`[data-map-details] ${focusedMapDetail}`)
-            ?.focus({ preventScroll: true });
-        } else if (focusedEquipment) {
-          const target = root.querySelector<HTMLSelectElement>(`[data-equipment-slot="${focusedEquipment}"]`);
-          const fallback = root.querySelector<HTMLElement>('[data-character-sheet] summary');
-          (target && !target.matches(':disabled') ? target : fallback)?.focus({ preventScroll: true });
-        } else restoreButtonFocus();
-      };
-      const restoreButtonFocus = () => {
-        if (focused?.chit && (focused.side === 'hero' || focused.side === 'enemy')) {
-          const side = focused.side;
-          const group = `[data-status-side="${side}"]`;
-          const former = previousChits[side];
-          const formerIndex = former.findIndex((chit) => chit.id === focused.chit);
-          const nextId = former
-            .slice(formerIndex + 1)
-            .find((chit) => visibleChits[side].some((current) => current.id === chit.id))?.id;
-          const target =
-            root.querySelector<HTMLElement>(`${group}[data-status-id="${focused.chit}"]`) ??
-            (nextId ? root.querySelector<HTMLElement>(`${group}[data-status-id="${nextId}"]`) : null) ??
-            root.querySelector<HTMLElement>(group) ??
-            root.querySelector<HTMLElement>(
-              '.four-combat-actions .primary, [data-direction="up"], #screen .primary',
-            );
-          target?.focus({ preventScroll: true });
-        } else if (focused && !(focused.action === 'useItem' && pendingFocus === 'useItem')) {
-          restoreActionFocus(focused);
-        }
-      };
-      const restoreActionFocus = (focused: FocusedButton) => {
-        const selector = focused.rating
-          ? `[data-rating="${focused.rating}"]`
-          : focused.direction
-            ? `[data-direction="${focused.direction}"]`
-            : `[data-action="${focused.action}"]`;
-        const target = root.querySelector<HTMLButtonElement>(selector);
-        if (target && !target.matches(':disabled')) target.focus({ preventScroll: true });
-        else if (focused.action === 'equip') {
-          const select = root.querySelector<HTMLSelectElement>('[data-equipment-slot="weapon"]');
-          (select && !select.matches(':disabled')
-            ? select
-            : root.querySelector<HTMLElement>('[data-character-sheet] summary')
-          )?.focus({ preventScroll: true });
-        } else if (focused.action === 'openChest' && featurePending)
-          root.querySelector<HTMLButtonElement>('[data-action="retrySave"]')?.focus();
-        else if (focused.rating) root.querySelector<HTMLElement>('[data-character-sheet] summary')?.focus();
-        else if (
-          focused.action === 'findMoreMonsters' ||
-          focused.action === 'findInNextBiome' ||
-          focused.action === 'findAndSpawnBoss'
-        )
-          root.querySelector<HTMLButtonElement>('[data-direction="up"]')?.focus();
-        else
-          (
-            root.querySelector<HTMLButtonElement>('.four-combat-actions .primary') ??
-            root.querySelector<HTMLButtonElement>('#screen button')
-          )?.focus({ preventScroll: true });
+        } else
+          restorePanelFocus(root, {
+            panels,
+            exploring: state.kind === 'exploring',
+            previousChits,
+            visibleChits,
+            featurePending,
+            pendingFocus,
+          });
       };
       restoreTransitionFocus();
       if (newMapNotice) {
