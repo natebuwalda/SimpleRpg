@@ -1,3 +1,4 @@
+import { Battle } from '../game/battle';
 import { World } from '../game/world';
 import { Character } from '../game/character';
 import { uiArtIcon } from './ui-art';
@@ -21,7 +22,6 @@ import { readConsumable, type ConsumableId } from '../game/consumables';
 import { adventureCharacter, explorationItemReason } from '../game/consumable-effects';
 import { mountShop } from './shop';
 import { CLASS_DEFINITIONS } from '../game/combat-actions';
-import { combatCommandUnavailableReason, itemUnavailableReason, projectHeroStart } from '../game/battle';
 import { BESTIARY } from '../game/monsters';
 import { Equipment, parseGearLoadout, type GearLoadout } from '../game/gear';
 import { bindPreviewText } from './gear-actions';
@@ -211,7 +211,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     if (!select || !use || !reasonText || !chosenItem) return;
     const reason =
       currentState.kind === 'battle'
-        ? itemUnavailableReason(currentState.battle, chosenItem)
+        ? new Battle(currentState.battle).itemUnavailableReason(chosenItem)
         : currentState.kind === 'exploring' && currentCanSave && !currentDirty
           ? explorationItemReason(currentState.checkpoint, chosenItem, currentExpedition)
           : 'Using an item here requires a current saved adventure.';
@@ -300,7 +300,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     if (action === 'study') studyDraft = value;
     else bindDraft = value;
     const { battle } = currentState;
-    const reason = combatCommandUnavailableReason(battle, action, valueAsNumber);
+    const reason = new Battle(battle).unavailableReason(action, valueAsNumber);
     const button = root.querySelector<HTMLButtonElement>(`[data-action="${action}"]`)!;
     const details = root.querySelector<HTMLElement>(`#${action}-reason`)!;
     button.toggleAttribute('data-unavailable', !!reason);
@@ -861,7 +861,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       const renderEncounter = () => {
         if (state.kind === 'battle') {
           const { battle } = state;
-          const projectedResources = projectHeroStart(battle).currentResources;
+          const projectedResources = new Battle(battle).heroStart.currentResources;
           const maxBind = Math.min(projectedResources, battle.gearActions.bind ?? 0);
           if (maxBind > 0 && Number(bindDraft) > maxBind) bindDraft = String(maxBind);
           root.querySelector('#screen')!.innerHTML = battleScreen(state, {

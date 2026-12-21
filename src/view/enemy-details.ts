@@ -1,5 +1,5 @@
+import { Battle } from '../game/battle';
 import type { Checkpoint, BattleState } from '../game/types';
-import { projectHeroStart } from '../game/battle';
 import { BESTIARY, type MonsterId } from '../game/monsters';
 import { MONSTER_AFFIX_LABELS, MONSTER_RARITY_LABELS, monsterAffixTier } from '../game/monster-rarity';
 import { BOSSES, TUTORIAL_BOSS_ID } from '../game/bosses';
@@ -75,7 +75,7 @@ export function enemyDetails(battle: BattleState): {
         'Venom · The first hit that deals Health damage poisons you for two turns.',
       venomTicks > 0 &&
         !battle.heroPending &&
-        `Forecast · ${projectHeroStart(battle).hp} Health after Aid, Shield, and the next Venom tick.`,
+        `Forecast · ${new Battle(battle).heroStart.hp} Health after Aid, Shield, and the next Venom tick.`,
       gazeQueued && `Petrifying Gaze · −${GAZE_PENALTY} initiative successes next round.`,
       enemy.bossId === 'flesh-golem' && !stitchUsed && 'Stitch Flesh · Triggers at half Health.',
       stitchDamage !== null && `Stitch Flesh interrupt · ${stitchDamage}/${STITCH_INTERRUPT} Health damage.`,

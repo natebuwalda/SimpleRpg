@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { createBattle, itemUnavailableReason, resolveTurn } from '../src/game/battle';
+import { Battle, createBattle } from '../src/game/battle';
 import { applyExplorationItem, emptyConsumableState } from '../src/game/consumable-effects';
 import { transition } from '../src/game/session';
 import { makeCheckpoint } from './fixtures';
@@ -37,26 +37,30 @@ test('exploration healing has a cap and a Warrior can bank, then spend, one open
 test('combat use honors reserved Wizard Resources and never consumes after a lethal first action', () => {
   const base = { ...makeCheckpoint().character, classId: 'wizard' as const };
   const items = { ...emptyConsumableState(), consumables: { [resource]: 1, [heal]: 1 } };
-  const wizard = createBattle(5, base, enemy, miss, undefined, {}, items);
-  const shield = resolveTurn(wizard, 'study', miss, 3);
-  expect(itemUnavailableReason(shield, resource)).toMatch(/full/i);
-  const spent = resolveTurn(shield, 'nuke', scriptedFaces(8, 8, 8, 8, 1, 1, 1, 1, 1, 1, 1));
-  const restored = resolveTurn(spent, { type: 'useItem', item: resource }, miss);
+  const wizard = createBattle({ heroHp: 5, baseCharacter: base, enemy, rng: miss, gearActions: {}, items });
+  const shield = new Battle(wizard).resolveTurn('study', { rng: miss, amount: 3 });
+  expect(new Battle(shield).itemUnavailableReason(resource)).toMatch(/full/i);
+  const spent = new Battle(shield).resolveTurn('nuke', {
+    rng: scriptedFaces(8, 8, 8, 8, 1, 1, 1, 1, 1, 1, 1),
+  });
+  const restored = new Battle(spent).resolveTurn({ type: 'useItem', item: resource }, { rng: miss });
   expect(restored).toMatchObject({
     classAction: { currentResources: 2, reservedResources: 3 },
     items: { overextended: 1 },
     consumed: [resource],
   });
-  const faster = createBattle(
-    1,
-    base,
-    { ...enemy, stats: { ...enemy.stats, initiative: 8 } },
-    miss,
-    undefined,
-    {},
+  const faster = createBattle({
+    heroHp: 1,
+    baseCharacter: base,
+    enemy: { ...enemy, stats: { ...enemy.stats, initiative: 8 } },
+    rng: miss,
+    gearActions: {},
     items,
+  });
+  const defeated = new Battle(faster).resolveTurn(
+    { type: 'useItem', item: heal },
+    { rng: scriptedFaces(8, 8, 8, 1, 1, 1, 1) },
   );
-  const defeated = resolveTurn(faster, { type: 'useItem', item: heal }, scriptedFaces(8, 8, 8, 1, 1, 1, 1));
   expect(defeated.result).toBe('defeat');
   expect(defeated.consumed).toEqual([]);
   expect(defeated.items.consumables[heal]).toBe(1);
@@ -65,16 +69,26 @@ test('combat use honors reserved Wizard Resources and never consumes after a let
 test('an enemy hit can fill Resources without taking away the pending player action', () => {
   const items = { ...emptyConsumableState(), consumables: { [resource]: 1 } };
   const fast = { ...enemy, stats: { ...enemy.stats, initiative: 8 } };
-  const original = createBattle(5, makeCheckpoint().character, fast, miss, undefined, {}, items);
+  const original = createBattle({
+    heroHp: 5,
+    baseCharacter: makeCheckpoint().character,
+    enemy: fast,
+    rng: miss,
+    gearActions: {},
+    items,
+  });
   const state = { ...original, classAction: { ...original.classAction, currentResources: 4 } };
-  const pending = resolveTurn(state, { type: 'useItem', item: resource }, scriptedFaces(8, 1, 1, 1, 1, 1, 1));
+  const pending = new Battle(state).resolveTurn(
+    { type: 'useItem', item: resource },
+    { rng: scriptedFaces(8, 1, 1, 1, 1, 1, 1) },
+  );
   expect(pending).toMatchObject({
     heroHp: 4,
     heroPending: true,
     classAction: { currentResources: 5 },
     consumed: [],
   });
-  const next = resolveTurn(pending, 'melee', scriptedFaces(1, 1, 1, 1, 1, 1, 1, 1, 1));
+  const next = new Battle(pending).resolveTurn('melee', { rng: scriptedFaces(1, 1, 1, 1, 1, 1, 1, 1, 1) });
   expect(next).toMatchObject({ heroHp: 4, heroPending: false, consumed: [] });
   expect(next.lastTurn).toMatchObject([
     { kind: 'attack', attacker: 'enemy' },

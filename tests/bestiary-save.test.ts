@@ -3,7 +3,7 @@ import { Progression } from '../src/game/progression';
 import { currentRosterFixture } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
-import { createBattle, getBattlePools, resolveTurn } from '../src/game/battle';
+import { Battle, createBattle } from '../src/game/battle';
 import type { MonsterId } from '../src/game/monsters';
 import type { VictoryAward } from '../src/game/loot';
 import { parseCheckpoint } from '../src/game/save';
@@ -209,9 +209,9 @@ test.each([
 test('each enemy contributes its own attack, Defense, initiative, and Stealth detection pools', () => {
   const base = makeCheckpoint().character;
   const atEight = (species: MonsterId) => ({ species, stats: monsterStats(species, 8, 'bestiary') });
-  const mantis = createBattle(5, base, atEight('mantis'), miss);
+  const mantis = createBattle({ heroHp: 5, baseCharacter: base, enemy: atEight('mantis'), rng: miss });
   expect(mantis.turnOrder[0]).toMatchObject({ combatant: 'enemy', rawInitiative: 10 });
-  const traded = resolveTurn(mantis, 'melee', miss);
+  const traded = new Battle(mantis).resolveTurn('melee', { rng: miss });
   expect(traded.lastTurn?.[0]).toMatchObject({
     attacker: 'enemy',
     roll: { attack: { original: misses(14) } },
@@ -220,31 +220,31 @@ test('each enemy contributes its own attack, Defense, initiative, and Stealth de
     attacker: 'hero',
     roll: { defense: { original: misses(7) } },
   });
-  const wizard = createBattle(
-    5,
-    { ...base, classId: 'wizard' },
-    atEight('ghast'),
-    scriptedFaces(8, ...misses(13)),
-  );
-  expect(getBattlePools(wizard).attack).toBe(4);
-  expect(resolveTurn(wizard, 'magic', miss).lastTurn?.[0]).toMatchObject({
+  const wizard = createBattle({
+    heroHp: 5,
+    baseCharacter: { ...base, classId: 'wizard' },
+    enemy: atEight('ghast'),
+    rng: scriptedFaces(8, ...misses(13)),
+  });
+  expect(new Battle(wizard).pools.attack).toBe(4);
+  expect(new Battle(wizard).resolveTurn('magic', { rng: miss }).lastTurn?.[0]).toMatchObject({
     attacker: 'hero',
     roll: { defense: { original: misses(13) } },
   });
-  expect(resolveTurn(wizard, 'nuke', miss).lastTurn?.[0]).toMatchObject({
+  expect(new Battle(wizard).resolveTurn('nuke', { rng: miss }).lastTurn?.[0]).toMatchObject({
     kind: 'nuke',
     defense: { original: misses(13) },
   });
-  const rogue = createBattle(
-    5,
-    { ...base, classId: 'rogue' },
-    atEight('cerberus'),
-    scriptedFaces(...misses(6), 8, 8, ...misses(12)),
-  );
-  const opening = resolveTurn(rogue, 'openingPrepare', miss);
-  expect(resolveTurn(opening, 'run', scriptedFaces(8, 1, 1, ...misses(14))).lastTurn).toMatchObject([
-    { kind: 'stealth', detected: false, detection: { original: misses(14) } },
-  ]);
+  const rogue = createBattle({
+    heroHp: 5,
+    baseCharacter: { ...base, classId: 'rogue' },
+    enemy: atEight('cerberus'),
+    rng: scriptedFaces(...misses(6), 8, 8, ...misses(12)),
+  });
+  const opening = new Battle(rogue).resolveTurn('openingPrepare', { rng: miss });
+  expect(
+    new Battle(opening).resolveTurn('run', { rng: scriptedFaces(8, 1, 1, ...misses(14)) }).lastTurn,
+  ).toMatchObject([{ kind: 'stealth', detected: false, detection: { original: misses(14) } }]);
 });
 
 test('running returns to the prior tile and each Easy, Medium, or Hard victory pays its own threat', () => {

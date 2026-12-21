@@ -1,7 +1,7 @@
+import { Battle } from '../src/game/battle';
 import { Expedition } from '../src/game/expedition';
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
-import { getBattlePools, resolveTurn } from '../src/game/battle';
 import type { ExpeditionRun } from '../src/game/expedition-session';
 import { resumeExpeditionFight } from '../src/game/expedition-transactions';
 import { equippedCharacter } from '../src/game/gear';
@@ -149,7 +149,7 @@ async function fight(page: Page, outcome: 'win' | 'lose', checkLayout = false) {
   let turn = 0;
   while (battle.result === 'active' && turn < 12) {
     const enemy = battle.enemy.stats;
-    const pools = getBattlePools(battle);
+    const pools = new Battle(battle).pools;
     const hold = checkLayout && turn === 0;
     const faces = battle.turnOrder.flatMap(({ combatant }) =>
       combatant === 'hero'
@@ -165,7 +165,10 @@ async function fight(page: Page, outcome: 'win' | 'lose', checkLayout = false) {
           ],
     );
     let face = 0;
-    battle = resolveTurn(battle, 'melee', () => ((faces[face++] ?? 1) - 0.5) / 10, undefined, 'expedition');
+    battle = new Battle(battle).resolveTurn('melee', {
+      rng: () => ((faces[face++] ?? 1) - 0.5) / 10,
+      mode: 'expedition',
+    });
     await expect(melee).toBeEnabled();
     await setCombatFaces(page, faces.slice(0, face));
     await melee.click();

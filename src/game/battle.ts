@@ -31,6 +31,9 @@ import { MAX_COMBAT_POOL, rollOpposed, rollPool, type RandomSource } from './dic
 import {
   availableCapacity,
   canUseCombatCommand,
+  combatCommandUnavailableReason,
+  previewBind,
+  previewOpeningPrepare,
   getBattlePools,
   incomingDamage,
   itemUnavailableReason,
@@ -38,16 +41,7 @@ import {
   rankRound,
 } from './battle-rules';
 
-export { createBattle } from './battle-setup';
-export {
-  canUseCombatCommand,
-  combatCommandUnavailableReason,
-  getBattlePools,
-  itemUnavailableReason,
-  previewBind,
-  previewOpeningPrepare,
-  projectHeroStart,
-} from './battle-rules';
+export { createBattle, type BattleSetup } from './battle-setup';
 
 function prepareRogue(action: Extract<BattleClassAction, { kind: 'exploit' }>) {
   return {
@@ -95,35 +89,65 @@ function updateElixirStats(
   return { stats, classAction, pools: heroStats.combatStats(offense) };
 }
 
-export function resolveTurn(
-  state: BattleState,
-  action: CombatCommand | { type: 'useItem'; item: ConsumableId },
-  rng: RandomSource = Math.random,
-  amount?: number,
-  mode: 'adventure' | 'expedition' = 'adventure',
-): BattleState {
-  const command = typeof action === 'string' ? action : action.type;
-  const item = typeof action === 'string' ? null : readConsumable(action.item);
-  if (
-    command === 'useItem'
-      ? !item || itemUnavailableReason(state, item.id)
-      : !canUseCombatCommand(state, command, amount)
-  )
-    return state;
-  if (command === 'openingPrepare' && state.classAction.kind === 'exploit') {
-    const classAction = prepareRogue(state.classAction);
-    const { hero, enemy } = state.initiative;
-    const successes = hero.successes + 1;
-    const initiative = { hero: { ...hero, successes }, enemy };
-    return {
-      ...state,
-      classAction,
-      initiative,
-      turnOrder: rankRound(initiative),
-      lastTurn: [{ kind: 'openingPrepare', successes, currentResources: classAction.currentResources }],
-    };
+interface TurnOptions {
+  rng?: RandomSource;
+  amount?: number;
+  mode?: 'adventure' | 'expedition';
+}
+
+export class Battle {
+  constructor(readonly state: Readonly<BattleState>) {}
+
+  get firstCombatant(): 'hero' | 'enemy' {
+    return this.state.heroPending ? 'hero' : this.state.turnOrder[0].combatant;
   }
-  return playRound(state, command, item, rng, amount, mode);
+  get pools() {
+    return getBattlePools(this.state);
+  }
+  get heroStart() {
+    return projectHeroStart(this.state);
+  }
+  get openingOrder() {
+    return previewOpeningPrepare(this.state);
+  }
+  previewBind(amount: number) {
+    return previewBind(this.state, amount);
+  }
+  unavailableReason(command: CombatCommand, amount?: number) {
+    return combatCommandUnavailableReason(this.state, command, amount);
+  }
+  canUse(command: CombatCommand, amount?: number) {
+    return canUseCombatCommand(this.state, command, amount);
+  }
+  itemUnavailableReason(id: ConsumableId) {
+    return itemUnavailableReason(this.state, id);
+  }
+
+  resolveTurn(
+    action: CombatCommand | { type: 'useItem'; item: ConsumableId },
+    { rng = Math.random, amount, mode = 'adventure' }: TurnOptions = {},
+  ): BattleState {
+    const { state } = this;
+
+    const command = typeof action === 'string' ? action : action.type;
+    const item = typeof action === 'string' ? null : readConsumable(action.item);
+    if (command === 'useItem' ? !item || this.itemUnavailableReason(item.id) : !this.canUse(command, amount))
+      return state;
+    if (command === 'openingPrepare' && state.classAction.kind === 'exploit') {
+      const classAction = prepareRogue(state.classAction);
+      const { hero, enemy } = state.initiative;
+      const successes = hero.successes + 1;
+      const initiative = { hero: { ...hero, successes }, enemy };
+      return {
+        ...state,
+        classAction,
+        initiative,
+        turnOrder: rankRound(initiative),
+        lastTurn: [{ kind: 'openingPrepare', successes, currentResources: classAction.currentResources }],
+      };
+    }
+    return playRound(state, command, item, rng, amount, mode);
+  }
 }
 
 function playRound(

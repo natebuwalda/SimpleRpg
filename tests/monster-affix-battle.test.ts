@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { createBattle, resolveTurn } from '../src/game/battle';
+import { Battle, createBattle } from '../src/game/battle';
 import { createStarterCharacter } from '../src/game/character';
 import { transition } from '../src/game/session';
 import { makeCheckpoint } from './fixtures';
@@ -9,35 +9,41 @@ const hero = createStarterCharacter();
 const miss = () => 0;
 const enemy = { species: 'slime' as const, stats: { maxHp: 6, attack: 3, defense: 3, initiative: 3, xp: 4 } };
 const start = (affixes: MonsterAffix[], initiative = 3, classId = hero.classId) =>
-  createBattle(
-    5,
-    { ...hero, classId },
-    {
+  createBattle({
+    heroHp: 5,
+    baseCharacter: { ...hero, classId },
+    enemy: {
       ...enemy,
       rarity: affixes.length === 2 ? 'epic' : 'rare',
       affixes,
       affixTier: 1,
       stats: { ...enemy.stats, initiative },
     },
-    miss,
-  );
+    rng: miss,
+  });
 
 function melee(state: ReturnType<typeof start>, successes: number) {
   let draw = 0;
-  return resolveTurn(state, 'melee', () => (draw++ < successes ? 0.8 : 0));
+  return new Battle(state).resolveTurn('melee', { rng: () => (draw++ < successes ? 0.8 : 0) });
 }
 
 test('Swift adds two opening dice without changing the raw tie breaker', () => {
   const draws: number[] = [];
-  const battle = createBattle(
-    5,
-    hero,
-    { ...enemy, rarity: 'rare', affixes: ['swift'], affixTier: 1, stats: { ...enemy.stats, initiative: 6 } },
-    () => {
+  const battle = createBattle({
+    heroHp: 5,
+    baseCharacter: hero,
+    enemy: {
+      ...enemy,
+      rarity: 'rare',
+      affixes: ['swift'],
+      affixTier: 1,
+      stats: { ...enemy.stats, initiative: 6 },
+    },
+    rng: () => {
       draws.push(1);
       return 0;
     },
-  );
+  });
   expect(draws).toHaveLength(14);
   expect(battle.initiative.enemy.rawInitiative).toBe(6);
   expect(battle.turnOrder[0].combatant).toBe('hero');
@@ -78,24 +84,24 @@ test('Frenzy remains active after healing above half and does not stack when cro
 
 test('Guarded reduces direct damage and the Execute shortcut bypasses it', () => {
   const wizard = start(['guarded'], 3, 'wizard');
-  const round = resolveTurn(wizard, 'nuke', miss);
+  const round = new Battle(wizard).resolveTurn('nuke', { rng: miss });
   expect(round.enemyHp).toBe(4);
   expect(round.lastTurn).toContainEqual({ kind: 'monsterGuarded', absorbed: 2 });
   const warrior = start(['guarded']);
   if (warrior.classAction.kind !== 'momentum') throw Error('Expected Warrior');
   expect(
-    resolveTurn(
-      { ...warrior, enemyHp: 1, classAction: { ...warrior.classAction, currentResources: 2 } },
-      'execute',
-      miss,
-    ).result,
+    new Battle({
+      ...warrior,
+      enemyHp: 1,
+      classAction: { ...warrior.classAction, currentResources: 2 },
+    }).resolveTurn('execute', { rng: miss }).result,
   ).toBe('victory');
 });
 
 test('Harm resolves after regeneration and uses full damage against Guarded before clamping to Health', () => {
   const guarded = start(['guarded', 'regenerating']);
   const lethal = { ...guarded, enemyHp: 1, effects: { harm: { tier: 4, remaining: 2 } } };
-  expect(resolveTurn(lethal, 'melee', miss)).toMatchObject({
+  expect(new Battle(lethal).resolveTurn('melee', { rng: miss })).toMatchObject({
     result: 'victory',
     enemyHp: 0,
     lastTurn: expect.arrayContaining([
@@ -104,14 +110,13 @@ test('Harm resolves after regeneration and uses full damage against Guarded befo
     ]),
   });
   const regenerating = start(['regenerating', 'frenzied']);
-  const ticking = resolveTurn(
-    { ...regenerating, effects: { harm: { tier: 2, remaining: 2 } } },
+  const ticking = new Battle({ ...regenerating, effects: { harm: { tier: 2, remaining: 2 } } }).resolveTurn(
     'melee',
-    miss,
+    { rng: miss },
   );
   expect(ticking.enemyHp).toBe(4);
   expect(ticking.monsterEffects.regeneration).toBe(2);
-  const next = resolveTurn(ticking, 'melee', miss);
+  const next = new Battle(ticking).resolveTurn('melee', { rng: miss });
   expect(next.enemyHp).toBe(3);
   expect(next.lastTurn?.map((entry) => entry.kind)).toEqual([
     'attack',
@@ -126,7 +131,7 @@ test('an enemy heal stays in the combat log when the player runs', () => {
   const checkpoint = makeCheckpoint();
   const battle = start(['regenerating'], 20);
   let draw = 0;
-  const wounded = resolveTurn(battle, 'melee', () => (draw++ === 7 ? 0.8 : 0));
+  const wounded = new Battle(battle).resolveTurn('melee', { rng: () => (draw++ === 7 ? 0.8 : 0) });
   expect(wounded.enemyHp).toBe(5);
   const escaped = transition(
     {

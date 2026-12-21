@@ -6,12 +6,12 @@ import { makeCheckpoint } from './fixtures';
 
 test('chits show current stacks, ticks and boss effects on their affected side', () => {
   const { character } = makeCheckpoint();
-  const battle = createBattle(
-    5,
-    character,
-    { kind: 'boss', bossId: 'toxic-scorpion', stats: bossStats('toxic-scorpion', 4) },
-    () => 0,
-  );
+  const battle = createBattle({
+    heroHp: 5,
+    baseCharacter: character,
+    enemy: { kind: 'boss', bossId: 'toxic-scorpion', stats: bossStats('toxic-scorpion', 4) },
+    rng: () => 0,
+  });
   if (battle.classAction.kind !== 'momentum') throw Error('Expected Warrior');
   const effects = combatStatusChits({
     ...battle,
@@ -23,7 +23,12 @@ test('chits show current stacks, ticks and boss effects on their affected side',
   });
   expect(effects.hero.map((chit) => chit.label)).toEqual(['Momentum ×3', 'Aid · 1 tick', 'Venom · 1 tick']);
   expect(effects.enemy.map((chit) => chit.label)).toEqual(['Harm · 2 ticks', 'Bind · this round']);
-  const rogue = createBattle(5, { ...character, classId: 'rogue' }, battle.enemy, () => 0);
+  const rogue = createBattle({
+    heroHp: 5,
+    baseCharacter: { ...character, classId: 'rogue' },
+    enemy: battle.enemy,
+    rng: () => 0,
+  });
   if (rogue.classAction.kind !== 'exploit') throw Error('Expected Rogue');
   expect(
     combatStatusChits({ ...rogue, classAction: { ...rogue.classAction, stacks: 4n } }).enemy[0].label,

@@ -36,7 +36,13 @@ test('equipped stats reach class actions and the correct starting balances', () 
     const equipped = equippedCharacter(checkpoint);
     expect(checkpoint.hp).toBe(hp);
     expect(new Character(equipped).stats.initiative).toBe(initiative);
-    const battle = createBattle(checkpoint.hp, equipped, enemy, () => 0, checkpoint.currentResources);
+    const battle = createBattle({
+      heroHp: checkpoint.hp,
+      baseCharacter: equipped,
+      enemy,
+      rng: () => 0,
+      currentResources: checkpoint.currentResources,
+    });
     expect(battle.classAction).toMatchObject(action);
     expect(restartCheckpoint({ ...checkpoint, hp: 1 })).toMatchObject({
       hp,
@@ -47,7 +53,10 @@ test('equipped stats reach class actions and the correct starting balances', () 
     ...base,
     classId: 'wizard',
   });
-  expect(createBattle(5, wizard, enemy, () => 0).classAction).toMatchObject({ damage: 10, maxResources: 11 });
+  expect(createBattle({ heroHp: 5, baseCharacter: wizard, enemy, rng: () => 0 }).classAction).toMatchObject({
+    damage: 10,
+    maxResources: 11,
+  });
 });
 
 test('every variant applies the same additive rules in both slots', () => {

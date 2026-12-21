@@ -7,6 +7,7 @@ import {
   type RosterSave,
 } from '../src/game/roster';
 import type { MonsterId } from '../src/game/monsters';
+import type { RandomSource } from '../src/game/dice';
 import { createBattle } from '../src/game/battle';
 import type { Checkpoint, WorldDefinition } from '../src/game/types';
 import { monsterStats } from '../src/game/waves';
@@ -62,16 +63,16 @@ export function createSlimeBattle(
   heroHp: number,
   character: Checkpoint['character'],
   wave = 1,
-  rng?: Parameters<typeof createBattle>[3],
+  rng?: RandomSource,
   currentResources?: number,
 ) {
-  return createBattle(
+  return createBattle({
     heroHp,
-    character,
-    { species: 'slime', stats: monsterStats('slime', wave, 'legacy-slime') },
+    baseCharacter: character,
+    enemy: { species: 'slime', stats: monsterStats('slime', wave, 'legacy-slime') },
     rng,
     currentResources,
-  );
+  });
 }
 
 export function currentRosterFixture(input: {

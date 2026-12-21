@@ -75,20 +75,32 @@ function createClassAction(
 
 type EncounterEnemy = (Pick<BattleMonster, 'species' | 'stats'> & Partial<BattleMonster>) | BattleBoss;
 
-export function createBattle(
-  heroHp: number,
-  baseCharacter: CharacterData,
-  inputEnemy: EncounterEnemy,
-  rng: RandomSource = Math.random,
-  currentResources?: number,
-  gearActions: GearActionTiers = {},
-  items: ConsumableState = emptyConsumableState(),
+export interface BattleSetup {
+  heroHp: number;
+  baseCharacter: CharacterData;
+  enemy: EncounterEnemy;
+  rng?: RandomSource;
+  currentResources?: number;
+  gearActions?: GearActionTiers;
+  items?: ConsumableState;
+  weapon?: { offense: OffensiveAction; meleeWeapon: boolean };
+  mode?: 'adventure' | 'expedition';
+}
+
+export function createBattle({
+  heroHp,
+  baseCharacter,
+  enemy: inputEnemy,
+  rng = Math.random,
+  currentResources,
+  gearActions = {},
+  items = emptyConsumableState(),
   weapon = {
-    offense: CLASS_DEFINITIONS[baseCharacter.classId].offense as OffensiveAction,
+    offense: CLASS_DEFINITIONS[baseCharacter.classId].offense,
     meleeWeapon: baseCharacter.classId !== 'wizard',
   },
-  mode: 'adventure' | 'expedition' = 'adventure',
-): BattleState {
+  mode = 'adventure',
+}: BattleSetup): BattleState {
   const character = withElixir(baseCharacter, items.activeElixir);
   const { offense, meleeWeapon } = weapon;
   const battleEnemy: BattleEnemy =

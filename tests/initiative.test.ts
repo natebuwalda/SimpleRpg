@@ -1,7 +1,7 @@
+import { Battle } from '../src/game/battle';
 import { currentRosterFixture } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
 import { expect, test, vi } from 'vitest';
-import { resolveTurn } from '../src/game/battle';
 import { parseRoster } from '../src/game/save';
 import { transition } from '../src/game/session';
 import { createSlimeBattle as createBattle, makeCheckpoint, worldWithSpecies } from './fixtures';
@@ -105,25 +105,25 @@ test('initiative draws only on living encounter entry and rerolls when the playe
 test('attacks are logged in order and a defeated combatant never acts', () => {
   const battle = slimeFirst();
   const held = vi.fn(miss);
-  expect(resolveTurn(battle, 'magic', held)).toBe(battle);
+  expect(new Battle(battle).resolveTurn('magic', { rng: held })).toBe(battle);
   expect(held).not.toHaveBeenCalled();
-  const round = resolveTurn(battle, 'melee', miss);
+  const round = new Battle(battle).resolveTurn('melee', { rng: miss });
   expect(round.turnOrder).toBe(battle.turnOrder);
   expect(round.lastTurn?.map((entry) => (entry.kind === 'attack' ? entry.attacker : entry.kind))).toEqual([
     'enemy',
     'hero',
   ]);
-  expect(resolveTurn(slimeFirst(1), 'melee', scriptedFaces(8, 1, 1, 1, 1, 1, 1))).toMatchObject({
+  expect(
+    new Battle(slimeFirst(1)).resolveTurn('melee', { rng: scriptedFaces(8, 1, 1, 1, 1, 1, 1) }),
+  ).toMatchObject({
     result: 'defeat',
     heroHp: 0,
     lastTurn: [{ attacker: 'enemy', roll: { damage: 1 } }],
   });
   expect(
-    resolveTurn(
-      createBattle(5, makeCheckpoint().character, 1, miss),
-      'melee',
-      scriptedFaces(8, 8, 8, 1, 1, 1, 1, 1),
-    ),
+    new Battle(createBattle(5, makeCheckpoint().character, 1, miss)).resolveTurn('melee', {
+      rng: scriptedFaces(8, 8, 8, 1, 1, 1, 1, 1),
+    }),
   ).toMatchObject({
     result: 'victory',
     enemyHp: 0,

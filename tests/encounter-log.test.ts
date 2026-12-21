@@ -48,7 +48,14 @@ test('replaces a partial round with the completed engine batch and retains the f
     species: 'slime' as const,
     stats: { maxHp: 4, attack: 3, defense: 4, initiative: 8, xp: 1 },
   };
-  const battle = createBattle(5, checkpoint.character, enemy, miss, undefined, {}, items);
+  const battle = createBattle({
+    heroHp: 5,
+    baseCharacter: checkpoint.character,
+    enemy,
+    rng: miss,
+    gearActions: {},
+    items,
+  });
   const entered: GameState = {
     kind: 'battle',
     checkpoint,

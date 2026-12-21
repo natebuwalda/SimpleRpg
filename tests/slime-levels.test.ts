@@ -1,6 +1,6 @@
+import { Battle } from '../src/game/battle';
 import { expect, test } from 'vitest';
 import { isWave, MAX_WAVE, monsterStats } from '../src/game/waves';
-import { resolveTurn } from '../src/game/battle';
 import { World, restartCheckpoint } from '../src/game/world';
 import { transition } from '../src/game/session';
 import { createSlimeBattle as createBattle, makeCheckpoint } from './fixtures';
@@ -22,14 +22,14 @@ test('slime stats scale from the original baseline within the recorded dice limi
 test('level two uses four dice on defense and attack', () => {
   const checkpoint = makeCheckpoint();
   const battle = createBattle(checkpoint.hp, checkpoint.character, 2, () => 0);
-  const turn = resolveTurn(battle, 'melee', () => 0);
+  const turn = new Battle(battle).resolveTurn('melee', { rng: () => 0 });
   expect(turn.enemyHp).toBe(4);
   expect(turn.lastTurn).toMatchObject([
     { kind: 'attack', roll: { defense: { original: Array(4).fill(1) } } },
     { kind: 'attack', roll: { attack: { original: Array(4).fill(1) } } },
   ]);
   let roll = 0;
-  expect(resolveTurn(battle, 'melee', () => (roll++ < 5 ? 0.8 : 0))).toMatchObject({
+  expect(new Battle(battle).resolveTurn('melee', { rng: () => (roll++ < 5 ? 0.8 : 0) })).toMatchObject({
     result: 'victory',
     lastTurn: [{ attacker: 'hero' }],
   });

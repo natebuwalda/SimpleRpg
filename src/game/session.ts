@@ -10,7 +10,7 @@ import {
 } from './consumable-effects';
 import { isValidCharacter } from './character';
 import type { RandomSource } from './dice';
-import { createBattle, resolveTurn } from './battle';
+import { Battle, createBattle } from './battle';
 import { Equipment, equippedCharacter } from './gear';
 import { applyVictoryLoot, rollBossVictoryLoot, rollVictoryLoot } from './loot';
 import { monsterAffixTier, monsterThreat } from './monster-rarity';
@@ -77,17 +77,17 @@ function moveHero(
       kind: 'battle',
       checkpoint: state.checkpoint,
       returnPosition: state.checkpoint.position,
-      battle: createBattle(
-        state.checkpoint.hp,
-        hero,
+      battle: createBattle({
+        heroHp: state.checkpoint.hp,
+        baseCharacter: hero,
         enemy,
         rng,
-        state.checkpoint.currentResources,
-        loadout.actionTiers,
-        consumableState(state.checkpoint),
-        { offense, meleeWeapon: !!equipment.weapon && offense === 'melee' },
+        currentResources: state.checkpoint.currentResources,
+        gearActions: loadout.actionTiers,
+        items: consumableState(state.checkpoint),
+        weapon: { offense, meleeWeapon: !!equipment.weapon && offense === 'melee' },
         mode,
-      ),
+      }),
       encounterId: encounter?.id ?? 'boss',
     };
   }
@@ -104,13 +104,11 @@ function battleTransition(
 ): GameState {
   if (action.type !== 'useItem' && !isCombatCommand(action.type)) return state;
   const command = action.type === 'useItem' ? action : action.type;
-  const battle = resolveTurn(
-    state.battle,
-    command,
+  const battle = new Battle(state.battle).resolveTurn(command, {
     rng,
-    action.type === 'study' || action.type === 'bind' ? action.amount : undefined,
+    amount: action.type === 'study' || action.type === 'bind' ? action.amount : undefined,
     mode,
-  );
+  });
   if (battle === state.battle) return state;
   return finishBattleTurn(state, battle, lootRng, mode);
 }

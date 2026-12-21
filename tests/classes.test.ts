@@ -1,6 +1,6 @@
+import { Battle } from '../src/game/battle';
 import { Progression } from '../src/game/progression';
 import { expect, test, vi } from 'vitest';
-import { resolveTurn } from '../src/game/battle';
 import { createCharacterDraft, finishCharacter } from '../src/game/creation';
 import { transition } from '../src/game/session';
 import { createSlimeBattle as createBattle, makeCheckpoint } from './fixtures';
@@ -29,9 +29,9 @@ test('unauthorized attacks consume neither turns nor RNG, and Magic uses the usu
   expect(transition(state, { type: 'melee' }, rng)).toBe(state);
   expect(rng).not.toHaveBeenCalled();
   const battle = createBattle(5, checkpoint.character, 1, () => 0);
-  expect(resolveTurn(battle, 'magic', rng)).toMatchObject({ result: 'active', enemyHp: 3 });
+  expect(new Battle(battle).resolveTurn('magic', { rng })).toMatchObject({ result: 'active', enemyHp: 3 });
   let die = 0;
-  expect(resolveTurn(battle, 'magic', () => (die++ < 4 ? 0.8 : 0))).toMatchObject({
+  expect(new Battle(battle).resolveTurn('magic', { rng: () => (die++ < 4 ? 0.8 : 0) })).toMatchObject({
     result: 'victory',
     lastTurn: [{ attacker: 'hero' }],
   });

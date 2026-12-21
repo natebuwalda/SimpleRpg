@@ -1,6 +1,6 @@
+import { Battle } from '../src/game/battle';
 import { Progression } from '../src/game/progression';
 import { expect, test, vi } from 'vitest';
-import { canUseCombatCommand, resolveTurn } from '../src/game/battle';
 import { getClericPool } from '../src/game/combat-actions';
 import { createSlimeBattle as createBattle, makeCheckpoint } from './fixtures';
 import { scriptedFaces } from './rolls';
@@ -13,7 +13,9 @@ const fourSuccesses = [10, 8, 8, 10];
 const open = (hp = 1, current = 3) => createBattle(hp, cleric, 1, miss, current);
 
 test('Heal uses the pre-spend cap, bonus dice and missing HP', () => {
-  const capped = resolveTurn(open(), 'heal', scriptedFaces(...fourSuccesses, ...attackMisses));
+  const capped = new Battle(open()).resolveTurn('heal', {
+    rng: scriptedFaces(...fourSuccesses, ...attackMisses),
+  });
   expect(capped).toMatchObject({
     heroHp: 4,
     classAction: { currentResources: 2, maxResources: 5 },
@@ -22,24 +24,28 @@ test('Heal uses the pre-spend cap, bonus dice and missing HP', () => {
       { kind: 'attack', attacker: 'enemy' },
     ],
   });
-  expect(resolveTurn(open(4), 'heal', scriptedFaces(...fourSuccesses, ...attackMisses))).toMatchObject({
+  expect(
+    new Battle(open(4)).resolveTurn('heal', { rng: scriptedFaces(...fourSuccesses, ...attackMisses) }),
+  ).toMatchObject({
     heroHp: 5,
     classAction: { currentResources: 2 },
     lastTurn: [{ kind: 'heal', amount: 1 }, { kind: 'attack' }],
   });
-  expect(resolveTurn(open(5), 'heal', miss)).toMatchObject({
+  expect(new Battle(open(5)).resolveTurn('heal', { rng: miss })).toMatchObject({
     heroHp: 5,
     classAction: { currentResources: 2 },
     lastTurn: [{ kind: 'heal', amount: 0 }, { kind: 'attack' }],
   });
-  expect(resolveTurn(open(), 'heal', miss)).toMatchObject({
+  expect(new Battle(open()).resolveTurn('heal', { rng: miss })).toMatchObject({
     heroHp: 1,
     classAction: { currentResources: 2 },
   });
 });
 
 test('Smite uses the pre-gain empty portion, skips defense and still gains on zero successes', () => {
-  const round = resolveTurn(open(), 'smite', scriptedFaces(...fourSuccesses, ...attackMisses));
+  const round = new Battle(open()).resolveTurn('smite', {
+    rng: scriptedFaces(...fourSuccesses, ...attackMisses),
+  });
   expect(round).toMatchObject({
     enemyHp: 1,
     classAction: { currentResources: 4 },
@@ -48,12 +54,12 @@ test('Smite uses the pre-gain empty portion, skips defense and still gains on ze
       { kind: 'attack', attacker: 'enemy' },
     ],
   });
-  expect(resolveTurn(open(), 'smite', miss)).toMatchObject({
+  expect(new Battle(open()).resolveTurn('smite', { rng: miss })).toMatchObject({
     enemyHp: 3,
     classAction: { currentResources: 4 },
     lastTurn: [{ kind: 'smite', amount: 0 }, { kind: 'attack' }],
   });
-  const lethal = resolveTurn(open(5, 0), 'smite', scriptedFaces(...fourSuccesses));
+  const lethal = new Battle(open(5, 0)).resolveTurn('smite', { rng: scriptedFaces(...fourSuccesses) });
   expect(lethal).toMatchObject({
     result: 'victory',
     enemyHp: 0,
@@ -72,8 +78,8 @@ test('resource bounds and class restrictions reject without taking a turn', () =
     [open(5), 'nuke'],
   ] as const;
   for (const [battle, command] of cases) {
-    expect(canUseCombatCommand(battle, command)).toBe(false);
-    expect(resolveTurn(battle, command, rng)).toBe(battle);
+    expect(new Battle(battle).canUse(command)).toBe(false);
+    expect(new Battle(battle).resolveTurn(command, { rng })).toBe(battle);
   }
   expect(rng).not.toHaveBeenCalled();
 });
@@ -81,14 +87,18 @@ test('resource bounds and class restrictions reject without taking a turn', () =
 test('both actions follow initiative, and a lethal earlier attack prevents their resource changes', () => {
   for (const command of ['heal', 'smite'] as const) {
     const battle = createBattle(1, cleric, 1, scriptedFaces(1, 1, 1, 1, 1, 1, 8, 1, 1), 3);
-    expect(resolveTurn(battle, command, scriptedFaces(8, 1, 1, 1, 1, 1, 1))).toMatchObject({
+    expect(
+      new Battle(battle).resolveTurn(command, { rng: scriptedFaces(8, 1, 1, 1, 1, 1, 1) }),
+    ).toMatchObject({
       result: 'defeat',
       classAction: { currentResources: 3 },
       lastTurn: [{ kind: 'attack', attacker: 'enemy' }],
     });
   }
   const battle = createBattle(2, cleric, 1, scriptedFaces(1, 1, 1, 1, 1, 1, 8, 1, 1), 3);
-  expect(resolveTurn(battle, 'heal', scriptedFaces(8, 1, 1, 1, 1, 1, 1, ...fourSuccesses))).toMatchObject({
+  expect(
+    new Battle(battle).resolveTurn('heal', { rng: scriptedFaces(8, 1, 1, 1, 1, 1, 1, ...fourSuccesses) }),
+  ).toMatchObject({
     heroHp: 4,
     lastTurn: [
       { kind: 'attack', attacker: 'enemy' },
@@ -100,13 +110,17 @@ test('both actions follow initiative, and a lethal earlier attack prevents their
 test('Melee and Run use the normal pools without changing Resources', () => {
   const battle = open(5);
   expect(battle.heroPools).toEqual({ attack: 5, defense: 4 });
-  expect(resolveTurn(battle, 'melee', scriptedFaces(8, 1, 1, 1, 1, 1, 1, 1, ...attackMisses))).toMatchObject({
+  expect(
+    new Battle(battle).resolveTurn('melee', { rng: scriptedFaces(8, 1, 1, 1, 1, 1, 1, 1, ...attackMisses) }),
+  ).toMatchObject({
     enemyHp: 2,
     classAction: { currentResources: 3 },
   });
   expect(
-    resolveTurn(battle, 'run', () => {
-      throw Error('Unexpected roll');
+    new Battle(battle).resolveTurn('run', {
+      rng: () => {
+        throw Error('Unexpected roll');
+      },
     }),
   ).toMatchObject({ result: 'escaped', classAction: { currentResources: 3 } });
 });
@@ -121,7 +135,7 @@ test('earned Resistance, Medicine, and Arcana contribute, and both actions cap t
   const large = { ...cleric, skills: { ...cleric.skills, medicine: 2_000, arcana: 2_000 } };
   for (const command of ['heal', 'smite'] as const) {
     const rng = vi.fn(miss);
-    const round = resolveTurn(createBattle(1, large, 1, miss, 3), command, rng);
+    const round = new Battle(createBattle(1, large, 1, miss, 3)).resolveTurn(command, { rng });
     expect(round.classAction).toMatchObject({ pool: 1024 });
     expect(rng).toHaveBeenCalledTimes(1031);
   }

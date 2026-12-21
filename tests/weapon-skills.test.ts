@@ -1,5 +1,5 @@
+import { Battle } from '../src/game/battle';
 import { expect, test } from 'vitest';
-import { getBattlePools } from '../src/game/battle';
 import { getClericPool, getNukeDamage, getStealthPool } from '../src/game/combat-actions';
 import type { GearLoadout } from '../src/game/gear';
 import { transition } from '../src/game/session';
@@ -41,7 +41,7 @@ test('weapon types set the attack pool independently of class, while Speed deter
     const { battle } = encounter(classId, weapon);
     expect(battle.offense).toBe(offense);
     expect(battle.initiative.hero.rawInitiative).toBe(9);
-    expect(getBattlePools(battle)).toEqual({ attack, defense: 5 });
+    expect(new Battle(battle).pools).toEqual({ attack, defense: 5 });
   }
 });
 
