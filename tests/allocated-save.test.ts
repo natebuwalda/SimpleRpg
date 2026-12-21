@@ -3,7 +3,8 @@ import { sampleSkills } from './skill-fixtures';
 import { expect, test } from 'vitest';
 import { type CharacterData } from '../src/game/character';
 import { createCheckpoint } from '../src/game/world';
-import { parseCheckpoint as parseSave, parseRoster, writeRoster } from '../src/game/save';
+import { parseCheckpoint as parseSave, parseRoster } from '../src/game/save';
+import { writeRoster } from '../src/infrastructure/roster-storage';
 import { currentRosterFixture, makeCheckpoint } from './fixtures';
 
 const scholar: CharacterData = {

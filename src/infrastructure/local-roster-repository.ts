@@ -1,6 +1,6 @@
 import type { RosterObservation } from '../game/roster';
-import { createSaveCoordinator, type SaveLocks } from '../game/save-coordinator';
-import { loadRoster, writeRoster } from '../game/save';
+import { createSaveCoordinator, type SaveLocks } from './save-coordinator';
+import { loadRoster, writeRoster } from './roster-storage';
 import {
   SaveResultKind,
   type RosterChange,

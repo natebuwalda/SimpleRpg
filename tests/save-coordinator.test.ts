@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { createSaveCoordinator, type SaveLocks } from '../src/game/save-coordinator';
+import { createSaveCoordinator, type SaveLocks } from '../src/infrastructure/save-coordinator';
 
 function sharedLocks(): SaveLocks {
   let queue = Promise.resolve();

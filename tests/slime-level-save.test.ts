@@ -3,7 +3,7 @@ import { Progression } from '../src/game/progression';
 import { currentRosterFixture } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
-import type { SaveLocks } from '../src/game/save-coordinator';
+import type { SaveLocks } from '../src/infrastructure/save-coordinator';
 import { MAX_WAVE } from '../src/game/waves';
 import { makeCheckpoint, worldWithSpecies } from './fixtures';
 import type { Checkpoint } from '../src/game/types';

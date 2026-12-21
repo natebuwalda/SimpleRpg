@@ -1,9 +1,9 @@
 import Phaser from 'phaser';
 import { GameScene } from './view/GameScene';
 import { mountUi } from './view/ui';
-import { ROSTER_KEY } from './game/save';
+import { ROSTER_KEY } from './infrastructure/roster-storage';
 import { isAcceptanceBase } from './game/save-keys';
-import type { SaveLocks } from './game/save-coordinator';
+import type { SaveLocks } from './infrastructure/save-coordinator';
 import { RENDER_SCALE, WORLD_STAGE } from './view/stage-layout';
 import { Direction } from './game/types';
 import { RosterService } from './application/roster-service';

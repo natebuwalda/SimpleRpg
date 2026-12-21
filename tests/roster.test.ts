@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
-import { parseRoster, loadRoster, writeRoster } from '../src/game/save';
+import { parseRoster } from '../src/game/save';
+import { loadRoster, writeRoster } from '../src/infrastructure/roster-storage';
 import { getSaveKeys } from '../src/game/save-keys';
 import { characterId, currentRosterFixture, makeCheckpoint } from './fixtures';
 export const slot = (i = 1) => ({

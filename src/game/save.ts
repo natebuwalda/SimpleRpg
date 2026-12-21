@@ -12,12 +12,7 @@ import { decodeRecord, parsePlacedProgress, parseInitialWorld } from './save-val
 import { Character, createStarterCharacter, isValidCharacter, isValidLegacyCharacter } from './character';
 import { migrateEquipment } from './legacy-equipment';
 import { Equipment, parseGearInventory, parseGearLoadout } from './gear';
-import {
-  CURRENT_ROSTER_VERSION,
-  getSaveKeys,
-  previousSaveKeys,
-  type PreviousRosterVersion,
-} from './save-keys';
+import { CURRENT_ROSTER_VERSION, type PreviousRosterVersion } from './save-keys';
 import {
   adventureFields,
   createSharedCharacter,
@@ -25,14 +20,12 @@ import {
   withAdventure,
   isKitTier,
   type RosterSave,
-  type RosterObservation,
   type SharedCharacterState,
 } from './roster';
 import { Progression, parseProgression } from './progression';
 import { isWave, isValidRarityRoster, isValidWaveRoster } from './waves';
 import { SKILL_KEYS, type SkillRatings } from './skills';
 import { readFeatureLayout, readFeatureProgress } from './map-feature-save';
-export const ROSTER_KEY = getSaveKeys(import.meta.env.BASE_URL).current;
 export function parseCheckpoint(raw: string | null): Checkpoint | null {
   return parseVersionedCheckpoint(raw, CURRENT_ROSTER_VERSION);
 }
@@ -490,7 +483,7 @@ function parseSlot(
   return withAdventure(slot, checkpoint, item.adventure.status);
 }
 
-function parseVersionedRoster(
+export function parseVersionedRoster(
   raw: string | null,
   version: typeof CURRENT_ROSTER_VERSION | PreviousRosterVersion,
 ): RosterSave | null {
@@ -528,33 +521,4 @@ function parseVersionedRoster(
     slots.push(slot);
   }
   return { version: CURRENT_ROSTER_VERSION, slots };
-}
-export function loadRoster(storage: Pick<Storage, 'getItem'>, key = ROSTER_KEY): RosterObservation {
-  try {
-    const raw = storage.getItem(key);
-    if (raw !== null) {
-      const roster = parseRoster(raw);
-      return { status: roster ? 'ready' : 'invalid', raw, roster };
-    }
-    for (const { key: previousKey, version } of previousSaveKeys(key)) {
-      const previous = storage.getItem(previousKey);
-      if (previous !== null) {
-        const roster = parseVersionedRoster(previous, version);
-        return { status: roster ? 'ready' : 'invalid', raw: previous, source: version, roster };
-      }
-    }
-    return { status: 'empty', raw, roster: { version: CURRENT_ROSTER_VERSION, slots: [] } };
-  } catch {
-    return { status: 'unavailable', raw: null, roster: null };
-  }
-}
-export function writeRoster(storage: Pick<Storage, 'setItem'>, save: RosterSave, key = ROSTER_KEY): boolean {
-  try {
-    const canonical = parseRoster(JSON.stringify(save));
-    if (!canonical) return false;
-    storage.setItem(key, JSON.stringify(canonical));
-    return true;
-  } catch {
-    return false;
-  }
 }

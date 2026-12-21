@@ -19,6 +19,23 @@ export default defineConfig([
       ],
     },
   },
+  ...['game', 'application'].map((layer) => ({
+    files: ['src/' + layer + '/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            'phaser',
+            '**/view/**',
+            '**/presentation/**',
+            '**/infrastructure/**',
+            ...(layer === 'game' ? ['**/application/**'] : []),
+          ],
+        },
+      ],
+    },
+  })),
   {
     files: ['scripts/**/*.mjs'],
     languageOptions: {

@@ -1,7 +1,7 @@
 import { localRoster } from './local-roster';
 import { Progression } from '../src/game/progression';
 import { it, expect, vi } from 'vitest';
-import type { SaveLocks } from '../src/game/save-coordinator';
+import type { SaveLocks } from '../src/infrastructure/save-coordinator';
 import { characterId, currentRosterFixture, makeCheckpoint, makeWorld } from './fixtures';
 import { projectAdventure, type RosterSave } from '../src/game/roster';
 

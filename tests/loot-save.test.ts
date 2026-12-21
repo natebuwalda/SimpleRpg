@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 import { applyVictoryLoot, type VictoryAward } from '../src/game/loot';
 import { localRoster } from './local-roster';
 import type { RosterCommand } from '../src/application/roster-service';
-import { loadRoster } from '../src/game/save';
+import { loadRoster } from '../src/infrastructure/roster-storage';
 import type { Checkpoint } from '../src/game/types';
 import { makeCheckpoint } from './fixtures';
 
