@@ -1,4 +1,4 @@
-import { RosterStore } from '../src/game/roster-store';
+import { localRoster } from './local-roster';
 import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
 import { makeCheckpoint, makeWorld } from './fixtures';
@@ -19,12 +19,12 @@ function storageWith(data: Map<string, string>) {
 test('Rogue saves preserve class through reload and Restart and reject class edits', async () => {
   const data = new Map<string, string>();
   const storage = storageWith(data);
-  const store = new RosterStore({ storage, locks, key: current, newId: () => firstId, newWorld: makeWorld });
+  const store = localRoster({ storage, locks, key: current, newId: () => firstId, newWorld: makeWorld });
   const character = { ...makeCheckpoint().character, classId: 'rogue' as const };
   const created = await store.transact({ type: 'create', character });
   if (created.kind !== 'saved' || !created.slot) throw Error('Expected saved Rogue');
   const checkpoint = projectAdventure(created.slot)!;
-  const reloaded = new RosterStore({ storage, locks, key: current });
+  const reloaded = localRoster({ storage, locks, key: current });
   expect(projectAdventure(reloaded.read().roster!.slots[0])!.character).toEqual(character);
   expect(
     await reloaded.transact({

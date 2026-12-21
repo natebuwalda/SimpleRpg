@@ -1,4 +1,4 @@
-import { RosterStore } from '../src/game/roster-store';
+import { localRoster } from './local-roster';
 import { currentRosterFixture } from './fixtures';
 import { expect, test } from 'vitest';
 import { createProgression } from '../src/game/progression';
@@ -40,7 +40,7 @@ test('weapon Skill investments are capped even when the weapon is unequipped', a
       currentRosterFixture({ version: 26, slots: [{ id, revision: 1, status: 'active', checkpoint }] }),
     );
     let raw = before;
-    const store = new RosterStore({
+    const store = localRoster({
       storage: {
         getItem: () => raw,
         setItem: (_key, value) => {
@@ -67,7 +67,7 @@ test('both current and stale autosaves cannot switch the class', async () => {
     currentRosterFixture({ version: 26, slots: [{ id, revision: 2, status: 'active', checkpoint }] }),
   );
   let raw = before;
-  const store = new RosterStore({
+  const store = localRoster({
     storage: {
       getItem: () => raw,
       setItem: (_key, value) => {

@@ -1,21 +1,24 @@
-import type { RandomSource } from './dice';
-import { clampSavedExpedition } from './expedition-save';
-import { changeExpedition, type ExpeditionStoreAction } from './expedition-transactions';
-import { bossStats } from './bosses';
-import { canEnterBossRoom, getBossRoomState } from './boss-room';
-import { validateSettlements } from './consumable-save';
-import { applyExplorationItem, clampConsumableCaps, type EncounterSettlement } from './consumable-effects';
-import type { ConsumableId } from './consumables';
-import { applyShopTrade, type ShopTrade } from './shop-transactions';
-import { CURRENT_ROSTER_VERSION, type PreviousRosterVersion } from './save-keys';
-import { LocalRosterRepository, type LocalRosterOptions } from '../infrastructure/local-roster-repository';
+import type { RandomSource } from '../game/dice';
+import { clampSavedExpedition } from '../game/expedition-save';
+import { changeExpedition, type ExpeditionStoreAction } from '../game/expedition-transactions';
+import { bossStats } from '../game/bosses';
+import { canEnterBossRoom, getBossRoomState } from '../game/boss-room';
+import { validateSettlements } from '../game/consumable-save';
+import {
+  applyExplorationItem,
+  clampConsumableCaps,
+  type EncounterSettlement,
+} from '../game/consumable-effects';
+import type { ConsumableId } from '../game/consumables';
+import { applyShopTrade, type ShopTrade } from '../game/shop-transactions';
+import { CURRENT_ROSTER_VERSION, type PreviousRosterVersion } from '../game/save-keys';
 import {
   SaveResultKind,
   type RosterRepository,
   type RosterResult,
   type SaveFailureKind,
-} from '../application/roster-repository';
-import { parseCheckpoint } from './save';
+} from './roster-repository';
+import { parseCheckpoint } from '../game/save';
 import {
   adventureFields,
   createSharedCharacter,
@@ -25,17 +28,22 @@ import {
   type CharacterId,
   type RosterSlot,
   type SharedCharacterState,
-} from './roster';
-import type { CharacterData, Checkpoint, WorldDefinition } from './types';
-import { Character, isValidCharacter } from './character';
-import { startingResources } from './combat-actions';
-import { isStartingAllocation, type SkillRatings } from './skills';
-import { World, createCheckpoint, generateWorld, restartCheckpoint } from './world';
-import { Progression, type Rating } from './progression';
-import { monsterStats } from './waves';
-import { monsterThreat } from './monster-rarity';
-import { Equipment, equippedCharacter, type GearLoadout } from './gear';
-import { applyVictoryLoot, isValidBossVictoryLoot, isValidVictoryLoot, type VictoryAward } from './loot';
+} from '../game/roster';
+import type { CharacterData, Checkpoint, WorldDefinition } from '../game/types';
+import { Character, isValidCharacter } from '../game/character';
+import { startingResources } from '../game/combat-actions';
+import { isStartingAllocation, type SkillRatings } from '../game/skills';
+import { World, createCheckpoint, generateWorld, restartCheckpoint } from '../game/world';
+import { Progression, type Rating } from '../game/progression';
+import { monsterStats } from '../game/waves';
+import { monsterThreat } from '../game/monster-rarity';
+import { Equipment, equippedCharacter, type GearLoadout } from '../game/gear';
+import {
+  applyVictoryLoot,
+  isValidBossVictoryLoot,
+  isValidVictoryLoot,
+  type VictoryAward,
+} from '../game/loot';
 import {
   discoverMapTrap,
   initializeMapFeatures,
@@ -43,8 +51,8 @@ import {
   resolveMapFeature,
   type MapFeatureAction,
   type MapFeatureOutcome,
-} from './map-features';
-import { discoverAfterCombat } from './map-feature-save';
+} from '../game/map-features';
+import { discoverAfterCombat } from '../game/map-feature-save';
 
 export interface SlotRevision {
   readonly id: CharacterId;
@@ -103,7 +111,7 @@ function updateExpedition(previous: RosterSlot, action: ExpeditionStoreAction) {
     slot = withAdventure(slot, clampConsumableCaps(adventure), previous.adventure.status);
   return slot;
 }
-export interface RosterStoreOptions extends LocalRosterOptions {
+export interface RosterServiceOptions {
   readonly newId?: () => CharacterId;
   readonly newWorld?: () => WorldDefinition;
   readonly newWaveRandom?: RandomSource;
@@ -111,11 +119,12 @@ export interface RosterStoreOptions extends LocalRosterOptions {
   readonly allowEarlyBiome?: boolean;
 }
 
-export class RosterStore {
-  private readonly repository: RosterRepository;
-  constructor(private readonly options: RosterStoreOptions) {
-    this.repository = new LocalRosterRepository(options);
-  }
+export class RosterService {
+  constructor(
+    private readonly repository: RosterRepository,
+    private readonly options: RosterServiceOptions = {},
+  ) {}
+
   read() {
     return this.repository.read();
   }

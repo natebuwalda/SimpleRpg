@@ -1,4 +1,4 @@
-import { RosterStore } from '../src/game/roster-store';
+import { localRoster } from './local-roster';
 import { currentRosterFixture } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
@@ -34,7 +34,7 @@ test('autosave accepts accumulated victories once and guards transactional spend
   let raw = JSON.stringify(
     currentRosterFixture({ version: 26, slots: [{ id, revision: 1, status: 'active', checkpoint }] }),
   );
-  const store = new RosterStore({
+  const store = localRoster({
     storage: {
       getItem: () => raw,
       setItem: (_key, next) => {
@@ -115,7 +115,7 @@ test('a spend at the dice pool limit does not consume the point', async () => {
   const raw = JSON.stringify(
     currentRosterFixture({ version: 26, slots: [{ id, revision: 1, status: 'active', checkpoint }] }),
   );
-  const store = new RosterStore({
+  const store = localRoster({
     storage: {
       getItem: () => raw,
       setItem: () => {

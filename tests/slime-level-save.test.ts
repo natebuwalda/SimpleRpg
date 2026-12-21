@@ -1,4 +1,4 @@
-import { RosterStore } from '../src/game/roster-store';
+import { localRoster } from './local-roster';
 import { Progression } from '../src/game/progression';
 import { currentRosterFixture } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
@@ -35,7 +35,7 @@ function fixture(checkpoint: Checkpoint) {
     block: (value: boolean) => {
       blocked = value;
     },
-    store: new RosterStore({ storage, locks, key, newWaveRandom: () => 0 }),
+    store: localRoster({ storage, locks, key, newWaveRandom: () => 0 }),
   };
 }
 

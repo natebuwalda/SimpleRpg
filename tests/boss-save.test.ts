@@ -1,4 +1,4 @@
-import { RosterStore } from '../src/game/roster-store';
+import { localRoster } from './local-roster';
 import { Progression } from '../src/game/progression';
 import { currentRosterFixture } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
@@ -39,7 +39,7 @@ function storeWith(checkpoint: Checkpoint, allowEarlyBiome = false) {
   );
   let failing = false;
   let queue = Promise.resolve();
-  const store = new RosterStore({
+  const store = localRoster({
     storage: {
       getItem: () => raw,
       setItem(_key, value) {

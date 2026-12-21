@@ -1,4 +1,4 @@
-import { RosterStore } from '../src/game/roster-store';
+import { localRoster } from './local-roster';
 import { projectAdventure } from '../src/game/roster';
 import { currentRosterFixture } from './fixtures';
 import { expect, test } from 'vitest';
@@ -70,7 +70,7 @@ test('failed and competing Find requests keep the prior durable map until exactl
   let value = raw;
   let writable = false;
   let queue = Promise.resolve();
-  const store = new RosterStore({
+  const store = localRoster({
     storage: {
       getItem: () => value,
       setItem: (_key, next) => {

@@ -1,4 +1,4 @@
-import { RosterStore } from '../src/game/roster-store';
+import { localRoster } from './local-roster';
 import { Progression } from '../src/game/progression';
 import { currentRosterFixture } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
@@ -62,7 +62,7 @@ function open(values: Map<string, string>) {
     },
   };
   return {
-    store: new RosterStore({ storage, locks, key, newWaveRandom: miss }),
+    store: localRoster({ storage, locks, key, newWaveRandom: miss }),
     block: (value: boolean) => {
       writesBlocked = value;
     },

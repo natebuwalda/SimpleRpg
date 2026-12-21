@@ -1,4 +1,4 @@
-import { RosterStore } from '../src/game/roster-store';
+import { localRoster } from './local-roster';
 import { Progression } from '../src/game/progression';
 import { expect, test } from 'vitest';
 import { makeCheckpoint, makeWorld } from './fixtures';
@@ -15,7 +15,7 @@ function fixture(values = new Map<string, string>()) {
       values.set(name, value);
     },
   };
-  const store = new RosterStore({
+  const store = localRoster({
     storage,
     locks,
     key,

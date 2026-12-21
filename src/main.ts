@@ -6,7 +6,8 @@ import { isAcceptanceBase } from './game/save-keys';
 import type { SaveLocks } from './game/save-coordinator';
 import { RENDER_SCALE, WORLD_STAGE } from './view/stage-layout';
 import { Direction } from './game/types';
-import { RosterStore } from './game/roster-store';
+import { RosterService } from './application/roster-service';
+import { LocalRosterRepository } from './infrastructure/local-roster-repository';
 import { GameController } from './game-controller';
 import './style.css';
 import './view/ui-art.css';
@@ -31,7 +32,8 @@ try {
 } catch {
   /* Browsers without locks can resume read-only. */
 }
-const store = new RosterStore({ storage, locks, key: ROSTER_KEY, allowEarlyBiome });
+const repository = new LocalRosterRepository({ storage, locks, key: ROSTER_KEY });
+const store = new RosterService(repository, { allowEarlyBiome });
 
 const controller = new GameController({
   ui,

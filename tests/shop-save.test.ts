@@ -4,7 +4,8 @@ import { projectAdventure } from '../src/game/roster';
 import { legacyIdentity } from './skill-fixtures';
 import { expect, test } from 'vitest';
 import { nextBiome } from '../src/game/biome-rotation';
-import { RosterStore, type RosterCommand } from '../src/game/roster-store';
+import { localRoster } from './local-roster';
+import type { RosterCommand } from '../src/application/roster-service';
 import type { SaveLocks } from '../src/game/save-coordinator';
 import { parseCheckpoint } from '../src/game/save';
 import { stockShop } from '../src/game/shops';
@@ -55,7 +56,7 @@ function storageFixture(values: Map<string, string>) {
     },
   };
   return {
-    store: new RosterStore({ storage, locks, key, newWaveRandom: zero, newAdventureRandom: zero }),
+    store: localRoster({ storage, locks, key, newWaveRandom: zero, newAdventureRandom: zero }),
     block: (value: boolean) => {
       blocked = value;
     },

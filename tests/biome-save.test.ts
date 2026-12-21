@@ -1,4 +1,4 @@
-import { RosterStore } from '../src/game/roster-store';
+import { localRoster } from './local-roster';
 import { currentRosterFixture } from './fixtures';
 import { adventureSnapshot } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
@@ -67,7 +67,7 @@ function storageFixture(checkpoint: Checkpoint, version: 16 | 26 = 16, allowEarl
   const data = new Map([[version === 16 ? source : keys.current, raw]]);
   let blocked = false;
   let queue = Promise.resolve();
-  const store = new RosterStore({
+  const store = localRoster({
     storage: {
       getItem: (key) => data.get(key) ?? null,
       setItem(key, value) {

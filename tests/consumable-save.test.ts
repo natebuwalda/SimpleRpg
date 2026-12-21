@@ -1,4 +1,4 @@
-import { RosterStore } from '../src/game/roster-store';
+import { localRoster } from './local-roster';
 import { currentRosterFixture } from './fixtures';
 import { adventureSnapshot } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
@@ -37,7 +37,7 @@ function setup(checkpoint: unknown, source = key, version = 26) {
   const raw = rosterRaw(checkpoint, version);
   const data = new Map([[source, raw]]);
   let fail = false;
-  const store = new RosterStore({
+  const store = localRoster({
     storage: {
       getItem: (name) => data.get(name) ?? null,
       setItem: (name, value) => {

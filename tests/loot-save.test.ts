@@ -4,7 +4,8 @@ import { projectAdventure } from '../src/game/roster';
 import { legacyIdentity } from './skill-fixtures';
 import { expect, test } from 'vitest';
 import { applyVictoryLoot, type VictoryAward } from '../src/game/loot';
-import { RosterStore, type RosterCommand } from '../src/game/roster-store';
+import { localRoster } from './local-roster';
+import type { RosterCommand } from '../src/application/roster-service';
 import { loadRoster } from '../src/game/save';
 import type { Checkpoint } from '../src/game/types';
 import { makeCheckpoint } from './fixtures';
@@ -22,7 +23,7 @@ test('grouped awards preserve exact gold, reject unauthorized changes, and save 
   );
   let raw = prior;
   let blocked = true;
-  const store = new RosterStore({
+  const store = localRoster({
     storage: {
       getItem: () => raw,
       setItem: (_key, value) => {
@@ -184,7 +185,7 @@ test('v19 migrates Canonical Common equipment, empty slots, exact gold and bag q
   const before = envelope(legacy);
   const data = new Map([[source, before]]);
   let blocked = true;
-  const store = new RosterStore({
+  const store = localRoster({
     storage: {
       getItem: (name) => data.get(name) ?? null,
       setItem: (name, value) => {

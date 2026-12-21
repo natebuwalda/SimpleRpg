@@ -1,4 +1,4 @@
-import { RosterStore } from '../src/game/roster-store';
+import { localRoster } from './local-roster';
 import { adventureSnapshot } from './fixtures';
 import { currentRosterFixture } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
@@ -46,7 +46,7 @@ test('spending advancement on a Skill preserves Resources', async () => {
   checkpoint.progression.level = 2;
   checkpoint.currentResources = 1;
   let raw = JSON.stringify(roster(checkpoint));
-  const store = new RosterStore({
+  const store = localRoster({
     storage: {
       getItem: () => raw,
       setItem: (_key, value) => {
@@ -96,7 +96,7 @@ test('victory and escape keep battle Resources and a failed save can retry atomi
   });
   let raw = JSON.stringify(roster(checkpoint));
   let blocked = true;
-  const store = new RosterStore({
+  const store = localRoster({
     storage: {
       getItem: () => raw,
       setItem: (_key, value) => {

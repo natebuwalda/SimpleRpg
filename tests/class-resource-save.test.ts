@@ -1,4 +1,4 @@
-import { RosterStore } from '../src/game/roster-store';
+import { localRoster } from './local-roster';
 import { adventureSnapshot } from './fixtures';
 import { characterId, currentRosterFixture } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
@@ -29,7 +29,7 @@ test('Rogue balances are required in current saves, persist through advancement,
       slots: [{ id: characterId(0), revision: 1, status: 'active', checkpoint }],
     }),
   );
-  const store = new RosterStore({
+  const store = localRoster({
     storage: {
       getItem: () => raw,
       setItem: (_key, value) => {
@@ -85,7 +85,7 @@ test('Rogue escape and victory carry balances, and a failed write retries the co
     }),
   );
   let blocked = true;
-  const store = new RosterStore({
+  const store = localRoster({
     storage: {
       getItem: () => raw,
       setItem: (_key, value) => {

@@ -1,4 +1,4 @@
-import { RosterStore } from '../src/game/roster-store';
+import { localRoster } from './local-roster';
 import { Progression } from '../src/game/progression';
 import { it, expect, vi } from 'vitest';
 import type { SaveLocks } from '../src/game/save-coordinator';
@@ -41,8 +41,7 @@ function setup(count = 0) {
     newId,
     newWorld,
     read: () => JSON.parse(raw) as RosterSave,
-    store: () =>
-      new RosterStore({ storage, locks, key: 'test', newId, newWorld, newAdventureRandom: () => 0 }),
+    store: () => localRoster({ storage, locks, key: 'test', newId, newWorld, newAdventureRandom: () => 0 }),
   };
 }
 it('creates one independent slot durably at full Health', async () => {
@@ -177,7 +176,7 @@ it('read or lock failure forbids mutations', async () => {
   for (const locks of [undefined, { request: () => Promise.reject(Error()) } as SaveLocks]) {
     expect(
       (
-        await new RosterStore({ storage: f.storage, locks, key: 'test' }).transact({
+        await localRoster({ storage: f.storage, locks, key: 'test' }).transact({
           type: 'create',
           character: makeCheckpoint().character,
         })

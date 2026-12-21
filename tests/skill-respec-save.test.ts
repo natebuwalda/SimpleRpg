@@ -1,4 +1,4 @@
-import { RosterStore } from '../src/game/roster-store';
+import { localRoster } from './local-roster';
 import { Progression } from '../src/game/progression';
 import { adventureSnapshot } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
@@ -82,7 +82,7 @@ test('respec converts saved gear and preserves each adventure across retries and
   });
   const values = new Map([[oldKey, bytes]]);
   let failing = true;
-  const store = new RosterStore({
+  const store = localRoster({
     storage: {
       getItem: (name) => values.get(name) ?? null,
       setItem(name, value) {

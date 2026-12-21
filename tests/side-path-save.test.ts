@@ -1,4 +1,4 @@
-import { RosterStore } from '../src/game/roster-store';
+import { localRoster } from './local-roster';
 import { Character } from '../src/game/character';
 import { adventureSnapshot } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
@@ -139,8 +139,8 @@ test('two first writes produce one current record and preserve both older source
       return next;
     },
   };
-  const store = new RosterStore({ storage, locks, key, newAdventureRandom: () => 0 });
-  const otherTab = new RosterStore({ storage, locks, key, newAdventureRandom: () => 0 });
+  const store = localRoster({ storage, locks, key, newAdventureRandom: () => 0 });
+  const otherTab = localRoster({ storage, locks, key, newAdventureRandom: () => 0 });
   const respec = {
     type: 'respecSkills',
     id,
@@ -167,7 +167,7 @@ test('two first writes produce one current record and preserve both older source
 
 test('identical unreadable bytes from a different key require fresh confirmation', async () => {
   const data = new Map([[old, 'broken']]);
-  const store = new RosterStore({
+  const store = localRoster({
     storage: {
       getItem: (name) => data.get(name) ?? null,
       setItem(name, value) {

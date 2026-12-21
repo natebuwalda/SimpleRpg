@@ -13,7 +13,12 @@ import {
   type ExpeditionUiAction,
 } from './game/types';
 import { createSession, isBattleCommand, transition } from './game/session';
-import { slotRevision, type SlotRevision, type RosterCommand, type RosterStore } from './game/roster-store';
+import {
+  slotRevision,
+  type SlotRevision,
+  type RosterCommand,
+  type RosterService,
+} from './application/roster-service';
 import { MAX_CHARACTERS, projectAdventure, type CharacterId, type RosterSlot } from './game/roster';
 import { canReachShop } from './game/shop-placement';
 import type { VictoryAward } from './game/loot';
@@ -29,7 +34,7 @@ import type { RandomSource } from './game/dice';
 interface ControllerOptions {
   readonly ui: Ui;
   readonly scene: { renderState(state: GameState, gatePending: boolean): void; resetViewport(): void };
-  readonly store: Pick<RosterStore, 'read' | 'transact'>;
+  readonly store: Pick<RosterService, 'read' | 'transact'>;
   readonly canMutate: boolean;
   readonly allowEarlyBiome: boolean;
   readonly lootRandom: RandomSource;

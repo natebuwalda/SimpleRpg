@@ -1,4 +1,4 @@
-import { RosterStore } from '../src/game/roster-store';
+import { localRoster } from './local-roster';
 import { Progression } from '../src/game/progression';
 import { currentRosterFixture } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
@@ -131,7 +131,7 @@ test('an Epic award saves exactly once and rejects missing, downgraded or oversi
   let raw = original;
   let quota = true;
   let queue = Promise.resolve();
-  const store = new RosterStore({
+  const store = localRoster({
     storage: {
       getItem: () => raw,
       setItem(_key, value) {

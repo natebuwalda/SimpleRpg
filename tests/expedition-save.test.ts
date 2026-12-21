@@ -1,6 +1,7 @@
 import { Expedition } from '../src/game/expedition';
 import { expect, test } from 'vitest';
-import { RosterStore, type RosterCommand } from '../src/game/roster-store';
+import { localRoster } from './local-roster';
+import type { RosterCommand } from '../src/application/roster-service';
 import { createStarterCharacter } from '../src/game/character';
 import { featureRandom } from '../src/game/map-features';
 import type { NodeId } from '../src/game/expedition-save';
@@ -27,7 +28,7 @@ async function fixture() {
     },
   };
   const makeStore = () =>
-    new RosterStore({
+    localRoster({
       storage,
       locks,
       key,
