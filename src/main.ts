@@ -9,7 +9,7 @@ import { advanceEncounterLog, type EncounterLogEntry } from './view/encounter-lo
 import type { UiAction, Action, Direction, GameState, Checkpoint, ExpeditionUiAction } from './game/types';
 import { createSession, transition } from './game/session';
 import { RosterStore, type RosterResult } from './game/roster-store';
-import { projectAdventure, type RosterSlot } from './game/roster';
+import { projectAdventure, type CharacterId, type RosterSlot } from './game/roster';
 import { ROSTER_KEY } from './game/save';
 import { isAcceptanceBase } from './game/save-keys';
 import type { SaveLocks } from './game/save-coordinator';
@@ -32,7 +32,7 @@ import { getBossRoomState, isBossRoomTile } from './game/boss-room';
 const lootRandom = Math.random;
 let pendingSettlements: EncounterSettlement[] = [];
 let pendingAwards: VictoryAward[] = [];
-let pendingFeature: (MapFeatureAction & { id: string; expectedRevision: number }) | null = null;
+let pendingFeature: (MapFeatureAction & { id: CharacterId; expectedRevision: number }) | null = null;
 let history: readonly EncounterLogEntry[] = [];
 const allowEarlyBiome = isAcceptanceBase(import.meta.env.BASE_URL);
 const ui = mountUi(document.querySelector<HTMLElement>('#app')!, allowEarlyBiome);
@@ -423,7 +423,7 @@ function canLeaveExpedition() {
   return state.kind !== 'battle' || !!pendingExpedition || stale || !canMutate;
 }
 
-function exploreSlot(id: string) {
+function exploreSlot(id: CharacterId) {
   const slot = observation().roster?.slots.find((slot) => slot.id === id);
   if (state.kind !== 'title' || !slot || slot.needsSkillRespec || !canMutate) return;
   selected = slot;

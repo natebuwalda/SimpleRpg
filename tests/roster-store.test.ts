@@ -2,15 +2,14 @@ import { RosterStore } from '../src/game/roster-store';
 import { Progression } from '../src/game/progression';
 import { it, expect, vi } from 'vitest';
 import type { SaveLocks } from '../src/game/save-coordinator';
-import { currentRosterFixture, makeCheckpoint, makeWorld } from './fixtures';
+import { characterId, currentRosterFixture, makeCheckpoint, makeWorld } from './fixtures';
 import { projectAdventure, type RosterSave } from '../src/game/roster';
 
-const id = (i: number) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
 function setup(count = 0) {
   let raw = JSON.stringify(
     currentRosterFixture({
       slots: Array.from({ length: count }, (_, i) => ({
-        id: id(i),
+        id: characterId(i),
         revision: 1,
         status: 'active',
         checkpoint: makeCheckpoint(),
@@ -34,7 +33,7 @@ function setup(count = 0) {
       return result;
     },
   };
-  const newId = vi.fn(() => id(count)),
+  const newId = vi.fn(() => characterId(count)),
     newWorld = vi.fn(() => makeWorld());
   return {
     storage,
@@ -51,7 +50,7 @@ it('creates one independent slot durably at full Health', async () => {
   const result = await f.store().transact({ type: 'create', character: makeCheckpoint().character });
   expect(result.kind).toBe('saved');
   expect(f.read().slots[0]).toMatchObject({
-    id: id(0),
+    id: characterId(0),
     revision: 1,
     adventure: { status: 'active', checkpoint: { hp: 9 } },
   });
@@ -77,7 +76,7 @@ it('merges different-slot progress but refuses same-slot stale updates', async (
   const update = (n: number) => ({
     type: 'update' as const,
     awards: [],
-    id: id(n),
+    id: characterId(n),
     expectedRevision: 1,
     checkpoint: cp,
     status: 'active' as const,
@@ -92,23 +91,23 @@ it('merges different-slot progress but refuses same-slot stale updates', async (
 it('deletion cannot be undone by a stale player; restart invalidates identical snapshots', async () => {
   const f = setup(2),
     s = f.store();
-  expect((await s.transact({ type: 'restart', id: id(0), expectedRevision: 1 })).kind).toBe('saved');
+  expect((await s.transact({ type: 'restart', id: characterId(0), expectedRevision: 1 })).kind).toBe('saved');
   expect(f.read().slots[0].revision).toBe(2);
-  expect((await s.transact({ type: 'delete', id: id(0), expectedRevision: 1 })).kind).toBe('stale');
-  expect((await s.transact({ type: 'delete', id: id(0), expectedRevision: 2 })).kind).toBe('saved');
+  expect((await s.transact({ type: 'delete', id: characterId(0), expectedRevision: 1 })).kind).toBe('stale');
+  expect((await s.transact({ type: 'delete', id: characterId(0), expectedRevision: 2 })).kind).toBe('saved');
   expect(
     (
       await s.transact({
         type: 'update',
         awards: [],
-        id: id(0),
+        id: characterId(0),
         expectedRevision: 2,
         checkpoint: makeCheckpoint(),
         status: 'active',
       })
     ).kind,
   ).toBe('missing');
-  expect(f.read().slots.map((s) => s.id)).toEqual([id(1)]);
+  expect(f.read().slots.map((s) => s.id)).toEqual([characterId(1)]);
 });
 it('restart preserves identity/order/world/build and XP and resets only target', async () => {
   const f = setup(2),
@@ -124,14 +123,14 @@ it('restart preserves identity/order/world/build and XP and resets only target',
       await s.transact({
         type: 'update',
         awards: [{ encounterId: 'slime-2', loot: { gold: 1, gear: null } }],
-        id: id(0),
+        id: characterId(0),
         expectedRevision: 1,
         checkpoint: cp,
         status: 'defeated',
       })
     ).kind,
   ).toBe('saved');
-  expect((await s.transact({ type: 'restart', id: id(0), expectedRevision: 2 })).kind).toBe('saved');
+  expect((await s.transact({ type: 'restart', id: characterId(0), expectedRevision: 2 })).kind).toBe('saved');
   expect(f.read().slots[0].revision).toBe(3);
   expect(projectAdventure(f.read().slots[0])).toEqual({
     ...projectAdventure(before.slots[0]),
@@ -150,7 +149,7 @@ it('does not accept editing character or map through autosave', async () => {
       await f.store().transact({
         type: 'update',
         awards: [],
-        id: id(0),
+        id: characterId(0),
         expectedRevision: 1,
         checkpoint: cp,
         status: 'active',
@@ -166,8 +165,8 @@ it('reports failed durable changes and keeps previous bytes', async () => {
     throw Error('quota');
   });
   for (const command of [
-    { type: 'delete', id: id(0), expectedRevision: 1 },
-    { type: 'restart', id: id(0), expectedRevision: 1 },
+    { type: 'delete', id: characterId(0), expectedRevision: 1 },
+    { type: 'restart', id: characterId(0), expectedRevision: 1 },
     { type: 'create', character: makeCheckpoint().character },
   ] as const)
     expect((await f.store().transact(command)).kind).toBe('write-failed');
@@ -212,7 +211,10 @@ it('rejects revisions that cannot increment', async () => {
   r.slots[0].revision = Number.MAX_SAFE_INTEGER;
   f.storage.setItem('test', JSON.stringify(r));
   expect(
-    (await f.store().transact({ type: 'restart', id: id(0), expectedRevision: Number.MAX_SAFE_INTEGER }))
-      .kind,
+    (
+      await f
+        .store()
+        .transact({ type: 'restart', id: characterId(0), expectedRevision: Number.MAX_SAFE_INTEGER })
+    ).kind,
   ).toBe('invalid');
 });

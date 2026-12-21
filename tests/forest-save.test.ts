@@ -10,7 +10,7 @@ import { hasInteriorThroughTrail } from '../src/game/trail-layouts';
 import { transition } from '../src/game/session';
 import type { WorldDefinition } from '../src/game/types';
 
-const id = '00000000-0000-4000-8000-000000000001';
+const id = '00000000-0000-4000-8000-000000000001' as const;
 const key = 'simple-rpg.save.v29';
 const slot = (checkpoint = createCheckpoint(generateWorld(() => 0))) => ({
   id,

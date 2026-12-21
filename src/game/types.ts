@@ -1,3 +1,4 @@
+import type { CharacterId } from './roster';
 import type { ExpeditionDifficulty } from './expedition-routes';
 import type { SkillRatings } from './skills';
 import type { ConsumableId } from './consumables';
@@ -232,14 +233,14 @@ export type ExpeditionUiAction =
 
 export type UiAction =
   | ExpeditionUiAction
-  | { type: 'exploreSlot'; id: string }
+  | { type: 'exploreSlot'; id: CharacterId }
   | { type: 'saveCharacter'; character: CharacterData }
   | Exclude<Action, { type: 'newGame' }>
   | { type: 'newGame'; character: CharacterData }
   | { type: 'openChest' | 'retreatExpedition' }
-  | { type: 'respecSkills'; id: string; expectedRevision: number; skills: SkillRatings }
-  | { type: 'resumeSlot'; id: string }
-  | { type: 'restartSlot' | 'deleteSlot'; id: string; revision: number }
+  | { type: 'respecSkills'; id: CharacterId; expectedRevision: number; skills: SkillRatings }
+  | { type: 'resumeSlot'; id: CharacterId }
+  | { type: 'restartSlot' | 'deleteSlot'; id: CharacterId; revision: number }
   | { type: 'resetRoster'; raw: string; source?: PreviousRosterVersion }
   | { type: 'discardProgress' | 'retrySave' }
   | { type: 'openShop'; shop: ShopKind }

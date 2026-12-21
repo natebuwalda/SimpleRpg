@@ -16,6 +16,7 @@ import {
   MAX_CHARACTERS,
   projectAdventure,
   withAdventure,
+  type CharacterId,
   type RosterObservation,
   type RosterSave,
   type RosterSlot,
@@ -44,27 +45,27 @@ import { discoverAfterCombat } from './map-feature-save';
 export type RosterCommand =
   | { type: 'create'; character: CharacterData }
   | { type: 'createCharacter'; character: CharacterData }
-  | { type: 'newAdventure'; id: string; expectedRevision: number }
-  | { type: 'updateExpedition'; id: string; expectedRevision: number; action: ExpeditionStoreAction }
+  | { type: 'newAdventure'; id: CharacterId; expectedRevision: number }
+  | { type: 'updateExpedition'; id: CharacterId; expectedRevision: number; action: ExpeditionStoreAction }
   | {
       type: 'update';
-      id: string;
+      id: CharacterId;
       expectedRevision: number;
       checkpoint: Checkpoint;
       status: 'active' | 'defeated';
       awards: readonly VictoryAward[];
       settlements?: readonly EncounterSettlement[];
     }
-  | { type: 'useItem'; id: string; expectedRevision: number; item: ConsumableId }
-  | { type: 'restart'; id: string; expectedRevision: number }
-  | { type: 'respecSkills'; id: string; expectedRevision: number; skills: SkillRatings }
-  | { type: 'delete'; id: string; expectedRevision: number }
-  | { type: 'findMoreMonsters'; id: string; expectedRevision: number; early?: boolean }
-  | { type: 'findAndSpawnBoss'; id: string; expectedRevision: number }
-  | { type: 'spendPoint'; id: string; expectedRevision: number; rating: Rating }
-  | { type: 'equip'; id: string; expectedRevision: number; loadout: GearLoadout }
-  | (ShopTrade & { id: string; expectedRevision: number })
-  | (MapFeatureAction & { id: string; expectedRevision: number })
+  | { type: 'useItem'; id: CharacterId; expectedRevision: number; item: ConsumableId }
+  | { type: 'restart'; id: CharacterId; expectedRevision: number }
+  | { type: 'respecSkills'; id: CharacterId; expectedRevision: number; skills: SkillRatings }
+  | { type: 'delete'; id: CharacterId; expectedRevision: number }
+  | { type: 'findMoreMonsters'; id: CharacterId; expectedRevision: number; early?: boolean }
+  | { type: 'findAndSpawnBoss'; id: CharacterId; expectedRevision: number }
+  | { type: 'spendPoint'; id: CharacterId; expectedRevision: number; rating: Rating }
+  | { type: 'equip'; id: CharacterId; expectedRevision: number; loadout: GearLoadout }
+  | (ShopTrade & { id: CharacterId; expectedRevision: number })
+  | (MapFeatureAction & { id: CharacterId; expectedRevision: number })
   | { type: 'reset'; expectedRaw: string; source?: PreviousRosterVersion };
 export type RosterResult =
   | { kind: 'saved'; roster: RosterSave; slot: RosterSlot | null; featureOutcome?: MapFeatureOutcome }
@@ -98,7 +99,7 @@ export interface RosterStoreOptions {
   readonly storage: Pick<Storage, 'getItem' | 'setItem'> | null;
   readonly locks?: SaveLocks;
   readonly key: string;
-  readonly newId?: () => string;
+  readonly newId?: () => CharacterId;
   readonly newWorld?: () => WorldDefinition;
   readonly newWaveRandom?: RandomSource;
   readonly newAdventureRandom?: RandomSource;

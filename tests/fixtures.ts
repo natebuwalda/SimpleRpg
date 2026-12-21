@@ -4,6 +4,7 @@ import {
   projectAdventure,
   withAdventure,
   type AdventureStatus,
+  type CharacterId,
   type RosterSave,
 } from '../src/game/roster';
 import type { MonsterId } from '../src/game/monsters';
@@ -75,10 +76,14 @@ export function createSlimeBattle(
   });
 }
 
+export function characterId(index: number): CharacterId {
+  return `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
+}
+
 export function currentRosterFixture(input: {
   version?: number;
   slots: Array<{
-    id: string;
+    id: CharacterId;
     revision: number;
     status: AdventureStatus;
     checkpoint: Checkpoint;

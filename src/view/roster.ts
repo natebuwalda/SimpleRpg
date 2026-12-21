@@ -6,18 +6,18 @@ import { CURRENT_ROSTER_VERSION } from '../game/save-keys';
 import type { Checkpoint } from '../game/types';
 import { MAX_CHARACTERS, projectAdventure, type RosterObservation } from '../game/roster';
 import { adventureCharacter } from '../game/consumable-effects';
-import type { RosterSlot } from '../game/roster';
+import type { CharacterId, RosterSlot } from '../game/roster';
 import { mountConfirmation } from './confirmation';
 import { restartNote } from './save-recovery';
 import { getBossRoomState } from '../game/boss-room';
 import { CLASS_DEFINITIONS, type ClassId } from '../game/combat-actions';
 type Callbacks = {
   onCreate(): void;
-  onExplore(id: string): void;
+  onExplore(id: CharacterId): void;
   onRespec(slot: RosterSlot): void;
-  onResume(id: string): void;
-  onRestart(id: string, revision: number): void;
-  onDelete(id: string, revision: number): void;
+  onResume(id: CharacterId): void;
+  onRestart(id: CharacterId, revision: number): void;
+  onDelete(id: CharacterId, revision: number): void;
   onReset(raw: string, source?: RosterObservation['source']): void;
 };
 const title = (text: string) => text[0].toUpperCase() + text.slice(1);
@@ -307,7 +307,7 @@ export function mountRoster(root: HTMLElement, callbacks: Callbacks) {
     { signal: controller.signal },
   );
   return {
-    select(id: string) {
+    select(id: CharacterId) {
       selected = id;
       mode = 'choose';
       detailsOpen = false;

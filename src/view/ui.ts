@@ -46,7 +46,7 @@ import { resourceText } from './class-action';
 import { mountRoster } from './roster';
 import { mountConfirmation } from './confirmation';
 import { SKILL_KEYS } from '../game/skills';
-import type { RosterObservation, RosterSlot } from '../game/roster';
+import type { CharacterId, RosterObservation, RosterSlot } from '../game/roster';
 import { characterDetails } from './character-sheet';
 import { combatHistory, rollDetails, turnResult } from './turn-details';
 import { battleEnemyName, waveMonsters } from './enemy-details';
@@ -67,7 +67,7 @@ export interface Ui {
     expedition?: ExpeditionMapDisplay,
   ): void;
   renderExpedition(panel: ExpeditionPanel): void;
-  selectCharacter(id: string): void;
+  selectCharacter(id: CharacterId): void;
   focusMap(): void;
   isConfirming(): boolean;
   onAction(handler: (action: UiAction) => void): void;

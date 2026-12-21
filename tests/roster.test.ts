@@ -1,9 +1,9 @@
 import { describe, it, expect, vi } from 'vitest';
 import { parseRoster, loadRoster, writeRoster } from '../src/game/save';
 import { getSaveKeys } from '../src/game/save-keys';
-import { currentRosterFixture, makeCheckpoint } from './fixtures';
+import { characterId, currentRosterFixture, makeCheckpoint } from './fixtures';
 export const slot = (i = 1) => ({
-  id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+  id: characterId(i),
   revision: 1,
   status: 'active' as const,
   checkpoint: makeCheckpoint(),
@@ -40,7 +40,7 @@ describe('combined roster', () => {
         r.slots.push(structuredClone(s));
         break;
       case 'id':
-        s.id = 'Rowan';
+        Object.assign(s, { id: 'Rowan' });
         break;
       case 'revision':
         s.revision = 0;
