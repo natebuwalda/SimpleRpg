@@ -1,4 +1,4 @@
-import { SaveResultKind, type SaveFailureKind, type RosterResult } from './roster-repository';
+import { SaveResultKind, type RosterResult } from './roster-repository';
 import { World } from '../game/world';
 import { Progression } from '../game/progression';
 import type { EncounterSettlement } from '../game/consumable-effects';
@@ -13,7 +13,7 @@ import {
 } from '../game/types';
 import { createSession, isBattleCommand, transition } from '../game/session';
 import { slotRevision, type SlotRevision, type RosterCommand, type RosterService } from './roster-service';
-import { MAX_CHARACTERS, projectAdventure, type CharacterId, type RosterSlot } from '../game/roster';
+import { projectAdventure, type CharacterId, type RosterSlot } from '../game/roster';
 import { canReachShop } from '../game/shop-placement';
 import type { VictoryAward } from '../game/loot';
 import { isUnspentFloorTrapAt, type MapFeatureAction } from '../game/map-features';
@@ -36,23 +36,7 @@ export interface LocalGameOptions {
 }
 type PendingFeature = MapFeatureAction & SlotRevision;
 
-const unsaved: SaveNotice = {
-  message: 'Progress cannot be saved in this browser. You can still play.',
-  retryable: true,
-};
-
-const failureNotices: Record<SaveFailureKind, SaveNotice> = {
-  [SaveResultKind.Full]: {
-    message: `All ${MAX_CHARACTERS} slots are in use. Return to characters and delete one to make room.`,
-  },
-  [SaveResultKind.Stale]: {
-    message: 'This adventure changed in another tab. Return to characters to load the latest save.',
-  },
-  [SaveResultKind.Missing]: { message: 'This character was deleted in another tab. Return to characters.' },
-  [SaveResultKind.Invalid]: { message: 'Saved data could not be read or this change is invalid.' },
-  [SaveResultKind.Unavailable]: unsaved,
-  [SaveResultKind.WriteFailed]: unsaved,
-};
+const unsaved: SaveNotice = { kind: 'failure', reason: SaveResultKind.Unavailable, retryable: true };
 
 type ActiveExpedition = Extract<NonNullable<RosterSlot['expedition']>, { kind: 'run' }>;
 
@@ -66,24 +50,23 @@ type AdventureUpdate = Extract<
   { type: 'findMoreMonsters' | 'findInNextBiome' | 'findAndSpawnBoss' | 'spendPoint' | 'equip' | 'useItem' }
 >;
 
-function adventureUpdateMessage(action: AdventureUpdate, checkpoint: Checkpoint): string {
+function adventureNotice(action: AdventureUpdate, checkpoint: Checkpoint): SaveNotice {
   switch (action.type) {
     case 'equip':
-      return 'Equipment saved.';
+      return { kind: 'equipped' };
     case 'useItem':
-      return 'Potion or elixir used.';
+      return { kind: 'itemUsed' };
     case 'findAndSpawnBoss':
-      return 'Boss room unlocked.';
+      return { kind: 'bossUnlocked' };
     case 'spendPoint': {
       const { group, key } = action.rating;
       const progression = new Progression(checkpoint.progression);
       const hero = progression.applyTo(checkpoint.character);
       const rating = group === 'attributes' ? hero.attributes[key] : hero.skills[key];
-      const label = key[0].toUpperCase() + key.slice(1);
-      return `${label} raised to ${rating}. ${progression.availablePoints} points available.`;
+      return { kind: 'ratingRaised', key, rating, availablePoints: progression.availablePoints.toString() };
     }
     default:
-      return 'More monsters appeared.';
+      return { kind: 'monstersFound' };
   }
 }
 
@@ -106,7 +89,7 @@ export class LocalGameService implements GameService {
   private dirty = false;
   private stale = false;
   private queue = Promise.resolve();
-  private saveNotice: SaveNotice = { message: '' };
+  private saveNotice: SaveNotice = { kind: 'none' };
   private expeditionScreen: ExpeditionScreen | null = null;
   private previewDifficulty: ExpeditionDifficulty = 'easy';
   private pendingExpedition: {
@@ -189,22 +172,26 @@ export class LocalGameService implements GameService {
     const roster = this.observation(events);
     this.saveNotice =
       roster.status === 'invalid'
-        ? { message: 'Your roster could not be read.' }
+        ? { kind: 'rosterUnreadable' }
         : roster.status === 'unavailable' || !this.canMutate
           ? unsaved
-          : { message: '' };
+          : { kind: 'none' };
     return true;
   }
 
   private showSaveFailure() {
-    this.events.push({ type: 'saveFailed', message: this.saveNotice.message });
+    this.events.push({ type: 'saveFailed', notice: this.saveNotice });
   }
 
   private failed(result: Exclude<RosterResult, { kind: typeof SaveResultKind.Saved }>) {
     // A failed read can recover in this session; failed lock acquisition cannot.
     if (result.kind === SaveResultKind.Unavailable && result.observation.status !== 'unavailable')
       this.canMutate = false;
-    this.saveNotice = failureNotices[result.kind];
+    this.saveNotice = {
+      kind: 'failure',
+      reason: result.kind,
+      retryable: result.kind === SaveResultKind.WriteFailed || result.kind === SaveResultKind.Unavailable,
+    };
     this.showSaveFailure();
     if (result.kind === SaveResultKind.Missing || result.kind === SaveResultKind.Stale) this.stale = true;
   }
@@ -223,7 +210,7 @@ export class LocalGameService implements GameService {
       checkpoint: structuredClone(checkpoint),
     });
     this.events.push({ type: 'adventureEntered' });
-    this.saveNotice = this.canMutate ? { message: 'Adventure ready.' } : unsaved;
+    this.saveNotice = this.canMutate ? { kind: 'ready' } : unsaved;
   }
 
   private clearPendingOutcomes() {
@@ -272,7 +259,7 @@ export class LocalGameService implements GameService {
       this.clearPendingOutcomes();
       this.selected = result.slot;
       this.dirty = false;
-      this.saveNotice = { message: discovered ? 'Trap detected.' : 'Adventure saved on this device.' };
+      this.saveNotice = { kind: discovered ? 'trapDetected' : 'adventureSaved' };
     } else if (result.kind !== SaveResultKind.Saved) {
       this.dirty = true;
       this.failed(result);
@@ -295,7 +282,7 @@ export class LocalGameService implements GameService {
         checkpoint,
         mapNotice: { trap, reward: reward ?? undefined },
       };
-      this.saveNotice = { message: 'Adventure saved on this device.' };
+      this.saveNotice = { kind: 'adventureSaved' };
     } else if (result.kind !== SaveResultKind.Saved) {
       this.failed(result);
       this.pendingFeature =
@@ -305,7 +292,7 @@ export class LocalGameService implements GameService {
           : null;
       if (this.pendingFeature)
         this.saveNotice = {
-          message: 'This action cannot be saved yet. Retry save or return to characters.',
+          kind: 'featurePending',
           retryable: true,
         };
     }
@@ -346,7 +333,7 @@ export class LocalGameService implements GameService {
     if (result.kind === SaveResultKind.Saved && result.slot) {
       this.selected = result.slot;
       this.pendingExpedition = null;
-      this.saveNotice = { message: 'Expedition saved on this device.' };
+      this.saveNotice = { kind: 'expeditionSaved' };
       if (play) {
         this.state = play;
         this.history = log ?? [];
@@ -366,7 +353,7 @@ export class LocalGameService implements GameService {
       this.failed(result);
       if (result.kind === SaveResultKind.Stale || result.kind === SaveResultKind.Missing)
         this.saveNotice = {
-          message: 'The saved character changed in another tab. Return to characters to reload it.',
+          kind: 'expeditionChanged',
         };
       if (
         this.canMutate &&
@@ -374,7 +361,7 @@ export class LocalGameService implements GameService {
       ) {
         this.pendingExpedition = { action, play, log };
         this.saveNotice = {
-          message: 'This expedition action cannot be saved yet. Retry save or return to characters.',
+          kind: 'expeditionPending',
           retryable: true,
         };
       }
@@ -521,7 +508,7 @@ export class LocalGameService implements GameService {
     const slot = this.observation().roster?.slots.find((slot) => slot.id === id);
     if (this.state.kind !== GameStateKind.Title || !slot || slot.needsSkillRespec || !this.canMutate) return;
     this.selected = slot;
-    this.saveNotice = { message: '' };
+    this.saveNotice = { kind: 'none' };
     this.events.push({ type: 'mapChanged' });
     this.showSavedExpedition();
     if (this.expeditionScreen === 'map' && slot.expedition?.kind === 'run' && !slot.expedition.pendingFight)
@@ -571,7 +558,7 @@ export class LocalGameService implements GameService {
     if (result.kind === SaveResultKind.Saved && result.slot) {
       this.selected = result.slot;
       this.state = { ...this.state, checkpoint: projectAdventure(result.slot)! };
-      this.saveNotice = { message: action.type.startsWith('buy') ? 'Item purchased.' : 'Item sold.' };
+      this.saveNotice = { kind: action.type.startsWith('buy') ? 'purchased' : 'sold' };
     } else if (result.kind !== SaveResultKind.Saved) this.failed(result);
   }
 
@@ -593,13 +580,13 @@ export class LocalGameService implements GameService {
   private async processMapFeature(feature: MapFeatureAction) {
     if (!this.selected || this.stale || !this.canMutate) {
       this.saveNotice = {
-        message: 'This action requires a writable save. Return to characters to reload the adventure.',
+        kind: 'requiresSave',
       };
       return;
     }
     if (this.dirty) {
       this.saveNotice = {
-        message: 'Progress cannot be saved yet. Retry save before continuing.',
+        kind: 'progressPending',
         retryable: true,
       };
       return;
@@ -633,8 +620,8 @@ export class LocalGameService implements GameService {
       if (result.kind === SaveResultKind.Saved && result.slot) this.enter(result.slot);
       else if (result.kind !== SaveResultKind.Saved) this.failed(result);
     } else {
-      this.saveNotice = { message: 'This character is no longer available.' };
-      this.events.push({ type: 'rosterMessage', message: this.saveNotice.message });
+      this.saveNotice = { kind: 'characterUnavailable' };
+      this.events.push({ type: 'rosterMessage', notice: this.saveNotice });
     }
   }
 
@@ -665,8 +652,7 @@ export class LocalGameService implements GameService {
       this.selected = result.slot;
       this.state = { kind: GameStateKind.Exploring, checkpoint };
       if (changesMap(action)) this.events.push({ type: 'mapChanged' });
-      const message = adventureUpdateMessage(action, checkpoint);
-      this.saveNotice = { message: discovered ? `${message} Trap detected.` : message };
+      this.saveNotice = { ...adventureNotice(action, checkpoint), trapDetected: !!discovered };
     } else if (result.kind !== SaveResultKind.Saved) this.failed(result);
   }
 
@@ -701,10 +687,12 @@ export class LocalGameService implements GameService {
       if (result.slot) this.enter(result.slot);
       else {
         this.saveNotice = {
-          message: `${action.type === 'deleteSlot' ? 'Character and adventure deleted.' : 'Roster reset.'} ${result.roster.slots.length} / ${MAX_CHARACTERS} slots.`,
+          kind: 'rosterChanged',
+          action: action.type === 'deleteSlot' ? 'deleteSlot' : 'resetRoster',
+          count: result.roster.slots.length,
         };
         this.observation();
-        this.events.push({ type: 'rosterMessage', message: this.saveNotice.message });
+        this.events.push({ type: 'rosterMessage', notice: this.saveNotice });
       }
     } else {
       if (this.state.kind === GameStateKind.Title) this.observation();
@@ -714,10 +702,9 @@ export class LocalGameService implements GameService {
         (result.kind === SaveResultKind.WriteFailed || result.kind === SaveResultKind.Unavailable)
       ) {
         this.saveNotice = {
-          restartPending: true,
-          message: 'Restart could not be saved. Try Restart again when saving is available.',
+          kind: 'restartPending',
         };
-        this.events.push({ type: 'rosterMessage', message: this.saveNotice.message });
+        this.events.push({ type: 'rosterMessage', notice: this.saveNotice });
       }
     }
   }

@@ -1,3 +1,4 @@
+import { saveStatus } from './save-status';
 import type { GameSnapshot, ExpeditionScreen } from '../application/game-snapshot';
 import type { EncounterLogEntry } from '../application/encounter-log';
 import type { RosterSlot } from '../game/roster';
@@ -75,7 +76,7 @@ export function screenViewModel(snapshot: GameSnapshot): ScreenViewModel {
         slot: selected,
         screen: expeditionScreen,
         previewDifficulty,
-        saveStatus: saveNotice.message,
+        saveStatus: saveStatus(saveNotice),
         canChange: canSave && !pendingExpedition,
         retry: pendingExpedition,
       },
@@ -93,10 +94,10 @@ export function screenViewModel(snapshot: GameSnapshot): ScreenViewModel {
     kind: 'game',
     game: {
       state,
-      saveStatus: saveNotice.message,
+      saveStatus: saveStatus(saveNotice),
       unsavedProgress,
       canRetrySave,
-      restartPending: !!saveNotice.restartPending,
+      restartPending: saveNotice.kind === 'restartPending',
       canSave,
       featurePending,
       gatePending,

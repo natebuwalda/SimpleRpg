@@ -1,10 +1,10 @@
 import type { CharacterId, RosterObservation } from '../game/roster';
 import type { UiAction } from '../game/types';
-import type { GameSnapshot } from './game-snapshot';
+import type { GameSnapshot, SaveNotice } from './game-snapshot';
 
 export type GameEvent =
   | { type: 'rosterObserved'; roster: RosterObservation; canMutate: boolean }
-  | { type: 'saveFailed' | 'rosterMessage'; message: string }
+  | { type: 'saveFailed' | 'rosterMessage'; notice: SaveNotice }
   | { type: 'adventureEntered' | 'mapChanged' | 'expeditionMapEntered' | 'discardRequested' }
   | { type: 'characterCreated'; id: CharacterId };
 

@@ -1,3 +1,4 @@
+import { saveStatus } from './save-status';
 import { isCombatCommand } from '../game/combat-actions';
 import { GameStateKind, type UiAction, type GameState } from '../game/types';
 import type { GameService, GameEvent, GameResponse } from '../application/game-service';
@@ -48,10 +49,10 @@ export class GameController {
       case 'rosterObserved':
         return ui.setRoster(event.roster, event.canMutate);
       case 'saveFailed':
-        ui.showCreationMessage(event.message);
-        return ui.showRosterMessage(event.message);
+        ui.showCreationMessage(saveStatus(event.notice));
+        return ui.showRosterMessage(saveStatus(event.notice));
       case 'rosterMessage':
-        return ui.showRosterMessage(event.message);
+        return ui.showRosterMessage(saveStatus(event.notice));
       case 'adventureEntered':
         scene.resetViewport();
         return ui.completeCreation();
