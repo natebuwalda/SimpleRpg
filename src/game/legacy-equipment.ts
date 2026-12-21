@@ -1,5 +1,5 @@
 import type { ClassId } from './combat-actions';
-import { readGear, starterGear, type GearId, type GearLoadout, type GearSlot } from './gear';
+import { starterGear, type GearId, type GearLoadout, type GearSlot } from './gear';
 
 export function migrateEquipment(value: unknown, wave: number, classId: ClassId): GearLoadout | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;

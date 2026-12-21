@@ -74,7 +74,7 @@ export function mountCharacterCreation(root:HTMLElement,callbacks:Callbacks,resp
       root.querySelector<HTMLButtonElement>(`[data-key="${focused.dataset.key}"][data-delta="${focused.dataset.delta==='1'?'-1':'1'}"]`)?.focus({preventScroll:true});
     }
   }
-  function render(focus=true,changed=false){
+  function render() {
     const progress=['Attributes','Skills','Review'].map((text,index)=>`<span ${step===index?'aria-current="step"':''}>${index+1} ${text}</span>`).join('<span aria-hidden="true"> / </span>');
     const heading=step===0?'Who will you be?':step===1?(respec?'Choose your new Skills.':'Choose your skills.'):'';
     body.innerHTML=`<nav class="creation-progress" aria-label="Creation progress">${progress}</nav><h1 tabindex="-1" data-review-name>${heading}</h1>${step===0?`<p class="description">Give your hero a name and a starting build.</p><label class="creation-name">Character name<input type="text" id="character-name" maxlength="24" autocomplete="off" required></label><label class="creation-name">Class<select id="character-class" required aria-describedby="class-help"><option value="">Choose a class</option>${Object.entries(CLASS_DEFINITIONS).map(([id, definition]) => `<option value="${id}">${definition.label}</option>`).join('')}</select></label><p class="creation-rule" id="class-help">Warriors start with Melee and build Momentum. Wizards start with Magic and use Arcana for Nuke. Rogues build Exploit stacks with any weapon attack. Clerics use Medicine for Heal and Arcana for Smite.</p>`:step===1?(respec?'<p class="description">Choose 12 starting Skill points. Earned advancement points are available afterward.</p>':'<p class="description">Decide where your strengths will lie.</p>'):`<p class="description" aria-label="Character class">${draft.classId ? CLASS_DEFINITIONS[draft.classId].label : ''}</p>`}${step<2?`<div class="creation-group-title"><h2>${step===0?'Attributes':'Skills'}</h2><span data-points aria-label="${step===0?'Attribute':'Skill'} points remaining"></span></div><p class="creation-rule">Start at ${step===0?1:0}. Spend ${step===0?5:STARTING_SKILL_POINTS} points. Maximum 5.</p>${rows(step===0?'attributes':'skills')}`:''}${stats()}${step===2?`${summary('attributes')}${summary('skills')}<p class="creation-rule">Your class is permanent once you save your character.</p>`:''}`;
@@ -84,7 +84,7 @@ export function mountCharacterCreation(root:HTMLElement,callbacks:Callbacks,resp
     if (classSelect) classSelect.value = draft.classId ?? '';
     actions.innerHTML=`<button type="button" data-creation-action="${step>firstStep?'back':'cancel'}">${step>firstStep?'Back':'Cancel'}</button><button type="button" class="primary" data-creation-action="${step===2?'begin':'next'}">${step===0?'Next: skills':step===1?'Review character':respec?'Save Skills':'Begin adventure'}</button>${step===2&&!respec?'<button type="button" data-creation-action="save">Save and choose mode</button>':''}`;
     updateAllocation();body.scrollTop=0;
-    if(focus)(step===0?input:body.querySelector<HTMLElement>('h1'))?.focus({preventScroll:true});
+    (step === 0 ? input : body.querySelector<HTMLElement>('h1'))?.focus({ preventScroll: true });
   }
   root.addEventListener('input',event=>{
     if(event.target instanceof HTMLInputElement && event.target.id==='character-name'){

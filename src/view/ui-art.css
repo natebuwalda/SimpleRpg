@@ -574,6 +574,13 @@ body:has(.game-shell[data-mode="title"] #screen[data-roster-welcome])::before {
   .game-shell[data-mode="battle"] .result-region .turn-rolls { display: none; }
 }
 
+@media (orientation: portrait) and (max-width: 360px) and (max-height: 600px) {
+  .game-shell[data-mode="battle"] .play-area:has(.combat-sidebar) { row-gap: 3px; }
+  .game-shell[data-mode="battle"] .result-region { max-height: 4rem; }
+  .game-shell[data-mode="battle"] .turn-result { line-height: 1.25; }
+  .game-shell[data-mode="battle"] .turn-result li { padding-block: 1px; }
+}
+
 @media (orientation: portrait) and (min-width: 360px) and (max-width: 600px) and (min-height: 700px) {
   .game-shell:is([data-mode="battle"], [data-mode="victory"], [data-mode="defeat"]) {
     padding-inline: max(10px, env(safe-area-inset-left)) max(10px, env(safe-area-inset-right));

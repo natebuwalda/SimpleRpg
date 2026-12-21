@@ -1,45 +1,42 @@
-import { unusedSkillSummary } from './unused-skills';
-import { advancementControls } from './advancement';
-import { actionArtIcon, uiArtIcon } from './ui-art';
-import { restartNote, saveRecovery } from './save-recovery';
-import { DESKTOP_BATTLE_QUERY, PORTRAIT_BATTLE_QUERY } from './stage-layout';
+import { uiArtIcon } from './ui-art';
+import { saveRecovery } from './save-recovery';
 import { expeditionButton, renderExpeditionPanel, type ExpeditionPanel, type ExpeditionMapDisplay } from './expedition';
 import { projectAdventure } from '../game/roster';
 import { CURRENT_ROSTER_VERSION } from '../game/save-keys';
-import type { UiAction, Character, Checkpoint, Direction, GameState, BattleState, TurnRolls } from '../game/types';
+import type { UiAction, Character, Direction, GameState } from '../game/types';
 import { SHOP_LABELS, type ShopKind } from '../game/shops';
 import { canReachShop } from '../game/shop-placement';
 import { canOpenChest } from '../game/map-features';
 import { iconMarkup } from './icons';
-import { healthOutcome, type HealthOutcomeKind } from './health-outcome';
 import type { EncounterLogEntry } from './encounter-log';
-import { consumableDescription, consumableDetail, consumableLabel, describeConsumableUse, itemPanel, ownedConsumables } from './items';
+import { consumableDescription, consumableDetail, itemPanel, ownedConsumables } from './items';
 import { readConsumable, type ConsumableId } from '../game/consumables';
-import { adventureCharacter, explorationItemReason, withElixir } from '../game/consumable-effects';
+import { adventureCharacter, explorationItemReason } from '../game/consumable-effects';
 import { mountShop } from './shop';
-import { AFFIX_LABELS } from '../game/affixes';
 import { deriveStats } from '../game/character';
-import { CLASS_ACTION_DEFINITIONS, CLASS_DEFINITIONS, OFFENSIVE_ACTIONS, getCappedCombatStats } from '../game/combat-actions';
-import type { PoolRoll } from '../game/dice';
-import { combatCommandUnavailableReason, getBattlePools, itemUnavailableReason, previewOpeningPrepare, projectHeroStart } from '../game/battle';
-import { BESTIARY, type MonsterId } from '../game/monsters';
-import { MONSTER_AFFIX_LABELS, MONSTER_RARITY_LABELS, monsterAffixTier } from '../game/monster-rarity';
-import { attackForLoadout, parseGearLoadout, swapGear, type GearLoadout } from '../game/gear';
-import { bindPreviewText, gearActionsPanel } from './gear-actions';
-import { compareLoadouts, equipmentPicker, equipmentPreview, equipmentStats, equipmentSummary, gearDetail, gearLabel, initiativeText, selectedEquipment } from './equipment';
+import { CLASS_DEFINITIONS } from '../game/combat-actions';
+import { combatCommandUnavailableReason, itemUnavailableReason, projectHeroStart } from '../game/battle';
+import { BESTIARY } from '../game/monsters';
+import { parseGearLoadout, swapGear, type GearLoadout } from '../game/gear';
+import { bindPreviewText } from './gear-actions';
+import { compareLoadouts, equipmentPreview, equipmentStats, gearDetail, selectedEquipment } from './equipment';
 import { BOSSES, TUTORIAL_BOSS_ID } from '../game/bosses';
 import { getBossRoomState } from '../game/boss-room';
-import { BOAR_CHARGE_DICE, GAZE_PENALTY, MAUL_DICE, MURK_PENALTY, OGRE_ATTACK_BONUS, OGRE_DEFENSE_PENALTY,
-  SLYMOK_DEFENSE_SWING, STITCH_HEAL, STITCH_INTERRUPT, bossCombatPools, nextBossAction, type BossAction } from '../game/boss-combat';
 import { canFindInNextBiome, canFindMoreMonsters, getRemainingMonsterCount, willFindChangeBiome } from '../game/world';
-import { combatStatusChits, mapStatusChits, monsterAffixDescription, statusChitMarkup, type StatusChit, type StatusSide } from './status-chits';
+import { combatStatusChits, mapStatusChits, statusChitMarkup, type StatusChit, type StatusSide } from './status-chits';
 import { mountCharacterCreation } from './character-creation';
-import { classActionDetails, resourceText } from './class-action';
-import {mountRoster} from './roster';
-import {mountConfirmation} from './confirmation';
-import { SKILL_KEYS, SKILL_DESCRIPTIONS } from '../game/skills';
-import type {RosterObservation,RosterSlot} from '../game/roster';
-import {progressionSummary} from '../game/progression';
+import { resourceText } from './class-action';
+import { mountRoster } from './roster';
+import { mountConfirmation } from './confirmation';
+import { SKILL_KEYS } from '../game/skills';
+import type { RosterObservation, RosterSlot } from '../game/roster';
+import { characterDetails } from './character-sheet';
+import { combatHistory, rollDetails, turnResult } from './turn-details';
+import { battleEnemyName, waveMonsters } from './enemy-details';
+import { mountBattleLayout } from './battle-layout';
+import { battleScreen } from './battle-screen';
+import { outcomeScreen } from './outcome-screen';
+import { createTurnAnnouncer } from './turn-announcer';
 
 export interface Ui {
   render(state: GameState, saveStatus: string, unsavedProgress?:boolean, canSave?:boolean, featurePending?: boolean, gatePending?: boolean, history?: readonly EncounterLogEntry[], expedition?: ExpeditionMapDisplay): void;
@@ -55,255 +52,6 @@ export interface Ui {
   showRosterMessage(message:string):void;
   confirmDiscard():void;
   completeCreation(focusMap?: boolean):void;
-}
-
-function characterDetails(checkpoint: Checkpoint, canSpend: boolean, open: boolean, equipmentDraft: GearLoadout | null, battle?: BattleState): string {
-  const { progression, equipment } = checkpoint;
-  const character = battle ? withElixir(battle.baseCharacter, battle.items.activeElixir) : adventureCharacter(checkpoint);
-  const a = character.attributes, s = character.skills, stats = deriveStats(character), offense = battle?.offense ?? attackForLoadout(equipment), pools = getCappedCombatStats(character, offense, stats.initiative);
-  const controls = advancementControls(checkpoint, canSpend);
-  return `<details class="game-details" data-character-sheet ${open ? 'open' : ''}><summary>${uiArtIcon('character')}Character</summary><div class="detail-content">
-    <h2 aria-label="Character name"></h2>
-    <p aria-label="Character progression">${progressionSummary(progression)}</p>
-    <p aria-label="Character attributes">Prowess ${a.prowess} · Cunning ${a.cunning} · Resistance ${a.resistance}</p>
-    <p aria-label="Character skills">${SKILL_KEYS.map(key => `${key[0].toUpperCase() + key.slice(1)} ${s[key]}${SKILL_DESCRIPTIONS[key] === 'No gameplay check yet' ? ' (unused)' : ''}`).join(' · ')}</p>
-    ${unusedSkillSummary()}<p aria-label="Derived stats">Health <strong>${stats.maxHp}</strong> · Initiative <strong>${initiativeText(pools)}</strong> · Resource capacity <strong>${stats.resourceCapacity}</strong></p>
-    <p aria-label="Character class">${CLASS_DEFINITIONS[character.classId].label}</p>
-    <p aria-label="Combat pools">${OFFENSIVE_ACTIONS[offense].label} <strong>${pools.attack}d10</strong> · Defense <strong>${pools.defense}d10</strong></p>${classActionDetails(character)}${controls}
-    ${equipmentSummary(equipment, checkpoint.gold)}${equipmentDraft ? equipmentPicker(checkpoint, equipmentDraft, canSpend) : ''}</div></details>`;
-}
-function diceText(label: string, roll: PoolRoll): string {
-  return `<p aria-label="${label}"><strong>${label}</strong><br>Original: ${roll.original.join(', ')}. Bonus: ${roll.bonus.join(', ') || 'none'}. Successes: ${roll.successes}.</p>`;
-}
-function attackEffects({ attacker, resourceGain, stacksAdded, absorbed }: Extract<TurnRolls[number], { kind: 'attack' }>): string {
-  return [
-    resourceGain ? `Gained ${resourceGain} Resource.` : '',
-    stacksAdded ? `Added ${stacksAdded} Exploit stack.` : '',
-    attacker === 'enemy' && absorbed ? `Shield absorbed ${absorbed} damage.` : '',
-  ].filter(Boolean).join(' ');
-}
-
-function describeTurnEntry(entry: TurnRolls[number], enemyName: string, format: 'plain' | 'compact' | 'detailed' = 'plain'): string {
-  const compact = format === 'compact';
-  const health = (kind: HealthOutcomeKind, amount: number, text: string) =>
-    format !== 'plain' && amount > 0 ? healthOutcome(kind, text) : text;
-  switch (entry.kind) {
-    case 'exploit': return `Exploit: ${health('player-damage', entry.damage, `${entry.damage} direct damage`)}. Converted ${entry.stacks} stacks and gained ${entry.resourceGain} Resources. ${entry.currentResources} remaining.`;
-    case 'momentum': return `Momentum: 1 stack gained (${entry.stacks} total). Spent ${entry.cost} Resources. ${entry.currentResources} remaining.`;
-    case 'nuke': return `Nuke: ${health('player-damage', entry.damage, `${entry.damage} damage`)}. ${enemyName} blocked ${Math.min(entry.baseDamage, entry.defense.successes)} of ${entry.baseDamage} with Defense. Spent 1 Resource. ${entry.currentResources} remaining.`;
-    case 'monsterGuarded': return `${enemyName} used Guarded to absorb ${entry.absorbed} damage.`;
-    case 'monsterRegenerating': return `${enemyName} regenerated ${health('monster-healing', entry.healed, `${entry.healed} Health`)}. ${entry.remaining} ${entry.remaining === 1 ? 'heal' : 'heals'} left.`;
-    case 'monsterFrenzied': return `${enemyName} became Frenzied and gained ${entry.bonus} attack dice.`;
-    case 'bossWindUp': return `${enemyName} paws the ground. Charge is next.`;
-    case 'bossCharge': return `${enemyName} Charges with +${entry.bonus} attack dice.`;
-    case 'bossMurk': return `${enemyName} creates fog. Your next basic attack loses ${MURK_PENALTY} dice.`;
-    case 'bossFogCleared': return 'Murk cleared.';
-    case 'bossParry': return `${enemyName} takes a Parry stance.`;
-    case 'bossCounter': return `${enemyName} counters your basic attack.`;
-    case 'bossMaul': return `${enemyName} uses Maul with +${MAUL_DICE} attack dice.`;
-    case 'bossRecover': return `${enemyName} recovers and skips its attack.`;
-    case 'bossVenomApplied': return `${enemyName} applies Venom for your next two turns.`;
-    case 'bossVenomTick': return `Venom: ${health('monster-damage', entry.damage, `${entry.damage} damage`)}. ${entry.remaining} ticks left.${entry.absorbed ? ' Shield absorbed the tick.' : ''}${entry.resourceGain ? ' Gained 1 Resource.' : ''}`;
-    case 'bossGazeWarning': return `${enemyName} fixes its gaze on you. Petrifying Gaze is next.`;
-    case 'bossGaze': return `Petrifying Gaze lowers your initiative successes by ${GAZE_PENALTY} next round.`;
-    case 'bossGazeExpired': return 'Petrifying Gaze expired.';
-    case 'bossStitchPrep': return `${enemyName} prepares Stitch Flesh. Deal ${STITCH_INTERRUPT} Health damage to interrupt it.`;
-    case 'bossStitchHeal': return format !== 'plain'
-      ? `Stitch Flesh: ${health('monster-healing', entry.healed, `${entry.healed} Health restored`)}.`
-      : `Stitch Flesh restores ${entry.healed} Health.`;
-    case 'bossStitchInterrupted': return 'Stitch Flesh interrupted. The Flesh Golem attacks instead.';
-    case 'bossBreakChains': return `Break Chains: +${OGRE_ATTACK_BONUS} attack and −${OGRE_DEFENSE_PENALTY} Defense dice for the encounter.`;
-    case 'bossPuffUp': return `Slymok puffs up. +${SLYMOK_DEFENSE_SWING} Defense dice for your next action.`;
-    case 'bossDeflate': return `Slymok deflates. −${SLYMOK_DEFENSE_SWING} Defense dice for your next action.`;
-    case 'bossSlymokDefenseExpired': return 'Slymok returns to normal Defense.';
-    case 'execute': return 'Execute: Target defeated.';
-    case 'openingPrepare': return `Opening Prepare: ${entry.successes} initiative successes for round one. Stealth active. Spent 1 Resource. ${entry.currentResources} remaining.`;
-    case 'prepare': return `Prepare: ${entry.successes} initiative successes next round. Stealth active. Spent 1 Resource. ${entry.currentResources} remaining.`;
-    case 'stealth': {
-      const outcome = entry.detected ? `${enemyName} detects you and acts.` : `${enemyName} skips its action.`;
-      return `Stealth: ${entry.cunning.successes} vs ${entry.detection.successes}. ${outcome}`;
-    }
-    case 'study': return entry.released
-      ? `Study: Released ${entry.released} reserved Resources. ${entry.currentResources} available.`
-      : `Study: Reserved ${entry.reservedResources} Resources for Shield. ${entry.currentResources} available.`;
-    case 'heal': return `Heal: ${health('player-healing', entry.amount, `${entry.amount} Health restored`)}. Spent 1 Resource. ${entry.currentResources} remaining.`;
-    case 'smite': return `Smite: ${health('player-damage', entry.amount, `${entry.amount} direct damage`)}. Gained 1 Resource. ${entry.currentResources} remaining.`;
-    case 'affixCast': {
-      if (entry.affix === 'bind') return `Bind: Spent ${entry.cost} to reduce ${enemyName}'s initiative successes next round.`;
-      const spent = entry.cost ? ` Spent ${entry.cost} ${entry.cost === 1 ? 'Resource' : 'Resources'}.` : '';
-      return `${AFFIX_LABELS[entry.affix]}: Active for ${entry.duration} ${entry.duration === 1 ? 'turn' : 'turns'}.${spent}`;
-    }
-    case 'affixTick': {
-      const effect = entry.affix === 'aid' ? health('player-healing', entry.amount, `${entry.amount} Health restored`)
-        : entry.affix === 'harm' ? `${health('player-damage', entry.amount, `${entry.amount} direct damage`)} to ${enemyName}` : `${entry.amount} Resource gained`;
-      return `${AFFIX_LABELS[entry.affix]}: ${effect}.${entry.remaining ? '' : ' Effect expired.'}`;
-    }
-    case 'bindExpired': return 'Bind expired.';
-    case 'itemUsed': return format !== 'plain' && readConsumable(entry.item)?.kind === 'health-potion'
-      ? `${consumableLabel(entry.item)}: ${health('player-healing', entry.amount, `${entry.amount} Health restored`)}.`
-      : describeConsumableUse(entry.item, entry.amount);
-    case 'attack': {
-      const { attacker, roll, absorbed = 0 } = entry;
-      const effects = attackEffects(entry);
-      const name = attacker === 'hero' ? 'You' : enemyName;
-      const damage = roll.damage - absorbed;
-      const applied = health(attacker === 'hero' ? 'player-damage' : 'monster-damage', damage, compact && !damage ? 'no damage' : `${damage} damage`);
-      const outcome = compact ? applied : `${roll.attack.successes} vs ${roll.defense.successes} → ${applied}`;
-      const { attack, defense } = roll;
-      if (!compact) return `${name}: ${outcome}.${effects ? ' ' + effects : ''}`;
-      const attackText = `${attack.successes} attack ${attack.successes === 1 ? 'success' : 'successes'}`;
-      const defenseText = `${defense.successes} defense ${defense.successes === 1 ? 'success' : 'successes'}`;
-      return `<span class="turn-attacker">${name}:</span> <span class="turn-damage">${outcome}.</span> <span class="turn-rolls"><span>${attackText}</span> <span class="turn-versus">vs</span> <span>${defenseText}</span><span class="turn-roll-period">.</span></span>${effects ? ` <span class="turn-effects">${effects}</span>` : ''}`;
-    }
-  }
-}
-
-function rollDetails(turn: TurnRolls | null | undefined, enemyName: string): string {
-  if (!turn) return '';
-  const exchanges = turn.map(entry => {
-    if (entry.kind === 'momentum') return `<p>Momentum gained. No roll.</p><p>${describeTurnEntry(entry, enemyName, 'detailed')}</p>`;
-    if (entry.kind === 'nuke') return diceText(`${enemyName} defense dice`, entry.defense) + `<p>${describeTurnEntry(entry, enemyName, 'detailed')}</p>`;
-    if (entry.kind === 'stealth') return diceText('Your Stealth dice', entry.cunning)
-      + diceText(`${enemyName} detection dice`, entry.detection) + `<p>${describeTurnEntry(entry, enemyName, 'detailed')}</p>`;
-    if (entry.kind === 'heal' || entry.kind === 'smite') {
-      return diceText(`${CLASS_ACTION_DEFINITIONS[entry.kind].label} dice`, entry.roll) + `<p>${describeTurnEntry(entry, enemyName, 'detailed')}</p>`;
-    }
-    if (entry.kind !== 'attack') return `<p>${describeTurnEntry(entry, enemyName, 'detailed')} No roll.</p>`;
-    const hero = entry.attacker === 'hero';
-    const effects = attackEffects(entry);
-    return diceText(hero ? 'Your attack dice' : `${enemyName} attack dice`, entry.roll.attack)
-      + diceText(hero ? `${enemyName} defense dice` : 'Your defense dice', entry.roll.defense)
-      + (effects ? `<p>${effects}</p>` : '');
-  }).join('');
-  const noCounterattack = turn.length === 1 && turn[0].kind === 'attack' && turn[0].attacker === 'hero';
-  return `<details class="game-details combat-inspection" name="combat-inspection" data-roll-details><summary>Roll details</summary><div class="detail-content" tabindex="0">
-    <h2>Turn result</h2><p aria-label="Full turn result">${formattedTurnSummary(turn, enemyName)}</p>${exchanges}${noCounterattack ? '<p>No counterattack.</p>' : ''}
-    <p>8–10 succeeds. Each original 10 adds one bonus die. Bonus dice never add another. Ties favor the defender.</p>${turn.some(entry => entry.kind === 'stealth') ? `<p>${enemyName} detects Stealth on a tie.</p>` : ''}</div></details>`;
-}
-function turnSummary(turn: TurnRolls, enemyName: string): string {
-  return turn.map(entry => describeTurnEntry(entry, enemyName)).join(' ');
-}
-
-function formattedTurnSummary(turn: TurnRolls, enemyName: string): string {
-  return turn.map(entry => describeTurnEntry(entry, enemyName, 'detailed')).join('<br>');
-}
-
-function turnResult(turn: TurnRolls, enemyName: string): string {
-  if (!turn.length) return '';
-  return `<ol class="description combat-result turn-result" role="list" aria-label="Last turn">${turn.map(entry =>
-    `<li>${describeTurnEntry(entry, enemyName, 'compact')}</li>`,
-  ).join('')}</ol>`;
-}
-
-function combatHistory(history: readonly EncounterLogEntry[], enemyName: string, open: boolean): string {
-  return `<details class="game-details combat-inspection" name="combat-inspection" data-combat-log ${open ? 'open' : ''}><summary>Combat log</summary><div class="detail-content" tabindex="0">${history.length ? history.map(entry =>
-    `<section><h2>${entry.kind === 'prelude' ? 'Before round one' : `Round ${entry.round}${entry.pending ? ' · in progress' : ''}`}</h2><p>${formattedTurnSummary(entry.rolls, enemyName)}</p></section>`,
-  ).join('') : '<p>Resolved turns will appear here.</p>'}</div></details>`;
-}
-
-function battleMeter(value: number, maximum: number, kind: 'health' | 'resources') {
-  const fill = maximum > 0 ? Math.max(0, Math.min(100, 100 * value / maximum)) : 0;
-  return `<span class="battle-meter battle-meter-${kind}" aria-hidden="true" style="--battle-meter-fill:${fill}%"></span>`;
-}
-
-function firstCombatant(battle: BattleState): 'hero' | 'enemy' {
-  return battle.heroPending ? 'hero' : battle.turnOrder[0].combatant;
-}
-
-function turnOrderDetails(battle: BattleState, enemyName: string, heroPortrait: string): string {
-  const { turnOrder } = battle;
-  const first = firstCombatant(battle);
-  const afterOpening = previewOpeningPrepare(battle);
-  const opening = afterOpening
-    ? `<div class="opening-prepare"><button type="button" data-combat-command data-action="openingPrepare" aria-describedby="opening-prepare-effect">${actionArtIcon('openingPrepare')}Opening Prepare</button>
-      <p id="opening-prepare-effect">1 Resource · +1 initiative success and Stealth. ${afterOpening[0].combatant === 'hero' ? 'You' : enemyName} would act first. ${enemyName} acts on a Stealth tie.</p></div>` : '';
-  const enemy = battle.enemy;
-  const spritePath = enemy.kind === 'boss' ? `bosses/${enemy.bossId}-map.png` : `monsters/${enemy.species}-map.png`;
-  const enemyPortrait = `${import.meta.env.BASE_URL}sprites/${spritePath}`;
-  return `<section class="turn-order"><h2>${first === 'hero' ? 'Your Turn' : `${enemyName}’s Turn`}</h2><ol aria-label="Turn Order">
-    ${turnOrder.map(({ combatant, successes }) => `<li${combatant === first ? ' aria-current="step"' : ''}><img src="${combatant === 'hero' ? heroPortrait : enemyPortrait}" width="36" height="36" alt=""><span>${combatant === 'hero' ? 'You' : enemyName} · ${successes} ${successes === 1 ? 'success' : 'successes'}</span></li>`).join('')}
-  </ol>${opening}</section>`;
-}
-
-function monsterDifficulty(species: MonsterId): string {
-  const { tier } = BESTIARY[species];
-  return tier[0].toUpperCase() + tier.slice(1);
-}
-
-function waveMonsters(checkpoint: Checkpoint, open: boolean): string {
-  const monsters = checkpoint.world.encounters.map(({ id, species, position, rarity, affixes }) => {
-    const { name } = BESTIARY[species];
-    const difficulty = monsterDifficulty(species);
-    const status = checkpoint.completedEncounterIds.includes(id) ? ' · Defeated' : '';
-    const tier = monsterAffixTier(checkpoint.wave);
-    const traits = affixes.length ? `<ul>${affixes.map(affix => `<li><strong>${MONSTER_AFFIX_LABELS[affix]}</strong> · ${monsterAffixDescription(affix, tier)}</li>`).join('')}</ul>` : '';
-    return `<li><strong>${name}</strong> · ${difficulty} · ${MONSTER_RARITY_LABELS[rarity]} · (${position.x}, ${position.y})${status}${traits}</li>`;
-  });
-  return `<details class="game-details" data-wave-monsters ${open ? 'open' : ''}><summary>Monsters</summary>
-    <div class="detail-content"><ul>${monsters.join('')}</ul></div></details>`;
-}
-
-function battleEnemyName({ enemy }: BattleState): string {
-  return enemy.kind === 'boss' ? BOSSES[enemy.bossId].name : BESTIARY[enemy.species].name;
-}
-
-const bossCues: Record<BossAction, string> = {
-  attack: 'Attack',
-  windUp: 'Wind-up · The boar announces Charge and spends its turn.',
-  charge: `Charge · A heavy attack with +${BOAR_CHARGE_DICE} dice.`,
-  murk: 'Murk · Spends its turn creating fog.',
-  parry: 'Parry stance · Prepares to counter a basic attack.',
-  maul: `Maul · +${MAUL_DICE} attack dice.`,
-  recover: 'Recover · Spends its turn without attacking.',
-  gazeWarning: 'Warning · Signals Petrifying Gaze.',
-  gaze: `Petrifying Gaze · −${GAZE_PENALTY} initiative successes next round.`,
-  stitchPrep: 'Stitch Flesh · Prepares to heal on its following turn.',
-  stitchHeal: `Stitch Flesh · Heals up to ${STITCH_HEAL} Health.`,
-  stitchInterrupted: 'Attack · Stitch Flesh has been interrupted.',
-  puffUp: `Puff Up · No attack. +${SLYMOK_DEFENSE_SWING} Defense dice vs your next action.`,
-  deflate: `Deflate · No attack. −${SLYMOK_DEFENSE_SWING} Defense dice vs your next action.`,
-};
-
-function enemyDetails(battle: BattleState): { classification: string; cue?: string; mechanics: string } {
-  const { enemy } = battle;
-  if (enemy.kind === 'boss') {
-    const { venomApplied, venomTicks, gazeQueued, stitchDamage, stitchUsed, chainsBroken } = battle.bossEffects;
-    const pools = bossCombatPools(battle);
-    const conditions = [
-      enemy.bossId === 'toxic-scorpion' && !venomApplied && 'Venom · The first hit that deals Health damage poisons you for two turns.',
-      venomTicks > 0 && !battle.heroPending && `Forecast · ${projectHeroStart(battle).hp} Health after Aid, Shield, and the next Venom tick.`,
-      gazeQueued && `Petrifying Gaze · −${GAZE_PENALTY} initiative successes next round.`,
-      enemy.bossId === 'flesh-golem' && !stitchUsed && 'Stitch Flesh · Triggers at half Health.',
-      stitchDamage !== null && `Stitch Flesh interrupt · ${stitchDamage}/${STITCH_INTERRUPT} Health damage.`,
-      enemy.bossId === 'ogre-hulk' && !chainsBroken && `Break Chains at half Health · +${OGRE_ATTACK_BONUS} Attack / −${OGRE_DEFENSE_PENALTY} Defense.`,
-      chainsBroken && `Current pools · ${pools.attack}d10 Attack / ${pools.defense}d10 Defense.`,
-      enemy.bossId === TUTORIAL_BOSS_ID && `Slymok’s current Defense · ${pools.defense}d10.`,
-    ].filter(Boolean);
-    return {
-      classification: 'Boss',
-      cue: `<p class="boss-notice" aria-label="Next boss action"><strong>Next</strong> · ${bossCues[nextBossAction(battle) ?? 'attack']}</p>`,
-      mechanics: conditions.length ? `<ul class="monster-affixes" aria-label="Boss mechanics">${conditions.map(condition => `<li>${condition}</li>`).join('')}</ul>` : '',
-    };
-  }
-  return {
-    classification: `<span aria-label="Monster difficulty">${monsterDifficulty(enemy.species)}</span> · <span class="rarity-${enemy.rarity}" aria-label="Monster rarity">${MONSTER_RARITY_LABELS[enemy.rarity]}</span>`,
-    mechanics: '',
-  };
-}
-
-function classBattleDetails(battle: BattleState): string {
-  const { classAction: action } = battle;
-  switch (action.kind) {
-    case 'momentum': {
-      const pools = getBattlePools(battle);
-      return `<div class="battle-class-values"><span aria-label="Momentum cost">Momentum cost · ${action.stacks}</span>
-        <span aria-label="Battle Melee and Defense">Melee ${pools.attack}d10 · Defense ${pools.defense}d10</span>
-        <span aria-label="Execute threshold">Execute requires target Health below ${projectHeroStart(battle).currentResources}</span></div>`;
-    }
-    case 'exploit': return '';
-    case 'nuke': return `<div class="battle-class-values"><span aria-label="Nuke damage">Nuke · ${action.damage} base damage</span></div>`;
-    case 'cleric': return '';
-  }
 }
 
 export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
@@ -341,8 +89,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   let active = true;
   let pointerAllowed = false;
   let pendingFocus: string | null = null;
-  let announcedTurn: TurnRolls | null = null;
-  let turnNumber = 0;
+  const announceTurn = createTurnAnnouncer(root.querySelector('#combat-announcement')!);
   let studyDraft = '1';
   let bindDraft = '1';
   let equipmentDraft: GearLoadout | null = null;
@@ -421,59 +168,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   }
   root.addEventListener('pointerdown', event => { pointerAllowed = active && (!busy || !isBattleCommand(event.target)); }, true);
   root.addEventListener('pointercancel', () => { pointerAllowed = false; }, true);
-  const desktopCombat = window.matchMedia(DESKTOP_BATTLE_QUERY);
-  const portraitCombat = window.matchMedia(PORTRAIT_BATTLE_QUERY);
-  function arrangeBattleDetails(): void {
-    if (currentState.kind !== 'battle') return;
-    const screen = root.querySelector('#screen')!;
-    const details = screen.querySelector('.detail-region');
-    const character = screen.querySelector('[data-character-sheet]');
-    const commandInfo = screen.querySelector('.combat-command-info');
-    const hero = screen.querySelector('.hero-region');
-    if (!details || !character || !commandInfo || !hero) return;
-
-    const detailParent = desktopCombat.matches ? commandInfo : screen;
-    const characterParent = desktopCombat.matches ? hero : details;
-    const items = screen.querySelector('[data-items-panel]');
-    const phoneTools = screen.querySelector('.phone-combat-tools');
-    const itemParent = portraitCombat.matches && phoneTools ? phoneTools : details;
-    if (details.parentNode === detailParent && character.parentNode === characterParent && (!items || items.parentNode === itemParent)) return;
-    const focused = document.activeElement;
-    if (details.parentNode !== detailParent) detailParent.append(details);
-    if (items && items.parentNode !== itemParent) {
-      const before = itemParent === phoneTools ? phoneTools?.querySelector('button') : details.querySelector('[data-roll-details], [data-character-sheet], [data-combat-log]');
-      itemParent.insertBefore(items, before ?? null);
-    }
-    if (character.parentNode !== characterParent) {
-      characterParent.insertBefore(character, desktopCombat.matches ? null : details.querySelector('[data-combat-log]'));
-    }
-    if (focused instanceof HTMLElement && screen.contains(focused)) focused.focus({ preventScroll: true });
-  }
-
-  function fitTurnAboveInspection(inspection: HTMLDetailsElement) {
-    if (currentState.kind !== 'battle' || desktopCombat.matches || !inspection.open) return;
-    const result = root.querySelector('.result-region')?.getBoundingClientRect();
-    const command = root.querySelector('.four-combat-actions .primary')?.getBoundingClientRect();
-    if (!result || !command) return;
-    const top = Math.min(result.top, command.top) - 8;
-    const bottom = Math.max(result.bottom, command.bottom) - inspection.getBoundingClientRect().top + 8;
-    if (top < 0 || bottom > 0) {
-      window.scrollBy(0, Math.min(top, bottom));
-    }
-  }
-  root.addEventListener('toggle', event => {
-    if (event.target instanceof HTMLDetailsElement && event.target.classList.contains('combat-inspection')) {
-      const inspection = event.target;
-      requestAnimationFrame(() => {
-        if (inspection.isConnected) fitTurnAboveInspection(inspection);
-      });
-    }
-  }, true);
-  window.addEventListener('resize', () => {
-    arrangeBattleDetails();
-    const inspection = root.querySelector<HTMLDetailsElement>('.combat-inspection[open]');
-    if (inspection) fitTurnAboveInspection(inspection);
-  });
+  const { arrangeBattleDetails, portraitCombat } = mountBattleLayout(root, () => currentState.kind === 'battle');
   root.addEventListener('keydown', event => {
     if (event.key === 'Escape' && event.target instanceof Element) {
       const mapDetails = event.target.closest<HTMLDetailsElement>('[data-map-details][open]');
@@ -609,15 +304,13 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       currentState = { kind: 'title' };
       currentDirty = false;
       equipmentDraft = null;
-      announcedTurn = null;
-      turnNumber = 0;
       roster?.destroy(); roster = null;
       const shell = root.querySelector<HTMLElement>('.game-shell')!;
       shell.dataset.mode = 'expedition';
       shell.removeAttribute('data-recovering-expedition');
       shell.classList.remove('roster-visible');
       root.querySelector<HTMLElement>('.wave-indicator')!.hidden = true;
-      root.querySelector('#combat-announcement')!.textContent = '';
+      announceTurn(currentState, null, '');
       root.querySelector('[aria-label="Save status"]')!.textContent = panel.saveStatus;
       renderExpeditionPanel(root.querySelector<HTMLElement>('#screen')!, panel);
     },
@@ -764,22 +457,9 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       const { currentResources } = state.checkpoint;
       const checkpointResources = currentResources === undefined ? ''
         : `<p class="battle-pools" aria-label="Resources">${resourceText(currentResources, resourceCapacity)}</p>`;
-      const loot = state.kind === 'victory' ? state.award?.loot : undefined;
-      const rewardText = (format: typeof gearLabel, highlight = false) => {
-        if (state.kind !== 'victory') return '';
-        const amount = (kind: 'gold' | 'xp', label: string) => highlight ? `<strong class="reward-${kind}">${uiArtIcon(kind)}${label}</strong>` : label;
-        const xp = amount('xp', `+${state.xpAwarded} XP`);
-        const gold = loot ? ` ${amount('gold', `+${loot.gold} gold`)}.` : '';
-        const gear = loot?.gear ? ` Found ${format(loot.gear)}${highlight ? '' : '.'}` : '';
-        const level = state.levelGained ? `${highlight && gear ? '<br>' : ' '}Level ${state.checkpoint.progression.level} reached.` : '';
-        return `${xp}.${gold}${gear}${level}`;
-      };
-      const reward = rewardText(gearLabel);
-      const species = state.kind === 'battle'
-        ? state.battle.enemy.kind === 'boss' ? undefined : state.battle.enemy.species : state.enemySpecies;
-      const bossId = state.kind === 'battle'
-        ? state.battle.enemy.kind === 'boss' ? state.battle.enemy.bossId : undefined : state.enemyBossId;
-      const enemyName = bossId ? BOSSES[bossId].name : species ? BESTIARY[species].name : 'Monster';
+      const enemyName = state.kind === 'battle' ? battleEnemyName(state.battle)
+        : state.enemyBossId ? BOSSES[state.enemyBossId].name
+        : state.enemySpecies ? BESTIARY[state.enemySpecies].name : 'Monster';
       const roomStatus = getBossRoomState(state.checkpoint);
       const room = state.checkpoint.world.bossRoom;
       const optionalBoss = room?.bossId === TUTORIAL_BOSS_ID;
@@ -813,78 +493,24 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       }
       if (state.kind === 'battle') {
         const { battle } = state;
-        const actionState = battle.classAction;
-        const actions = CLASS_DEFINITIONS[state.checkpoint.character.classId].classActions;
-        const releaseShield = actionState.kind === 'nuke' && actionState.reservedResources > 0;
         const projectedResources = projectHeroStart(battle).currentResources;
-        const canSelectAmount = actionState.kind === 'nuke' && !releaseShield && projectedResources > 0;
         const maxBind = Math.min(projectedResources, battle.gearActions.bind ?? 0);
         if (maxBind > 0 && Number(bindDraft) > maxBind) bindDraft = String(maxBind);
-        const studyAmount = studyDraft === '' ? undefined : Number(studyDraft);
-        const availability = actions.map(action => ({ action, reason: combatCommandUnavailableReason(battle, action, studyAmount) }));
-        const actionButtons = availability.map(({ action, reason }) => {
-          const label = action === 'study' && releaseShield ? 'Release Shield' : CLASS_ACTION_DEFINITIONS[action].label;
-          return `<button data-combat-command data-action="${action}" ${reason ? `disabled data-unavailable aria-describedby="${action}-reason"` : ''}>${actionArtIcon(action === 'study' && releaseShield ? 'releaseShield' : action)}${label}</button>`;
-        }).join('');
-        const actionReasons = availability.filter(({ action, reason }) => reason || action === 'study').map(({ action, reason }) =>
-          `<p class="action-reason" id="${action}-reason" ${reason ? '' : 'hidden'}>${reason ?? ''}</p>`,
-        ).join('');
-        const pools = getBattlePools(battle);
-        const encounter = enemyDetails(battle);
-        root.querySelector('#screen')!.innerHTML = `
-        <div class="result-region" role="region" aria-label="Current turn" tabindex="0"><h2 class="current-turn-title">Current turn</h2>${battle.lastTurn ? turnResult(battle.lastTurn, enemyName) : `<p class="description combat-result">${OFFENSIVE_ACTIONS[battle.offense].label} ${pools.attack}d10 vs ${bossCombatPools(battle).defense}d10 defense.</p>`}</div>
-        <div class="combat-sidebar"><div class="hero-region">
-        <div class="combat-stats">
-          <section class="combatant combat-hero" aria-labelledby="combat-hero-name" ${firstCombatant(battle) === 'hero' ? 'data-acts-first' : ''}>
-            <img class="battle-hero-portrait" src="${heroPortrait}" width="128" height="128" alt="">
-            <h2 id="combat-hero-name" class="combatant-name" data-hero-name></h2>
-            <p class="combatant-meta">${CLASS_DEFINITIONS[character.classId].label} · Level ${progression.level}</p>
-            <div class="battle-vital">${uiArtIcon('health')}<strong class="combatant-health" aria-label="Hero health">${battle.heroHp} / ${battle.maxHeroHp} Health</strong>
-            ${battleMeter(battle.heroHp, battle.maxHeroHp, 'health')}</div>
-            <div class="battle-vital">${uiArtIcon('resources')}<p class="combatant-meta" aria-label="Resources">${resourceText(actionState.currentResources, actionState.maxResources)}</p>
-            ${battleMeter(actionState.currentResources, actionState.maxResources, 'resources')}</div>
-            ${chitsFor('hero')}${chitDetail('hero')}
-          </section>
-          <section class="combatant combat-enemy" aria-labelledby="combat-enemy-name" ${firstCombatant(battle) === 'enemy' ? 'data-acts-first' : ''}>
-            <h1 id="combat-enemy-name" class="combatant-name">${enemyName}</h1>
-            <p class="combatant-meta">${encounter.classification}</p>
-            <div class="battle-vital">${uiArtIcon('health')}<strong class="combatant-health" aria-label="Enemy health">${battle.enemyHp} / ${battle.enemy.stats.maxHp} Health</strong>
-            ${battleMeter(battle.enemyHp, battle.enemy.stats.maxHp, 'health')}</div>
-            ${chitsFor('enemy')}${chitDetail('enemy')}
-          </section>
-        </div>${encounter.cue ?? ''}${turnOrderDetails(battle, enemyName, heroPortrait)}
-        <p class="battle-location"><strong>${state.checkpoint.world.tileset}</strong><span>${waveIndicator.textContent}</span></p>
-        <p class="battle-nameplate" data-hero-name aria-hidden="true"></p></div>
-        <div class="context-region"><div class="actions four-combat-actions"><button class="primary" data-combat-command data-action="${battle.offense}">${actionArtIcon(battle.offense)}${OFFENSIVE_ACTIONS[battle.offense].label}</button>
-          ${actionButtons}<button data-combat-command data-action="run">${actionArtIcon('run')}Run</button></div>
-        <div class="phone-combat-tools"><button type="button" data-open-phone-log aria-haspopup="dialog" aria-controls="phone-combat-log">Log &amp; rolls</button></div>
-        <dialog id="phone-combat-log" class="phone-combat-log" aria-labelledby="phone-log-title">
-          <div class="phone-log-header"><h2 id="phone-log-title">Combat log</h2><form method="dialog"><button autofocus>Close</button></form></div>
-          <div class="phone-log-content"></div>
-        </dialog>
-        <div class="combat-command-info"><div class="combat-command-options"><div class="basic-attack"><h2>${actionArtIcon(battle.offense)}${OFFENSIVE_ACTIONS[battle.offense].label}</h2><p>Attack pool <strong>${pools.attack}d10</strong> · Resource cost <strong>0</strong></p></div>${canSelectAmount ? `<label class="study-amount">Resources to reserve <input id="study-amount" type="number" inputmode="numeric" min="1" max="${projectedResources}" step="1"></label>` : ''}
-        ${actionReasons}</div></div></div></div>
-        <div class="detail-region"><div class="battle-extra">${encounter.mechanics}${classBattleDetails(battle)}
-        ${battle.heroPending ? '<p class="action-reason">Choose another action to finish this turn.</p>' : ''}
-        ${gearActionsPanel(battle, bindDraft, enemyName)}</div></div>`;
+        root.querySelector('#screen')!.innerHTML = battleScreen(state, {
+          enemyName, studyDraft, bindDraft, heroPortrait, waveLabel: waveIndicator.textContent,
+          heroStatus: chitsFor('hero') + chitDetail('hero'),
+          enemyStatus: chitsFor('enemy') + chitDetail('enemy'),
+        });
         const studyInput = root.querySelector<HTMLInputElement>('#study-amount');
         if (studyInput) studyInput.value = studyDraft;
         const bindInput = root.querySelector<HTMLInputElement>('#bind-amount');
         if (bindInput) bindInput.value = bindDraft;
       }
       if (state.kind === 'victory' || state.kind === 'defeat') {
-        const won = state.kind === 'victory';
-        root.querySelector('#screen')!.innerHTML = `<div class="hero-region outcome-status"><img class="battle-hero-portrait" src="${heroPortrait}" width="128" height="128" alt=""><div class="outcome-heading"><h1 tabindex="-1">${won ? 'Victory!' : 'Defeated'}</h1>
-          ${won || bossId || species ? `<p class="description">${won ? `${enemyName} defeated.<br> ${remainingText}` : `Defeated by ${enemyName}.`}</p>` : ''}
-          </div><div class="outcome-vitals"><strong data-hero-name></strong><p aria-label="Hero health">${uiArtIcon('health')}${won ? state.checkpoint.hp : 0} / ${maxHp} Health</p>${won ? checkpointResources : ''}</div></div>
-          <div class="result-region" role="region" aria-label="Current turn" ${state.lastTurn?.length ? 'tabindex="0"' : 'hidden'}><h2 class="current-turn-title">Current turn</h2>${state.lastTurn ? turnResult(state.lastTurn, enemyName) : ''}</div>
-          <div class="context-region outcome-actions">${won ? `<section class="outcome-rewards"><h2>Rewards</h2><p class="description" aria-label="Battle rewards">${rewardText(gearDetail, true)}</p></section>`
-            : `<p class="defeat-next">${expedition ? 'See the rewards you kept in the Expedition Summary.' : restartNote}</p>`}
-          ${!won && saveStatus.startsWith('Restart could not be saved') ? `<p class="restart-pending" role="status">${saveStatus}</p>` : ''}
-          <div class="actions"><button class="primary" data-action="${won || expedition ? 'acknowledgeVictory' : 'restart'}" ${(!won || expedition)&&!canChange?'disabled':''}>${expedition?.afterBattle ?? (won ? 'Return to map' : 'Restart adventure')}</button></div>
-          ${won && (!expedition || !expedition.afterBattle) ? `<p class="outcome-return">Return to ${state.checkpoint.position.x}, ${state.checkpoint.position.y}.</p>` : ''}
-          ${!won && !unsavedProgress ? '<button type="button" class="outcome-roster" data-action="returnToRoster">Return to characters</button>' : ''}</div>
-          <div class="detail-region"></div>`;
+        root.querySelector('#screen')!.innerHTML = outcomeScreen(state, {
+          enemyName, remainingText, maxHp, checkpointResources, canChange, unsavedProgress,
+          heroPortrait, expedition, saveStatus,
+        });
       }
       {
         const turn = state.kind === 'battle' ? state.battle.lastTurn : state.lastTurn;
@@ -928,8 +554,12 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
             `<button type="button" data-action="openShop" data-shop="${shop.kind}" ${featurePending || (expedition && !canSave) ? 'disabled' : ''}>Visit ${SHOP_LABELS[shop.kind]}</button>`).join('')}</div>`);
           details.insertAdjacentHTML('beforeend', waveMonsters(state.checkpoint, keepMonstersOpen));
         }
-        details.insertAdjacentHTML('beforeend', rollDetails(turn, enemyName) + characterDetails(state.checkpoint,state.kind==='exploring'&&canChange,keepSheetOpen,
-          state.kind==='exploring' ? equipmentDraft ?? state.checkpoint.equipment : null, state.kind === 'battle' ? state.battle : undefined));
+        details.insertAdjacentHTML('beforeend', rollDetails(turn, enemyName) + characterDetails(state.checkpoint, {
+          canSpend: state.kind === 'exploring' && canChange,
+          open: keepSheetOpen,
+          equipmentDraft: state.kind === 'exploring' ? equipmentDraft ?? state.checkpoint.equipment : null,
+          battle: state.kind === 'battle' ? state.battle : undefined,
+        }));
         if (keepEquipmentStatsOpen) screen.querySelector('[data-equipment-picker] .equipment-stats')?.setAttribute('open', '');
         if (hasEncounter && (state.kind === 'battle' || history.length)) details.insertAdjacentHTML('beforeend', combatHistory(history, enemyName, keepHistoryOpen));
         if (keepRollsOpen) screen.querySelector('[data-roll-details]')?.setAttribute('open', '');
@@ -939,19 +569,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         else if (canLeave && state.kind !== 'defeat') details.insertAdjacentHTML('beforeend','<button class="roster-wide return-roster" data-action="returnToRoster">Return to characters</button>');
         screen.querySelector('[aria-label="Character name"]')!.textContent=state.checkpoint.character.name;
         for (const name of screen.querySelectorAll('[data-hero-name]')) name.textContent = character.name;
-        const announcement = root.querySelector('#combat-announcement')!;
-        if (turn && turn !== announcedTurn) {
-          announcedTurn = turn;
-          if (turn[0]?.kind === 'openingPrepare' || (state.kind === 'battle' && state.battle.heroPending)) announcement.textContent = turnSummary(turn, enemyName);
-          else {
-            turnNumber++;
-            announcement.textContent = `Turn ${turnNumber}. ${turnSummary(turn, enemyName)}${reward?' '+reward:''}`;
-          }
-        } else if (!turn) {
-          announcedTurn = null;
-          turnNumber = 0;
-          if (announcement.textContent) announcement.textContent = '';
-        }
+        announceTurn(state, turn, enemyName);
       }
       for (const side of sides) refreshChitDisclosure(side);
       if (returningFromShop) {

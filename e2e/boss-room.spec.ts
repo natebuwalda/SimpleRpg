@@ -5,7 +5,7 @@ import { BOSSES, BOSS_IDS_BY_BIOME } from '../src/game/bosses';
 import { monsterStats, selectWaveMonsters } from '../src/game/waves';
 import { RARITY_ENCOUNTER_IDS } from '../src/game/types';
 import { isWalkable, STEP_OFFSETS } from '../src/game/terrain';
-import { attack, checkpoint, fixtureGeometry, readCheckpoint, seed, steps, wrapCheckpoint } from './helpers';
+import { attack, checkpoint, fixtureGeometry, readCheckpoint, seed, setCombatFaces, steps, wrapCheckpoint } from './helpers';
 import { battleSpritePixelOrigin, captureStage, mapSpriteOrigin, spritePixelMismatches } from './sprite-pixels';
 
 const potion = 'health-potion:common:1';
@@ -153,6 +153,30 @@ test('a phone player can fight Slymok after the three Slimes and earn one Tier 1
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
+test('Slymok’s warning, Momentum result, and full Melee button fit at 320×568', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const ready = slymokTutorial();
+  await seed(page, { ...ready, completedEncounterIds: ready.world.encounters.map(encounter => encounter.id) });
+  await steps(page, 'right', 3);
+  await setCombatFaces(page, Array(40).fill(1));
+  await page.getByRole('button', { name: 'Momentum', exact: true }).tap();
+  const current = page.getByRole('region', { name: 'Current turn' });
+  const warning = page.getByLabel('Next boss action');
+  const melee = page.getByRole('button', { name: 'Melee', exact: true });
+  await expect(current).toContainText('Momentum: 1 stack gained');
+  await expect(warning).toContainText('Puff Up');
+  await expect(melee).toBeEnabled();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator('.scene-region')).toBeInViewport({ ratio: 1 });
+  await expect(warning).toBeInViewport({ ratio: 1 });
+  await expect(current).toBeInViewport({ ratio: 1 });
+  expect(await current.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+  await expect(melee).toBeInViewport({ ratio: 1 });
+  const target = (await melee.boundingBox())!;
+  expect(target.height).toBeGreaterThanOrEqual(48);
+  expect(target.width).toBeGreaterThanOrEqual(48);
+});
+
 for (const [width, height] of [[320, 568], [360, 640], [640, 360]]) {
   test(`Slymok’s turn, tell, and next command fit at ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
@@ -175,6 +199,46 @@ for (const [width, height] of [[320, 568], [360, 640], [640, 360]]) {
     await expect(effect).toBeInViewport({ ratio: 1 });
   });
 }
+
+test('Wave 16 Flesh Golem keeps Stitch Flesh, the current turn, and Melee visible on a short phone', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  const wave = 16;
+  const order = ['crypt' as const, ...BIOME_IDS.filter(biome => biome !== 'crypt')];
+  const sidePathPositions = [...positions, { x: 7, y: 4 }];
+  const encounters = selectWaveMonsters(wave, () => 0).map((entry, index) =>
+    ({ ...entry, id: RARITY_ENCOUNTER_IDS[index], position: sidePathPositions[index] }));
+  await seed(page, { ...checkpoint, wave, waveRules: 'rarity', position: origin,
+    biomeRotation: { order, index: 0, blockStartWave: 14 },
+    world: { ...geometry, tileset: 'crypt', tiles, encounters, bossRoom: { ...room, bossId: 'flesh-golem' } },
+    completedEncounterIds: encounters.map(entry => entry.id),
+    character: { ...checkpoint.character, attributes: { prowess: 5, cunning: 1, resistance: 2 },
+      skills: { ...checkpoint.character.skills, melee: 5, evasion: 0 } },
+    equipment: { weapon: 'weapon:melee:prowess:3', armor: null },
+  });
+  await steps(page, 'right', 3);
+  await expect(page.getByRole('heading', { name: 'Flesh Golem' })).toBeVisible();
+  await setCombatFaces(page, Array(60).fill(1));
+  await page.getByRole('button', { name: 'Momentum', exact: true }).tap();
+  await attack(page, [...Array(12).fill(8), ...Array(50).fill(1)]);
+  const current = page.getByRole('region', { name: 'Current turn' });
+  const warning = page.getByLabel('Next boss action');
+  const melee = page.getByRole('button', { name: 'Melee', exact: true });
+  await expect(current).toContainText('Deal 3 Health damage to interrupt it.');
+  await expect(current).toContainText('12 damage');
+  await expect(warning).toContainText('Heals up to 5 Health');
+  await expect(page.getByRole('button', { name: 'Stitch Flesh · 0/3' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Momentum ×1' })).toBeVisible();
+  await expect(melee).toBeEnabled();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(page.locator('.scene-region')).toBeInViewport({ ratio: 1 });
+  await expect(warning).toBeInViewport({ ratio: 1 });
+  await expect(current).toBeInViewport({ ratio: 1 });
+  expect(await current.evaluate(el => el.scrollHeight <= el.clientHeight)).toBe(true);
+  await expect(melee).toBeInViewport({ ratio: 1 });
+  const target = (await melee.boundingBox())!;
+  expect(target.height).toBeGreaterThanOrEqual(48);
+  expect(target.width).toBeGreaterThanOrEqual(48);
+});
 
 test('Find can leave the tutorial with Slymok undefeated', async ({ page }) => {
   const tutorial = slymokTutorial();

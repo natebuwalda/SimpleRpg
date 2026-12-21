@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { generateWorld, isWalkable, move, getLivingEncounterAt, createCheckpoint } from '../src/game/world';
-import { makeWorld, makeCheckpoint } from './fixtures';
+import { makeWorld } from './fixtures';
 
 it.each([[0, .999999, 20, 40], [.999999, 0, 40, 20], [.5, .5, 30, 30]])('draws dimensions independently (%s,%s)', (a,b,width,height) => {
   const draws = [a,b]; let calls = 0;

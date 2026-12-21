@@ -1,5 +1,5 @@
 import {test,expect,type Page} from '@playwright/test';
-import {checkpoint,seed,createCharacter,startAdventure,readCheckpoint,steps,attack,losingFaces} from './helpers';
+import {checkpoint,seed,createCharacter,readCheckpoint,steps,attack,losingFaces} from './helpers';
 declare global{interface Window{__failWrites:boolean;}}
 async function failWrites(page:Page){await page.evaluate(()=>{const original=Storage.prototype.setItem;window.__failWrites=true;Storage.prototype.setItem=function(key,value){if(window.__failWrites&&key.endsWith('.save.v29'))throw Error('quota');return original.call(this,key,value);};});}
 async function read(page:Page){return page.evaluate(()=>localStorage.getItem('simple-rpg.save.v29'));}

@@ -1,7 +1,7 @@
 import { projectAdventure } from '../src/game/roster';
 import { sampleSkills } from './skill-fixtures';
 import { expect, test } from 'vitest';
-import { createStarterCharacter, type Character } from '../src/game/character';
+import { type Character } from '../src/game/character';
 import { createCheckpoint } from '../src/game/world';
 import { parseCheckpoint as parseSave,parseRoster,writeRoster } from '../src/game/save';
 import { currentRosterFixture, makeCheckpoint } from './fixtures';

@@ -1,0 +1,116 @@
+import { actionArtIcon, uiArtIcon } from './ui-art';
+import type { GameState, BattleState } from '../game/types';
+import { CLASS_ACTION_DEFINITIONS, CLASS_DEFINITIONS, OFFENSIVE_ACTIONS } from '../game/combat-actions';
+import { combatCommandUnavailableReason, getBattlePools, previewOpeningPrepare, projectHeroStart } from '../game/battle';
+import { gearActionsPanel } from './gear-actions';
+import { bossCombatPools } from '../game/boss-combat';
+import { resourceText } from './class-action';
+import { enemyDetails } from './enemy-details';
+import { turnResult } from './turn-details';
+
+function battleMeter(value: number, maximum: number, kind: 'health' | 'resources') {
+  const fill = maximum > 0 ? Math.max(0, Math.min(100, 100 * value / maximum)) : 0;
+  return `<span class="battle-meter battle-meter-${kind}" aria-hidden="true" style="--battle-meter-fill:${fill}%"></span>`;
+}
+
+function firstCombatant(battle: BattleState): 'hero' | 'enemy' {
+  return battle.heroPending ? 'hero' : battle.turnOrder[0].combatant;
+}
+
+function turnOrderDetails(battle: BattleState, enemyName: string, heroPortrait: string): string {
+  const { turnOrder } = battle;
+  const first = firstCombatant(battle);
+  const afterOpening = previewOpeningPrepare(battle);
+  const opening = afterOpening
+    ? `<div class="opening-prepare"><button type="button" data-combat-command data-action="openingPrepare" aria-describedby="opening-prepare-effect">${actionArtIcon('openingPrepare')}Opening Prepare</button>
+      <p id="opening-prepare-effect">1 Resource · +1 initiative success and Stealth. ${afterOpening[0].combatant === 'hero' ? 'You' : enemyName} would act first. ${enemyName} acts on a Stealth tie.</p></div>` : '';
+  const enemy = battle.enemy;
+  const spritePath = enemy.kind === 'boss' ? `bosses/${enemy.bossId}-map.png` : `monsters/${enemy.species}-map.png`;
+  const enemyPortrait = `${import.meta.env.BASE_URL}sprites/${spritePath}`;
+  return `<section class="turn-order"><h2>${first === 'hero' ? 'Your Turn' : `${enemyName}’s Turn`}</h2><ol aria-label="Turn Order">
+    ${turnOrder.map(({ combatant, successes }) => `<li${combatant === first ? ' aria-current="step"' : ''}><img src="${combatant === 'hero' ? heroPortrait : enemyPortrait}" width="36" height="36" alt=""><span>${combatant === 'hero' ? 'You' : enemyName} · ${successes} ${successes === 1 ? 'success' : 'successes'}</span></li>`).join('')}
+  </ol>${opening}</section>`;
+}
+
+function classBattleDetails(battle: BattleState): string {
+  const { classAction: action } = battle;
+  switch (action.kind) {
+    case 'momentum': {
+      const pools = getBattlePools(battle);
+      return `<div class="battle-class-values"><span aria-label="Momentum cost">Momentum cost · ${action.stacks}</span>
+        <span aria-label="Battle Melee and Defense">Melee ${pools.attack}d10 · Defense ${pools.defense}d10</span>
+        <span aria-label="Execute threshold">Execute requires target Health below ${projectHeroStart(battle).currentResources}</span></div>`;
+    }
+    case 'exploit': return '';
+    case 'nuke': return `<div class="battle-class-values"><span aria-label="Nuke damage">Nuke · ${action.damage} base damage</span></div>`;
+    case 'cleric': return '';
+  }
+}
+
+interface BattleScreenOptions {
+  enemyName: string;
+  studyDraft: string;
+  bindDraft: string;
+  heroStatus: string;
+  enemyStatus: string;
+  heroPortrait: string;
+  waveLabel: string;
+}
+
+export function battleScreen(state: Extract<GameState, { kind: 'battle' }>, options: BattleScreenOptions): string {
+  const { enemyName, studyDraft, bindDraft, heroStatus, enemyStatus, heroPortrait, waveLabel } = options;
+  const { character, progression } = state.checkpoint;
+  const { battle } = state;
+  const actionState = battle.classAction;
+  const actions = CLASS_DEFINITIONS[character.classId].classActions;
+  const releaseShield = actionState.kind === 'nuke' && actionState.reservedResources > 0;
+  const projectedResources = projectHeroStart(battle).currentResources;
+  const canSelectAmount = actionState.kind === 'nuke' && !releaseShield && projectedResources > 0;
+  const studyAmount = studyDraft === '' ? undefined : Number(studyDraft);
+  const availability = actions.map(action => ({ action, reason: combatCommandUnavailableReason(battle, action, studyAmount) }));
+  const actionButtons = availability.map(({ action, reason }) => {
+    const label = action === 'study' && releaseShield ? 'Release Shield' : CLASS_ACTION_DEFINITIONS[action].label;
+    return `<button data-combat-command data-action="${action}" ${reason ? `disabled data-unavailable aria-describedby="${action}-reason"` : ''}>${actionArtIcon(action === 'study' && releaseShield ? 'releaseShield' : action)}${label}</button>`;
+  }).join('');
+  const actionReasons = availability.filter(({ action, reason }) => reason || action === 'study').map(({ action, reason }) =>
+    `<p class="action-reason" id="${action}-reason" ${reason ? '' : 'hidden'}>${reason ?? ''}</p>`,
+  ).join('');
+  const pools = getBattlePools(battle);
+  const encounter = enemyDetails(battle);
+  return `
+  <div class="result-region" role="region" aria-label="Current turn" tabindex="0"><h2 class="current-turn-title">Current turn</h2>${battle.lastTurn ? turnResult(battle.lastTurn, enemyName) : `<p class="description combat-result">${OFFENSIVE_ACTIONS[battle.offense].label} ${pools.attack}d10 vs ${bossCombatPools(battle).defense}d10 defense.</p>`}</div>
+  <div class="combat-sidebar"><div class="hero-region">
+  <div class="combat-stats">
+    <section class="combatant combat-hero" aria-labelledby="combat-hero-name" ${firstCombatant(battle) === 'hero' ? 'data-acts-first' : ''}>
+      <img class="battle-hero-portrait" src="${heroPortrait}" width="128" height="128" alt="">
+      <h2 id="combat-hero-name" class="combatant-name" data-hero-name></h2>
+      <p class="combatant-meta">${CLASS_DEFINITIONS[character.classId].label} · Level ${progression.level}</p>
+      <div class="battle-vital">${uiArtIcon('health')}<strong class="combatant-health" aria-label="Hero health">${battle.heroHp} / ${battle.maxHeroHp} Health</strong>
+      ${battleMeter(battle.heroHp, battle.maxHeroHp, 'health')}</div>
+      <div class="battle-vital">${uiArtIcon('resources')}<p class="combatant-meta" aria-label="Resources">${resourceText(actionState.currentResources, actionState.maxResources)}</p>
+      ${battleMeter(actionState.currentResources, actionState.maxResources, 'resources')}</div>
+      ${heroStatus}
+    </section>
+    <section class="combatant combat-enemy" aria-labelledby="combat-enemy-name" ${firstCombatant(battle) === 'enemy' ? 'data-acts-first' : ''}>
+      <h1 id="combat-enemy-name" class="combatant-name">${enemyName}</h1>
+      <p class="combatant-meta">${encounter.classification}</p>
+      <div class="battle-vital">${uiArtIcon('health')}<strong class="combatant-health" aria-label="Enemy health">${battle.enemyHp} / ${battle.enemy.stats.maxHp} Health</strong>
+      ${battleMeter(battle.enemyHp, battle.enemy.stats.maxHp, 'health')}</div>
+      ${enemyStatus}
+    </section>
+  </div>${encounter.cue ?? ''}${turnOrderDetails(battle, enemyName, heroPortrait)}
+  <p class="battle-location"><strong>${state.checkpoint.world.tileset}</strong><span>${waveLabel}</span></p>
+  <p class="battle-nameplate" data-hero-name aria-hidden="true"></p></div>
+  <div class="context-region"><div class="actions four-combat-actions"><button class="primary" data-combat-command data-action="${battle.offense}">${actionArtIcon(battle.offense)}${OFFENSIVE_ACTIONS[battle.offense].label}</button>
+    ${actionButtons}<button data-combat-command data-action="run">${actionArtIcon('run')}Run</button></div>
+  <div class="phone-combat-tools"><button type="button" data-open-phone-log aria-haspopup="dialog" aria-controls="phone-combat-log">Log &amp; rolls</button></div>
+  <dialog id="phone-combat-log" class="phone-combat-log" aria-labelledby="phone-log-title">
+    <div class="phone-log-header"><h2 id="phone-log-title">Combat log</h2><form method="dialog"><button autofocus>Close</button></form></div>
+    <div class="phone-log-content"></div>
+  </dialog>
+  <div class="combat-command-info"><div class="combat-command-options"><div class="basic-attack"><h2>${actionArtIcon(battle.offense)}${OFFENSIVE_ACTIONS[battle.offense].label}</h2><p>Attack pool <strong>${pools.attack}d10</strong> · Resource cost <strong>0</strong></p></div>${canSelectAmount ? `<label class="study-amount">Resources to reserve <input id="study-amount" type="number" inputmode="numeric" min="1" max="${projectedResources}" step="1"></label>` : ''}
+  ${actionReasons}</div></div></div></div>
+  <div class="detail-region"><div class="battle-extra">${encounter.mechanics}${classBattleDetails(battle)}
+  ${battle.heroPending ? '<p class="action-reason">Choose another action to finish this turn.</p>' : ''}
+  ${gearActionsPanel(battle, bindDraft, enemyName)}</div></div>`;
+}

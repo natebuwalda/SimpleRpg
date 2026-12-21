@@ -1,6 +1,6 @@
 import { sampleSkills } from '../tests/skill-fixtures';
 import {test,expect} from '@playwright/test';
-import {checkpoint,createCharacter,startAdventure,readCheckpoint,seed,steps,attack} from './helpers';
+import {checkpoint,createCharacter,readCheckpoint,seed,steps,attack} from './helpers';
 declare global { interface Window { __creationWrites:number } }
 const scholar={classId:'warrior' as const,name:'  Moss  ',attributes:{prowess:1,cunning:5,resistance:2},skills: sampleSkills(0, 5, 0)};
 
