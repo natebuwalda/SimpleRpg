@@ -8,7 +8,7 @@ import { RARITY_ENCOUNTER_IDS, type Checkpoint } from '../src/game/types';
 import { loadRoster, parseCheckpoint } from '../src/game/save';
 import { makeCheckpoint, worldWithSpecies } from './fixtures';
 import { monsterStats, selectWaveMonsters } from '../src/game/waves';
-import { findMoreMonsters, restartCheckpoint } from '../src/game/world';
+import { World, restartCheckpoint } from '../src/game/world';
 
 const id = '00000000-0000-4000-8000-000000000001';
 function legacyWorld(world: ReturnType<typeof makeCheckpoint>['world']) {
@@ -66,13 +66,10 @@ test('v24 keeps a late wave and only its previously pending Skill respecs', () =
   ).toEqual(monsterStats('mantis', 15, 'bestiary'));
   const parsed = parseCheckpoint(JSON.stringify(projectAdventure(active!)!));
   expect(parsed).toEqual(projectAdventure(active!)!);
-  const advanced = findMoreMonsters(
-    {
-      ...projectAdventure(active!)!,
-      completedEncounterIds: projectAdventure(active!)!.world.encounters.map((entry) => entry.id),
-    },
-    () => 0,
-  );
+  const advanced = new World({
+    ...projectAdventure(active!)!,
+    completedEncounterIds: projectAdventure(active!)!.world.encounters.map((entry) => entry.id),
+  }).findMoreMonsters({ random: () => 0 });
   expect(advanced).toMatchObject({ waveRules: 'rarity', wave: 16 });
   expect(advanced.world.encounters.every((entry) => entry.rarity === 'epic')).toBe(true);
   expect(restartCheckpoint(projectAdventure(active!)!).world).toEqual(

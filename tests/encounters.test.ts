@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { transition as reduce } from '../src/game/session';
-import { getLivingEncounterAt, getRemainingMonsterCount } from '../src/game/world';
+import { World, getLivingEncounterAt } from '../src/game/world';
 import type { Checkpoint, GameState, EncounterId } from '../src/game/types';
 import { makeCheckpoint, makeWorld } from './fixtures';
 import { scriptedFaces, bestiaryLosingFaces, tradingFaces } from './rolls';
@@ -50,7 +50,7 @@ it('binds battle to slime2 and defeats only that identity', () => {
   });
   if (victory.kind !== 'victory') throw Error('Expected victory');
   expect(victory.checkpoint.world).toEqual(world);
-  expect(getRemainingMonsterCount(victory.checkpoint)).toBe(2);
+  expect(new World(victory.checkpoint).remainingMonsterCount).toBe(2);
   expect(getLivingEncounterAt(victory.checkpoint, { x: 5, y: 3 })?.id).toBe('slime-1');
   expect(getLivingEncounterAt(victory.checkpoint, { x: 15, y: 15 })?.id).toBe('slime-3');
   const exploring = transition(victory, { type: 'acknowledgeVictory' });
@@ -74,7 +74,7 @@ it('clears all three in a different order without duplicate completions', () => 
     if (victory.kind !== 'victory') throw Error('Expected victory');
     cp = victory.checkpoint;
     expect(cp.completedEncounterIds).toEqual(order.slice(0, i + 1));
-    expect(getRemainingMonsterCount(cp)).toBe(2 - i);
+    expect(new World(cp).remainingMonsterCount).toBe(2 - i);
   }
   expect(cp.world).toEqual(world);
 });

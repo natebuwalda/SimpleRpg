@@ -4,7 +4,7 @@ import { expect, test } from 'vitest';
 import { createRosterStore } from '../src/game/roster-store';
 import { parseCheckpoint, loadRoster } from '../src/game/save';
 import { getSaveKeys } from '../src/game/save-keys';
-import { createCheckpoint, findMoreMonsters, generateWorld, restartCheckpoint } from '../src/game/world';
+import { World, createCheckpoint, generateWorld, restartCheckpoint } from '../src/game/world';
 import { iteration20World } from '../e2e/iteration20-world';
 import { hasInteriorThroughTrail } from '../src/game/trail-layouts';
 import { transition } from '../src/game/session';
@@ -42,10 +42,10 @@ test('pre-pilot saves are ignored and the two site keys are separate', () => {
 
 test('Find changes world and spawn, and Restart and reload recover the exact appropriate maps', () => {
   const initial = createCheckpoint(generateWorld(() => 0));
-  const found = findMoreMonsters(
-    { ...initial, completedEncounterIds: initial.world.encounters.map((e) => e.id) },
-    () => 0.99,
-  );
+  const found = new World({
+    ...initial,
+    completedEncounterIds: initial.world.encounters.map((e) => e.id),
+  }).findMoreMonsters({ random: () => 0.99 });
   expect(found.world.tiles).not.toEqual(initial.world.tiles);
   expect(found).toMatchObject({ wave: 2, position: found.world.spawn, initialWorld: initial.world });
   expect(parseCheckpoint(JSON.stringify(found))).toEqual(found);
@@ -151,12 +151,12 @@ test('an Iteration 20 perimeter save resumes exactly and both Find modes use int
     ...restored!,
     completedEncounterIds: iteration20World.encounters.map((entry) => entry.id),
   };
-  const wave2 = findMoreMonsters(cleared, () => 0);
+  const wave2 = new World(cleared).findMoreMonsters({ random: () => 0 });
   expect(wave2.wave).toBe(2);
   expect(hasInteriorThroughTrail(wave2.world)).toBe(true);
   const cleared2 = { ...wave2, completedEncounterIds: wave2.world.encounters.map((entry) => entry.id) };
   for (const early of [false, true]) {
-    const next = findMoreMonsters(cleared2, () => 0, early);
+    const next = new World(cleared2).findMoreMonsters({ random: () => 0, early: early });
     expect(next.world.tileset === wave2.world.tileset).toBe(!early);
     expect(hasInteriorThroughTrail(next.world)).toBe(true);
     expect(restartCheckpoint(next).world).toEqual(iteration20World);

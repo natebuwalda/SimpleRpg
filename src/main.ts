@@ -1,3 +1,4 @@
+import { World } from './game/world';
 import { Progression } from './game/progression';
 import type { EncounterSettlement } from './game/consumable-effects';
 import { isCombatCommand } from './game/combat-actions';
@@ -22,7 +23,6 @@ import './view/outcome-recovery.css';
 import { canReachShop } from './game/shop-placement';
 import type { VictoryAward } from './game/loot';
 import { isUnspentFloorTrapAt, type MapFeatureAction } from './game/map-features';
-import { moveAdventure } from './game/world';
 import { projectExpeditionMap, transitionExpeditionMap } from './game/expedition-session';
 import { resumeExpeditionFight, type ExpeditionStoreAction } from './game/expedition-transactions';
 import { EXPEDITION_ROUTES, type ExpeditionDifficulty } from './game/expedition-routes';
@@ -348,7 +348,7 @@ async function processExpeditionMap(action: UiAction, save: ActiveExpedition, sh
   if (state.kind === 'exploring') {
     if (
       action.type === 'move' &&
-      moveAdventure(state.checkpoint, action.direction) !== state.checkpoint.position
+      new World(state.checkpoint).move(action.direction) !== state.checkpoint.position
     )
       await saveExpedition({ type: 'move', runId, direction: action.direction, seed: expeditionSeed() });
     else if (action.type === 'equip') await saveExpedition({ type: 'gear', runId, loadout: action.loadout });
@@ -474,7 +474,7 @@ async function processShop(action: ShopAction) {
 
 function mapInteraction(action: UiAction): MapFeatureAction | 'blocked' | undefined {
   if (state.kind !== 'exploring') return;
-  const destination = action.type === 'move' ? moveAdventure(state.checkpoint, action.direction) : null;
+  const destination = action.type === 'move' ? new World(state.checkpoint).move(action.direction) : null;
   const room = state.checkpoint.world.bossRoom;
   if (destination && room && bossUnlockPending() && isBossRoomTile(room, destination)) return 'blocked';
   const floor = destination && isUnspentFloorTrapAt(state.checkpoint, destination);

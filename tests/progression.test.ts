@@ -1,7 +1,7 @@
 import { sampleSkills } from './skill-fixtures';
 import { expect, test } from 'vitest';
 import { Progression, createProgression, xpForLevel } from '../src/game/progression';
-import { createCheckpoint, findMoreMonsters, generateWorld, restartCheckpoint } from '../src/game/world';
+import { World, createCheckpoint, generateWorld, restartCheckpoint } from '../src/game/world';
 import { transition } from '../src/game/session';
 import { makeCheckpoint } from './fixtures';
 
@@ -109,14 +109,14 @@ test('winning grants one XP once, and entering battle uses the effective build',
 
 test('finds a wave only after clearing and restarts with original placements and advancement', () => {
   const checkpoint = createCheckpoint(generateWorld(() => 0));
-  expect(findMoreMonsters(checkpoint)).toBe(checkpoint);
+  expect(new World(checkpoint).findMoreMonsters()).toBe(checkpoint);
   const cleared = {
     ...checkpoint,
     position: { x: 4, y: 3 },
     completedEncounterIds: checkpoint.world.encounters.map((slime) => slime.id),
     progression: new Progression(createProgression()).awardXp(10),
   };
-  const wave = findMoreMonsters(cleared, () => 0);
+  const wave = new World(cleared).findMoreMonsters({ random: () => 0 });
   expect(wave.completedEncounterIds).toEqual([]);
   expect(wave.world.tiles).not.toEqual(cleared.world.tiles);
   expect(wave.position).toEqual(wave.world.spawn);

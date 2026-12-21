@@ -6,7 +6,7 @@ import { expect, test } from 'vitest';
 import { createRosterStore } from '../src/game/roster-store';
 import { parseCheckpoint } from '../src/game/save';
 import { getSaveKeys } from '../src/game/save-keys';
-import { findMoreMonsters, restartCheckpoint } from '../src/game/world';
+import { World, restartCheckpoint } from '../src/game/world';
 import type { Checkpoint } from '../src/game/types';
 import { makeCheckpoint, worldWithSpecies } from './fixtures';
 
@@ -162,7 +162,7 @@ test('a reset confirmation cannot transfer from an invalid v16 roster to v18', a
 });
 
 test('only acceptance may advance early and an ordinary save cannot change the rotation', async () => {
-  const wave2 = clear(findMoreMonsters(clear(makeCheckpoint()), fixed));
+  const wave2 = clear(new World(clear(makeCheckpoint())).findMoreMonsters({ random: fixed }));
   const prod = storageFixture(wave2, 26);
   expect((await prod.store.transact({ ...find, early: true })).kind).toBe('invalid');
   expect(prod.data.get(keys.current)).toBe(prod.raw);
@@ -189,11 +189,13 @@ test('only acceptance may advance early and an ordinary save cannot change the r
   ).toBe('invalid');
   const restarted = restartCheckpoint(wave3);
   expect(restarted.world).toEqual(wave3.initialWorld);
-  expect(findMoreMonsters(clear(restarted), () => 0.9).world.tileset).toBe(rotation.order[0]);
+  expect(new World(clear(restarted)).findMoreMonsters({ random: () => 0.9 }).world.tileset).toBe(
+    rotation.order[0],
+  );
 });
 
 test('current checkpoints reject malformed schedules and mismatched world tilesets', () => {
-  const checkpoint = findMoreMonsters(clear(makeCheckpoint()), fixed);
+  const checkpoint = new World(clear(makeCheckpoint())).findMoreMonsters({ random: fixed });
   const rotation = checkpoint.biomeRotation!;
   for (const invalid of [
     {

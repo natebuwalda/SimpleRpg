@@ -8,7 +8,7 @@ import { createRosterStore, type RosterCommand } from '../src/game/roster-store'
 import type { SaveLocks } from '../src/game/save-coordinator';
 import { parseCheckpoint } from '../src/game/save';
 import { stockShop } from '../src/game/shops';
-import { findMoreMonsters, restartCheckpoint } from '../src/game/world';
+import { World, restartCheckpoint } from '../src/game/world';
 import type { Checkpoint } from '../src/game/types';
 import { makeCheckpoint, worldWithSpecies } from './fixtures';
 
@@ -214,7 +214,11 @@ test('older maps remain exact, with the first successful Find scheduling the rem
 test('new runs keep the chosen early Black Market wave across Find and reroll it on Restart', () => {
   const cp = atStore();
   const cleared: Checkpoint = { ...cp, completedEncounterIds: cp.world.encounters.map((entry) => entry.id) };
-  expect(findMoreMonsters(cleared, () => 0.9)).toMatchObject({ wave: 3, earlyBlackMarketWave: 4, shops: [] });
+  expect(new World(cleared).findMoreMonsters({ random: () => 0.9 })).toMatchObject({
+    wave: 3,
+    earlyBlackMarketWave: 4,
+    shops: [],
+  });
   const restarted = restartCheckpoint(cp, () => 0.99);
   expect(restarted).toMatchObject({
     wave: 1,

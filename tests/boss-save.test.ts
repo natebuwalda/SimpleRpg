@@ -4,14 +4,7 @@ import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
 import { BIOME_IDS } from '../src/game/biomes';
 import { getBossRoomState } from '../src/game/boss-room';
-import {
-  canFindMoreMonsters,
-  createCheckpoint,
-  findAndSpawnBoss,
-  findMoreMonsters,
-  generateWorld,
-  restartCheckpoint,
-} from '../src/game/world';
+import { World, createCheckpoint, generateWorld, restartCheckpoint } from '../src/game/world';
 import { loadRoster, parseCheckpoint } from '../src/game/save';
 import { createRosterStore } from '../src/game/roster-store';
 import { applyVictoryLoot, rollBossVictoryLoot } from '../src/game/loot';
@@ -24,15 +17,12 @@ const id = '00000000-0000-4000-8000-000000000001';
 const order = [...BIOME_IDS.filter((biome) => biome !== 'forest'), 'forest' as const];
 function capstone() {
   const base = makeCheckpoint();
-  return findMoreMonsters(
-    {
-      ...base,
-      wave: 6,
-      biomeRotation: { order, index: 7, blockStartWave: 5 },
-      completedEncounterIds: base.world.encounters.map((entry) => entry.id),
-    },
-    () => 0,
-  );
+  return new World({
+    ...base,
+    wave: 6,
+    biomeRotation: { order, index: 7, blockStartWave: 5 },
+    completedEncounterIds: base.world.encounters.map((entry) => entry.id),
+  }).findMoreMonsters({ random: () => 0 });
 }
 function historic(checkpoint: Checkpoint) {
   const { bossRoom, ...world } = checkpoint.world;
@@ -113,8 +103,8 @@ test('the original tutorial saves Slymok, unlocks it durably, and pays once on v
   block(false);
   expect((await store.transact(clear)).kind).toBe('saved');
   expect(getBossRoomState(projectAdventure(store.read().roster!.slots[0])!)).toBe('open');
-  expect(canFindMoreMonsters(cleared)).toBe(true);
-  const skipped = findMoreMonsters(cleared, () => 0.2);
+  expect(new World(cleared).canFindMoreMonsters).toBe(true);
+  const skipped = new World(cleared).findMoreMonsters({ random: () => 0.2 });
   expect(skipped).toMatchObject({ wave: 2, progression: { xp: 3 }, initialWorld: initial.world });
   expect(parse(skipped)).toEqual(skipped);
   expect(parse({ ...skipped, world: { ...skipped.world, bossRoom: initial.world.bossRoom } })).toBeNull();
@@ -158,7 +148,7 @@ test('the Acceptance shortcut opens a durable boss-only map and resumes the rota
     completedEncounterIds: [...cap.world.encounters.map((entry) => entry.id), 'boss' as const],
   };
   const command = { type: 'findAndSpawnBoss', id, expectedRevision: 1 } as const;
-  expect(findAndSpawnBoss(cap, () => 0)).toBe(cap);
+  expect(new World(cap).findAndSpawnBoss(() => 0)).toBe(cap);
   expect((await storeWith(cleared).store.transact(command)).kind).toBe('invalid');
   const { store, snapshot, block } = storeWith(cleared, true);
   expect((await store.transact(command)).kind).toBe('saved');
@@ -203,9 +193,11 @@ test('the Acceptance shortcut opens a durable boss-only map and resumes the rota
   expect((await store.transact(finish)).kind).toBe('stale');
   const defeated = projectAdventure(store.read().roster!.slots[0])!;
   expect(defeated.inventory[loot.gear!]).toBe(1);
-  const repeated = findAndSpawnBoss(defeated, () => 0);
+  const repeated = new World(defeated).findAndSpawnBoss(() => 0);
   expect(parse(repeated)).toEqual(repeated);
-  const regular = findMoreMonsters({ ...repeated, completedEncounterIds: ['boss'] }, () => 0);
+  const regular = new World({ ...repeated, completedEncounterIds: ['boss'] }).findMoreMonsters({
+    random: () => 0,
+  });
   expect(regular).toMatchObject({
     wave: 10,
     world: { tileset: order[0] },

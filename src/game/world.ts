@@ -1,3 +1,4 @@
+import type { RandomSource } from './dice';
 import {
   ENCOUNTER_IDS,
   RARITY_ENCOUNTER_IDS,
@@ -93,11 +94,6 @@ function bossRoomTiles(room?: BossRoom): Position[] {
   return room ? [room.entrance, ...room.footprint] : [];
 }
 
-export function moveAdventure(checkpoint: Checkpoint, direction: Direction): Position {
-  const next = move(checkpoint.world, checkpoint.position, direction);
-  return canEnterBossRoom(checkpoint, next) ? next : checkpoint.position;
-}
-
 export function move(world: WorldGeometry, position: Position, direction: Direction): Position {
   const offset = STEP_OFFSETS[direction];
   const next = { x: position.x + offset.x, y: position.y + offset.y };
@@ -168,90 +164,6 @@ export function restartCheckpoint(
   });
 }
 
-export function canFindMoreMonsters(checkpoint: Checkpoint): boolean {
-  const room = getBossRoomState(checkpoint);
-  return (
-    checkpoint.wave < MAX_WAVE &&
-    getRemainingMonsterCount(checkpoint) === 0 &&
-    (room === 'none' ||
-      room === 'defeated' ||
-      (room === 'open' && checkpoint.world.bossRoom?.bossId === TUTORIAL_BOSS_ID))
-  );
-}
-
-export function canFindInNextBiome(checkpoint: Checkpoint): boolean {
-  return (
-    checkpoint.bossShortcutFromWave === undefined &&
-    canFindMoreMonsters(checkpoint) &&
-    canAdvanceBiomeEarly(checkpoint.wave, checkpoint.biomeRotation)
-  );
-}
-
-export function willFindChangeBiome(checkpoint: Checkpoint): boolean {
-  const currentWave = checkpoint.bossShortcutFromWave ?? checkpoint.wave;
-  const next = previewBiomeStep(currentWave, checkpoint.biomeRotation);
-  return next === null || next.tileset !== checkpoint.world.tileset;
-}
-
-export function findAndSpawnBoss(checkpoint: Checkpoint, random = Math.random): Checkpoint {
-  if (!canFindMoreMonsters(checkpoint)) return checkpoint;
-  const boss = BOSS_IDS_BY_BIOME[checkpoint.world.tileset];
-  const { world: geometry, bossRoom } = generateTerrainWithFeatures(
-    checkpoint.world.tileset,
-    random,
-    [],
-    { floorTrap: false, boss },
-    checkpoint.world,
-  );
-  if (!bossRoom) throw new Error('Missing generated boss room');
-  const { mapFeatures: _features, ...progress } = checkpoint;
-  const world: WorldDefinition = { ...geometry, version: 6, encounters: [], bossRoom };
-  return {
-    ...progress,
-    world,
-    shops: [],
-    position: { ...world.spawn },
-    completedEncounterIds: [],
-    wave: checkpoint.wave + 1,
-    waveRules: 'rarity',
-    bossShortcutFromWave: checkpoint.bossShortcutFromWave ?? checkpoint.wave,
-  };
-}
-
-export function findMoreMonsters(checkpoint: Checkpoint, random = Math.random, early = false): Checkpoint {
-  if (early ? !canFindInNextBiome(checkpoint) : !canFindMoreMonsters(checkpoint)) return checkpoint;
-  const { bossShortcutFromWave, ...progress } = checkpoint;
-  const previousRegularWave = bossShortcutFromWave ?? checkpoint.wave;
-  const wave = checkpoint.wave + 1;
-  const { tileset, rotation } = nextBiome(previousRegularWave, checkpoint.biomeRotation, random, early);
-  const biomeRotation = rotation && {
-    ...rotation,
-    blockStartWave: rotation.blockStartWave + checkpoint.wave - previousRegularWave,
-  };
-  const earlyBlackMarketWave =
-    checkpoint.earlyBlackMarketWave ?? chooseEarlyBlackMarketWave(checkpoint.wave, random);
-  const kinds = shopsForWave(wave, biomeRotation?.blockStartWave === wave, earlyBlackMarketWave, random);
-  const { world, shops } = worldForWave(
-    wave,
-    tileset,
-    random,
-    checkpoint.world,
-    kinds,
-    isBiomeCapstone(wave, biomeRotation) ? BOSS_IDS_BY_BIOME[tileset] : undefined,
-  );
-  return initializeMapFeatures({
-    ...progress,
-    world,
-    shops,
-    earlyBlackMarketWave,
-    biomeRotation,
-    position: { ...world.spawn },
-    completedEncounterIds: [],
-    wave,
-    waveRules: 'rarity',
-  });
-}
-
 export function placeMonsters(
   world: WorldGeometry,
   monsters: readonly (MonsterId | MonsterVariant)[],
@@ -294,8 +206,115 @@ export function getLivingEncounterAt(
     ) ?? null
   );
 }
-export function getRemainingMonsterCount(checkpoint: Checkpoint): number {
-  return checkpoint.world.encounters.filter(
-    (encounter) => !checkpoint.completedEncounterIds.includes(encounter.id),
-  ).length;
+
+export class World {
+  constructor(private readonly checkpoint: Readonly<Checkpoint>) {}
+
+  encounterAt(position: Position) {
+    return getLivingEncounterAt(this.checkpoint, position);
+  }
+  move(direction: Direction): Position {
+    const checkpoint = this.checkpoint;
+    const next = move(checkpoint.world, checkpoint.position, direction);
+    return canEnterBossRoom(checkpoint, next) ? next : checkpoint.position;
+  }
+
+  get canFindMoreMonsters(): boolean {
+    const checkpoint = this.checkpoint;
+    const room = getBossRoomState(checkpoint);
+    return (
+      checkpoint.wave < MAX_WAVE &&
+      this.remainingMonsterCount === 0 &&
+      (room === 'none' ||
+        room === 'defeated' ||
+        (room === 'open' && checkpoint.world.bossRoom?.bossId === TUTORIAL_BOSS_ID))
+    );
+  }
+
+  get canFindInNextBiome(): boolean {
+    const checkpoint = this.checkpoint;
+    return (
+      checkpoint.bossShortcutFromWave === undefined &&
+      this.canFindMoreMonsters &&
+      canAdvanceBiomeEarly(checkpoint.wave, checkpoint.biomeRotation)
+    );
+  }
+
+  get willFindChangeBiome(): boolean {
+    const checkpoint = this.checkpoint;
+    const currentWave = checkpoint.bossShortcutFromWave ?? checkpoint.wave;
+    const next = previewBiomeStep(currentWave, checkpoint.biomeRotation);
+    return next === null || next.tileset !== checkpoint.world.tileset;
+  }
+
+  findAndSpawnBoss(random: RandomSource = Math.random): Checkpoint {
+    const checkpoint = this.checkpoint;
+    if (!this.canFindMoreMonsters) return checkpoint;
+    const boss = BOSS_IDS_BY_BIOME[checkpoint.world.tileset];
+    const { world: geometry, bossRoom } = generateTerrainWithFeatures(
+      checkpoint.world.tileset,
+      random,
+      [],
+      { floorTrap: false, boss },
+      checkpoint.world,
+    );
+    if (!bossRoom) throw new Error('Missing generated boss room');
+    const { mapFeatures: _features, ...progress } = checkpoint;
+    const world: WorldDefinition = { ...geometry, version: 6, encounters: [], bossRoom };
+    return {
+      ...progress,
+      world,
+      shops: [],
+      position: { ...world.spawn },
+      completedEncounterIds: [],
+      wave: checkpoint.wave + 1,
+      waveRules: 'rarity',
+      bossShortcutFromWave: checkpoint.bossShortcutFromWave ?? checkpoint.wave,
+    };
+  }
+
+  findMoreMonsters({
+    random = Math.random,
+    early = false,
+  }: { random?: RandomSource; early?: boolean } = {}): Checkpoint {
+    const checkpoint = this.checkpoint;
+    if (early ? !this.canFindInNextBiome : !this.canFindMoreMonsters) return checkpoint;
+    const { bossShortcutFromWave, ...progress } = checkpoint;
+    const previousRegularWave = bossShortcutFromWave ?? checkpoint.wave;
+    const wave = checkpoint.wave + 1;
+    const { tileset, rotation } = nextBiome(previousRegularWave, checkpoint.biomeRotation, random, early);
+    const biomeRotation = rotation && {
+      ...rotation,
+      blockStartWave: rotation.blockStartWave + checkpoint.wave - previousRegularWave,
+    };
+    const earlyBlackMarketWave =
+      checkpoint.earlyBlackMarketWave ?? chooseEarlyBlackMarketWave(checkpoint.wave, random);
+    const kinds = shopsForWave(wave, biomeRotation?.blockStartWave === wave, earlyBlackMarketWave, random);
+    const { world, shops } = worldForWave(
+      wave,
+      tileset,
+      random,
+      checkpoint.world,
+      kinds,
+      isBiomeCapstone(wave, biomeRotation) ? BOSS_IDS_BY_BIOME[tileset] : undefined,
+    );
+    return initializeMapFeatures({
+      ...progress,
+      world,
+      shops,
+      earlyBlackMarketWave,
+      biomeRotation,
+      position: { ...world.spawn },
+      completedEncounterIds: [],
+      wave,
+      waveRules: 'rarity',
+    });
+  }
+
+  get remainingMonsterCount(): number {
+    const checkpoint = this.checkpoint;
+    return checkpoint.world.encounters.filter(
+      (encounter) => !checkpoint.completedEncounterIds.includes(encounter.id),
+    ).length;
+  }
 }

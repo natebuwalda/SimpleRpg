@@ -12,7 +12,7 @@ import {
   type MapFeatureLayout,
 } from '../src/game/map-features';
 import { createRosterStore, type RosterCommand } from '../src/game/roster-store';
-import { createCheckpoint, findMoreMonsters, generateWorld } from '../src/game/world';
+import { World, createCheckpoint, generateWorld } from '../src/game/world';
 import { makeCheckpoint } from './fixtures';
 import type { Checkpoint } from '../src/game/types';
 
@@ -99,10 +99,10 @@ test('one tutorial claim survives a failed write and Restart', async () => {
 
 test('a lethal trapped chest spends the trap without awarding loot', async () => {
   const one = makeCheckpoint();
-  const two = findMoreMonsters(
-    { ...one, completedEncounterIds: one.world.encounters.map((enemy) => enemy.id) },
-    () => 0,
-  );
+  const two = new World({
+    ...one,
+    completedEncounterIds: one.world.encounters.map((enemy) => enemy.id),
+  }).findMoreMonsters({ random: () => 0 });
   const layout = two.world.features!;
   let cp = { ...two, hp: 1, overextended: 2, position: layout.chest.position };
   for (let seed = 0; seed < 512; seed++) {
@@ -152,10 +152,10 @@ test('Iteration 25 progress migrates without adding features to its saved map', 
 
 function trapMap() {
   const base = makeCheckpoint();
-  return findMoreMonsters(
-    { ...base, completedEncounterIds: base.world.encounters.map((enemy) => enemy.id) },
-    () => 0.4,
-  );
+  return new World({
+    ...base,
+    completedEncounterIds: base.world.encounters.map((enemy) => enemy.id),
+  }).findMoreMonsters({ random: () => 0.4 });
 }
 
 function withDetectionSeed(checkpoint: Checkpoint, misses: DetectionPair[], hit?: DetectionPair): Checkpoint {

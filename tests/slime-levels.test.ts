@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { isWave, MAX_WAVE, monsterStats } from '../src/game/waves';
 import { resolveTurn } from '../src/game/battle';
-import { findMoreMonsters, restartCheckpoint } from '../src/game/world';
+import { World, restartCheckpoint } from '../src/game/world';
 import { transition } from '../src/game/session';
 import { createSlimeBattle as createBattle, makeCheckpoint } from './fixtures';
 
@@ -41,12 +41,12 @@ test('Find advances only a cleared wave and Restart restores level one', () => {
     ...checkpoint,
     completedEncounterIds: checkpoint.world.encounters.map((slime) => slime.id),
   };
-  const next = findMoreMonsters(cleared, () => 0);
+  const next = new World(cleared).findMoreMonsters({ random: () => 0 });
   expect(next.wave).toBe(2);
   expect(next.completedEncounterIds).toEqual([]);
-  expect(findMoreMonsters(next)).toBe(next);
+  expect(new World(next).findMoreMonsters()).toBe(next);
   const final = { ...cleared, wave: MAX_WAVE, waveRules: 'legacy-slime' as const };
-  expect(findMoreMonsters(final)).toBe(final);
+  expect(new World(final).findMoreMonsters()).toBe(final);
   expect(restartCheckpoint(next)).toMatchObject({
     wave: 1,
     world: checkpoint.world,
@@ -96,7 +96,7 @@ test('the final slime wave is clearable within the recorded dice limit', () => {
   const attack = won.lastTurn?.[0];
   if (attack?.kind !== 'attack') throw Error('Expected a hero attack');
   expect(attack.roll.defense.original).toHaveLength(1024);
-  expect(findMoreMonsters(won.checkpoint)).toBe(won.checkpoint);
+  expect(new World(won.checkpoint).findMoreMonsters()).toBe(won.checkpoint);
 });
 
 test('victory reports credited rather than nominal XP at the player numeric limit', () => {

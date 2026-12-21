@@ -1,11 +1,5 @@
 import { expect, it } from 'vitest';
-import {
-  placeMonsters,
-  isWalkable,
-  move,
-  getLivingEncounterAt,
-  getRemainingMonsterCount,
-} from '../src/game/world';
+import { World, placeMonsters, isWalkable, move, getLivingEncounterAt } from '../src/game/world';
 import { makeWorld, makeCheckpoint } from './fixtures';
 it('constant RNG terminates without duplicate positions', () => {
   expect(placeMonsters(makeWorld(), ['slime', 'slime', 'slime'], [], [], () => 0)).toEqual([
@@ -127,8 +121,8 @@ it.each([
 it('looks up and counts living encounters independently', () => {
   const cp = makeCheckpoint();
   expect(getLivingEncounterAt(cp, { x: 8, y: 8 })?.id).toBe('slime-2');
-  expect(getRemainingMonsterCount(cp)).toBe(3);
+  expect(new World(cp).remainingMonsterCount).toBe(3);
   const partial = { ...cp, completedEncounterIds: ['slime-2' as const] };
   expect(getLivingEncounterAt(partial, { x: 8, y: 8 })).toBeNull();
-  expect(getRemainingMonsterCount(partial)).toBe(2);
+  expect(new World(partial).remainingMonsterCount).toBe(2);
 });

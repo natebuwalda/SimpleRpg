@@ -1,3 +1,4 @@
+import { World } from '../game/world';
 import { Character } from '../game/character';
 import { uiArtIcon } from './ui-art';
 import { saveRecovery } from './save-recovery';
@@ -33,12 +34,6 @@ import {
 } from './equipment';
 import { BOSSES, TUTORIAL_BOSS_ID } from '../game/bosses';
 import { getBossRoomState } from '../game/boss-room';
-import {
-  canFindInNextBiome,
-  canFindMoreMonsters,
-  getRemainingMonsterCount,
-  willFindChangeBiome,
-} from '../game/world';
 import {
   combatStatusChits,
   mapStatusChits,
@@ -472,7 +467,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   };
 
   const remainingMonsters = (state: GameState) => {
-    const remaining = state.kind === 'title' ? 3 : getRemainingMonsterCount(state.checkpoint);
+    const remaining = state.kind === 'title' ? 3 : new World(state.checkpoint).remainingMonsterCount;
     const remainingText = `${remaining} ${remaining === 1 ? 'monster remains' : 'monsters remain'}.`;
     return { remaining, remainingText };
   };
@@ -585,7 +580,9 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     const roomStatus = getBossRoomState(state.checkpoint);
     const room = state.checkpoint.world.bossRoom;
     const optionalBoss = room?.bossId === TUTORIAL_BOSS_ID;
-    const findLabel = willFindChangeBiome(state.checkpoint) ? 'Find in next biome' : 'Find more monsters';
+    const findLabel = new World(state.checkpoint).willFindChangeBiome
+      ? 'Find in next biome'
+      : 'Find more monsters';
     const entranceLocation = room ? `Entrance at ${room.entrance.x}, ${room.entrance.y}.` : '';
     const roomNotice = !room
       ? ''
@@ -825,13 +822,16 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       const { roomStatus, findLabel, roomNotice, bossNotice } = describeBossRoom(state, gatePending);
       const buildFindControls = () => {
         const canFind =
-          state.kind === 'exploring' && !expedition && !gatePending && canFindMoreMonsters(state.checkpoint);
+          state.kind === 'exploring' &&
+          !expedition &&
+          !gatePending &&
+          new World(state.checkpoint).canFindMoreMonsters;
         const findControls = !canFind
           ? ''
           : `<div class="find-controls">
         <button class="roster-wide" data-find-command data-action="findMoreMonsters" ${canChange ? '' : 'disabled data-unavailable'}>${findLabel}</button>
         ${allowEarlyBiome ? `<button class="roster-wide" data-find-command data-action="findAndSpawnBoss" ${canChange ? '' : 'disabled data-unavailable'}>Find and Spawn Boss</button>` : ''}
-        ${allowEarlyBiome && canFindInNextBiome(state.checkpoint) ? `<button class="roster-wide" data-find-command data-action="findInNextBiome" ${canChange ? '' : 'disabled data-unavailable'}>Skip to next biome</button>` : ''}
+        ${allowEarlyBiome && new World(state.checkpoint).canFindInNextBiome ? `<button class="roster-wide" data-find-command data-action="findInNextBiome" ${canChange ? '' : 'disabled data-unavailable'}>Skip to next biome</button>` : ''}
       </div>`;
         return { canFind, findControls };
       };

@@ -1,3 +1,4 @@
+import { World } from './world';
 import { Character } from './character';
 import { startingResources } from './combat-actions';
 import { emptyConsumableState, type ConsumableState, type EncounterSettlement } from './consumable-effects';
@@ -15,7 +16,6 @@ import type { VictoryAward } from './loot';
 import { adventureFields, type SharedCharacterState } from './roster';
 import { transition } from './session';
 import type { Action, Checkpoint, GameState } from './types';
-import { getRemainingMonsterCount } from './world';
 
 type ExpeditionVitals = Pick<Checkpoint, 'hp'> &
   Omit<ConsumableState, 'consumables'> & { currentResources: number };
@@ -135,7 +135,7 @@ export function transitionExpeditionMap(
     inventory,
     consumables,
   } = next.checkpoint;
-  const clearedMap = next.kind === 'victory' && getRemainingMonsterCount(next.checkpoint) === 0;
+  const clearedMap = next.kind === 'victory' && new World(next.checkpoint).remainingMonsterCount === 0;
   const route =
     next.kind === 'defeat'
       ? applyExpeditionAction(run.route, { type: 'defeat' })!

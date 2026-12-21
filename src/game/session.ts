@@ -1,7 +1,7 @@
 import { Progression } from './progression';
 import { isCombatCommand } from './combat-actions';
 import type { Action, GameState } from './types';
-import { createCheckpoint, getLivingEncounterAt, moveAdventure, restartCheckpoint } from './world';
+import { World, createCheckpoint, restartCheckpoint } from './world';
 import {
   clampConsumableCaps,
   consumableState,
@@ -53,9 +53,10 @@ function moveHero(
   rng: RandomSource,
   mode: 'adventure' | 'expedition',
 ): GameState {
-  const position = moveAdventure(state.checkpoint, action.direction);
+  const world = new World(state.checkpoint);
+  const position = world.move(action.direction);
   if (position === state.checkpoint.position) return state;
-  const encounter = getLivingEncounterAt(state.checkpoint, position);
+  const encounter = world.encounterAt(position);
   const boss = livingBossAt(state.checkpoint, position);
   if (encounter || boss) {
     const { equipment } = state.checkpoint;

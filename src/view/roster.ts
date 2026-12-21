@@ -1,3 +1,4 @@
+import { World } from '../game/world';
 import { Character } from '../game/character';
 import { modeCardArt, uiArtIcon, uiArtPath } from './ui-art';
 import { CHARACTER_SECTIONS, characterManagement, type CharacterSection } from './character-management';
@@ -8,7 +9,6 @@ import { adventureCharacter } from '../game/consumable-effects';
 import type { RosterSlot } from '../game/roster';
 import { mountConfirmation } from './confirmation';
 import { restartNote } from './save-recovery';
-import { getRemainingMonsterCount } from '../game/world';
 import { getBossRoomState } from '../game/boss-room';
 import { CLASS_DEFINITIONS, type ClassId } from '../game/combat-actions';
 type Callbacks = {
@@ -34,7 +34,7 @@ function waveProgress(checkpoint: Checkpoint): string {
         : room === 'open'
           ? ' · Boss room unlocked'
           : ' · Boss room sealed';
-  return `${count - getRemainingMonsterCount(checkpoint)} / ${count} monsters defeated${status}`;
+  return `${count - new World(checkpoint).remainingMonsterCount} / ${count} monsters defeated${status}`;
 }
 export function mountRoster(root: HTMLElement, callbacks: Callbacks) {
   let observation: RosterObservation = {

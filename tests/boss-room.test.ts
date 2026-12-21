@@ -1,15 +1,9 @@
+import { World } from '../src/game/world';
 import { expect, test } from 'vitest';
 import { BIOME_IDS } from '../src/game/biomes';
 import { BOSS_IDS_BY_BIOME, bossStats } from '../src/game/bosses';
 import { canEnterBossRoom, getBossRoomState, validateBossRoom } from '../src/game/boss-room';
 import { generateTerrainWithFeatures } from '../src/game/forest';
-import {
-  canFindInNextBiome,
-  canFindMoreMonsters,
-  findAndSpawnBoss,
-  findMoreMonsters,
-  willFindChangeBiome,
-} from '../src/game/world';
 import type { BiomeRotation } from '../src/game/biome-rotation';
 import { MAX_WAVE, rarityWaveBudget } from '../src/game/waves';
 import { Progression, createProgression } from '../src/game/progression';
@@ -20,7 +14,7 @@ test('normal Find predicts the actual biome through tutorials, legacy maps and s
   const base = makeCheckpoint();
   const cleared = { ...base, completedEncounterIds: base.world.encounters.map((entry) => entry.id) };
   const order = [...BIOME_IDS.filter((biome) => biome !== 'forest'), 'forest'] as BiomeRotation['order'];
-  const shortcut = findAndSpawnBoss(cleared, () => 0);
+  const shortcut = new World(cleared).findAndSpawnBoss(() => 0);
   const states: [Checkpoint, boolean][] = [
     [cleared, true],
     [{ ...cleared, biomeRotation: { order, index: 0, blockStartWave: 2 } }, true],
@@ -31,8 +25,10 @@ test('normal Find predicts the actual biome through tutorials, legacy maps and s
     [{ ...shortcut, completedEncounterIds: ['boss' as const] }, true],
   ];
   for (const [current, changes] of states) {
-    expect(willFindChangeBiome(current)).toBe(changes);
-    expect(findMoreMonsters(current, () => 0).world.tileset !== current.world.tileset).toBe(changes);
+    expect(new World(current).willFindChangeBiome).toBe(changes);
+    expect(
+      new World(current).findMoreMonsters({ random: () => 0 }).world.tileset !== current.world.tileset,
+    ).toBe(changes);
   }
 });
 
@@ -83,7 +79,7 @@ test.each(BIOME_IDS)('%s hosts its own boss on the third regular map', (biome) =
     biomeRotation: { order, index: order.indexOf(biome), blockStartWave: 2 },
     completedEncounterIds: base.world.encounters.map((entry) => entry.id),
   };
-  const capstone = findMoreMonsters(second, () => 0.3);
+  const capstone = new World(second).findMoreMonsters({ random: () => 0.3 });
   expect(capstone.world.tileset).toBe(biome);
   expect(capstone.world.bossRoom?.bossId).toBe(BOSS_IDS_BY_BIOME[biome]);
   expect(getBossRoomState(capstone)).toBe('sealed');
@@ -91,7 +87,9 @@ test.each(BIOME_IDS)('%s hosts its own boss on the third regular map', (biome) =
     ...capstone,
     completedEncounterIds: [...capstone.world.encounters.map((entry) => entry.id), 'boss' as const],
   };
-  expect(findAndSpawnBoss(cleared, () => 0.3).world.bossRoom?.bossId).toBe(BOSS_IDS_BY_BIOME[biome]);
+  expect(new World(cleared).findAndSpawnBoss(() => 0.3).world.bossRoom?.bossId).toBe(
+    BOSS_IDS_BY_BIOME[biome],
+  );
 });
 
 test('the pilot room appears on the third Forest map and gates Find after the ordinary clear', () => {
@@ -103,9 +101,9 @@ test('the pilot room appears on the third Forest map and gates Find after the or
     biomeRotation: { order, index: 7, blockStartWave: 8 },
     completedEncounterIds: base.world.encounters.map((entry) => entry.id),
   };
-  expect(canFindInNextBiome(second)).toBe(false);
-  expect(findMoreMonsters(second, () => 0, true)).toBe(second);
-  const third = findMoreMonsters(second, () => 0);
+  expect(new World(second).canFindInNextBiome).toBe(false);
+  expect(new World(second).findMoreMonsters({ random: () => 0, early: true })).toBe(second);
+  const third = new World(second).findMoreMonsters({ random: () => 0 });
   expect(third.wave).toBe(10);
   expect(third.world.bossRoom?.bossId).toBe('dire-boar');
   expect(third.world.encounters.length).toBeGreaterThanOrEqual(2);
@@ -116,11 +114,11 @@ test('the pilot room appears on the third Forest map and gates Find after the or
   const open = { ...third, completedEncounterIds: third.world.encounters.map((entry) => entry.id) };
   expect(getBossRoomState(open)).toBe('open');
   expect(canEnterBossRoom(open, entrance)).toBe(true);
-  expect(canFindMoreMonsters(open)).toBe(false);
+  expect(new World(open).canFindMoreMonsters).toBe(false);
   const defeated = { ...open, completedEncounterIds: [...open.completedEncounterIds, 'boss' as const] };
   expect(getBossRoomState(defeated)).toBe('defeated');
-  expect(canFindMoreMonsters(defeated)).toBe(true);
-  expect(findMoreMonsters(defeated, () => 0).world.bossRoom).toBeUndefined();
+  expect(new World(defeated).canFindMoreMonsters).toBe(true);
+  expect(new World(defeated).findMoreMonsters({ random: () => 0 }).world.bossRoom).toBeUndefined();
 });
 
 test('a crowded Forest capstone falls back to room-capable terrain instead of blocking Find', () => {
@@ -152,16 +150,16 @@ test.each([8, 9])('the shortcut preserves the Forest block slot after regular Wa
     biomeRotation: { order, index: 7, blockStartWave: 8 },
     completedEncounterIds: base.world.encounters.map((entry) => entry.id),
   };
-  const shortcut = findAndSpawnBoss(regular, () => 0);
+  const shortcut = new World(regular).findAndSpawnBoss(() => 0);
   expect(getBossRoomState(shortcut)).toBe('open');
-  expect(findAndSpawnBoss(shortcut, () => 0)).toBe(shortcut);
+  expect(new World(shortcut).findAndSpawnBoss(() => 0)).toBe(shortcut);
   const defeated = { ...shortcut, completedEncounterIds: ['boss' as const] };
-  expect(canFindInNextBiome(defeated)).toBe(false);
-  const resumed = findMoreMonsters(defeated, () => 0);
+  expect(new World(defeated).canFindInNextBiome).toBe(false);
+  const resumed = new World(defeated).findMoreMonsters({ random: () => 0 });
   expect(resumed.wave).toBe(wave + 2);
   expect(resumed.world.tileset).toBe('forest');
   expect(resumed.biomeRotation?.blockStartWave).toBe(9);
   expect(resumed.world.bossRoom?.bossId).toBe(wave === 9 ? 'dire-boar' : undefined);
   const capped = { ...regular, wave: MAX_WAVE };
-  expect(findAndSpawnBoss(capped, () => 0)).toBe(capped);
+  expect(new World(capped).findAndSpawnBoss(() => 0)).toBe(capped);
 });

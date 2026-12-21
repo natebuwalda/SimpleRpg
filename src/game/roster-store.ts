@@ -24,13 +24,7 @@ import type { CharacterData, Checkpoint, WorldDefinition } from './types';
 import { Character, isValidCharacter } from './character';
 import { startingResources } from './combat-actions';
 import { isStartingAllocation, type SkillRatings } from './skills';
-import {
-  createCheckpoint,
-  findAndSpawnBoss,
-  findMoreMonsters,
-  generateWorld,
-  restartCheckpoint,
-} from './world';
+import { World, createCheckpoint, generateWorld, restartCheckpoint } from './world';
 import { Progression, type Rating } from './progression';
 import { monsterStats } from './waves';
 import { monsterThreat } from './monster-rarity';
@@ -142,8 +136,11 @@ export function createRosterStore(
           return null;
         checkpoint =
           command.type === 'findAndSpawnBoss'
-            ? findAndSpawnBoss(savedAdventure, dependencies.newWaveRandom)
-            : findMoreMonsters(savedAdventure, dependencies.newWaveRandom, command.early);
+            ? new World(savedAdventure).findAndSpawnBoss(dependencies.newWaveRandom)
+            : new World(savedAdventure).findMoreMonsters({
+                random: dependencies.newWaveRandom,
+                early: command.early,
+              });
         if (checkpoint === savedAdventure) return null;
         break;
       }

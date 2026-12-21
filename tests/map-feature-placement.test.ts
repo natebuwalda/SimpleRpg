@@ -4,7 +4,7 @@ import { generateTerrainWithFeatures } from '../src/game/forest';
 import { isValidRarityRoster, selectWaveMonsters } from '../src/game/waves';
 import { RARITY_ENCOUNTER_IDS } from '../src/game/types';
 import { isReachableLayout } from '../src/game/terrain';
-import { createCheckpoint, findMoreMonsters, generateWorld, placeMonsters } from '../src/game/world';
+import { World, createCheckpoint, generateWorld, placeMonsters } from '../src/game/world';
 
 test('minimum terrain reserves separate reachable side-path destinations for chest and Black Market', () => {
   for (const biome of BIOME_IDS) {
@@ -50,16 +50,13 @@ test('tutorial, chest-trap, and floor-trap maps retain the right monster budget 
   ] as const) {
     let cp = start;
     for (let wave = 2; wave <= 13; wave++) {
-      cp = findMoreMonsters(
-        {
-          ...cp,
-          completedEncounterIds: [
-            ...cp.world.encounters.map((enemy) => enemy.id),
-            ...(cp.world.bossRoom ? ['boss' as const] : []),
-          ],
-        },
-        () => draw,
-      );
+      cp = new World({
+        ...cp,
+        completedEncounterIds: [
+          ...cp.world.encounters.map((enemy) => enemy.id),
+          ...(cp.world.bossRoom ? ['boss' as const] : []),
+        ],
+      }).findMoreMonsters({ random: () => draw });
       const feature = cp.world.features!;
       expect(feature.trap).toMatchObject({ kind, tier: wave < 4 ? 1 : wave < 7 ? 2 : 3 });
       const reserved = [

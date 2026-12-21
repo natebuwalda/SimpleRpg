@@ -3,7 +3,7 @@ import { adventureSnapshot } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
 import { createRosterStore } from '../src/game/roster-store';
-import { createCheckpoint, findMoreMonsters, generateWorld, placeMonsters } from '../src/game/world';
+import { World, createCheckpoint, generateWorld, placeMonsters } from '../src/game/world';
 import { legacyWorld, sampleSkills } from './skill-fixtures';
 
 const oldKey = 'test.save.v23';
@@ -20,14 +20,11 @@ test('respec converts saved gear and preserves each adventure across retries and
     undefined,
     () => 0,
   );
-  const wave = findMoreMonsters(
-    {
-      ...first,
-      initialChestOpened: true,
-      completedEncounterIds: first.world.encounters.map((entry) => entry.id),
-    },
-    () => 0,
-  );
+  const wave = new World({
+    ...first,
+    initialChestOpened: true,
+    completedEncounterIds: first.world.encounters.map((entry) => entry.id),
+  }).findMoreMonsters({ random: () => 0 });
   const reserved = [wave.world.features!.chest.position, ...wave.shops.map((shop) => shop.position)];
   const trap = wave.world.features!.trap;
   if (trap?.kind === 'floor') reserved.push(trap.position);
