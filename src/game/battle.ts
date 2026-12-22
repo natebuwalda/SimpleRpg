@@ -396,6 +396,7 @@ function playRound(
       classAction = prepareRogue(classAction);
       rolls.push({ kind: 'prepare', successes, currentResources: classAction.currentResources });
     } else castSpellOrAttack();
+    return undefined;
   }
 
   function finishHeroTurn() {

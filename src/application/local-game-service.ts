@@ -575,6 +575,7 @@ export class LocalGameService implements GameService {
         ? { type: 'stepOnTrap', direction: action.direction }
         : { type: 'openChest' };
     }
+    return undefined;
   }
 
   private async processMapFeature(feature: MapFeatureAction) {
