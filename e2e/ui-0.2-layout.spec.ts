@@ -3,7 +3,7 @@ import { checkpoint, readCheckpoint, seed, steps } from './helpers';
 
 test('play shell changes composition without duplicating the map or controls', async ({ page }) => {
   await seed(page);
-  await expect(page.locator('.edition')).toHaveText('ITERATION 33');
+  await expect(page.locator('.edition')).toHaveText('ITERATION 34');
   const beforeResize = await readCheckpoint(page);
   const hero = page.locator('.hero-region');
   const scene = page.locator('.scene-region');
