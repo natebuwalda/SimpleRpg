@@ -505,13 +505,11 @@ function validRewards(rewards: unknown[], typed: ExpeditionProgress, shared: Sha
     if (claims.has(key)) return false;
     claims.add(key);
   }
-  for (const node of typed.run.route.nodes) {
-    const map = typed.run.maps[node.id];
-    if (
-      map?.completedEncounterIds.some((id) => !claims.has(node.id + '/' + id)) ||
-      (node.status === 'cleared' && !claims.has(node.id + '/clear'))
-    )
-      return false;
-  }
-  return true;
+  return typed.run.route.nodes.every(({ id, status }) => {
+    const completed = typed.run.maps[id]?.completedEncounterIds ?? [];
+    return (
+      completed.every((encounter) => claims.has(id + '/' + encounter)) &&
+      (status !== 'cleared' || claims.has(id + '/clear'))
+    );
+  });
 }

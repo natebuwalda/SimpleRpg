@@ -169,23 +169,18 @@ function summaryMarkup({ run: { route }, rewards, defeatedAt }: ExpeditionProgre
   };
   const { heading, detail, rewardHeading } = summarizeOutcome();
 
-  let xp = 0n;
-  let gold = 0n;
-  let questPlaceholder = '';
-  const orderedRewards = [
-    ...rewards.filter((reward) => reward.kind === 'clear'),
-    ...rewards.filter((reward) => reward.kind === 'monster'),
-  ];
-  const items = orderedRewards.flatMap((reward) => {
-    if (reward.kind === 'monster') {
-      xp += BigInt(reward.xp);
-      gold += BigInt(reward.award.loot.gold);
-      return reward.award.loot.gear ? [`<li>${gearDetail(reward.award.loot.gear)}</li>`] : [];
-    }
-    if (reward.nodeId === 'briar-crossing')
-      questPlaceholder = reward.materialReward
-        ? 'Quest lead (placeholder)'
-        : 'Material and quest lead (placeholders)';
+  const clears = rewards.filter((reward) => reward.kind === 'clear');
+  const monsters = rewards.filter((reward) => reward.kind === 'monster');
+  const xp = monsters.reduce((sum, reward) => sum + BigInt(reward.xp), 0n);
+  const gold = monsters.reduce((sum, reward) => sum + BigInt(reward.award.loot.gold), 0n);
+  const crossing = clears.find((reward) => reward.nodeId === 'briar-crossing');
+  const questPlaceholder = !crossing
+    ? ''
+    : crossing.materialReward
+      ? 'Quest lead (placeholder)'
+      : 'Material and quest lead (placeholders)';
+
+  const clearItems = clears.flatMap((reward) => {
     const found: string[] = [];
     if (reward.kitTier) {
       const source = nodes.find((node) => node.id === reward.nodeId)?.name;
@@ -199,6 +194,11 @@ function summaryMarkup({ run: { route }, rewards, defeatedAt }: ExpeditionProgre
       );
     return found;
   });
+  const gearItems = monsters
+    .map(({ award }) => award.loot.gear)
+    .filter((gear) => gear !== null)
+    .map((gear) => `<li>${gearDetail(gear)}</li>`);
+  const items = [...clearItems, ...gearItems];
   const total = (kind: 'xp' | 'gold', label: string, value: bigint) =>
     value > 0n
       ? `<div><dt>${uiArtIcon(kind)}${label}</dt><dd class="reward-${kind}" aria-label="${label} from expedition">+${value}</dd></div>`
