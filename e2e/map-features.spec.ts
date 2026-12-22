@@ -1,11 +1,7 @@
+import { LootRoller } from '../src/game/loot';
 import { expect, test, type Page } from '@playwright/test';
 import { nextBiome } from '../src/game/biome-rotation';
-import {
-  featureRandom,
-  resolveTrapAttack,
-  rollChestLoot,
-  type MapFeatureLayout,
-} from '../src/game/map-features';
+import { featureRandom, resolveTrapAttack, type MapFeatureLayout } from '../src/game/map-features';
 import { readConsumable } from '../src/game/consumables';
 import { checkpoint, readCheckpoint, seed, steps, worldWithSpecies } from './helpers';
 
@@ -112,7 +108,7 @@ for (const viewport of [
     const saved = later('chest', true);
     let seedNumber = 0;
     while (seedNumber < 500) {
-      const reward = rollChestLoot(2, featureRandom(seedNumber));
+      const reward = new LootRoller(2, featureRandom(seedNumber)).chest();
       if (reward.kind === 'consumable' && readConsumable(reward.item)?.rarity === 'rare') break;
       seedNumber++;
     }
@@ -148,7 +144,7 @@ for (const viewport of [
       .toBeGreaterThanOrEqual(4);
     expect(await page.locator('.nearby-chest').getByRole('status', { name: 'Map result' }).count()).toBe(1);
     await expect(open).toHaveCount(0);
-    const reward = rollChestLoot(2, featureRandom(seedNumber));
+    const reward = new LootRoller(2, featureRandom(seedNumber)).chest();
     expect(await readCheckpoint(page)).toMatchObject({
       consumables: { [reward.item]: 1 },
       mapFeatures: { chestOpened: true, trapSpent: true },

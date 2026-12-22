@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest';
-import { gearRarityForWave, rollVictoryLoot } from '../src/game/loot';
+import { LootRoller } from '../src/game/loot';
 
 function loot(wave: number, threat: number, ...draws: number[]) {
-  const result = rollVictoryLoot(wave, threat, () => {
+  const result = new LootRoller(wave, () => {
     const draw = draws.shift();
     if (draw === undefined) throw Error('Unexpected random draw');
     return draw;
-  });
+  }).monster(threat);
   expect(draws).toEqual([]);
   return result;
 }
@@ -34,10 +34,10 @@ test('rarity scales at waves 4 and 8 with exact inclusive boundaries', () => {
     [7, 0.6, 0.92],
     [8, 0.5, 0.88],
   ]) {
-    expect(gearRarityForWave(wave, rare - 0.001)).toBe('common');
-    expect(gearRarityForWave(wave, rare)).toBe('rare');
-    expect(gearRarityForWave(wave, epic - 0.001)).toBe('rare');
-    expect(gearRarityForWave(wave, epic)).toBe('epic');
+    expect(new LootRoller(wave, () => rare - 0.001).rarity()).toBe('common');
+    expect(new LootRoller(wave, () => rare).rarity()).toBe('rare');
+    expect(new LootRoller(wave, () => epic - 0.001).rarity()).toBe('rare');
+    expect(new LootRoller(wave, () => epic).rarity()).toBe('epic');
   }
 });
 

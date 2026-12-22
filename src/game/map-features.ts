@@ -1,7 +1,5 @@
 import { MAX_COMBAT_POOL, rollOpposed, rollPool, type RandomSource } from './dice';
-import { ELIXIR_KINDS, POTION_KINDS, type ConsumableId } from './consumables';
-import { baseGearTier, type GearId } from './gear';
-import { gearRarityForWave, rollMonsterGear } from './loot';
+import { LootRoller, type ChestReward } from './loot';
 import { getDefensePool } from './combat-actions';
 import { trapAttackPool } from './waves';
 import { adventureCharacter } from './consumable-effects';
@@ -20,7 +18,7 @@ export type MapFeatureProgress = {
   trapDetected: boolean;
   checkedPairs: DetectionPair[];
 };
-export type ChestReward = { kind: 'gear'; item: GearId } | { kind: 'consumable'; item: ConsumableId };
+
 export type MapFeatureAction = { type: 'stepOnTrap'; direction: Direction } | { type: 'openChest' };
 export type MapFeatureOutcome = {
   checkpoint: Checkpoint;
@@ -89,7 +87,7 @@ export function resolveMapFeature(
   next.position = destination;
   if (action.type === 'stepOnTrap') return { checkpoint: next, status: 'active', trapRoll, reward: null };
 
-  const reward = rollChestLoot(checkpoint.wave, featureRandom(layout.chest.seed));
+  const reward = new LootRoller(checkpoint.wave, featureRandom(layout.chest.seed)).chest();
   if (reward.kind === 'gear') {
     const count = (next.inventory[reward.item] ?? 0) + 1;
     if (!Number.isSafeInteger(count)) return null;
@@ -140,14 +138,6 @@ export function featureRandom(seed: number): RandomSource {
     mix ^= mix + Math.imul(mix ^ (mix >>> 7), mix | 61);
     return ((mix ^ (mix >>> 14)) >>> 0) / 0x100000000;
   };
-}
-
-export function rollChestLoot(wave: number, rng: RandomSource): ChestReward {
-  if (rng() >= 0.8) return { kind: 'gear', item: rollMonsterGear(wave, rng) };
-  const kindIndex = Math.floor(rng() * 3);
-  const kind =
-    kindIndex === 2 ? ELIXIR_KINDS[Math.floor(rng() * ELIXIR_KINDS.length)] : POTION_KINDS[kindIndex];
-  return { kind: 'consumable', item: `${kind}:${gearRarityForWave(wave, rng())}:${baseGearTier(wave)}` };
 }
 
 export function checkTrapDetection(

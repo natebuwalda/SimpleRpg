@@ -1,5 +1,6 @@
+import { LootRoller } from '../src/game/loot';
 import { expect, test } from 'vitest';
-import { checkTrapDetection, resolveTrapAttack, rollChestLoot } from '../src/game/map-features';
+import { checkTrapDetection, resolveTrapAttack } from '../src/game/map-features';
 import { totalWaveThreatBudget, trapAttackPool, trapTierForWave } from '../src/game/waves';
 import { makeCheckpoint } from './fixtures';
 import { scriptedFaces } from './rolls';
@@ -24,13 +25,13 @@ test('chests use an 80 percent consumable boundary and guarantee the gear branch
     [0.8, 'prowess-elixir'],
   ] as const) {
     const draws = [0.799, draw, 0, 0];
-    expect(rollChestLoot(5, () => draws.shift() ?? 0)).toEqual({
+    expect(new LootRoller(5, () => draws.shift() ?? 0).chest()).toEqual({
       kind: 'consumable',
       item: `${id}:common:2`,
     });
   }
   const draws = [0.8, 0, 0, 0, 0, 0, 0.9];
-  expect(rollChestLoot(1, () => draws.shift() ?? 0)).toEqual({
+  expect(new LootRoller(1, () => draws.shift() ?? 0).chest()).toEqual({
     kind: 'gear',
     item: 'weapon:ranged:prowess:3',
   });

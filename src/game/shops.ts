@@ -2,7 +2,7 @@ import { ELIXIR_KINDS, POTION_KINDS, type ConsumableOffer } from './consumables'
 import type { GearRarity } from './affixes';
 import type { RandomSource } from './dice';
 import { baseGearTier, GEAR_SLOTS, GEAR_VARIANTS, readGear, type GearId } from './gear';
-import { gearRarityForWave, rollGearItem } from './loot';
+import { LootRoller } from './loot';
 import type { Position } from './types';
 
 export const SHOP_LABELS = {
@@ -62,24 +62,20 @@ export function shopsForWave(
 }
 
 export function stockShop(kind: ShopKind, position: Position, wave: number, rng: RandomSource): Shop {
+  const loot = new LootRoller(wave, rng);
   const tier = baseGearTier(wave);
   const pick = <T>(choices: readonly T[]) => choices[Math.floor(rng() * choices.length)];
   const offers: ShopOffer[] =
     kind === 'general'
       ? GEAR_SLOTS.flatMap((slot) => [
-          { item: rollGearItem(slot, pick(GEAR_VARIANTS.slice(0, 3)), tier, 'common', rng), sold: false },
-          { item: rollGearItem(slot, pick(GEAR_VARIANTS.slice(3)), tier, 'common', rng), sold: false },
+          { item: loot.gear(slot, pick(GEAR_VARIANTS.slice(0, 3)), tier, 'common'), sold: false },
+          { item: loot.gear(slot, pick(GEAR_VARIANTS.slice(3)), tier, 'common'), sold: false },
         ])
       : Array.from({ length: 3 }, (_, index) => {
           const slot = pick(GEAR_SLOTS);
           const variant = pick(GEAR_VARIANTS);
-          const rarity =
-            kind === 'traveling'
-              ? gearRarityForWave(wave, rng())
-              : index === 2 && rng() < 0.25
-                ? 'epic'
-                : 'rare';
-          return { item: rollGearItem(slot, variant, tier, rarity, rng), sold: false };
+          const rarity = kind === 'traveling' ? loot.rarity() : index === 2 && rng() < 0.25 ? 'epic' : 'rare';
+          return { item: loot.gear(slot, variant, tier, rarity), sold: false };
         });
   const discountIndex = kind === 'traveling' ? Math.floor(rng() * offers.length) : null;
   const potion = (rarity: GearRarity): ConsumableOffer => ({
@@ -99,7 +95,7 @@ export function stockShop(kind: ShopKind, position: Position, wave: number, rng:
           elixir('common'),
         ]
       : kind === 'traveling'
-        ? [potion(gearRarityForWave(wave, rng())), elixir(gearRarityForWave(wave, rng()))]
+        ? [potion(loot.rarity()), elixir(loot.rarity())]
         : [potion('rare'), elixir(rng() < 0.25 ? 'epic' : 'rare')];
   return { kind, position, offers, consumableOffers, discountIndex };
 }

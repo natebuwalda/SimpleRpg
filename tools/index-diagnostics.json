@@ -31,8 +31,6 @@
   "src/game/expedition.ts": 14,
   "src/game/forest.ts": 14,
   "src/game/gear.ts": 1,
-  "src/game/loot.ts": 2,
-  "src/game/map-features.ts": 1,
   "src/game/materials.ts": 3,
   "src/game/shop-transactions.ts": 3,
   "src/game/shops.ts": 6,

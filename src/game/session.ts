@@ -7,7 +7,7 @@ import { isValidCharacter } from './character';
 import type { RandomSource } from './dice';
 import { Battle, createBattle } from './battle';
 import { Equipment, equippedCharacter } from './gear';
-import { applyVictoryLoot, rollBossVictoryLoot, rollVictoryLoot } from './loot';
+import { applyVictoryLoot, LootRoller } from './loot';
 import { monsterAffixTier, monsterThreat } from './monster-rarity';
 import { bossStats } from './bosses';
 
@@ -224,14 +224,15 @@ function finishBattleTurn(
     const { progression, creditedXp } = new Progression(checkpoint.progression).creditXp(
       completed ? 0 : battle.enemy.stats.xp,
     );
+    const loot = new LootRoller(checkpoint.wave, lootRng);
     const award = completed
       ? undefined
       : {
           encounterId: state.encounterId,
           loot:
             enemy.kind === 'boss'
-              ? rollBossVictoryLoot(checkpoint.wave, enemy.stats.xp, lootRng, enemy.bossId)
-              : rollVictoryLoot(checkpoint.wave, monsterThreat(enemy), lootRng, enemy.rarity),
+              ? loot.boss(enemy.stats.xp, enemy.bossId)
+              : loot.monster(monsterThreat(enemy), enemy.rarity),
         };
     const rewarded = award ? applyVictoryLoot(checkpoint, award.loot) : checkpoint;
     return {

@@ -1,3 +1,4 @@
+import { ELIXIR_KINDS, POTION_KINDS, type ConsumableId } from './consumables';
 import { GEAR_AFFIXES, type GearRarity } from './affixes';
 import { SLYMOK_GOLD_MAX, TUTORIAL_BOSS_ID, type BossId } from './bosses';
 import type { RandomSource } from './dice';
@@ -20,84 +21,86 @@ const RARITY_BANDS = [
   { wave: 1, common: 0.7, epic: 0.95 },
 ] as const;
 
-export function gearRarityForWave(wave: number, draw: number): GearRarity {
-  const band = RARITY_BANDS.find((band) => wave >= band.wave) ?? RARITY_BANDS[2];
-  if (draw < band.common) return 'common';
-  return draw < band.epic ? 'rare' : 'epic';
-}
-
-export function rollVictoryLoot(
-  wave: number,
-  threat: number,
-  rng: RandomSource,
-  rarity: MonsterRarity = 'common',
-): { gold: number; gear: GearId | null } {
-  const gold = 1 + Math.floor(rng() * (threat * wave));
-  if (rarity === 'common' && rng() >= 0.5) return { gold, gear: null };
-  return { gold, gear: rollMonsterGear(wave, rng, rarity === 'epic' ? 'rare' : 'common') };
-}
-
-export function rollBossVictoryLoot(
-  wave: number,
-  threat: number,
-  rng: RandomSource,
-  bossId?: BossId,
-): { gold: number; gear: GearId } {
-  if (bossId === TUTORIAL_BOSS_ID) {
-    const gold = 1 + Math.floor(rng() * SLYMOK_GOLD_MAX);
-    const { slot, variant } = rollGearProfile(rng);
-    return { gold, gear: rollGearItem(slot, variant, 1, 'rare', rng) };
+export type ChestReward = { kind: 'gear'; item: GearId } | { kind: 'consumable'; item: ConsumableId };
+export class LootRoller {
+  constructor(
+    private readonly wave: number,
+    private readonly rng: RandomSource,
+  ) {}
+  rarity(): GearRarity {
+    const draw = this.rng();
+    const band = RARITY_BANDS.find((band) => this.wave >= band.wave) ?? RARITY_BANDS[2];
+    if (draw < band.common) return 'common';
+    return draw < band.epic ? 'rare' : 'epic';
   }
-  return { gold: 1 + Math.floor(rng() * threat * wave), gear: rollMonsterGear(wave, rng, 'epic') };
-}
 
-export function rollMonsterGear(wave: number, rng: RandomSource, rarityFloor: GearRarity = 'common'): GearId {
-  let tier = baseGearTier(wave);
-  if (rng() < 0.25) {
-    tier++;
-    if (rng() < 0.05) tier++;
+  monster(threat: number, rarity: MonsterRarity = 'common'): VictoryAward['loot'] {
+    const gold = 1 + Math.floor(this.rng() * (threat * this.wave));
+    if (rarity === 'common' && this.rng() >= 0.5) return { gold, gear: null };
+    return { gold, gear: this.monsterGear(rarity === 'epic' ? 'rare' : 'common') };
   }
-  const { slot, variant } = rollGearProfile(rng);
-  const rarity = gearRarityForWave(wave, rng());
-  return rollGearItem(
-    slot,
-    variant,
-    tier,
-    rarityFloor === 'epic' || rarity === 'common' ? rarityFloor : rarity,
-    rng,
-  );
-}
 
-function rollGearProfile(rng: RandomSource) {
-  return {
-    slot: GEAR_SLOTS[Math.floor(rng() * GEAR_SLOTS.length)],
-    variant: GEAR_VARIANTS[Math.floor(rng() * GEAR_VARIANTS.length)],
-  };
-}
-
-export function rollGearItem(
-  slot: GearSlot,
-  variant: GearVariant,
-  tier: number,
-  rarity: GearRarity,
-  rng: RandomSource,
-): GearId {
-  let suffix = '';
-  if (rarity !== 'common') {
-    const first = GEAR_AFFIXES[Math.floor(rng() * GEAR_AFFIXES.length)];
-    suffix = `:rare:${first}`;
-    if (rarity === 'epic') {
-      const others = GEAR_AFFIXES.filter((affix) => affix !== first);
-      const second = others[Math.floor(rng() * others.length)];
-      suffix = `:epic:${GEAR_AFFIXES.filter((affix) => affix === first || affix === second).join(',')}`;
+  boss(threat: number, bossId?: BossId): { gold: number; gear: GearId } {
+    if (bossId === TUTORIAL_BOSS_ID) {
+      const gold = 1 + Math.floor(this.rng() * SLYMOK_GOLD_MAX);
+      const { slot, variant } = this.profile();
+      return { gold, gear: this.gear(slot, variant, 1, 'rare') };
     }
+    return { gold: 1 + Math.floor(this.rng() * threat * this.wave), gear: this.monsterGear('epic') };
   }
-  const prefix =
-    slot === 'weapon' ? `weapon:${WEAPON_TYPES[Math.floor(rng() * WEAPON_TYPES.length)]}` : 'armor';
-  return `${prefix}:${variant}:${tier}${suffix}` as GearId;
+
+  private monsterGear(rarityFloor: GearRarity = 'common'): GearId {
+    let tier = baseGearTier(this.wave);
+    if (this.rng() < 0.25) {
+      tier++;
+      if (this.rng() < 0.05) tier++;
+    }
+    const { slot, variant } = this.profile();
+    const rarity = this.rarity();
+    return this.gear(
+      slot,
+      variant,
+      tier,
+      rarityFloor === 'epic' || rarity === 'common' ? rarityFloor : rarity,
+    );
+  }
+
+  private pick<T>(choices: readonly T[]): T {
+    const choice = choices[Math.floor(this.rng() * choices.length)];
+    if (choice === undefined) throw new RangeError('Missing loot choice');
+    return choice;
+  }
+  private profile() {
+    return {
+      slot: this.pick(GEAR_SLOTS),
+      variant: this.pick(GEAR_VARIANTS),
+    };
+  }
+
+  gear(slot: GearSlot, variant: GearVariant, tier: number, rarity: GearRarity): GearId {
+    let suffix = '';
+    if (rarity !== 'common') {
+      const first = this.pick(GEAR_AFFIXES);
+      suffix = `:rare:${first}`;
+      if (rarity === 'epic') {
+        const others = GEAR_AFFIXES.filter((affix) => affix !== first);
+        const second = this.pick(others);
+        suffix = `:epic:${GEAR_AFFIXES.filter((affix) => affix === first || affix === second).join(',')}`;
+      }
+    }
+    const prefix = slot === 'weapon' ? `weapon:${this.pick(WEAPON_TYPES)}` : 'armor';
+    return `${prefix}:${variant}:${tier}${suffix}` as GearId;
+  }
+
+  chest(): ChestReward {
+    if (this.rng() >= 0.8) return { kind: 'gear', item: this.monsterGear() };
+    const type = this.pick([...POTION_KINDS, 'elixir'] as const);
+    const kind = type === 'elixir' ? this.pick(ELIXIR_KINDS) : type;
+    return { kind: 'consumable', item: `${kind}:${this.rarity()}:${baseGearTier(this.wave)}` };
+  }
 }
 
-export type VictoryAward = { encounterId: EncounterId; loot: ReturnType<typeof rollVictoryLoot> };
+export type VictoryAward = { encounterId: EncounterId; loot: { gold: number; gear: GearId | null } };
 
 export function isValidVictoryLoot(
   value: unknown,

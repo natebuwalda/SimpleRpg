@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { BESTIARY } from '../src/game/monsters';
 import { selectWaveMonsters, rarityWaveBudget, monsterStats, MAX_WAVE } from '../src/game/waves';
 import { monsterThreat, monsterAffixTier } from '../src/game/monster-rarity';
-import { rollVictoryLoot, isValidVictoryLoot } from '../src/game/loot';
+import { LootRoller, isValidVictoryLoot } from '../src/game/loot';
 
 const budgets = [3, 4, 5, 7, 8, 10, 11, 13, 14, 16, 18, 19, 20];
 
@@ -59,13 +59,13 @@ test('Hard Epics scale after Wave 13 and keep fixed threat and affix tier', () =
 });
 
 test('Rare and Epic monster rewards are guaranteed and Epic has the only rarity floor', () => {
-  expect(rollVictoryLoot(13, 5, () => 0.999, 'epic')).toMatchObject({
+  expect(new LootRoller(13, () => 0.999).monster(5, 'epic')).toMatchObject({
     gold: 65,
     gear: expect.stringContaining(':epic:'),
   });
-  const rare = rollVictoryLoot(2, 2, () => 0, 'rare');
+  const rare = new LootRoller(2, () => 0).monster(2, 'rare');
   expect(rare.gear).toBe('weapon:melee:prowess:3');
-  const epic = rollVictoryLoot(13, 5, () => 0, 'epic');
+  const epic = new LootRoller(13, () => 0).monster(5, 'epic');
   expect(epic.gear).toBe('weapon:melee:prowess:6:rare:aid');
   expect(isValidVictoryLoot(epic, 13, 5, 'epic')).toBe(true);
   expect(isValidVictoryLoot({ gold: 1, gear: null }, 2, 2, 'rare')).toBe(false);

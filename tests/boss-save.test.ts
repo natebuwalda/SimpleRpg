@@ -8,7 +8,7 @@ import { BossRoomAccess } from '../src/game/boss-room';
 import { World, createCheckpoint, generateWorld, restartCheckpoint } from '../src/game/world';
 import { parseCheckpoint } from '../src/game/save';
 import { loadRoster } from '../src/infrastructure/roster-storage';
-import { applyVictoryLoot, rollBossVictoryLoot } from '../src/game/loot';
+import { applyVictoryLoot, LootRoller } from '../src/game/loot';
 import { makeCheckpoint } from './fixtures';
 import { monsterThreat } from '../src/game/monster-rarity';
 import type { Checkpoint } from '../src/game/types';
@@ -113,7 +113,7 @@ test('the original tutorial saves Slymok, unlocks it durably, and pays once on v
   expect(restartCheckpoint(skipped).world).toEqual(initial.world);
   expect(restartCheckpoint(makeCheckpoint()).world.bossRoom).toBeUndefined();
 
-  const loot = rollBossVictoryLoot(1, 1, () => 0.999, 'slymok');
+  const loot = new LootRoller(1, () => 0.999).boss(1, 'slymok');
   expect(loot).toEqual({ gold: 3, gear: expect.stringMatching(/:1:rare:[^,]+$/) });
   const victory = {
     ...applyVictoryLoot(cleared, loot),
@@ -172,7 +172,7 @@ test('the Acceptance shortcut opens a durable boss-only map and resumes the rota
   expect(parse({ ...open, world: { ...open.world, encounters: cap.world.encounters } })).toBeNull();
   expect(restartCheckpoint(open).bossShortcutFromWave).toBeUndefined();
 
-  const loot = rollBossVictoryLoot(8, 13, () => 0.999);
+  const loot = new LootRoller(8, () => 0.999).boss(13);
   const victory: Checkpoint = {
     ...applyVictoryLoot(open, loot),
     progression: new Progression(open.progression).awardXp(13),
@@ -289,7 +289,7 @@ test('last ordinary victory and its unlock survive a retry, then an Epic boss aw
   expect((await store.transact(update)).kind).toBe('saved');
   expect(new BossRoomAccess(projectAdventure(store.read().roster!.slots[0])!).status).toBe('open');
 
-  const loot = rollBossVictoryLoot(7, 11, () => 0.999);
+  const loot = new LootRoller(7, () => 0.999).boss(11);
   expect(loot).toEqual({ gold: 77, gear: expect.stringContaining(':epic:') });
   const after: Checkpoint = {
     ...applyVictoryLoot(ordinary, loot),
