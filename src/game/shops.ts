@@ -15,7 +15,7 @@ export function isShopKind(value: unknown): value is ShopKind {
   return typeof value === 'string' && Object.hasOwn(SHOP_LABELS, value);
 }
 
-export type ShopOffer = { item: GearId; sold: boolean };
+type ShopOffer = { item: GearId; sold: boolean };
 export type Shop = {
   kind: ShopKind;
   position: Position;
