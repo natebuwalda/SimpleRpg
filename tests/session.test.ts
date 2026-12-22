@@ -95,3 +95,18 @@ it('roster return and persisted defeat preserve checkpoints without a battle exi
   const battle = encounter();
   expect(transition(battle, { type: 'returnToRoster' })).toEqual(battle);
 });
+
+it('ignored commands preserve the session and consume no randomness', () => {
+  const checkpoint = makeCheckpoint();
+  const blocked: GameState[] = [
+    createSession(),
+    { kind: 'exploring', checkpoint },
+    encounter(),
+    { kind: 'defeat', checkpoint },
+  ];
+  const unexpected = (): never => {
+    throw new Error('Unexpected random draw');
+  };
+  for (const state of blocked)
+    expect(reduce(state, { type: 'acknowledgeVictory' }, unexpected, unexpected)).toBe(state);
+});

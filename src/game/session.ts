@@ -25,39 +25,66 @@ export function isBattleCommand(action: UiAction | GameCommand): action is Battl
 export function createSession(): GameState {
   return { kind: GameStateKind.Title };
 }
-const rosterReturnStates = new Set<GameStateKind>([
-  GameStateKind.Exploring,
-  GameStateKind.Victory,
-  GameStateKind.Defeat,
-]);
 
-export function transition(
-  state: GameState,
+type SessionStates = { [K in GameStateKind]: Extract<GameState, { kind: K }> };
+interface TurnContext {
+  rng: RandomSource;
+  lootRng: RandomSource;
+  mode: 'adventure' | 'expedition';
+}
+type StateHandlers = {
+  [K in GameStateKind]: (state: SessionStates[K], action: GameCommand, context: TurnContext) => GameState;
+};
+
+// Behaviors stay outside the saved data. Ignored commands preserve identity.
+const states: StateHandlers = {
+  title(state, action, { rng }) {
+    switch (action.type) {
+      case 'resumeDefeat':
+        return { kind: GameStateKind.Defeat, checkpoint: action.checkpoint };
+      case 'continue':
+        return { kind: GameStateKind.Exploring, checkpoint: action.checkpoint };
+      case 'newGame':
+        if (!isValidCharacter(action.character)) return state;
+        return {
+          kind: GameStateKind.Exploring,
+          checkpoint: createCheckpoint(action.world, action.character, rng),
+        };
+      default:
+        return state;
+    }
+  },
+  exploring(state, action, { rng, mode }) {
+    if (action.type === 'returnToRoster') return createSession();
+    return action.type === 'move' ? moveHero(state, action, rng, mode) : state;
+  },
+  // The application handles trades against a revision-checked roster.
+  shopping: (state) => state,
+  battle(state, action, { rng, lootRng, mode }) {
+    return battleTransition(state, action, rng, lootRng, mode);
+  },
+  victory(state, action) {
+    if (action.type === 'returnToRoster') return createSession();
+    return action.type === 'acknowledgeVictory'
+      ? { kind: GameStateKind.Exploring, checkpoint: state.checkpoint }
+      : state;
+  },
+  defeat(state, action, { rng }) {
+    if (action.type === 'returnToRoster') return createSession();
+    return action.type === 'restart'
+      ? { kind: GameStateKind.Exploring, checkpoint: restartCheckpoint(state.checkpoint, rng) }
+      : state;
+  },
+};
+
+export function transition<K extends GameStateKind>(
+  state: SessionStates[K] & { kind: K },
   action: GameCommand,
   rng: RandomSource = Math.random,
   lootRng: RandomSource = Math.random,
   mode: 'adventure' | 'expedition' = 'adventure',
 ): GameState {
-  if (action.type === 'returnToRoster' && rosterReturnStates.has(state.kind))
-    return { kind: GameStateKind.Title };
-  if (action.type === 'resumeDefeat' && state.kind === GameStateKind.Title)
-    return { kind: GameStateKind.Defeat, checkpoint: action.checkpoint };
-  if (action.type === 'newGame' && state.kind === GameStateKind.Title && isValidCharacter(action.character))
-    return {
-      kind: GameStateKind.Exploring,
-      checkpoint: createCheckpoint(action.world, action.character, rng),
-    };
-  if (action.type === 'restart' && state.kind === GameStateKind.Defeat)
-    return { kind: GameStateKind.Exploring, checkpoint: restartCheckpoint(state.checkpoint, rng) };
-  if (action.type === 'continue' && state.kind === GameStateKind.Title)
-    return { kind: GameStateKind.Exploring, checkpoint: action.checkpoint };
-  if (action.type === 'move' && state.kind === GameStateKind.Exploring) {
-    return moveHero(state, action, rng, mode);
-  }
-  if (state.kind === GameStateKind.Battle) return battleTransition(state, action, rng, lootRng, mode);
-  if (state.kind === GameStateKind.Victory && action.type === 'acknowledgeVictory')
-    return { kind: GameStateKind.Exploring, checkpoint: state.checkpoint };
-  return state;
+  return states[state.kind](state, action, { rng, lootRng, mode });
 }
 
 function moveHero(
