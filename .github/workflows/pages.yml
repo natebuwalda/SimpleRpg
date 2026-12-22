@@ -1,35 +1,41 @@
-name: Deploy pinned game builds
+name: Deploy game builds
 
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/pages.yml
-      - .github/patches/beta-saves.patch
 
 permissions:
   contents: read
-
-# Advance a deployment lane by changing only its ref in this block.
-env:
-  PRODUCTION_REF: 287c2a6b0020b7b670ab83f7df9ee784e168b199 # v0.1.0
-  BETA_REF: acd74067c5406fb82d9b41ab44427bb72ad4f19a # Iteration 33 refactor and save recovery
-  ACCEPTANCE_REF: 4937137ecc5c3b52bf9493ce8a994e15185fd3a5 # Iteration 34 overworld monster visibility
 
 concurrency:
   group: github-pages
   cancel-in-progress: false
 
 jobs:
+  plan:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      production: ${{ steps.plan.outputs.production }}
+      beta: ${{ steps.plan.outputs.beta }}
+      acceptance: ${{ steps.plan.outputs.acceptance }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        run: node scripts/deployment/plan.mjs
+
   production:
     name: Build production
+    needs: plan
     runs-on: ubuntu-latest
     steps:
       - name: Check out production revision
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ env.PRODUCTION_REF }}
+          ref: ${{ needs.plan.outputs.production }}
+          persist-credentials: false
           path: source
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
@@ -49,12 +55,14 @@ jobs:
 
   beta:
     name: Build beta
+    needs: plan
     runs-on: ubuntu-latest
     steps:
       - name: Check out beta revision
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ env.BETA_REF }}
+          ref: ${{ needs.plan.outputs.beta }}
+          persist-credentials: false
           path: source
       - name: Verify and apply isolated Beta save keys
         working-directory: source
@@ -79,12 +87,14 @@ jobs:
 
   acceptance:
     name: Build acceptance
+    needs: plan
     runs-on: ubuntu-latest
     steps:
       - name: Check out acceptance revision
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
-          ref: ${{ env.ACCEPTANCE_REF }}
+          ref: ${{ needs.plan.outputs.acceptance }}
+          persist-credentials: false
           path: source
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
