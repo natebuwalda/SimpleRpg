@@ -1,3 +1,4 @@
+import { parseInventory } from './inventory';
 import { Progression } from './progression';
 import {
   AFFIX_COUNT,
@@ -125,21 +126,11 @@ export function parseGearInventory(
   allowAffixes = true,
   legacyClass?: ClassId,
 ): GearInventory | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const inventory: GearInventory = {};
-  for (const [id, count] of Object.entries(value)) {
+  return parseInventory(value, (id) => {
     const item = legacyClass ? readLegacyGear(id, legacyClass) : readGear(id);
-    if (
-      !item ||
-      (!allowAffixes && item.rarity !== 'common') ||
-      typeof count !== 'number' ||
-      !Number.isSafeInteger(count) ||
-      count <= 0
-    )
-      return null;
-    inventory[item.id] = count;
-  }
-  return inventory;
+    if (!item || (!allowAffixes && item.rarity !== 'common')) return null;
+    return item.id;
+  });
 }
 
 export function gearBonuses({ variant, tier }: NonNullable<ReturnType<typeof readGear>>) {

@@ -181,8 +181,10 @@ test('Fernwood offers one of four equally likely Tier 1 materials', () => {
     'Kit Material (Tier 1)',
     'Item Material (Tier 1)',
   ]);
+  expect(parseMaterialInventory({ 'kit:1': 0, 'item:2': 1 })).toEqual({ 'item:2': 1 });
   expect(parseMaterialInventory({ 'weapon:1': 2, 'item:3': 1 })).toEqual({ 'weapon:1': 2, 'item:3': 1 });
   for (const invalid of [
+    { 'ore:1': 0 },
     { 'ore:1': 1 },
     { 'kit:0': 1 },
     { 'kit:1': -1 },

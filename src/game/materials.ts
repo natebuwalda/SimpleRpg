@@ -1,3 +1,4 @@
+import { parseInventory } from './inventory';
 import type { RandomSource } from './dice';
 
 const families = ['weapon', 'armor', 'kit', 'item'] as const;
@@ -28,12 +29,5 @@ export function rollMaterial(rng: RandomSource, tier = 1): MaterialId {
 }
 
 export function parseMaterialInventory(value: unknown): MaterialInventory | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const materials: MaterialInventory = {};
-  for (const [id, count] of Object.entries(value)) {
-    if (!isMaterialId(id) || typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0)
-      return null;
-    if (count) materials[id] = count;
-  }
-  return materials;
+  return parseInventory(value, (id) => (isMaterialId(id) ? id : null), 'omit');
 }

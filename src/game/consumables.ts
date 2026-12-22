@@ -1,3 +1,4 @@
+import { parseInventory } from './inventory';
 import type { GearRarity } from './affixes';
 import { MAX_GEAR_TIER } from './gear';
 
@@ -40,14 +41,7 @@ export function readConsumable(value: unknown) {
 }
 
 export function parseConsumableInventory(value: unknown): ConsumableInventory | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const inventory: ConsumableInventory = {};
-  for (const [id, count] of Object.entries(value)) {
-    const item = readConsumable(id);
-    if (!item || typeof count !== 'number' || !Number.isSafeInteger(count) || count < 1) return null;
-    inventory[item.id] = count;
-  }
-  return inventory;
+  return parseInventory(value, (id) => readConsumable(id)?.id ?? null);
 }
 
 export function starterConsumables(): ConsumableInventory {
