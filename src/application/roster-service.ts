@@ -127,42 +127,43 @@ export class RosterService {
   transact(command: RosterCommand): Promise<RosterResult> {
     return this.repository.commit((observation) => {
       const fail = (kind: SaveFailureKind): RosterResult => ({ kind, observation });
-      let roster = observation.roster,
-        slot: RosterSlot | null = null;
-      let featureOutcome: MapFeatureOutcome | undefined;
+      const { roster } = observation;
       if (command.type === 'reset') {
         if (observation.raw !== command.expectedRaw || observation.source !== command.source)
           return fail(SaveResultKind.Stale);
         if (observation.status !== 'invalid') return fail(SaveResultKind.Invalid);
-        roster = { version: CURRENT_ROSTER_VERSION, slots: [] };
-      } else {
-        if (!roster) return fail(SaveResultKind.Invalid);
-        if (command.type === 'create' || command.type === 'createCharacter') {
-          if (roster.slots.length >= MAX_CHARACTERS) return fail(SaveResultKind.Full);
-          slot = this.createSlot(command);
-          if (!slot) return fail(SaveResultKind.Invalid);
-          roster = { ...roster, slots: [...roster.slots, slot] };
-        } else {
-          const index = roster.slots.findIndex((s) => s.id === command.id),
-            previous = roster.slots[index];
-          if (!previous) return fail(SaveResultKind.Missing);
-          if (previous.revision !== command.expectedRevision) return fail(SaveResultKind.Stale);
-          if (command.type === 'delete')
-            roster = { ...roster, slots: roster.slots.filter((s) => s.id !== command.id) };
-          else {
-            const update = this.updateSlot(previous, command);
-            if (!update) return fail(SaveResultKind.Invalid);
-            slot = update.slot;
-            featureOutcome = update.featureOutcome;
-            roster = { ...roster, slots: roster.slots.map((s, i) => (i === index ? update.slot : s)) };
-          }
-        }
+        return {
+          kind: SaveResultKind.Saved,
+          roster: { version: CURRENT_ROSTER_VERSION, slots: [] },
+          slot: null,
+        };
       }
+      if (!roster) return fail(SaveResultKind.Invalid);
+      if (command.type === 'create' || command.type === 'createCharacter') {
+        if (roster.slots.length >= MAX_CHARACTERS) return fail(SaveResultKind.Full);
+        const slot = this.createSlot(command);
+        if (!slot) return fail(SaveResultKind.Invalid);
+        return { kind: SaveResultKind.Saved, roster: { ...roster, slots: [...roster.slots, slot] }, slot };
+      }
+
+      // Every change to an existing slot must match the revision read under the repository lock.
+      const index = roster.slots.findIndex((slot) => slot.id === command.id);
+      const previous = roster.slots[index];
+      if (!previous) return fail(SaveResultKind.Missing);
+      if (previous.revision !== command.expectedRevision) return fail(SaveResultKind.Stale);
+      if (command.type === 'delete') {
+        const slots = roster.slots.filter((slot) => slot.id !== command.id);
+        return { kind: SaveResultKind.Saved, roster: { ...roster, slots }, slot: null };
+      }
+      const update = this.updateSlot(previous, command);
+      if (!update) return fail(SaveResultKind.Invalid);
+      const slots = roster.slots.slice();
+      slots[index] = update.slot;
       return {
         kind: SaveResultKind.Saved,
-        roster,
-        slot,
-        ...(featureOutcome ? { featureOutcome } : {}),
+        roster: { ...roster, slots },
+        slot: update.slot,
+        ...(update.featureOutcome ? { featureOutcome: update.featureOutcome } : {}),
       };
     });
   }
@@ -183,116 +184,68 @@ export class RosterService {
         : {}),
     });
   }
-  private changeActiveAdventure(savedAdventure: Checkpoint, command: ActiveCommand): AdventureChange | null {
-    let checkpoint: Checkpoint;
+
+  private advanceWorld(
+    saved: Checkpoint,
+    command: Extract<ActiveCommand, { type: 'findMoreMonsters' | 'findAndSpawnBoss' }>,
+  ): Checkpoint | null {
+    const world = new World(saved);
+    const random = this.options.newWaveRandom;
+    if (command.type === 'findAndSpawnBoss') {
+      if (!this.options.allowEarlyBiome) return null;
+      return world.findAndSpawnBoss(random);
+    }
+    if (command.early && (!this.options.allowEarlyBiome || saved.wave < 2)) return null;
+    return world.findMoreMonsters({ random, early: command.early });
+  }
+
+  private changeActiveAdventure(saved: Checkpoint, command: ActiveCommand): AdventureChange | null {
     switch (command.type) {
       case 'findMoreMonsters':
       case 'findAndSpawnBoss': {
-        if (command.type === 'findAndSpawnBoss' && !this.options.allowEarlyBiome) return null;
-        if (
-          command.type === 'findMoreMonsters' &&
-          command.early &&
-          (!this.options.allowEarlyBiome || savedAdventure.wave < 2)
-        )
-          return null;
-        checkpoint =
-          command.type === 'findAndSpawnBoss'
-            ? new World(savedAdventure).findAndSpawnBoss(this.options.newWaveRandom)
-            : new World(savedAdventure).findMoreMonsters({
-                random: this.options.newWaveRandom,
-                early: command.early,
-              });
-        if (checkpoint === savedAdventure) return null;
-        break;
-      }
-      case 'useItem': {
-        const used = new ExplorationItems(savedAdventure).use(command.item);
-        if (!used) return null;
-        checkpoint = discoverMapTrap(used);
-        break;
+        const next = this.advanceWorld(saved, command);
+        return next && next !== saved ? { checkpoint: next, status: 'active' } : null;
       }
       case 'stepOnTrap':
       case 'openChest': {
-        const outcome = resolveMapFeature(savedAdventure, command);
-        if (!outcome) return null;
-        return { checkpoint: outcome.checkpoint, status: outcome.status, featureOutcome: outcome };
+        const outcome = resolveMapFeature(saved, command);
+        return outcome && { checkpoint: outcome.checkpoint, status: outcome.status, featureOutcome: outcome };
       }
       case 'buyGear':
       case 'sellGear':
       case 'buyConsumable':
       case 'sellConsumable': {
-        const traded = applyShopTrade(savedAdventure, command);
-        if (!traded) return null;
-        checkpoint = traded;
-        break;
+        const checkpoint = applyShopTrade(saved, command);
+        return checkpoint && { checkpoint, status: 'active' };
       }
-      case 'equip': {
-        const { equipment, inventory } = savedAdventure;
-        const swapped = new Equipment(equipment).swap(inventory, command.loadout);
-        if (!swapped) return null;
-        checkpoint = discoverMapTrap(clampConsumableCaps({ ...savedAdventure, ...swapped }));
-        break;
-      }
+      case 'useItem':
+      case 'equip':
       case 'spendPoint': {
-        const progression = new Progression(savedAdventure.progression).spendPoint(command.rating);
-        if (
-          progression === savedAdventure.progression ||
-          !new Character(new Progression(progression).applyTo(savedAdventure.character))
-            .hasSupportedCombatPools
-        )
-          return null;
-        checkpoint = discoverMapTrap({ ...savedAdventure, progression });
-        break;
+        const changed = changeHero(saved, command);
+        return changed && { checkpoint: discoverMapTrap(changed), status: 'active' };
       }
-      default: {
-        const parsed = parseCheckpoint(JSON.stringify(command.checkpoint));
-        if (
-          !parsed ||
-          !validUpdate(savedAdventure, parsed, command.awards, command.status, command.settlements)
-        )
-          return null;
-        checkpoint = command.settlements?.length
-          ? discoverAfterCombat(savedAdventure, parsed, command.settlements)
-          : parsed;
-        return { checkpoint, status: command.status };
-      }
+      case 'update':
+        return validateCheckpointUpdate(saved, command);
     }
-    return { checkpoint, status: 'active' };
   }
 
   private changeAdventure(previous: RosterSlot, command: AdventureCommand): AdventureChange | null {
     if (previous.revision === Number.MAX_SAFE_INTEGER) return null;
-    let checkpoint: Checkpoint;
-    const savedAdventure = projectAdventure(previous);
-    let status = previous.adventure?.status ?? 'active';
+    const saved = projectAdventure(previous);
+    const status = previous.adventure?.status ?? 'active';
     if (command.type === 'newAdventure') {
-      if (savedAdventure || previous.needsSkillRespec) return null;
-      checkpoint = this.startAdventure(previous.shared);
-    } else {
-      if (!savedAdventure) return null;
-      if (command.type === 'respecSkills') {
-        if (!previous.needsSkillRespec || !isStartingAllocation(command.skills)) return null;
-        checkpoint = {
-          ...savedAdventure,
-          character: { ...savedAdventure.character, skills: command.skills },
-        };
-        const feature = checkpoint.mapFeatures;
-        if (feature && !feature.trapDetected && !feature.trapSpent) {
-          checkpoint = discoverMapTrap({
-            ...checkpoint,
-            mapFeatures: { ...feature, checkedPairs: [] },
-          });
-        }
-      } else if (previous.needsSkillRespec) return null;
-      else if (command.type === 'restart') {
-        checkpoint = restartCheckpoint(savedAdventure, this.options.newAdventureRandom);
-        status = 'active';
-      } else {
-        if (status === 'defeated') return null;
-        return this.changeActiveAdventure(savedAdventure, command);
-      }
+      if (saved || previous.needsSkillRespec) return null;
+      return { checkpoint: this.startAdventure(previous.shared), status };
     }
-    return { checkpoint, status };
+    if (!saved) return null;
+    if (command.type === 'respecSkills') {
+      if (!previous.needsSkillRespec || !isStartingAllocation(command.skills)) return null;
+      return { checkpoint: respecSkills(saved, command.skills), status };
+    }
+    if (previous.needsSkillRespec) return null;
+    if (command.type === 'restart')
+      return { checkpoint: restartCheckpoint(saved, this.options.newAdventureRandom), status: 'active' };
+    return status === 'defeated' ? null : this.changeActiveAdventure(saved, command);
   }
 
   private createSlot(command: Extract<RosterCommand, { type: 'create' | 'createCharacter' }>) {
@@ -326,6 +279,46 @@ export class RosterService {
     if (command.type === 'respecSkills') delete slot.needsSkillRespec;
     return { slot, featureOutcome };
   }
+}
+
+function respecSkills(saved: Checkpoint, skills: SkillRatings): Checkpoint {
+  const checkpoint = { ...saved, character: { ...saved.character, skills } };
+  const feature = checkpoint.mapFeatures;
+  if (!feature || feature.trapDetected || feature.trapSpent) return checkpoint;
+  return discoverMapTrap({ ...checkpoint, mapFeatures: { ...feature, checkedPairs: [] } });
+}
+
+function changeHero(
+  saved: Checkpoint,
+  command: Extract<ActiveCommand, { type: 'useItem' | 'equip' | 'spendPoint' }>,
+): Checkpoint | null {
+  switch (command.type) {
+    case 'useItem':
+      return new ExplorationItems(saved).use(command.item);
+    case 'equip': {
+      const swapped = new Equipment(saved.equipment).swap(saved.inventory, command.loadout);
+      return swapped && clampConsumableCaps({ ...saved, ...swapped });
+    }
+    case 'spendPoint': {
+      const progression = new Progression(saved.progression).spendPoint(command.rating);
+      if (progression === saved.progression) return null;
+      const hero = new Character(new Progression(progression).applyTo(saved.character));
+      return hero.hasSupportedCombatPools ? { ...saved, progression } : null;
+    }
+  }
+}
+
+function validateCheckpointUpdate(
+  saved: Checkpoint,
+  command: Extract<ActiveCommand, { type: 'update' }>,
+): AdventureChange | null {
+  const parsed = parseCheckpoint(JSON.stringify(command.checkpoint));
+  if (!parsed || !validUpdate(saved, parsed, command.awards, command.status, command.settlements))
+    return null;
+  const checkpoint = command.settlements?.length
+    ? discoverAfterCombat(saved, parsed, command.settlements)
+    : parsed;
+  return { checkpoint, status: command.status };
 }
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
@@ -369,21 +362,9 @@ function validUpdate(
   for (const [i, id] of defeated.entries()) {
     const award = awards[i];
     if (award?.encounterId !== id) return false;
-    if (id === 'boss') {
-      const room = previous.world.bossRoom;
-      if (!room || new BossRoomAccess(previous).status !== 'open') return false;
-      const threat = bossStats(room.bossId, previous.wave).xp;
-      if (!isValidBossVictoryLoot(award.loot, previous.wave, threat, room.bossId)) return false;
-      xp += threat;
-    } else {
-      const encounter = previous.world.encounters.find((entry) => entry.id === id);
-      if (
-        !encounter ||
-        !isValidVictoryLoot(award.loot, previous.wave, monsterThreat(encounter), encounter.rarity)
-      )
-        return false;
-      xp += wave.monsterStats(encounter, previous.waveRules).xp;
-    }
+    const credit = validatedAwardXp(previous, wave, award);
+    if (credit === null) return false;
+    xp += credit;
     expected = applyVictoryLoot(expected, award.loot);
   }
   return (
@@ -391,6 +372,19 @@ function validUpdate(
     expected.gold === next.gold &&
     same(Object.entries(expected.inventory).sort(), Object.entries(next.inventory).sort())
   );
+}
+
+function validatedAwardXp(previous: Checkpoint, wave: Wave, award: VictoryAward): number | null {
+  const { encounterId, loot } = award;
+  if (encounterId === 'boss') {
+    const room = previous.world.bossRoom;
+    if (!room || new BossRoomAccess(previous).status !== 'open') return null;
+    const threat = bossStats(room.bossId, previous.wave).xp;
+    return isValidBossVictoryLoot(loot, previous.wave, threat, room.bossId) ? threat : null;
+  }
+  const enemy = previous.world.encounters.find((entry) => entry.id === encounterId);
+  if (!enemy || !isValidVictoryLoot(loot, previous.wave, monsterThreat(enemy), enemy.rarity)) return null;
+  return wave.monsterStats(enemy, previous.waveRules).xp;
 }
 
 function hasAwardCount(awards: readonly VictoryAward[], count: number) {
