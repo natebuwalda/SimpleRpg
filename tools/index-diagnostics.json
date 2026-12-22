@@ -51,7 +51,6 @@
   "src/view/expedition.ts": 17,
   "src/view/items.ts": 1,
   "src/view/status-chits.ts": 1,
-  "src/view/turn-details.ts": 1,
   "src/view/ui.ts": 1,
   "tests/allocated-save.test.ts": 1,
   "tests/bestiary-save.test.ts": 4,
