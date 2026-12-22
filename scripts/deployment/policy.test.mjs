@@ -91,3 +91,17 @@ test('production requires an explicit version tag', () => {
   expect(() => release(sha)).toThrow();
   expect(() => release('main')).toThrow();
 });
+
+test('GitHub can omit PR links after merge but the tested repository and branch must still match', () => {
+  const detached = {
+    ...green,
+    pull_requests: [],
+    head_repository: pr.head.repo,
+    head_branch: merged.head.ref,
+  };
+  expect(promote([merged], detached)).toEqual({ lane: 'beta', sha: 'merge' });
+  expect(() => promote([merged], { ...detached, head_branch: 'other' })).toThrow();
+  expect(() => promote([merged], { ...detached, head_repository: { full_name: 'fork/game' } })).toThrow();
+  expect(() => promote([merged], { ...detached, pull_requests: [{ number: 43 }] })).toThrow();
+  expect(() => check({ ...pr, head: merged.head }, [detached])).toThrow();
+});

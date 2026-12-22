@@ -1,17 +1,22 @@
 import assert from 'node:assert/strict';
 
+function matchesPullRequest(run, pr) {
+  if (run.pull_requests.length) return run.pull_requests.some((link) => link.number === pr.number);
+  // GitHub can clear the association after merge. Require the original source as well as the exact SHA.
+  return (
+    Boolean(pr.merged_at) &&
+    run.head_repository?.full_name === pr.head.repo.full_name &&
+    run.head_branch === pr.head.ref
+  );
+}
+
 function assertGreen(pr, sha, repo, api) {
   assert.equal(pr.head.repo.full_name, repo, 'Only same-repository PRs can deploy');
   assert.equal(pr.base.ref, 'main');
   assert.equal(pr.head.sha, sha, 'PR head changed');
   const runs = api('actions/workflows/ci.yml/runs?event=pull_request&head_sha=' + sha).workflow_runs;
   const latest = runs
-    .filter(
-      (run) =>
-        run.head_sha === sha &&
-        run.event === 'pull_request' &&
-        run.pull_requests.some((link) => link.number === pr.number),
-    )
+    .filter((run) => run.head_sha === sha && run.event === 'pull_request' && matchesPullRequest(run, pr))
     .sort((a, b) => b.id - a.id)[0];
   assert.equal(latest?.status, 'completed', 'No completed PR build for this head');
   assert.equal(latest.conclusion, 'success', 'PR build did not pass');
