@@ -1,5 +1,5 @@
 import { parseRoster } from '../src/game/save';
-import { expect, test } from 'vitest';
+import { assert, expect, test, vi } from 'vitest';
 import { LocalGameService } from '../src/application/local-game-service';
 import type { GameService } from '../src/application/game-service';
 import { RosterService } from '../src/application/roster-service';
@@ -34,8 +34,7 @@ class MemoryRepository implements RosterRepository {
   }
 }
 
-function createGame(repository = new MemoryRepository()): GameService {
-  const random = () => 0;
+function createGame(repository = new MemoryRepository(), random = () => 0): GameService {
   const store = new RosterService(repository, {
     newId: () => characterId(1),
     newWorld: makeWorld,
@@ -128,5 +127,90 @@ test('an unfinished battle leaves the last safe checkpoint available to a new se
   expect(resumed.snapshot.state).toMatchObject({
     kind: 'exploring',
     checkpoint: { position: { x: 7, y: 8 } },
+  });
+});
+
+async function advanceOtherSession(repository: MemoryRepository) {
+  const other = createGame(repository);
+  await other.execute({ type: 'resumeSlot', id });
+  const moved = await other.execute({ type: 'move', direction: 'right' });
+  expect(moved.snapshot.selected?.revision).toBe(2);
+}
+
+const preview = { type: 'expedition', command: 'preview', difficulty: 'easy' } as const;
+
+test('a stale roster command does not block exploration on a fresh selection', async () => {
+  const repository = new MemoryRepository();
+  const game = createGame(repository);
+  await game.execute({ type: 'saveCharacter', character: makeCheckpoint().character });
+  await advanceOtherSession(repository);
+  const conflict = await game.execute({ type: 'deleteSlot', id, revision: 1 });
+  expect(conflict.snapshot.saveNotice).toMatchObject({ reason: SaveResultKind.Stale });
+  await game.execute({ type: 'exploreSlot', id: characterId(1) });
+  const offer = await game.execute(preview);
+  expect(screenViewModel(offer.snapshot)).toMatchObject({
+    kind: 'expedition',
+    panel: { screen: 'preview', canChange: true },
+  });
+});
+
+test('a conflicting expedition retry stops offering retry and allows reloading', async () => {
+  const repository = new MemoryRepository();
+  const game = createGame(repository);
+  await game.execute({ type: 'exploreSlot', id });
+  repository.writable = false;
+  const pending = await game.execute(preview);
+  expect(screenViewModel(pending.snapshot)).toMatchObject({ panel: { retry: true } });
+  repository.writable = true;
+  await advanceOtherSession(repository);
+  const conflict = await game.execute({ type: 'retrySave' });
+  expect(conflict.snapshot.saveNotice.kind).toBe('expeditionChanged');
+  expect(screenViewModel(conflict.snapshot)).toMatchObject({ panel: { retry: false, canChange: false } });
+  await game.execute({ type: 'returnToRoster' });
+  await game.execute({ type: 'exploreSlot', id });
+  expect((await game.execute(preview)).snapshot.expeditionScreen).toBe('preview');
+});
+
+test('a rejected move save keeps progress until explicitly discarded', async () => {
+  const repository = new MemoryRepository();
+  const game = createGame(repository);
+  await game.execute({ type: 'resumeSlot', id });
+  vi.spyOn(repository, 'commit').mockRejectedValueOnce(new Error('save interrupted'));
+  const moved = await game.execute({ type: 'move', direction: 'right' });
+  expect(screenViewModel(moved.snapshot)).toMatchObject({
+    game: { unsavedProgress: true, canRetrySave: true },
+  });
+  const leaving = await game.execute({ type: 'returnToRoster' });
+  expect(leaving.events).toContainEqual({ type: 'discardRequested' });
+  expect(leaving.snapshot.state).toMatchObject({ checkpoint: { position: { x: 4, y: 3 } } });
+  await game.execute({ type: 'discardProgress' });
+  const resumed = await game.execute({ type: 'resumeSlot', id });
+  expect(resumed.snapshot.state).toMatchObject({ checkpoint: { position: { x: 3, y: 3 } } });
+});
+
+test('retrying a rejected victory save commits its rewards exactly once', async () => {
+  const repository = new MemoryRepository();
+  const random = vi.fn(() => 0);
+  const game = createGame(repository, random);
+  await game.execute({ type: 'resumeSlot', id });
+  for (let step = 0; step < 5; step++) await game.execute({ type: 'move', direction: 'down' });
+  for (let step = 0; step < 5; step++) await game.execute({ type: 'move', direction: 'right' });
+  const before = repository.read().roster.slots[0];
+  assert.isDefined(before);
+  vi.spyOn(repository, 'commit').mockRejectedValueOnce(new Error('save interrupted'));
+  for (let die = 0; die < 5; die++) random.mockReturnValueOnce(0.99);
+  const won = await game.execute({ type: 'melee' });
+  expect(won.snapshot.state).toMatchObject({
+    kind: 'victory',
+    checkpoint: { gold: '1', progression: { xp: 1 } },
+  });
+  expect(repository.read().roster.slots[0]).toEqual(before);
+  expect(screenViewModel(won.snapshot)).toMatchObject({ game: { canRetrySave: true } });
+  await game.execute({ type: 'retrySave' });
+  await game.execute({ type: 'retrySave' });
+  expect(repository.read().roster.slots[0]).toMatchObject({
+    revision: before.revision + 1,
+    shared: { gold: '1', progression: { xp: 1 } },
+    adventure: { checkpoint: { completedEncounterIds: ['slime-2'] } },
   });
 });
