@@ -35,6 +35,11 @@ Commands, snapshots and combat entries remain plain data. The objects that act o
 | Add a class ability | [Combat rules](../../src/game/battle-rules.ts) and [class strategies](../../src/game/class-combat.ts) | Check encounter status, basic actions, equipment and class rules in that order. Keep the class eligibility reason alongside the action it governs. The round applies shared effects and records outcomes. |
 | Select a boss turn | [Boss strategies](../../src/game/boss-combat.ts) | Use a cycle for a repeating pattern. Keep conditional decisions such as Stitch Flesh in the boss strategy. |
 | Add a trail family | [Trail plans](../../src/game/trail-layouts.ts) | Preserve the initial six random draws shared by all layouts. Later map generation uses the same random stream. |
+| Change wave difficulty or monster composition | [Wave](../../src/game/waves.ts) | Generation and save validation share the wave number. Preserve the rule set recorded in older saves when validating encounters and calculating stats. |
+| Change rewards or shop stock | [LootRoller](../../src/game/loot.ts) | Use the supplied random source for the entire roll. An extra draw changes later rewards. |
+| Change access to a boss room | [BossRoomAccess](../../src/game/boss-room.ts) | Movement, save validation and views derive access from the same room and completed encounters. A pending unlock stays blocked until saved. |
+| Change item costs, effects or duration | [Consumables and ExplorationItems](../../src/game/consumable-effects.ts) | Finish live combat with the inventory that already reflects item use. When replaying a settlement, start with the previous inventory and expose each intermediate effect to trap detection. |
+| Preview a loadout | [EquipmentComparison](../../src/view/equipment.ts) | Build a fresh comparison for each draft. The shop and character sheet share the same stat caps and action changes. |
 | Present a combat entry | [Turn visitors](../../src/view/turn-details.ts) | Every entry needs a description. Supply a dice renderer only when the default no-roll text is insufficient. |
 
 ## Save and recovery contracts
