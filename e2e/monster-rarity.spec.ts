@@ -35,6 +35,9 @@ test('six monsters fit a phone and show rarity in text and sprite glows', async 
   expect(await inTile(0, 'blue')).toBeGreaterThan(4);
   expect(await inTile(1, 'purple')).toBeGreaterThan(4);
   expect(await inTile(2, 'blue')).toBe(0);
+  expect(await inTile(1, 'blue')).toBe(0);
+  expect(await inTile(0, 'purple')).toBe(0);
+  expect(await inTile(2, 'purple')).toBe(0);
   expect(
     await spritePixelMismatches(
       page,

@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { drawMapMonster } from './map-monster';
 import { CLASS_DEFINITIONS } from '../game/combat-actions';
 import { BIOME_IDS } from '../game/biomes';
 import { SHOP_LABELS, type ShopKind } from '../game/shops';
@@ -227,17 +228,20 @@ export class GameScene extends Phaser.Scene {
     if (rarity === 'common' || !this.textures.exists(key))
       return this.showSprite(this.monsterSprites[index], key, x, y);
     const glowKey = `${key}-${rarity}`;
+    const frame = this.textures.getFrame(key);
+    // Map glows must stay inside their own tile, even beside another encounter.
+    const padding = frame.width === MAP_FRAME_SIZE ? 0 : GLOW_PADDING;
     if (!this.textures.exists(glowKey)) {
-      const frame = this.textures.getFrame(key);
-      const source = frame.source.image as HTMLImageElement;
-      const pad = GLOW_PADDING * RENDER_SCALE;
+      const source = frame.source.image as HTMLImageElement | HTMLCanvasElement;
+      const pad = padding * RENDER_SCALE;
+      const radius = GLOW_PADDING * RENDER_SCALE;
       const texture = this.textures.createCanvas(glowKey, frame.width + pad * 2, frame.height + pad * 2);
       if (!texture) return this.showSprite(this.monsterSprites[index], key, x, y);
       const { context } = texture;
-      for (let dy = -pad; dy <= pad; dy++)
-        for (let dx = -pad; dx <= pad; dx++) {
+      for (let dy = -radius; dy <= radius; dy++)
+        for (let dx = -radius; dx <= radius; dx++) {
           const distance = Math.abs(dx) + Math.abs(dy);
-          if (distance === 0 || distance > pad) continue;
+          if (distance === 0 || distance > radius) continue;
           context.globalAlpha = distance <= RENDER_SCALE ? 1 : 0.32;
           context.drawImage(source, dx + pad, dy + pad);
         }
@@ -250,7 +254,7 @@ export class GameScene extends Phaser.Scene {
       texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
       texture.refresh();
     }
-    return this.showSprite(this.monsterSprites[index], glowKey, x - GLOW_PADDING, y - GLOW_PADDING);
+    return this.showSprite(this.monsterSprites[index], glowKey, x - padding, y - padding);
   }
 
   private updateWalkFrame(position: Position): void {
@@ -553,6 +557,19 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private mapMonsterTexture(sourceKey: string, swamp: boolean): string {
+    const key = sourceKey + (swamp ? '-swamp' : '-fitted');
+    if (this.textures.exists(key)) return key;
+    if (!this.textures.exists(sourceKey)) return sourceKey;
+    const texture = this.textures.createCanvas(key, MAP_FRAME_SIZE, MAP_FRAME_SIZE);
+    if (!texture) return sourceKey;
+    const source = this.textures.getFrame(sourceKey).source.image as HTMLImageElement;
+    drawMapMonster(texture.context, source, swamp ? '#ffe6ac' : undefined);
+    texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    texture.refresh();
+    return key;
+  }
+
   private drawEncounters(
     g: Graphics,
     world: WorldDefinition,
@@ -569,7 +586,11 @@ export class GameScene extends Phaser.Scene {
         g.fillStyle(0xe0c28c).fillRect(px + 2, py + 13, 12, 2);
         g.fillStyle(0x30372c).fillRect(px + 4, py + 13, 8, 1);
       }
-      if (!this.showMonster(index, `monster-map-${placement.species}`, placement.rarity, px, py)) {
+      const key = this.mapMonsterTexture(
+        'monster-map-' + placement.species,
+        world.tileset === 'swamp' && placement.rarity === 'common',
+      );
+      if (!this.showMonster(index, key, placement.rarity, px, py)) {
         if (placement.rarity !== 'common')
           g.lineStyle(1, GLOW_COLORS[placement.rarity]).strokeRoundedRect(px + 1, py + 3, 15, 11, 4);
         g.fillStyle(0x9dc67c).fillRoundedRect(px + 2, py + 4, 13, 9, 4);

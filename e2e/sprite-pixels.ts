@@ -70,6 +70,33 @@ export async function spritePixelMismatches(
         canvas.height = image.naturalHeight;
         const context = canvas.getContext('2d')!;
         context.drawImage(image, 0, 0);
+        // Compare each species against its original opaque pixels at the new map scale.
+        if (src === file && file.includes('/monsters/') && file.endsWith('-map.png')) {
+          const { data } = context.getImageData(0, 0, 32, 32);
+          const indices = Array.from({ length: 1024 }, (_, i) => i).filter((i) => data[i * 4 + 3] === 255);
+          if (!indices.length) throw Error('Empty monster sprite: ' + file);
+          const xs = indices.map((i) => i % 32);
+          const ys = indices.map((i) => Math.floor(i / 32));
+          const left = Math.min(...xs),
+            top = Math.min(...ys);
+          const w = Math.max(...xs) - left + 1,
+            h = Math.max(...ys) - top + 1;
+          const targetW = Math.round((30 * w) / Math.max(w, h));
+          const targetH = Math.round((30 * h) / Math.max(w, h));
+          context.imageSmoothingEnabled = false;
+          context.clearRect(0, 0, 32, 32);
+          context.drawImage(
+            image,
+            left,
+            top,
+            w,
+            h,
+            Math.floor((32 - targetW) / 2),
+            31 - targetH,
+            targetW,
+            targetH,
+          );
+        }
         return context.getImageData(0, 0, canvas.width, canvas.height);
       };
       const source = await decode(file);
