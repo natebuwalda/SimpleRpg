@@ -15,7 +15,7 @@ permissions:
 env:
   PRODUCTION_REF: 287c2a6b0020b7b670ab83f7df9ee784e168b199 # v0.1.0
   BETA_REF: d07c73023107f68810372e530d03030430bdfcb4 # Iteration 32 UI refinement and save recovery
-  ACCEPTANCE_REF: a637150373456dda2a6849870f8ee0532137e8e7 # Iteration 33 refactor and save recovery
+  ACCEPTANCE_REF: 8ceb3c7a2d9212519db017a535bf247305bad40c # Iteration 33 refactor and save recovery
 
 concurrency:
   group: github-pages
