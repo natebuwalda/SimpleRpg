@@ -1,7 +1,6 @@
 import { World } from '../game/world';
 import { Character } from '../game/character';
 import { adventureCharacter } from '../game/consumable-effects';
-import { BossRoomAccess } from '../game/boss-room';
 import { BOSSES, TUTORIAL_BOSS_ID } from '../game/bosses';
 import { canReachShop } from '../game/shop-placement';
 import { canOpenChest } from '../game/map-features';
@@ -19,21 +18,8 @@ export function adventureViewModel(state: AdventureState, gatePending: boolean) 
   const world = new World(checkpoint);
   const remaining = world.remainingMonsterCount;
   const remainingText = `${remaining} ${remaining === 1 ? 'monster remains' : 'monsters remain'}.`;
-  const roomStatus = new BossRoomAccess(state.checkpoint).status;
-  const room = state.checkpoint.world.bossRoom;
-  const optionalBoss = room?.bossId === TUTORIAL_BOSS_ID;
+  const roomStatus = world.bossRoom.status;
   const findLabel = world.willFindChangeBiome ? 'Find in next biome' : 'Find more monsters';
-  const entranceLocation = room ? `Entrance at ${room.entrance.x}, ${room.entrance.y}.` : '';
-  const roomNotice = !room
-    ? ''
-    : gatePending
-      ? `Retry save to unlock the boss room. ${entranceLocation}`
-      : roomStatus === 'sealed'
-        ? `Boss room sealed. ${entranceLocation}`
-        : roomStatus === 'open'
-          ? `Boss room unlocked. ${entranceLocation}${optionalBoss ? ` Fight Slymok or choose ${findLabel} to move on.` : ''}`
-          : `${BOSSES[room.bossId].name} defeated.`;
-
   const exploring = state.kind === GameStateKind.Exploring;
   const nearbyShops = exploring
     ? checkpoint.shops.filter((shop) => canReachShop(checkpoint.position, shop))
@@ -43,10 +29,27 @@ export function adventureViewModel(state: AdventureState, gatePending: boolean) 
     remainingText,
     roomStatus,
     findLabel,
-    roomNotice,
+    roomNotice: bossRoomNotice(checkpoint.world.bossRoom, roomStatus, gatePending, findLabel),
     nearbyShops,
     canFind: exploring && !gatePending && world.canFindMoreMonsters,
     canFindInNextBiome: exploring && world.canFindInNextBiome,
     chestAvailable: exploring && canOpenChest(checkpoint),
   };
+}
+
+function bossRoomNotice(
+  room: Checkpoint['world']['bossRoom'],
+  roomStatus: World['bossRoom']['status'],
+  gatePending: boolean,
+  findLabel: string,
+) {
+  if (!room) return '';
+  const optionalBoss = room.bossId === TUTORIAL_BOSS_ID;
+
+  const entranceLocation = `Entrance at ${room.entrance.x}, ${room.entrance.y}.`;
+  if (gatePending) return `Retry save to unlock the boss room. ${entranceLocation}`;
+  if (roomStatus === 'sealed') return `Boss room sealed. ${entranceLocation}`;
+  if (roomStatus === 'open')
+    return `Boss room unlocked. ${entranceLocation}${optionalBoss ? ` Fight Slymok or choose ${findLabel} to move on.` : ''}`;
+  return `${BOSSES[room.bossId].name} defeated.`;
 }

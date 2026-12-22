@@ -14,6 +14,36 @@ import { EquipmentComparison, gearDetail, gearLabel } from './equipment';
 import { affixDescription } from './gear-actions';
 import { itemArtIcon } from './ui-art';
 
+function gearPreview(
+  gear: NonNullable<ReturnType<typeof readGear>>,
+  checkpoint: Checkpoint,
+  mode: 'buy' | 'sell',
+  wasOpen: boolean,
+) {
+  const comparison =
+    mode === 'buy'
+      ? new EquipmentComparison(checkpoint, { ...checkpoint.equipment, [gear.slot]: gear.id })
+      : null;
+  const equipped = checkpoint.equipment[gear.slot];
+  const details = `${
+    comparison
+      ? `<p>Equipped ${gear.slot} · ${equipped ? gearDetail(equipped) : 'None'}</p>
+        <h2 class="shop-comparison-heading">If equipped</h2><p class="equipment-preview">${comparison.preview()}</p>
+        <details class="equipment-stats" ${wasOpen ? 'open' : ''}><summary>Effective stats</summary><ul>${comparison.statsHtml()}</ul></details>`
+      : ''
+  }
+      ${gear.affixes.map((affix) => `<p><strong>${AFFIX_LABELS[affix]}</strong> · ${affixDescription(affix, gear.tier)}</p>`).join('')}`;
+  return { label: gearDetail(gear.id), count: checkpoint.inventory[gear.id], details };
+}
+
+function consumablePreview(id: ConsumableId, checkpoint: Checkpoint) {
+  return {
+    label: consumableDetail(id),
+    count: checkpoint.consumables[id],
+    details: '<p>' + consumableDescription(id) + '</p>',
+  };
+}
+
 export function mountShop(
   root: HTMLElement,
   dispatch: (action: UiAction) => void,
@@ -47,27 +77,15 @@ export function mountShop(
       return;
     }
     const { gear, consumable, sold, affordable, balanceText, buttonLabel } = model;
-    const renderItemDetails = () => {
-      const comparison =
-        gear && mode === 'buy'
-          ? new EquipmentComparison(checkpoint, { ...checkpoint.equipment, [gear.slot]: gear.id })
-          : null;
-      const equipped = gear ? checkpoint.equipment[gear.slot] : null;
-      const wasOpen = statsOpen ?? !!preview.querySelector('.equipment-stats[open]');
-      overview.innerHTML = `<p><strong>${consumable ? consumableDetail(consumable.id) : gearDetail(gear!.id)}</strong></p>
+    const wasOpen = statsOpen ?? !!preview.querySelector('.equipment-stats[open]');
+    const item = consumable
+      ? consumablePreview(consumable.id, checkpoint)
+      : gearPreview(gear, checkpoint, mode, wasOpen);
+    overview.innerHTML = `<p><strong>${item.label}</strong></p>
       ${mode === 'buy' && !consumableOffer && shop.discountIndex === offerIndex ? '<p class="shop-deal">25% off</p>' : ''}
-      ${mode === 'sell' ? `<p>In your bag · ${consumable ? checkpoint.consumables[consumable.id] : checkpoint.inventory[gear!.id]}</p>` : ''}
+      ${mode === 'sell' ? `<p>In your bag · ${item.count}</p>` : ''}
       ${!sold ? `<p class="trade-balance ${affordable ? '' : 'trade-shortfall'}">${balanceText}</p>` : ''}`;
-      details.innerHTML = `${
-        comparison
-          ? `<p>Equipped ${gear!.slot} · ${equipped ? gearDetail(equipped) : 'None'}</p>
-        <h2 class="shop-comparison-heading">If equipped</h2><p class="equipment-preview">${comparison.preview()}</p>
-        <details class="equipment-stats" ${wasOpen ? 'open' : ''}><summary>Effective stats</summary><ul>${comparison.statsHtml()}</ul></details>`
-          : ''
-      }
-      ${consumable ? `<p>${consumableDescription(consumable.id)}</p>` : gear!.affixes.map((affix) => `<p><strong>${AFFIX_LABELS[affix]}</strong> · ${affixDescription(affix, gear!.tier)}</p>`).join('')}`;
-    };
-    renderItemDetails();
+    details.innerHTML = item.details;
     button.textContent = buttonLabel;
     button.disabled = busy || !canTrade || sold || !affordable;
   }

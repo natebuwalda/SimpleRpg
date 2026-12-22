@@ -17,27 +17,35 @@ interface ShopSelection {
   readonly saleItem?: GearId | ConsumableId;
 }
 
-export function shopViewModel({ shop, gold, mode, offerIndex, consumableOffer, saleItem }: ShopSelection) {
+function quoteTrade({ shop, mode, offerIndex, consumableOffer, saleItem }: ShopSelection) {
   const offer = (consumableOffer ? shop.consumableOffers : shop.offers)[offerIndex];
   const id = mode === 'buy' ? offer?.item : saleItem;
-  const gear = readGear(id);
+
   const consumable = readConsumable(id);
-  let command: ShopTrade;
-  let price: number;
+  const sold = mode === 'buy' && offer?.sold === true;
   if (consumable) {
-    price = mode === 'buy' ? consumableBuyPrice(consumable.id) : consumableSellPrice(consumable.id);
-    command =
+    const price = mode === 'buy' ? consumableBuyPrice(consumable.id) : consumableSellPrice(consumable.id);
+    const command: ShopTrade =
       mode === 'buy'
         ? { type: 'buyConsumable', shop: shop.kind, offerIndex }
         : { type: 'sellConsumable', shop: shop.kind, item: consumable.id };
-  } else if (gear) {
-    price = mode === 'buy' ? buyPrice(shop, offerIndex) : sellPrice(gear.id);
-    command =
-      mode === 'buy'
-        ? { type: 'buyGear', shop: shop.kind, offerIndex }
-        : { type: 'sellGear', shop: shop.kind, item: gear.id };
-  } else return null;
-  const sold = mode === 'buy' && offer?.sold === true;
+    return { consumable, gear: null, price, command, sold };
+  }
+  const gear = readGear(id);
+  if (!gear) return null;
+  const price = mode === 'buy' ? buyPrice(shop, offerIndex) : sellPrice(gear.id);
+  const command: ShopTrade =
+    mode === 'buy'
+      ? { type: 'buyGear', shop: shop.kind, offerIndex }
+      : { type: 'sellGear', shop: shop.kind, item: gear.id };
+  return { gear, consumable: null, price, command, sold };
+}
+
+export function shopViewModel(selection: ShopSelection) {
+  const quote = quoteTrade(selection);
+  if (!quote) return null;
+  const { mode, gold } = selection;
+  const { price, ...trade } = quote;
   const balance = BigInt(gold);
   const total = mode === 'buy' ? balance - BigInt(price) : balance + BigInt(price);
   const affordable = total >= 0n;
@@ -47,10 +55,10 @@ export function shopViewModel({ shop, gold, mode, offerIndex, consumableOffer, s
       : affordable
         ? `After purchase · ${total} gold`
         : `Short by ${-total} gold`;
-  const buttonLabel = sold
+  const buttonLabel = trade.sold
     ? 'Sold out'
     : !affordable
       ? `Need ${price} gold`
       : `${mode === 'buy' ? 'Buy' : 'Sell'} for ${price} gold`;
-  return { gear, consumable, sold, affordable, balanceText, buttonLabel, command };
+  return { ...trade, affordable, balanceText, buttonLabel };
 }
