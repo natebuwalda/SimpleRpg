@@ -624,7 +624,6 @@ export class GameScene extends Phaser.Scene {
       if (inView(tile)) {
         const x = tile.x * TILE_SIZE,
           y = tile.y * TILE_SIZE;
-        g.lineStyle(1, 0xffd483).strokeRect(x + 1, y + 1, 14, 14);
         this.drawGroundShadow(g, x, y);
         const key = this.mapMonsterTexture('boss-map-' + room.bossId, 'boss');
         // Raise the artwork one logical pixel to expose the shadow below the rim.

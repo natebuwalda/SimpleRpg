@@ -161,10 +161,15 @@ export async function glowPixels(page: Page, origin: Position, size: number, col
   );
 }
 
-export async function expectOutlinedMapSprites(page: Page, origins: Position[]) {
+export async function expectOutlinedMapSprites(
+  page: Page,
+  origins: Position[],
+  kind: 'common' | 'boss' = 'common',
+) {
   const { shot, width, height } = await captureStage(page);
+  const rim = kind === 'boss' ? [255, 138, 48] : [255, 230, 172];
   const markers = await page.evaluate(
-    async ({ shot, width, height, origins }) => {
+    async ({ shot, width, height, origins, rim }) => {
       const image = new Image();
       image.src = 'data:image/png;base64,' + shot;
       await image.decode();
@@ -176,21 +181,24 @@ export async function expectOutlinedMapSprites(page: Page, origins: Position[]) 
         const columns = new Set<number>();
         let shadow = 0;
         let darkEdge = 0;
+        let goldBorder = 0;
         for (let pixel = 0; pixel < 1024; pixel++) {
           const i = pixel * 4;
           if (data[i] === 16 && data[i + 1] === 12 && data[i + 2] === 19) darkEdge++;
           if (pixel >= 24 * 32 && data[i] === 25 && data[i + 1] === 44 && data[i + 2] === 43) shadow++;
-          if (data[i] === 255 && data[i + 1] === 230 && data[i + 2] === 172) {
+          if (pixel < 4 * 32 && data[i] === 255 && data[i + 1] === 212 && data[i + 2] === 131) goldBorder++;
+          if (data[i] === rim[0] && data[i + 1] === rim[1] && data[i + 2] === rim[2]) {
             rows.add(Math.floor(pixel / 32));
             columns.add(pixel % 32);
           }
         }
-        return { rows: rows.size, columns: columns.size, darkEdge, shadow };
+        return { rows: rows.size, columns: columns.size, darkEdge, shadow, goldBorder };
       });
     },
-    { shot, width, height, origins },
+    { shot, width, height, origins, rim },
   );
   for (const marker of markers) {
+    if (kind === 'boss') expect(marker.goldBorder).toBe(0);
     expect(marker.darkEdge).toBeGreaterThan(28);
     expect(marker.rows).toBeGreaterThan(0);
     expect(marker.shadow).toBeGreaterThan(0);

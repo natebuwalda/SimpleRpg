@@ -58,7 +58,7 @@ export function drawMapMonster(
   source: HTMLImageElement,
   style: MapMonsterStyle,
 ) {
-  // Boss art already has its own scale and baseline within the gold marker.
+  // Boss art already has its own scale and baseline.
   if (style === 'boss') context.drawImage(source, 0, 0);
   else fitEncounter(context, source);
   if (style === 'fitted') return;
@@ -69,5 +69,5 @@ export function drawMapMonster(
   layer.width = layer.height = size;
   const snapshot = layer.getContext('2d')!;
   addOutline(context, snapshot, '#100c13');
-  addOutline(context, snapshot, '#ffe6ac');
+  addOutline(context, snapshot, style === 'boss' ? '#ff8a30' : '#ffe6ac');
 }

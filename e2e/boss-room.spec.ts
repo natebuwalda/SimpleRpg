@@ -67,7 +67,7 @@ function blockOneWrite(page: Page) {
 
 async function bossSpriteOrigin(page: Page) {
   const tile = await mapSpriteOrigin(page, bossPosition);
-  await expectOutlinedMapSprites(page, [tile]);
+  await expectOutlinedMapSprites(page, [tile], 'boss');
   return { x: tile.x, y: tile.y - 2 };
 }
 
