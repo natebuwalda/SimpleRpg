@@ -2,7 +2,7 @@ import type { RandomSource } from '../game/dice';
 import { clampSavedExpedition } from '../game/expedition-save';
 import { changeExpedition, type ExpeditionStoreAction } from '../game/expedition-transactions';
 import { bossStats } from '../game/bosses';
-import { canEnterBossRoom, getBossRoomState } from '../game/boss-room';
+import { BossRoomAccess } from '../game/boss-room';
 import { validateSettlements } from '../game/consumable-save';
 import { ExplorationItems, clampConsumableCaps, type EncounterSettlement } from '../game/consumable-effects';
 import type { ConsumableId } from '../game/consumables';
@@ -342,7 +342,7 @@ function validMovement(previous: Checkpoint, next: Checkpoint): boolean {
     !same(previous.shops, next.shops) ||
     !same(previous.mapFeatures, next.mapFeatures) ||
     previous.initialChestOpened !== next.initialChestOpened ||
-    !canEnterBossRoom(previous, next.position) ||
+    !new BossRoomAccess(previous).canEnter(next.position) ||
     isUnspentFloorTrapAt(previous, next.position) ||
     previous.earlyBlackMarketWave !== next.earlyBlackMarketWave
   )
@@ -370,7 +370,7 @@ function validUpdate(
     if (award?.encounterId !== id) return false;
     if (id === 'boss') {
       const room = previous.world.bossRoom;
-      if (!room || getBossRoomState(previous) !== 'open') return false;
+      if (!room || new BossRoomAccess(previous).status !== 'open') return false;
       const threat = bossStats(room.bossId, previous.wave).xp;
       if (!isValidBossVictoryLoot(award.loot, previous.wave, threat, room.bossId)) return false;
       xp += threat;

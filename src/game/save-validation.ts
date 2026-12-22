@@ -6,7 +6,7 @@ import {
   type Position,
   type WorldDefinition,
 } from './types';
-import { canEnterBossRoom, livingBossAt, readBossRoom } from './boss-room';
+import { BossRoomAccess, readBossRoom } from './boss-room';
 import { TUTORIAL_BOSS_ID } from './bosses';
 import { isBiomeId } from './biomes';
 import { readMonsterTraits } from './monster-rarity';
@@ -165,9 +165,10 @@ export function parsePlacedProgress(
     (defeat !== world.encounters.length || defeat !== progress.completedEncounterIds.length - 1)
   )
     return null;
-  return !canEnterBossRoom(progress, position) ||
+  const roomAccess = new BossRoomAccess(progress);
+  return !roomAccess.canEnter(position) ||
     getLivingEncounterAt(progress, position) ||
-    livingBossAt(progress, position)
+    roomAccess.livingBossAt(position)
     ? null
     : progress;
 }

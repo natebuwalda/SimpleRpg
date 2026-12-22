@@ -20,7 +20,7 @@ import { projectExpeditionMap, transitionExpeditionMap } from '../game/expeditio
 import { resumeExpeditionFight, type ExpeditionStoreAction } from '../game/expedition-transactions';
 import { type ExpeditionDifficulty } from '../game/expedition-routes';
 import type { GameSnapshot, ExpeditionScreen, SaveNotice } from './game-snapshot';
-import { getBossRoomState, isBossRoomTile } from '../game/boss-room';
+import { BossRoomAccess } from '../game/boss-room';
 import type { RandomSource } from '../game/dice';
 
 import type { GameService, GameEvent, GameResponse } from './game-service';
@@ -120,8 +120,8 @@ export class LocalGameService implements GameService {
     return (
       !!savedAdventure &&
       this.state.kind !== GameStateKind.Title &&
-      getBossRoomState(savedAdventure) === 'sealed' &&
-      getBossRoomState(this.state.checkpoint) === 'open'
+      new BossRoomAccess(savedAdventure).status === 'sealed' &&
+      new BossRoomAccess(this.state.checkpoint).status === 'open'
     );
   }
 
@@ -469,11 +469,9 @@ export class LocalGameService implements GameService {
 
   private mapInteraction(action: UiAction): MapFeatureAction | 'blocked' | undefined {
     if (this.state.kind !== GameStateKind.Exploring) return;
-    const destination =
-      action.type === 'move' ? new World(this.state.checkpoint).move(action.direction) : null;
-    const room = this.state.checkpoint.world.bossRoom;
-    if (destination && room && this.bossUnlockPending() && isBossRoomTile(room, destination))
-      return 'blocked';
+    const world = new World(this.state.checkpoint);
+    const destination = action.type === 'move' ? world.move(action.direction) : null;
+    if (destination && world.bossRoom.contains(destination) && this.bossUnlockPending()) return 'blocked';
     const floor = destination && isUnspentFloorTrapAt(this.state.checkpoint, destination);
     if (floor || action.type === 'openChest') {
       return action.type === 'move'

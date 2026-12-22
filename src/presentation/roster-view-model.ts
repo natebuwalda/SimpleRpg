@@ -1,5 +1,5 @@
 import { World } from '../game/world';
-import { getBossRoomState } from '../game/boss-room';
+import { BossRoomAccess } from '../game/boss-room';
 import type { Checkpoint } from '../game/types';
 import { projectAdventure, type RosterSlot } from '../game/roster';
 import { characterVitals } from './adventure-view-model';
@@ -7,7 +7,7 @@ import { characterVitals } from './adventure-view-model';
 const title = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 function waveProgress(checkpoint: Checkpoint): string {
   const count = checkpoint.world.encounters.length;
-  const room = getBossRoomState(checkpoint);
+  const room = new BossRoomAccess(checkpoint).status;
   const status =
     room === 'none'
       ? ''

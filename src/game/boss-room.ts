@@ -12,29 +12,31 @@ const adjacent = (tile: Position) => offsets.map((offset) => add(tile, offset));
 const roomTiles = ({ x, y }: Position) =>
   Array.from({ length: 9 }, (_, i) => ({ x: x + (i % 3) - 1, y: y + Math.floor(i / 3) - 1 }));
 
-export function getBossRoomState({
-  world,
-  completedEncounterIds,
-}: RoomProgress): 'none' | 'sealed' | 'open' | 'defeated' {
-  if (!world.bossRoom) return 'none';
-  if (world.encounters.some(({ id }) => !completedEncounterIds.includes(id))) return 'sealed';
-  return completedEncounterIds.includes('boss') ? 'defeated' : 'open';
+export class BossRoomAccess {
+  constructor(private readonly progress: RoomProgress) {}
+  get status(): 'none' | 'sealed' | 'open' | 'defeated' {
+    const { world, completedEncounterIds } = this.progress;
+    if (!world.bossRoom) return 'none';
+    if (world.encounters.some(({ id }) => !completedEncounterIds.includes(id))) return 'sealed';
+    return completedEncounterIds.includes('boss') ? 'defeated' : 'open';
+  }
+  contains(tile: Position): boolean {
+    const room = this.progress.world.bossRoom;
+    return !!room && isBossRoomTile(room, tile);
+  }
+  canEnter(tile: Position): boolean {
+    return !this.contains(tile) || this.status !== 'sealed';
+  }
+  livingBossAt(tile: Position): BossRoom | undefined {
+    const { bossRoom } = this.progress.world;
+    return bossRoom && this.status === 'open' && key(bossRoom.bossPosition) === key(tile)
+      ? bossRoom
+      : undefined;
+  }
 }
 
-export function isBossRoomTile(room: BossRoom, tile: Position): boolean {
+function isBossRoomTile(room: BossRoom, tile: Position): boolean {
   return key(room.entrance) === key(tile) || room.footprint.some((position) => key(position) === key(tile));
-}
-
-export function canEnterBossRoom(progress: RoomProgress, tile: Position): boolean {
-  const { bossRoom } = progress.world;
-  return !bossRoom || !isBossRoomTile(bossRoom, tile) || getBossRoomState(progress) !== 'sealed';
-}
-
-export function livingBossAt(progress: RoomProgress, tile: Position): BossRoom | undefined {
-  const { bossRoom } = progress.world;
-  return bossRoom && getBossRoomState(progress) === 'open' && key(bossRoom.bossPosition) === key(tile)
-    ? bossRoom
-    : undefined;
 }
 
 function withTiles(

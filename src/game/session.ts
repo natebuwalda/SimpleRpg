@@ -10,7 +10,7 @@ import { Equipment, equippedCharacter } from './gear';
 import { applyVictoryLoot, rollBossVictoryLoot, rollVictoryLoot } from './loot';
 import { monsterAffixTier, monsterThreat } from './monster-rarity';
 import { bossStats } from './bosses';
-import { livingBossAt } from './boss-room';
+
 import { monsterStats } from './waves';
 
 export function isBattleCommand(action: UiAction | GameCommand): action is BattleCommand {
@@ -92,7 +92,7 @@ function moveHero(
   const position = world.move(action.direction);
   if (position === state.checkpoint.position) return state;
   const encounter = world.encounterAt(position);
-  const boss = livingBossAt(state.checkpoint, position);
+  const boss = world.bossRoom.livingBossAt(position);
   if (encounter || boss) {
     const { equipment } = state.checkpoint;
     const loadout = new Equipment(equipment);

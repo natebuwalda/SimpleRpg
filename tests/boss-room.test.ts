@@ -2,7 +2,7 @@ import { World } from '../src/game/world';
 import { expect, test } from 'vitest';
 import { BIOME_IDS } from '../src/game/biomes';
 import { BOSS_IDS_BY_BIOME, bossStats } from '../src/game/bosses';
-import { canEnterBossRoom, getBossRoomState, validateBossRoom } from '../src/game/boss-room';
+import { BossRoomAccess, validateBossRoom } from '../src/game/boss-room';
 import { generateTerrainWithFeatures } from '../src/game/forest';
 import type { BiomeRotation } from '../src/game/biome-rotation';
 import { MAX_WAVE, rarityWaveBudget } from '../src/game/waves';
@@ -82,7 +82,7 @@ test.each(BIOME_IDS)('%s hosts its own boss on the third regular map', (biome) =
   const capstone = new World(second).findMoreMonsters({ random: () => 0.3 });
   expect(capstone.world.tileset).toBe(biome);
   expect(capstone.world.bossRoom?.bossId).toBe(BOSS_IDS_BY_BIOME[biome]);
-  expect(getBossRoomState(capstone)).toBe('sealed');
+  expect(new BossRoomAccess(capstone).status).toBe('sealed');
   const cleared = {
     ...capstone,
     completedEncounterIds: [...capstone.world.encounters.map((entry) => entry.id), 'boss' as const],
@@ -108,15 +108,15 @@ test('the pilot room appears on the third Forest map and gates Find after the or
   expect(third.world.bossRoom?.bossId).toBe('dire-boar');
   expect(third.world.encounters.length).toBeGreaterThanOrEqual(2);
   const { entrance, bossPosition } = third.world.bossRoom!;
-  expect(getBossRoomState(third)).toBe('sealed');
-  expect(canEnterBossRoom(third, entrance)).toBe(false);
-  expect(canEnterBossRoom(third, bossPosition)).toBe(false);
+  expect(new BossRoomAccess(third).status).toBe('sealed');
+  expect(new BossRoomAccess(third).canEnter(entrance)).toBe(false);
+  expect(new BossRoomAccess(third).canEnter(bossPosition)).toBe(false);
   const open = { ...third, completedEncounterIds: third.world.encounters.map((entry) => entry.id) };
-  expect(getBossRoomState(open)).toBe('open');
-  expect(canEnterBossRoom(open, entrance)).toBe(true);
+  expect(new BossRoomAccess(open).status).toBe('open');
+  expect(new BossRoomAccess(open).canEnter(entrance)).toBe(true);
   expect(new World(open).canFindMoreMonsters).toBe(false);
   const defeated = { ...open, completedEncounterIds: [...open.completedEncounterIds, 'boss' as const] };
-  expect(getBossRoomState(defeated)).toBe('defeated');
+  expect(new BossRoomAccess(defeated).status).toBe('defeated');
   expect(new World(defeated).canFindMoreMonsters).toBe(true);
   expect(new World(defeated).findMoreMonsters({ random: () => 0 }).world.bossRoom).toBeUndefined();
 });
@@ -151,7 +151,7 @@ test.each([8, 9])('the shortcut preserves the Forest block slot after regular Wa
     completedEncounterIds: base.world.encounters.map((entry) => entry.id),
   };
   const shortcut = new World(regular).findAndSpawnBoss(() => 0);
-  expect(getBossRoomState(shortcut)).toBe('open');
+  expect(new BossRoomAccess(shortcut).status).toBe('open');
   expect(new World(shortcut).findAndSpawnBoss(() => 0)).toBe(shortcut);
   const defeated = { ...shortcut, completedEncounterIds: ['boss' as const] };
   expect(new World(defeated).canFindInNextBiome).toBe(false);

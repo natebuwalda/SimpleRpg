@@ -15,7 +15,7 @@ import { starterConsumables } from './consumables';
 import { Character, createStarterCharacter, type CharacterData } from './character';
 import { startingResources } from './combat-actions';
 import { Equipment, equippedCharacter, starterGear } from './gear';
-import { canEnterBossRoom, getBossRoomState, type BossRoom } from './boss-room';
+import { BossRoomAccess, type BossRoom } from './boss-room';
 import { BOSS_IDS_BY_BIOME, TUTORIAL_BOSS_ID, type BossId } from './bosses';
 import { generateTerrainWithFeatures } from './forest';
 import { initializeMapFeatures } from './map-features';
@@ -208,7 +208,10 @@ export function getLivingEncounterAt(
 }
 
 export class World {
-  constructor(private readonly checkpoint: Readonly<Checkpoint>) {}
+  readonly bossRoom: BossRoomAccess;
+  constructor(private readonly checkpoint: Readonly<Checkpoint>) {
+    this.bossRoom = new BossRoomAccess(checkpoint);
+  }
 
   encounterAt(position: Position) {
     return getLivingEncounterAt(this.checkpoint, position);
@@ -216,12 +219,12 @@ export class World {
   move(direction: Direction): Position {
     const checkpoint = this.checkpoint;
     const next = move(checkpoint.world, checkpoint.position, direction);
-    return canEnterBossRoom(checkpoint, next) ? next : checkpoint.position;
+    return this.bossRoom.canEnter(next) ? next : checkpoint.position;
   }
 
   get canFindMoreMonsters(): boolean {
     const checkpoint = this.checkpoint;
-    const room = getBossRoomState(checkpoint);
+    const room = this.bossRoom.status;
     return (
       checkpoint.wave < MAX_WAVE &&
       this.remainingMonsterCount === 0 &&

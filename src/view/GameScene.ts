@@ -3,7 +3,7 @@ import { CLASS_DEFINITIONS } from '../game/combat-actions';
 import { BIOME_IDS } from '../game/biomes';
 import { SHOP_LABELS, type ShopKind } from '../game/shops';
 import { BOSSES, type BossId } from '../game/bosses';
-import { getBossRoomState } from '../game/boss-room';
+import { BossRoomAccess } from '../game/boss-room';
 import { BESTIARY } from '../game/monsters';
 import {
   GameStateKind,
@@ -584,7 +584,7 @@ export class GameScene extends Phaser.Scene {
     const view = this.viewport;
     const room = checkpoint.world.bossRoom;
     if (!room) return;
-    const status = this.gatePending ? 'sealed' : getBossRoomState(checkpoint);
+    const status = this.gatePending ? 'sealed' : new BossRoomAccess(checkpoint).status;
     const gate = worldToScreen(room.entrance, view);
     if (inView(gate)) {
       const x = gate.x * TILE_SIZE,

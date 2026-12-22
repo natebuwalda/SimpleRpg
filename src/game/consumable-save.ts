@@ -1,4 +1,4 @@
-import { getBossRoomState } from './boss-room';
+import { BossRoomAccess } from './boss-room';
 import { parseConsumableInventory, readConsumable } from './consumables';
 import { Consumables, type ConsumableState, type EncounterSettlement } from './consumable-effects';
 import type { Checkpoint, EncounterId } from './types';
@@ -70,7 +70,7 @@ export function validateSettlements(
       .map((entry) => entry.id)
       .filter((id) => !previous.completedEncounterIds.includes(id)),
   );
-  if (getBossRoomState(previous) === 'open') living.add('boss');
+  if (new BossRoomAccess(previous).status === 'open') living.add('boss');
   let items: ConsumableState = previous;
   let wins = 0;
   let lost = false;
