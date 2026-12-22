@@ -977,6 +977,11 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
   .game-shell[data-mode='battle'] .play-area:has(.combat-sidebar) {
     row-gap: 3px;
   }
+  /* Leave space for wrapped boss warnings and status effects above the first attack. */
+  .game-shell[data-mode='battle'] .play-area:has(.hero-region > .boss-notice) .world-frame {
+    width: min(100%, 40svh);
+    justify-self: center;
+  }
   .game-shell[data-mode='battle'] .result-region {
     max-height: 4rem;
   }
