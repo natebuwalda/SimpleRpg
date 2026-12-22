@@ -65,7 +65,8 @@ test('simultaneous Begin clicks compete safely for slot ten and retain the losin
       return expect(tab.getByLabel('Position').or(full)).toBeVisible({ timeout: 20_000 });
     }),
   );
-  const [firstCount, secondCount] = await Promise.all(tabs.map((tab) => tab.getByLabel('Position').count()));
+  const firstCount = await page.getByLabel('Position').count();
+  const secondCount = await second.getByLabel('Position').count();
   expect(firstCount + secondCount).toBe(1);
   const loser = firstCount ? second : page;
   await expect(loser.getByRole('status', { name: 'Creation result' })).toContainText('All 10 slots');
