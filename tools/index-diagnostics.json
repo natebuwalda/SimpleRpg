@@ -20,7 +20,6 @@
   "e2e/ui-0.2-layout.spec.ts": 4,
   "e2e/ui-0.2-outcomes.spec.ts": 2,
   "src/game/biome-rotation.ts": 5,
-  "src/game/boss-combat.ts": 1,
   "src/game/boss-room.ts": 6,
   "src/game/consumables.ts": 2,
   "src/game/creation.ts": 3,

@@ -87,69 +87,78 @@ interface BattleSetup {
   mode?: 'adventure' | 'expedition';
 }
 
-export function createBattle({
-  heroHp,
-  baseCharacter,
-  enemy: inputEnemy,
-  rng = Math.random,
-  currentResources,
-  gearActions = {},
-  items = emptyConsumableState(),
-  weapon = {
-    offense: CLASS_DEFINITIONS[baseCharacter.classId].offense,
-    meleeWeapon: baseCharacter.classId !== 'wizard',
-  },
-  mode = 'adventure',
-}: BattleSetup): BattleState {
-  const character = withElixir(baseCharacter, items.activeElixir);
-  const { offense, meleeWeapon } = weapon;
-  const battleEnemy: BattleEnemy =
-    inputEnemy.kind === 'boss'
-      ? inputEnemy
-      : { ...commonMonster(inputEnemy.species), affixTier: 1, ...inputEnemy };
-  const enemy = battleEnemy.stats;
-  const affixes = battleEnemy.kind === 'boss' ? [] : battleEnemy.affixes;
-  const swift = battleEnemy.kind !== 'boss' && affixes.includes('swift') ? battleEnemy.affixTier + 1 : 0;
-  const rollInitiative = (combatant: Combatant, rawInitiative: number, dice: number): InitiativeResult => ({
-    combatant,
-    rawInitiative,
-    successes: rollPool(dice, rng).successes,
-  });
-  const heroStats = new Character(character);
-  const stats = heroStats.stats;
-  const { attack, defense, initiativeDice, rawInitiative } = heroStats.combatStats(offense);
-  const hero = rollInitiative('hero', rawInitiative, initiativeDice);
-  const enemyOrder = rollInitiative(
-    'enemy',
-    enemy.initiative,
-    Math.min(enemy.initiative + swift, MAX_COMBAT_POOL),
-  );
-  return {
-    baseCharacter,
-    items: { ...items, warriorCharge: 0 },
-    consumed: [],
-    heroPending: false,
-    bossTurns: 0,
-    bossEffects: freshBossEffects(),
-    monsterEffects: {
-      guarded: affixes.includes('guarded'),
-      frenzied: false,
-      regeneration: affixes.includes('regenerating') ? 'waiting' : 0,
-    },
-    offense,
-    meleeWeapon,
+export function createBattle({ rng = Math.random, ...setup }: BattleSetup): BattleState {
+  return new BattleFactory(rng).create(setup);
+}
+
+class BattleFactory {
+  constructor(private readonly rng: RandomSource) {}
+
+  private initiative(combatant: Combatant, rawInitiative: number, dice: number): InitiativeResult {
+    return { combatant, rawInitiative, successes: rollPool(dice, this.rng).successes };
+  }
+
+  private enemy(input: EncounterEnemy): BattleEnemy {
+    return input.kind === 'boss' ? input : { ...commonMonster(input.species), affixTier: 1, ...input };
+  }
+
+  create({
     heroHp,
-    enemy: battleEnemy,
-    enemyHp: enemy.maxHp,
-    heroPools: { attack, defense },
-    classAction: createClassAction(character, stats, items.warriorCharge, currentResources, mode),
-    turnOrder: rankRound({ hero, enemy: enemyOrder }),
-    initiative: { hero, enemy: enemyOrder },
-    activeBind: 0,
-    maxHeroHp: stats.maxHp,
-    gearActions,
-    effects: {},
-    lastTurn: null,
-    result: 'active',
-  };
+    baseCharacter,
+    enemy: inputEnemy,
+
+    currentResources,
+    gearActions = {},
+    items = emptyConsumableState(),
+    weapon = {
+      offense: CLASS_DEFINITIONS[baseCharacter.classId].offense,
+      meleeWeapon: baseCharacter.classId !== 'wizard',
+    },
+    mode = 'adventure',
+  }: Omit<BattleSetup, 'rng'>): BattleState {
+    const character = withElixir(baseCharacter, items.activeElixir);
+    const { offense, meleeWeapon } = weapon;
+    const battleEnemy = this.enemy(inputEnemy);
+    const enemy = battleEnemy.stats;
+    const affixes = battleEnemy.kind === 'boss' ? [] : battleEnemy.affixes;
+    const swift = battleEnemy.kind !== 'boss' && affixes.includes('swift') ? battleEnemy.affixTier + 1 : 0;
+
+    const heroStats = new Character(character);
+    const stats = heroStats.stats;
+    const { attack, defense, initiativeDice, rawInitiative } = heroStats.combatStats(offense);
+    const hero = this.initiative('hero', rawInitiative, initiativeDice);
+    const enemyOrder = this.initiative(
+      'enemy',
+      enemy.initiative,
+      Math.min(enemy.initiative + swift, MAX_COMBAT_POOL),
+    );
+    return {
+      baseCharacter,
+      items: { ...items, warriorCharge: 0 },
+      consumed: [],
+      heroPending: false,
+      bossTurns: 0,
+      bossEffects: freshBossEffects(),
+      monsterEffects: {
+        guarded: affixes.includes('guarded'),
+        frenzied: false,
+        regeneration: affixes.includes('regenerating') ? 'waiting' : 0,
+      },
+      offense,
+      meleeWeapon,
+      heroHp,
+      enemy: battleEnemy,
+      enemyHp: enemy.maxHp,
+      heroPools: { attack, defense },
+      classAction: createClassAction(character, stats, items.warriorCharge, currentResources, mode),
+      turnOrder: rankRound({ hero, enemy: enemyOrder }),
+      initiative: { hero, enemy: enemyOrder },
+      activeBind: 0,
+      maxHeroHp: stats.maxHp,
+      gearActions,
+      effects: {},
+      lastTurn: null,
+      result: 'active',
+    };
+  }
 }

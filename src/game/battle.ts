@@ -445,8 +445,7 @@ function playRound(
   }
 
   function takeBossOrMonsterAction(hpBeforeTurn: number): BattleState['result'] {
-    let bossAction = nextBossAction({ enemy: state.enemy, enemyHp, bossTurns, bossEffects });
-    if (bossAction === 'stitchPrep' && hpBeforeTurn * 2 > enemy.maxHp) bossAction = 'attack';
+    const bossAction = nextBossAction({ enemy: state.enemy, enemyHp, bossTurns, bossEffects }, hpBeforeTurn);
     if (bossAction) bossTurns++;
     switch (bossAction) {
       case 'attack':
