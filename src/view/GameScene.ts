@@ -58,7 +58,6 @@ const BOSS_BATTLE_FEET: Record<BossId, number> = {
   'stone-basilisk': 122,
   'toxic-scorpion': 106,
 };
-const DRAGON_MAP_SCALE = 1.375;
 const GLOW_COLORS = { rare: 0x529bff, epic: 0x9a63d8 } as const;
 const GLOW_PADDING = 2;
 
@@ -280,7 +279,7 @@ export class GameScene extends Phaser.Scene {
     g.clear();
     this.battleBackground?.setVisible(false);
     this.heroSprite?.setVisible(false);
-    this.bossSprite?.setScale(1).setVisible(false);
+    this.bossSprite?.setVisible(false);
     for (const sprite of [...this.monsterSprites, ...this.merchantSprites]) sprite.setVisible(false);
     const canvas = document.querySelector<HTMLElement>('#canvas');
     const inBattle =
@@ -626,14 +625,8 @@ export class GameScene extends Phaser.Scene {
           y = tile.y * TILE_SIZE;
         this.drawGroundShadow(g, x, y);
         const key = this.mapMonsterTexture('boss-map-' + room.bossId, 'boss');
-        // Raise the artwork one logical pixel to expose the shadow below the rim.
-        const top = y - 1;
-        if (!this.showSprite(this.bossSprite, key, x, top)) {
+        if (!this.showSprite(this.bossSprite, key, x, y)) {
           g.fillStyle(0xa76442).fillRect(x + 3, y + 3, 10, 10);
-        } else if (room.bossId === 'black-dragon') {
-          this.bossSprite
-            ?.setScale(DRAGON_MAP_SCALE)
-            .setPosition(x * RENDER_SCALE - 6, top * RENDER_SCALE - 11);
         }
       }
     }

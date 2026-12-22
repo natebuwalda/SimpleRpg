@@ -33,11 +33,20 @@ function addOutline(context: CanvasRenderingContext2D, layer: CanvasRenderingCon
   context.drawImage(layer.canvas, 0, 0);
 }
 
-function fitEncounter(context: CanvasRenderingContext2D, source: HTMLImageElement) {
+function drawSilhouette(context: CanvasRenderingContext2D, source: HTMLImageElement, style: MapMonsterStyle) {
   const size = context.canvas.width;
   context.drawImage(source, 0, 0);
   const bounds = silhouette(context.getImageData(0, 0, size, size));
   if (!bounds) return;
+  // Keep boss pixels at native resolution. Lift shorter sprites to expose the
+  // shadow only when there is room for both outline pixels above the sprite.
+  if (style === 'boss') {
+    if (bounds.top >= 4) {
+      context.clearRect(0, 0, size, size);
+      context.drawImage(source, 0, -2);
+    }
+    return;
+  }
   context.clearRect(0, 0, size, size);
   context.imageSmoothingEnabled = false;
 
@@ -58,9 +67,7 @@ export function drawMapMonster(
   source: HTMLImageElement,
   style: MapMonsterStyle,
 ) {
-  // Boss art already has its own scale and baseline.
-  if (style === 'boss') context.drawImage(source, 0, 0);
-  else fitEncounter(context, source);
+  drawSilhouette(context, source, style);
   if (style === 'fitted') return;
 
   const size = context.canvas.width;

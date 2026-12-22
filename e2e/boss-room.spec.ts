@@ -65,10 +65,10 @@ function blockOneWrite(page: Page) {
   });
 }
 
-async function bossSpriteOrigin(page: Page) {
+async function bossSpriteOrigin(page: Page, lift = 2) {
   const tile = await mapSpriteOrigin(page, bossPosition);
   await expectOutlinedMapSprites(page, [tile], 'boss');
-  return { x: tile.x, y: tile.y - 2 };
+  return { x: tile.x, y: tile.y - lift };
 }
 
 async function expectBattleSprite(page: Page, bossId: string, size: number, feet: number) {
@@ -393,21 +393,10 @@ for (const biome of BIOME_IDS) {
       },
       equipment: { weapon: 'weapon:melee:prowess:3', armor: null },
     });
-    const sprite = await bossSpriteOrigin(page);
+    const fillsTile = bossId === 'black-dragon' || bossId === 'flesh-golem';
+    const sprite = await bossSpriteOrigin(page, fillsTile ? 0 : 2);
     const mapArt = `./sprites/bosses/${bossId}-map.png`;
-    const mismatches =
-      bossId === 'black-dragon'
-        ? await spritePixelMismatches(
-            page,
-            mapArt,
-            { x: sprite.x - 6, y: sprite.y - 11 },
-            undefined,
-            [255, 255, 255],
-            1.375,
-          )
-        : await spritePixelMismatches(page, mapArt, sprite);
-    // Nearest-neighbor scaling can sample either texel on a fractional boundary.
-    expect(mismatches).toBeLessThanOrEqual(bossId === 'black-dragon' ? 30 : 1);
+    expect(await spritePixelMismatches(page, mapArt, sprite)).toBeLessThanOrEqual(1);
     await steps(page, 'right', 3);
     await expect(page.getByRole('heading', { name: BOSSES[bossId].name })).toBeVisible();
     const [size, feet] = battleArt[biome];
