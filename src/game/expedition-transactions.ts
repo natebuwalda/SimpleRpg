@@ -1,12 +1,6 @@
 import { Character } from './character';
-import {
-  consumeItem,
-  consumableState,
-  finishConsumableEncounter,
-  applyExplorationItem,
-  type EncounterSettlement,
-} from './consumable-effects';
-import { readConsumable, type ConsumableId } from './consumables';
+import { Consumables, ExplorationItems, type EncounterSettlement } from './consumable-effects';
+import type { ConsumableId } from './consumables';
 import { Expedition, createOffer } from './expedition';
 import { isExpeditionDifficulty, type ExpeditionDifficulty } from './expedition-routes';
 import {
@@ -212,7 +206,7 @@ function updateHeroOrRoute(
   switch (action.type) {
     case 'useItem': {
       const checkpoint = projectExpeditionMap(run, shared);
-      const used = checkpoint && applyExplorationItem(checkpoint, action.item, true);
+      const used = checkpoint && new ExplorationItems(checkpoint, true).use(action.item);
       if (!used) return null;
       const { hp, currentResources, consumables, activeElixir, overextended, warriorCharge } = used;
       return {
@@ -289,7 +283,7 @@ function settleFight(
   const encounter = checkpoint.world.encounters.find((monster) => monster.id === outcome.encounterId);
   if (!encounter || checkpoint.completedEncounterIds.includes(encounter.id)) return null;
 
-  const finished = settleConsumables(consumableState(checkpoint), outcome);
+  const finished = new Consumables(checkpoint).replay(outcome);
   if (!finished) return null;
   const { consumables, ...effects } = finished;
   let nextShared = { ...shared, consumables };
@@ -351,14 +345,4 @@ function settleFight(
       ...(outcome.result === 'defeat' ? { defeatedAt: node.id } : {}),
     },
   };
-}
-
-function settleConsumables(items: ReturnType<typeof consumableState>, outcome: EncounterSettlement) {
-  for (const itemId of outcome.used) {
-    const item = readConsumable(itemId);
-    const used = item && consumeItem(items, item);
-    if (!used) return null;
-    items = used;
-  }
-  return finishConsumableEncounter(items, outcome);
 }

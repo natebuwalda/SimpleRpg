@@ -20,19 +20,6 @@ export type EncounterSettlement = {
   used: readonly ConsumableId[];
 };
 
-export function emptyConsumableState(): ConsumableState {
-  return { consumables: {}, activeElixir: null, overextended: 0, warriorCharge: 0 };
-}
-
-export function consumableState({
-  consumables,
-  activeElixir,
-  overextended,
-  warriorCharge,
-}: ConsumableState): ConsumableState {
-  return { consumables, activeElixir, overextended, warriorCharge };
-}
-
 export function withElixir(character: CharacterData, elixir: ActiveElixir | null): CharacterData {
   const item = elixir && readConsumable(elixir.item);
   if (item?.kind !== 'elixir') return character;
@@ -63,86 +50,108 @@ export function clampConsumableCaps(checkpoint: Checkpoint): Checkpoint {
 type Item = NonNullable<ReturnType<typeof readConsumable>>;
 type ItemValues = { hp: number; maxHp: number; currentResources: number; availableCapacity: number };
 
-export function itemReason(state: ConsumableState, item: Item | null, values: ItemValues): string | null {
-  if (!item || !state.consumables[item.id]) return 'You have none of this item.';
-  if (item.kind === 'health-potion' && values.hp >= values.maxHp) return 'Health is full.';
-  if (item.kind === 'resource-potion') {
-    if (state.overextended > 0) return 'Overextended blocks Resource Potions.';
-    if (values.currentResources >= values.availableCapacity) return 'Available Resources are full.';
+export class Consumables {
+  constructor(private readonly state: Readonly<ConsumableState>) {}
+  static empty(): ConsumableState {
+    return { consumables: {}, activeElixir: null, overextended: 0, warriorCharge: 0 };
   }
-  return null;
-}
-
-export function consumeItem(state: ConsumableState, item: Item): ConsumableState | null {
-  const count = state.consumables[item.id] ?? 0;
-  if (count < 1 || (item.kind === 'resource-potion' && state.overextended > 0)) return null;
-  const consumables = { ...state.consumables };
-  if (count === 1) delete consumables[item.id];
-  else consumables[item.id] = count - 1;
-  return {
-    ...state,
-    consumables,
-    activeElixir: item.kind === 'elixir' ? { item: item.id, remaining: item.victories } : state.activeElixir,
-    overextended: item.kind === 'resource-potion' ? item.victories : state.overextended,
-  };
-}
-
-function explorationItemValues(checkpoint: Checkpoint, expedition: boolean): ItemValues {
-  const { maxHp, resourceCapacity } = new Character(adventureCharacter(checkpoint)).stats;
-  const type = checkpoint.character.classId;
-  return {
-    hp: checkpoint.hp,
-    maxHp,
-    availableCapacity: resourceCapacity,
-    currentResources:
-      type === 'warrior'
-        ? checkpoint.warriorCharge
-        : type === 'wizard' && !expedition
-          ? resourceCapacity
-          : (checkpoint.currentResources ?? 0),
-  };
-}
-
-export function explorationItemReason(
-  checkpoint: Checkpoint,
-  id: ConsumableId,
-  expedition = false,
-): string | null {
-  return itemReason(checkpoint, readConsumable(id), explorationItemValues(checkpoint, expedition));
-}
-
-export function applyExplorationItem(
-  checkpoint: Checkpoint,
-  id: ConsumableId,
-  expedition = false,
-): Checkpoint | null {
-  const item = readConsumable(id);
-  const values = explorationItemValues(checkpoint, expedition);
-  if (!item || itemReason(checkpoint, item, values)) return null;
-  const next = { ...checkpoint, ...consumeItem(consumableState(checkpoint), item)! };
-  if (item.kind === 'health-potion') return { ...next, hp: Math.min(values.maxHp, values.hp + item.amount) };
-  if (item.kind === 'resource-potion') {
-    const resources = Math.min(values.availableCapacity, values.currentResources + item.amount);
-    return checkpoint.character.classId === 'warrior'
-      ? { ...next, warriorCharge: resources }
-      : { ...next, currentResources: resources };
+  // Project only the fields owned by consumables, even when given a whole checkpoint.
+  snapshot(): ConsumableState {
+    const { consumables, activeElixir, overextended, warriorCharge } = this.state;
+    return { consumables, activeElixir, overextended, warriorCharge };
   }
-  return clampConsumableCaps(next);
+  unavailableReason(item: Item | null, values: ItemValues): string | null {
+    if (!item || !this.state.consumables[item.id]) return 'You have none of this item.';
+    if (item.kind === 'health-potion' && values.hp >= values.maxHp) return 'Health is full.';
+    if (item.kind === 'resource-potion') {
+      if (this.state.overextended > 0) return 'Overextended blocks Resource Potions.';
+      if (values.currentResources >= values.availableCapacity) return 'Available Resources are full.';
+    }
+    return null;
+  }
+
+  spend(item: Item): ConsumableState | null {
+    const count = this.state.consumables[item.id] ?? 0;
+    if (count < 1 || (item.kind === 'resource-potion' && this.state.overextended > 0)) return null;
+    const consumables = { ...this.state.consumables };
+    if (count === 1) delete consumables[item.id];
+    else consumables[item.id] = count - 1;
+    return {
+      ...this.snapshot(),
+      consumables,
+      activeElixir:
+        item.kind === 'elixir' ? { item: item.id, remaining: item.victories } : this.state.activeElixir,
+      overextended: item.kind === 'resource-potion' ? item.victories : this.state.overextended,
+    };
+  }
+
+  finishEncounter({ result, used }: EncounterSettlement): ConsumableState {
+    const next = this.snapshot();
+    next.warriorCharge = 0;
+    if (result === 'defeat') next.overextended = 0;
+    if (result === 'victory') {
+      const elixir = next.activeElixir;
+      if (elixir)
+        next.activeElixir = elixir.remaining > 1 ? { ...elixir, remaining: elixir.remaining - 1 } : null;
+      if (next.overextended && !used.some((id) => readConsumable(id)?.kind === 'resource-potion'))
+        next.overextended--;
+    }
+    return next;
+  }
+
+  // Replay against the pre-battle inventory. Trap detection must see each intermediate elixir.
+  replay(outcome: EncounterSettlement, afterUse?: (items: ConsumableState) => void): ConsumableState | null {
+    let current = this.state;
+    for (const id of outcome.used) {
+      const item = readConsumable(id);
+      const spent = item && new Consumables(current).spend(item);
+      if (!spent) return null;
+      afterUse?.(spent);
+      current = spent;
+    }
+    return new Consumables(current).finishEncounter(outcome);
+  }
 }
 
-export function finishConsumableEncounter(
-  state: ConsumableState,
-  { result, used }: EncounterSettlement,
-): ConsumableState {
-  const next = consumableState(state);
-  next.warriorCharge = 0;
-  if (result === 'defeat') next.overextended = 0;
-  if (result === 'victory') {
-    const elixir = next.activeElixir;
-    if (elixir)
-      next.activeElixir = elixir.remaining > 1 ? { ...elixir, remaining: elixir.remaining - 1 } : null;
-    if (next.overextended && !used.some((id) => readConsumable(id)?.kind === 'resource-potion'))
-      next.overextended--;
+export class ExplorationItems {
+  private readonly items: Consumables;
+  private readonly values: ItemValues;
+  constructor(
+    private readonly checkpoint: Checkpoint,
+    expedition = false,
+  ) {
+    this.items = new Consumables(checkpoint);
+    const { maxHp, resourceCapacity } = new Character(adventureCharacter(checkpoint)).stats;
+    const type = checkpoint.character.classId;
+    this.values = {
+      hp: checkpoint.hp,
+      maxHp,
+      availableCapacity: resourceCapacity,
+      currentResources:
+        type === 'warrior'
+          ? checkpoint.warriorCharge
+          : type === 'wizard' && !expedition
+            ? resourceCapacity
+            : (checkpoint.currentResources ?? 0),
+    };
   }
-  return next;
+
+  unavailableReason(id: ConsumableId) {
+    return this.items.unavailableReason(readConsumable(id), this.values);
+  }
+  use(id: ConsumableId): Checkpoint | null {
+    const { checkpoint, items, values } = this;
+    const item = readConsumable(id);
+    if (!item || items.unavailableReason(item, values)) return null;
+    const next = { ...checkpoint, ...items.spend(item)! };
+    if (item.kind === 'health-potion')
+      return { ...next, hp: Math.min(values.maxHp, values.hp + item.amount) };
+    if (item.kind === 'resource-potion') {
+      const resources = Math.min(values.availableCapacity, values.currentResources + item.amount);
+      return checkpoint.character.classId === 'warrior'
+        ? { ...next, warriorCharge: resources }
+        : { ...next, currentResources: resources };
+    }
+    return clampConsumableCaps(next);
+  }
 }

@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { advanceEncounterLog } from '../src/application/encounter-log';
 import { transition } from '../src/game/session';
 import { createBattle } from '../src/game/battle';
-import { emptyConsumableState } from '../src/game/consumable-effects';
+import { Consumables } from '../src/game/consumable-effects';
 import type { GameState } from '../src/game/types';
 import { makeCheckpoint } from './fixtures';
 import { scriptedFaces } from './rolls';
@@ -43,7 +43,7 @@ test('keeps Opening Prepare separate from rounds and clears history after fleein
 test('replaces a partial round with the completed engine batch and retains the final round on victory', () => {
   const checkpoint = makeCheckpoint();
   const item = 'resource-potion:epic:3';
-  const items = { ...emptyConsumableState(), consumables: { [item]: 1 } };
+  const items = { ...Consumables.empty(), consumables: { [item]: 1 } };
   const enemy = {
     species: 'slime' as const,
     stats: { maxHp: 4, attack: 3, defense: 4, initiative: 8, xp: 1 },

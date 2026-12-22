@@ -1,7 +1,7 @@
 import { World } from './world';
 import { Character } from './character';
 import { startingResources } from './combat-actions';
-import { emptyConsumableState, type ConsumableState, type EncounterSettlement } from './consumable-effects';
+import { Consumables, type ConsumableState, type EncounterSettlement } from './consumable-effects';
 import type { RandomSource } from './dice';
 import {
   Expedition,
@@ -58,7 +58,7 @@ export function createExpeditionRun(
       : character.classId === 'cleric'
         ? startingResources(resourceCapacity)
         : 0;
-  const { activeElixir, overextended, warriorCharge } = emptyConsumableState();
+  const { activeElixir, overextended, warriorCharge } = Consumables.empty();
   return {
     route: startExpedition(runId, offer, character, shared.equippedKitTier),
     maps: {},

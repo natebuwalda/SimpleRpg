@@ -2,12 +2,7 @@ import { Progression } from './progression';
 import { isCombatCommand } from './combat-actions';
 import { GameStateKind, type BattleCommand, type UiAction, type GameCommand, type GameState } from './types';
 import { World, createCheckpoint, restartCheckpoint } from './world';
-import {
-  clampConsumableCaps,
-  consumableState,
-  finishConsumableEncounter,
-  type EncounterSettlement,
-} from './consumable-effects';
+import { clampConsumableCaps, Consumables, type EncounterSettlement } from './consumable-effects';
 import { isValidCharacter } from './character';
 import type { RandomSource } from './dice';
 import { Battle, createBattle } from './battle';
@@ -124,7 +119,7 @@ function moveHero(
         rng,
         currentResources: state.checkpoint.currentResources,
         gearActions: loadout.actionTiers,
-        items: consumableState(state.checkpoint),
+        items: new Consumables(state.checkpoint).snapshot(),
         weapon: { offense, meleeWeapon: !!equipment.weapon && offense === 'melee' },
         mode,
       }),
@@ -167,7 +162,7 @@ function finishBattleTurn(
     result: battle.result,
     used: battle.consumed,
   };
-  const items = finishConsumableEncounter(battle.items, settlement);
+  const items = new Consumables(battle.items).finishEncounter(settlement);
   const changedItems =
     battle.consumed.length > 0 ||
     state.checkpoint.warriorCharge > 0 ||

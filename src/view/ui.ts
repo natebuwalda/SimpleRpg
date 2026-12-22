@@ -14,7 +14,7 @@ import { iconMarkup } from './icons';
 import type { GameViewModel, ExpeditionPanel, ExpeditionMapDisplay } from '../presentation/game-view-model';
 import { consumableDescription, consumableDetail, itemPanel, ownedConsumables } from './items';
 import { readConsumable, type ConsumableId } from '../game/consumables';
-import { explorationItemReason } from '../game/consumable-effects';
+import { ExplorationItems } from '../game/consumable-effects';
 import { mountShop } from './shop';
 import { CombatCommand, CLASS_DEFINITIONS } from '../game/combat-actions';
 import { BESTIARY } from '../game/monsters';
@@ -201,7 +201,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       currentState.kind === GameStateKind.Battle
         ? new Battle(currentState.battle).itemUnavailableReason(chosenItem)
         : currentState.kind === GameStateKind.Exploring && currentCanSave && !currentDirty
-          ? explorationItemReason(currentState.checkpoint, chosenItem, currentExpedition)
+          ? new ExplorationItems(currentState.checkpoint, currentExpedition).unavailableReason(chosenItem)
           : 'Using an item here requires a current saved adventure.';
     root.querySelector('[data-item-preview]')!.innerHTML =
       `<p>${consumableDetail(chosenItem)}</p><p>${consumableDescription(chosenItem, true)}</p>`;

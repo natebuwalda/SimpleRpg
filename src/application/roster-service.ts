@@ -4,11 +4,7 @@ import { changeExpedition, type ExpeditionStoreAction } from '../game/expedition
 import { bossStats } from '../game/bosses';
 import { canEnterBossRoom, getBossRoomState } from '../game/boss-room';
 import { validateSettlements } from '../game/consumable-save';
-import {
-  applyExplorationItem,
-  clampConsumableCaps,
-  type EncounterSettlement,
-} from '../game/consumable-effects';
+import { ExplorationItems, clampConsumableCaps, type EncounterSettlement } from '../game/consumable-effects';
 import type { ConsumableId } from '../game/consumables';
 import { applyShopTrade, type ShopTrade } from '../game/shop-transactions';
 import { CURRENT_ROSTER_VERSION, type PreviousRosterVersion } from '../game/save-keys';
@@ -210,7 +206,7 @@ export class RosterService {
         break;
       }
       case 'useItem': {
-        const used = applyExplorationItem(savedAdventure, command.item);
+        const used = new ExplorationItems(savedAdventure).use(command.item);
         if (!used) return null;
         checkpoint = discoverMapTrap(used);
         break;

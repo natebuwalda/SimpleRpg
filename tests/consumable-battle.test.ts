@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { Battle, createBattle } from '../src/game/battle';
-import { applyExplorationItem, emptyConsumableState } from '../src/game/consumable-effects';
+import { ExplorationItems, Consumables } from '../src/game/consumable-effects';
 import { transition } from '../src/game/session';
 import { makeCheckpoint } from './fixtures';
 import { scriptedFaces } from './rolls';
@@ -18,10 +18,10 @@ test('exploration healing has a cap and a Warrior can bank, then spend, one open
     position: { x: 14, y: 15 },
     consumables: { [heal]: 2, [resource]: 1 },
   };
-  const healed = applyExplorationItem(checkpoint, heal)!;
+  const healed = new ExplorationItems(checkpoint).use(heal)!;
   expect(healed).toMatchObject({ hp: 5, consumables: { [heal]: 1 } });
-  expect(applyExplorationItem(healed, heal)).toBeNull();
-  const charged = applyExplorationItem(healed, resource)!;
+  expect(new ExplorationItems(healed).use(heal)).toBeNull();
+  const charged = new ExplorationItems(healed).use(resource)!;
   expect(charged).toMatchObject({ warriorCharge: 3, overextended: 1 });
   const entered = transition(
     { kind: 'exploring', checkpoint: charged },
@@ -36,7 +36,7 @@ test('exploration healing has a cap and a Warrior can bank, then spend, one open
 
 test('combat use honors reserved Wizard Resources and never consumes after a lethal first action', () => {
   const base = { ...makeCheckpoint().character, classId: 'wizard' as const };
-  const items = { ...emptyConsumableState(), consumables: { [resource]: 1, [heal]: 1 } };
+  const items = { ...Consumables.empty(), consumables: { [resource]: 1, [heal]: 1 } };
   const wizard = createBattle({ heroHp: 5, baseCharacter: base, enemy, rng: miss, gearActions: {}, items });
   const shield = new Battle(wizard).resolveTurn('study', { rng: miss, amount: 3 });
   expect(new Battle(shield).itemUnavailableReason(resource)).toMatch(/full/i);
@@ -67,7 +67,7 @@ test('combat use honors reserved Wizard Resources and never consumes after a let
 });
 
 test('an enemy hit can fill Resources without taking away the pending player action', () => {
-  const items = { ...emptyConsumableState(), consumables: { [resource]: 1 } };
+  const items = { ...Consumables.empty(), consumables: { [resource]: 1 } };
   const fast = { ...enemy, stats: { ...enemy.stats, initiative: 8 } };
   const original = createBattle({
     heroHp: 5,
@@ -136,4 +136,22 @@ test('the victory where a Resource Potion is used in combat leaves its cooldown 
     kind: 'victory',
     checkpoint: { overextended: 1, warriorCharge: 0, consumables: {} },
   });
+});
+
+test('replaying item use observes intermediate elixirs without changing the original checkpoint', () => {
+  const checkpoint = { ...makeCheckpoint(), consumables: { [elixir]: 1, [heal]: 1 } };
+  const supplies = new Consumables(checkpoint);
+  const used = [elixir, heal] as const;
+  const afterUse: number[] = [];
+  const end = supplies.replay({ encounterId: 'boss', result: 'victory', used }, (items) =>
+    afterUse.push(items.activeElixir?.remaining ?? 0),
+  );
+  expect(afterUse).toHaveLength(2);
+  expect(afterUse[0]).toBeGreaterThan(0);
+  expect(afterUse[1]).toBe(afterUse[0]);
+  expect(end?.activeElixir?.remaining ?? 0).toBe((afterUse[0] ?? 0) - 1);
+  expect(end?.consumables).toEqual({});
+  expect(end).not.toHaveProperty('world');
+  expect(supplies.replay({ encounterId: 'boss', result: 'escaped', used: [heal, heal] })).toBeNull();
+  expect(checkpoint.consumables).toEqual({ [elixir]: 1, [heal]: 1 });
 });

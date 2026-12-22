@@ -1,6 +1,6 @@
 import { classActionReason, validResourceAmount } from './class-combat';
 import { readConsumable, type ConsumableId } from './consumables';
-import { itemReason } from './consumable-effects';
+import { Consumables } from './consumable-effects';
 import { AFFIX_LABELS, isGearAffix, type GearAffix } from './affixes';
 import type { BattleClassAction, BattleState, InitiativeResult, TurnOrder } from './types';
 import { GAZE_PENALTY, MURK_PENALTY, gazeInBindPreview } from './boss-combat';
@@ -121,7 +121,7 @@ export function availableCapacity(action: BattleClassAction): number {
 
 export function itemUnavailableReason(state: BattleState, id: ConsumableId): string | null {
   if (state.result !== 'active') return 'The encounter has ended.';
-  return itemReason(state.items, readConsumable(id), {
+  return new Consumables(state.items).unavailableReason(readConsumable(id), {
     ...projectHeroStart(state),
     maxHp: state.maxHeroHp,
     availableCapacity: availableCapacity(state.classAction),

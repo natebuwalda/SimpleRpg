@@ -1,7 +1,7 @@
 import { prepareRogue, playClassAction } from './class-combat';
 import { Character } from './character';
 import { readConsumable, type ConsumableId } from './consumables';
-import { consumeItem, itemReason, withElixir, type ConsumableState } from './consumable-effects';
+import { Consumables, withElixir, type ConsumableState } from './consumable-effects';
 import { isGearAffix } from './affixes';
 import type {
   BattleClassAction,
@@ -286,7 +286,8 @@ function playRound(
         currentResources: classAction.currentResources,
         availableCapacity: availableCapacity(classAction),
       };
-      if (itemReason(items, item, values)) {
+      const supplies = new Consumables(items);
+      if (supplies.unavailableReason(item, values)) {
         return {
           ...state,
           heroHp,
@@ -300,7 +301,7 @@ function playRound(
           lastTurn: rolls,
         };
       }
-      items = consumeItem(items, item)!;
+      items = supplies.spend(item)!;
       consumed = [...consumed, item.id];
       let applied: number = item.amount;
       if (item.kind === 'health-potion') {

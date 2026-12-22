@@ -1,12 +1,6 @@
 import { getBossRoomState } from './boss-room';
 import { parseConsumableInventory, readConsumable } from './consumables';
-import {
-  consumeItem,
-  consumableState,
-  finishConsumableEncounter,
-  type ConsumableState,
-  type EncounterSettlement,
-} from './consumable-effects';
+import { Consumables, type ConsumableState, type EncounterSettlement } from './consumable-effects';
 import type { Checkpoint, EncounterId } from './types';
 
 export function parseConsumables(value: Record<string, unknown>): ConsumableState | null {
@@ -77,7 +71,7 @@ export function validateSettlements(
       .filter((id) => !previous.completedEncounterIds.includes(id)),
   );
   if (getBossRoomState(previous) === 'open') living.add('boss');
-  let items = consumableState(previous);
+  let items: ConsumableState = previous;
   let wins = 0;
   let lost = false;
   for (const outcome of settlements) {
@@ -89,13 +83,9 @@ export function validateSettlements(
       (outcome.result !== 'escaped' && outcome.result !== 'victory' && outcome.result !== 'defeat')
     )
       return false;
-    for (const id of outcome.used) {
-      const item = readConsumable(id);
-      const spent = item && consumeItem(items, item);
-      if (!spent) return false;
-      items = spent;
-    }
-    items = finishConsumableEncounter(items, outcome);
+    const replayed = new Consumables(items).replay(outcome);
+    if (!replayed) return false;
+    items = replayed;
     if (outcome.result === 'victory') {
       if (defeated[wins++] !== outcome.encounterId) return false;
       living.delete(outcome.encounterId);

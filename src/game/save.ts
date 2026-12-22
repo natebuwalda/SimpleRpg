@@ -1,7 +1,7 @@
 import { parseMaterialInventory } from './materials';
 import { parseExpedition, parseExpeditionOffers, parseExpeditionPreview } from './expedition-save';
 import { parseConsumables } from './consumable-save';
-import { emptyConsumableState, withElixir } from './consumable-effects';
+import { Consumables, withElixir } from './consumable-effects';
 import { parseConsumableInventory, starterConsumables } from './consumables';
 import { parseShops } from './shop-save';
 import { BOSS_IDS_BY_BIOME, TUTORIAL_BOSS_ID } from './bosses';
@@ -78,7 +78,7 @@ function parseBelongings(
   const hasConsumables = version >= 22;
   const items = hasConsumables
     ? parseConsumables(v)
-    : { ...emptyConsumableState(), consumables: wave === 1 ? starterConsumables() : {} };
+    : { ...Consumables.empty(), consumables: wave === 1 ? starterConsumables() : {} };
   if (!items) return null;
   return { equipment, inventory, gold, items };
 }

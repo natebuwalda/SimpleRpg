@@ -1,10 +1,4 @@
-import { readConsumable } from './consumables';
-import {
-  consumeItem,
-  consumableState,
-  finishConsumableEncounter,
-  type EncounterSettlement,
-} from './consumable-effects';
+import { Consumables, type EncounterSettlement, type ConsumableState } from './consumable-effects';
 import { discoverMapTrap, type MapFeatureLayout, type MapFeatureProgress } from './map-features';
 import type { Shop } from './shops';
 import { isReachableLayout } from './terrain';
@@ -135,15 +129,12 @@ export function discoverAfterCombat(
     next.mapFeatures.trapDetected
   )
     return next;
-  let items = consumableState(previous);
+  let items: ConsumableState = previous;
   let inspected = previous;
   for (const settlement of settlements) {
-    for (const id of settlement.used) {
-      const item = readConsumable(id)!;
-      items = consumeItem(items, item)!;
-      inspected = discoverMapTrap({ ...inspected, ...items });
-    }
-    items = finishConsumableEncounter(items, settlement);
+    items = new Consumables(items).replay(settlement, (afterUse) => {
+      inspected = discoverMapTrap({ ...inspected, ...afterUse });
+    })!;
     inspected = discoverMapTrap({ ...inspected, ...items });
   }
   return discoverMapTrap({ ...next, mapFeatures: inspected.mapFeatures });

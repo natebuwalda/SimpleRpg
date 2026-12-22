@@ -1,5 +1,5 @@
 import { Character } from './character';
-import { emptyConsumableState, withElixir, type ConsumableState } from './consumable-effects';
+import { Consumables, withElixir, type ConsumableState } from './consumable-effects';
 import { type GearActionTiers } from './affixes';
 import type {
   BattleClassAction,
@@ -109,7 +109,7 @@ class BattleFactory {
 
     currentResources,
     gearActions = {},
-    items = emptyConsumableState(),
+    items = Consumables.empty(),
     weapon = {
       offense: CLASS_DEFINITIONS[baseCharacter.classId].offense,
       meleeWeapon: baseCharacter.classId !== 'wizard',

@@ -10,7 +10,7 @@ import {
   type WorldGeometry,
   type EncounterPlacement,
 } from './types';
-import { emptyConsumableState } from './consumable-effects';
+import { Consumables } from './consumable-effects';
 import { starterConsumables } from './consumables';
 import { Character, createStarterCharacter, type CharacterData } from './character';
 import { startingResources } from './combat-actions';
@@ -113,7 +113,7 @@ export function createCheckpoint(
   const equipment = starterGear(character.classId);
   const stats = new Character(new Equipment(equipment).applyTo(character)).stats;
   return initializeMapFeatures({
-    ...emptyConsumableState(),
+    ...Consumables.empty(),
     consumables: starterConsumables(),
     version: 24,
     shops: [],
@@ -146,7 +146,7 @@ export function restartCheckpoint(
   const stats = new Character(equippedCharacter(checkpoint)).stats;
   return initializeMapFeatures({
     ...checkpoint,
-    ...emptyConsumableState(),
+    ...Consumables.empty(),
     consumables: checkpoint.consumables,
     shops: [],
     earlyBlackMarketWave: chooseEarlyBlackMarketWave(FIRST_WAVE, rng),
