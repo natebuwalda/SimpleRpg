@@ -103,50 +103,55 @@ test('production does not offer or dispatch an early biome switch', async ({ pag
   expect((await readCheckpoint(page)).world.tileset).toBe('swamp');
 });
 
-test('swamp monsters stand out on both the trail and the marsh beside the hero', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  const world = worldWithSpecies(checkpoint.world, ['zombie', 'thug', 'slime']);
-  world.tileset = 'swamp';
-  const positions = [
-    { x: 6, y: 7 },
-    { x: 5, y: 7 },
-    { x: 7, y: 6 },
-  ];
-  world.encounters = world.encounters.map((entry, index) => ({ ...entry, position: positions[index]! }));
-  world.tiles = world.tiles.map((row, y) => (y === 7 ? row.slice(0, 5) + '02' + row.slice(7) : row));
-  await seed(page, {
-    ...checkpoint,
-    world,
-    wave: 2,
-    earlyBlackMarketWave: null,
-    position: { x: 6, y: 6 },
-    biomeRotation: { order: biomes, index: 0, blockStartWave: 2 },
-  });
-  const origins = await Promise.all(positions.map((position) => mapSpriteOrigin(page, position)));
-  const { shot, width, height } = await captureStage(page);
-  const outlines = await page.evaluate(
-    async ({ shot, width, height, origins }) => {
-      const image = new Image();
-      image.src = 'data:image/png;base64,' + shot;
-      await image.decode();
-      const ctx = new OffscreenCanvas(width, height).getContext('2d')!;
-      ctx.drawImage(image, 0, 0);
-      return origins.map(({ x, y }) => {
-        const { data } = ctx.getImageData(x, y, 32, 32);
-        const rows = new Set<number>();
-        const columns = new Set<number>();
-        for (let pixel = 0; pixel < 1024; pixel++) {
-          const i = pixel * 4;
-          if (data[i] === 255 && data[i + 1] === 230 && data[i + 2] === 172) {
-            rows.add(Math.floor(pixel / 32));
-            columns.add(pixel % 32);
+for (const tileset of biomes) {
+  test(`common monsters have outlines and ground shadows on ${tileset} terrain`, async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const world = worldWithSpecies(checkpoint.world, ['zombie', 'thug', 'slime']);
+    world.tileset = tileset;
+    const positions = [
+      { x: 6, y: 7 },
+      { x: 5, y: 7 },
+      { x: 7, y: 6 },
+    ];
+    world.encounters = world.encounters.map((entry, index) => ({ ...entry, position: positions[index]! }));
+    world.tiles = world.tiles.map((row, y) => (y === 7 ? row.slice(0, 5) + '02' + row.slice(7) : row));
+    await seed(page, {
+      ...checkpoint,
+      world,
+      wave: 2,
+      earlyBlackMarketWave: null,
+      position: { x: 6, y: 6 },
+      biomeRotation: { order: biomes, index: biomes.indexOf(tileset), blockStartWave: 2 },
+    });
+    const origins = await Promise.all(positions.map((position) => mapSpriteOrigin(page, position)));
+    const { shot, width, height } = await captureStage(page);
+    const markers = await page.evaluate(
+      async ({ shot, width, height, origins }) => {
+        const image = new Image();
+        image.src = 'data:image/png;base64,' + shot;
+        await image.decode();
+        const ctx = new OffscreenCanvas(width, height).getContext('2d')!;
+        ctx.drawImage(image, 0, 0);
+        return origins.map(({ x, y }) => {
+          const { data } = ctx.getImageData(x, y, 32, 32);
+          const rows = new Set<number>();
+          const columns = new Set<number>();
+          let shadow = 0;
+          for (let pixel = 0; pixel < 1024; pixel++) {
+            const i = pixel * 4;
+            if (pixel >= 24 * 32 && data[i] === 25 && data[i + 1] === 44 && data[i + 2] === 43) shadow++;
+            if (data[i] === 255 && data[i + 1] === 230 && data[i + 2] === 172) {
+              rows.add(Math.floor(pixel / 32));
+              columns.add(pixel % 32);
+            }
           }
-        }
-        return { rows: rows.size, columns: columns.size };
-      });
-    },
-    { shot, width, height, origins },
-  );
-  for (const outline of outlines.slice(0, 2)) expect(outline.rows).toBeGreaterThanOrEqual(28);
-  expect(outlines[2]?.columns).toBeGreaterThanOrEqual(28);
-});
+          return { rows: rows.size, columns: columns.size, shadow };
+        });
+      },
+      { shot, width, height, origins },
+    );
+    for (const marker of markers) expect(marker.shadow).toBeGreaterThan(0);
+    for (const marker of markers.slice(0, 2)) expect(marker.rows).toBeGreaterThanOrEqual(28);
+    expect(markers[2]?.columns).toBeGreaterThanOrEqual(28);
+  });
+}

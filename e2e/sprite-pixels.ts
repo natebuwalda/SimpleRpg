@@ -81,8 +81,9 @@ export async function spritePixelMismatches(
             top = Math.min(...ys);
           const w = Math.max(...xs) - left + 1,
             h = Math.max(...ys) - top + 1;
-          const targetW = Math.round((30 * w) / Math.max(w, h));
-          const targetH = Math.round((30 * h) / Math.max(w, h));
+          const fit = Math.min(30 / w, 28 / h);
+          const targetW = Math.round(w * fit);
+          const targetH = Math.round(h * fit);
           context.imageSmoothingEnabled = false;
           context.clearRect(0, 0, 32, 32);
           context.drawImage(
@@ -92,7 +93,7 @@ export async function spritePixelMismatches(
             w,
             h,
             Math.floor((32 - targetW) / 2),
-            31 - targetH,
+            29 - targetH,
             targetW,
             targetH,
           );

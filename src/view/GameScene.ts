@@ -527,6 +527,10 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private drawGroundShadow(g: Graphics, x: number, y: number) {
+    g.fillStyle(0x192c2b).fillEllipse(x + 8, y + 14, 12, 4);
+  }
+
   private drawMapHero(
     g: Graphics,
     hero: Position,
@@ -538,7 +542,7 @@ export class GameScene extends Phaser.Scene {
     if (inView(p)) {
       const px = p.x * TILE_SIZE,
         py = p.y * TILE_SIZE;
-      g.fillStyle(0x192c2b).fillEllipse(px + 8, py + 14, 12, 4);
+      this.drawGroundShadow(g, px, py);
       if (
         !this.showSprite(
           this.heroSprite,
@@ -557,14 +561,15 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private mapMonsterTexture(sourceKey: string, swamp: boolean): string {
-    const key = sourceKey + (swamp ? '-swamp' : '-fitted');
+  private mapMonsterTexture(sourceKey: string, rarity: MonsterRarity): string {
+    const common = rarity === 'common';
+    const key = sourceKey + (common ? '-outlined' : '-fitted');
     if (this.textures.exists(key)) return key;
     if (!this.textures.exists(sourceKey)) return sourceKey;
     const texture = this.textures.createCanvas(key, MAP_FRAME_SIZE, MAP_FRAME_SIZE);
     if (!texture) return sourceKey;
     const source = this.textures.getFrame(sourceKey).source.image as HTMLImageElement;
-    drawMapMonster(texture.context, source, swamp ? '#ffe6ac' : undefined);
+    drawMapMonster(texture.context, source, common ? '#ffe6ac' : undefined);
     texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
     texture.refresh();
     return key;
@@ -582,14 +587,8 @@ export class GameScene extends Phaser.Scene {
       if (!inView(tile)) continue;
       const px = tile.x * TILE_SIZE,
         py = tile.y * TILE_SIZE;
-      if (world.tileset === 'forest') {
-        g.fillStyle(0xe0c28c).fillRect(px + 2, py + 13, 12, 2);
-        g.fillStyle(0x30372c).fillRect(px + 4, py + 13, 8, 1);
-      }
-      const key = this.mapMonsterTexture(
-        'monster-map-' + placement.species,
-        world.tileset === 'swamp' && placement.rarity === 'common',
-      );
+      this.drawGroundShadow(g, px, py);
+      const key = this.mapMonsterTexture('monster-map-' + placement.species, placement.rarity);
       if (!this.showMonster(index, key, placement.rarity, px, py)) {
         if (placement.rarity !== 'common')
           g.lineStyle(1, GLOW_COLORS[placement.rarity]).strokeRoundedRect(px + 1, py + 3, 15, 11, 4);

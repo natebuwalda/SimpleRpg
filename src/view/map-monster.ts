@@ -29,12 +29,13 @@ export function drawMapMonster(
   context.clearRect(0, 0, size, size);
   context.imageSmoothingEnabled = false;
 
-  // Keep one pixel on each edge for contrast and anchor feet just inside the tile.
-  const scale = (size - 2) / Math.max(bounds.width, bounds.height);
+  // Reserve one pixel for the outline and two below it for the ground shadow.
+  const footLine = size - 3;
+  const scale = Math.min((size - 2) / bounds.width, (footLine - 1) / bounds.height);
   const width = Math.round(bounds.width * scale);
   const height = Math.round(bounds.height * scale);
   const x = Math.floor((size - width) / 2);
-  const y = size - height - 1;
+  const y = footLine - height;
   const stamp = (dx: number, dy: number) =>
     context.drawImage(
       source,
