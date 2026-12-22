@@ -188,29 +188,66 @@ test('a rejected move save keeps progress until explicitly discarded', async () 
   expect(resumed.snapshot.state).toMatchObject({ checkpoint: { position: { x: 3, y: 3 } } });
 });
 
-test('retrying a rejected victory save commits its rewards exactly once', async () => {
+test.each(['before', 'after'] as const)(
+  'a rejection %s committing a victory grants rewards exactly once',
+  async (timing) => {
+    const repository = new MemoryRepository();
+    const random = vi.fn(() => 0);
+    const game = createGame(repository, random);
+    await game.execute({ type: 'resumeSlot', id });
+    for (let step = 0; step < 5; step++) await game.execute({ type: 'move', direction: 'down' });
+    for (let step = 0; step < 5; step++) await game.execute({ type: 'move', direction: 'right' });
+    const before = repository.read().roster.slots[0];
+    assert.isDefined(before);
+    const commit = repository.commit.bind(repository);
+    vi.spyOn(repository, 'commit').mockImplementationOnce(async (change) => {
+      if (timing === 'after') await commit(change);
+      throw new Error('save interrupted');
+    });
+    for (let die = 0; die < 5; die++) random.mockReturnValueOnce(0.99);
+    const won = await game.execute({ type: 'melee' });
+    expect(won.snapshot.state).toMatchObject({
+      kind: 'victory',
+      checkpoint: { gold: '1', progression: { xp: 1 } },
+    });
+    if (timing === 'before') expect(repository.read().roster.slots[0]).toEqual(before);
+    expect(screenViewModel(won.snapshot)).toMatchObject({ game: { canRetrySave: true } });
+    const retried = await game.execute({ type: 'retrySave' });
+    expect(retried.snapshot.canSave).toBe(timing === 'before');
+    expect(screenViewModel(retried.snapshot)).toMatchObject({ game: { canRetrySave: false } });
+    await game.execute({ type: 'retrySave' });
+    expect(repository.read().roster.slots[0]).toMatchObject({
+      revision: before.revision + 1,
+      shared: { gold: '1', progression: { xp: 1 } },
+      adventure: { checkpoint: { completedEncounterIds: ['slime-2'] } },
+    });
+  },
+);
+
+test('a rejected expedition preview can retry without rerolling its seed', async () => {
   const repository = new MemoryRepository();
-  const random = vi.fn(() => 0);
+  const random = vi.fn(() => 0.5);
   const game = createGame(repository, random);
-  await game.execute({ type: 'resumeSlot', id });
-  for (let step = 0; step < 5; step++) await game.execute({ type: 'move', direction: 'down' });
-  for (let step = 0; step < 5; step++) await game.execute({ type: 'move', direction: 'right' });
-  const before = repository.read().roster.slots[0];
-  assert.isDefined(before);
+  await game.execute({ type: 'exploreSlot', id });
   vi.spyOn(repository, 'commit').mockRejectedValueOnce(new Error('save interrupted'));
-  for (let die = 0; die < 5; die++) random.mockReturnValueOnce(0.99);
-  const won = await game.execute({ type: 'melee' });
-  expect(won.snapshot.state).toMatchObject({
-    kind: 'victory',
-    checkpoint: { gold: '1', progression: { xp: 1 } },
+  const pending = await game.execute(preview);
+  expect(screenViewModel(pending.snapshot)).toMatchObject({ panel: { retry: true, canChange: false } });
+  const retry = await game.execute({ type: 'retrySave' });
+  expect(screenViewModel(retry.snapshot)).toMatchObject({
+    panel: { screen: 'preview', retry: false, canChange: true },
   });
-  expect(repository.read().roster.slots[0]).toEqual(before);
-  expect(screenViewModel(won.snapshot)).toMatchObject({ game: { canRetrySave: true } });
-  await game.execute({ type: 'retrySave' });
-  await game.execute({ type: 'retrySave' });
-  expect(repository.read().roster.slots[0]).toMatchObject({
-    revision: before.revision + 1,
-    shared: { gold: '1', progression: { xp: 1 } },
-    adventure: { checkpoint: { completedEncounterIds: ['slime-2'] } },
-  });
+  expect(random).toHaveBeenCalledTimes(1);
+});
+
+test('a failed command outside storage does not trigger save recovery or block the queue', async () => {
+  const random = vi
+    .fn(() => 0)
+    .mockImplementationOnce(() => {
+      throw new Error('seed failed');
+    });
+  const game = createGame(new MemoryRepository(), random);
+  await game.execute({ type: 'exploreSlot', id });
+  await expect(game.execute(preview)).rejects.toThrow('seed failed');
+  expect(game.snapshot()).toMatchObject({ pendingExpedition: false, saveNotice: { kind: 'none' } });
+  expect((await game.execute(preview)).snapshot.expeditionScreen).toBe('preview');
 });

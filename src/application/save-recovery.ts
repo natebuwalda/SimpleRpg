@@ -45,13 +45,16 @@ export class SaveRecovery {
     this.state = this.stale ? { kind: 'conflict', dirty: true } : { kind: 'progress' };
   }
 
+  static isRetryable(reason: SaveFailureKind) {
+    return reason === SaveResultKind.WriteFailed || reason === SaveResultKind.Unavailable;
+  }
+
   fail(reason: SaveFailureKind, canMutate: boolean, pending?: PendingAction) {
     if (!this.slot) return;
     if (reason === SaveResultKind.Stale || reason === SaveResultKind.Missing) {
       this.state = { kind: 'conflict', dirty: this.dirty };
     } else if (pending) {
-      const retryable = reason === SaveResultKind.WriteFailed || reason === SaveResultKind.Unavailable;
-      this.state = canMutate && retryable ? pending : { kind: 'ready' };
+      this.state = canMutate && SaveRecovery.isRetryable(reason) ? pending : { kind: 'ready' };
     }
   }
 }

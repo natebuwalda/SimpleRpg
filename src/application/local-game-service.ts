@@ -13,7 +13,7 @@ import {
   type ExpeditionUiAction,
 } from '../game/types';
 import { createSession, isBattleCommand, transition } from '../game/session';
-import { slotRevision, type RosterService } from './roster-service';
+import { slotRevision, type RosterCommand, type RosterService } from './roster-service';
 import { projectAdventure, type CharacterId, type RosterSlot } from '../game/roster';
 import type { VictoryAward } from '../game/loot';
 import { isUnspentFloorTrapAt, type MapFeatureAction } from '../game/map-features';
@@ -66,7 +66,7 @@ export class LocalGameService implements GameService {
   constructor(private readonly options: LocalGameOptions) {
     this.expeditions = new ExpeditionCommands(options.random, options.newRunId);
     this.commands = new AdventureCommands(
-      options.store,
+      { transact: (command) => this.transact(command) },
       options.allowEarlyBiome,
       (change) => {
         this.state = change.state;
@@ -84,12 +84,7 @@ export class LocalGameService implements GameService {
   execute(command: UiAction): Promise<GameResponse> {
     const response = this.queue.then(async () => {
       this.events = [];
-      try {
-        await this.process(command);
-      } catch {
-        this.saveNotice = unsaved;
-        this.showSaveFailure();
-      }
+      await this.process(command);
       return { snapshot: this.snapshot(), events: this.events };
     });
     this.queue = response.then(
@@ -97,6 +92,18 @@ export class LocalGameService implements GameService {
       () => undefined,
     );
     return response;
+  }
+
+  private async transact(command: RosterCommand): Promise<RosterResult> {
+    try {
+      return await this.options.store.transact(command);
+    } catch {
+      // A rejected write may already have committed. Keep the original revision for a safe retry.
+      return {
+        kind: SaveResultKind.WriteFailed,
+        observation: { status: 'unavailable', raw: null, roster: null },
+      };
+    }
   }
 
   private observation(events = this.events) {
@@ -154,10 +161,6 @@ export class LocalGameService implements GameService {
     return true;
   }
 
-  private showSaveFailure() {
-    this.events.push({ type: 'saveFailed', notice: this.saveNotice });
-  }
-
   private failed(
     result: Exclude<RosterResult, { kind: typeof SaveResultKind.Saved }>,
     pending?: PendingAction,
@@ -168,9 +171,9 @@ export class LocalGameService implements GameService {
     this.saveNotice = {
       kind: 'failure',
       reason: result.kind,
-      retryable: result.kind === SaveResultKind.WriteFailed || result.kind === SaveResultKind.Unavailable,
+      retryable: SaveRecovery.isRetryable(result.kind),
     };
-    this.showSaveFailure();
+    this.events.push({ type: 'saveFailed', notice: this.saveNotice });
     this.recovery.fail(result.kind, this.canMutate, pending);
   }
 
@@ -212,7 +215,7 @@ export class LocalGameService implements GameService {
       return;
     this.recovery.markProgress();
     if (this.recovery.stale) return;
-    const result = await this.options.store.transact({
+    const result = await this.transact({
       type: 'update',
       ...slotRevision(this.selected),
       checkpoint: this.state.checkpoint,
@@ -234,7 +237,7 @@ export class LocalGameService implements GameService {
 
   private async useMapFeature(command: PendingFeature) {
     if (this.state.kind !== GameStateKind.Exploring) return;
-    const result = await this.options.store.transact(command);
+    const result = await this.transact(command);
     if (result.kind === SaveResultKind.Saved && result.slot && result.featureOutcome) {
       this.select(result.slot);
       const { trapRoll, reward } = result.featureOutcome;
@@ -285,7 +288,7 @@ export class LocalGameService implements GameService {
   ) {
     if (!this.selected || !this.canMutate || this.recovery.stale) return;
     const previousScreen = this.expeditionScreen;
-    const result = await this.options.store.transact({
+    const result = await this.transact({
       type: 'updateExpedition',
       ...slotRevision(this.selected),
       action,
@@ -432,7 +435,7 @@ export class LocalGameService implements GameService {
   }
 
   private async saveCharacter(action: Extract<UiAction, { type: 'saveCharacter' }>) {
-    const result = await this.options.store.transact({
+    const result = await this.transact({
       type: 'createCharacter',
       character: action.character,
     });
@@ -481,7 +484,7 @@ export class LocalGameService implements GameService {
   ) {
     if (this.state.kind !== GameStateKind.Title) return;
     if (action.type !== 'resumeSlot') {
-      const result = await this.options.store.transact(
+      const result = await this.transact(
         action.type === 'newGame' ? { type: 'create', character: action.character } : action,
       );
       if (result.kind === SaveResultKind.Saved && result.slot) this.enter(result.slot);
@@ -495,7 +498,7 @@ export class LocalGameService implements GameService {
     if (slot?.adventure) {
       this.enter(slot);
     } else if (slot) {
-      const result = await this.options.store.transact({
+      const result = await this.transact({
         type: 'newAdventure',
         ...slotRevision(slot),
       });
@@ -510,7 +513,7 @@ export class LocalGameService implements GameService {
   private async manageRoster(action: RosterAction) {
     const command = this.commands.rosterCommand(action, this.commandContext());
     if (!command) return;
-    const result = await this.options.store.transact(command);
+    const result = await this.transact(command);
     if (result.kind === SaveResultKind.Saved) {
       if (result.slot) this.enter(result.slot);
       else {
@@ -527,7 +530,7 @@ export class LocalGameService implements GameService {
       this.failed(result);
       if (
         (action.type === 'restart' || action.type === 'restartSlot') &&
-        (result.kind === SaveResultKind.WriteFailed || result.kind === SaveResultKind.Unavailable)
+        SaveRecovery.isRetryable(result.kind)
       ) {
         this.saveNotice = {
           kind: 'restartPending',

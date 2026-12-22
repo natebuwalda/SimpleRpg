@@ -109,6 +109,7 @@ export class GameController {
     void this.options.service
       .execute(action)
       .then((response) => this.apply(response))
+      .catch((error: unknown) => console.error('Game command failed', action.type, error))
       .finally(() => {
         this.pending--;
         done = true;
