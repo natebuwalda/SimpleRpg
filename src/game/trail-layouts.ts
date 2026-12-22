@@ -19,10 +19,26 @@ export function planTrails(
   const south = height - 6 - Number(rng() < 0.5);
   const midX = Math.floor(width / 2) - Number(rng() < 0.5);
   const midY = Math.floor(height / 2) - Number(rng() < 0.5);
-  const point = (x: number, y: number): Position => ({ x, y });
-  const clearing = (center: Position, radius = 1): Clearing => ({ center, radiusX: radius, radiusY: radius });
+  // All families consume the same six initial draws, including spiral.
+  return trailPlans[family]({ west, east, north, south, midX, midY, width, height, rng });
+}
+interface TrailContext {
+  west: number;
+  east: number;
+  north: number;
+  south: number;
+  midX: number;
+  midY: number;
+  width: number;
+  height: number;
+  rng: RandomSource;
+}
+type TrailPlan = (context: TrailContext) => TrailLayout;
+const point = (x: number, y: number): Position => ({ x, y });
+const clearing = (center: Position, radius = 1): Clearing => ({ center, radiusX: radius, radiusY: radius });
 
-  if (family === 'cross') {
+const trailPlans: Record<TrailFamily, TrailPlan> = {
+  cross({ west, east, north, south, midX, midY, rng }) {
     const start = point(west, midY);
     const end = point(east, midY);
     const top = point(midX, north);
@@ -46,8 +62,8 @@ export function planTrails(
         [linkSouth, point(linkSouth.x, south), bottom],
       ],
     };
-  }
-  if (family === 'offset-loop') {
+  },
+  'offset-loop'({ west, east, north, south, midY }) {
     const start = point(west, north);
     const knee = south - 2;
     const southeast = point(east, south);
@@ -73,40 +89,41 @@ export function planTrails(
         [point(west, midY), point(east, midY)],
       ],
     };
-  }
-
-  // Leave room for a blocking lane between each turn on the smallest map.
-  const left = 5,
-    right = width - 6,
-    top = 5,
-    bottom = height - 6;
-  const innerLeft = Math.floor(width / 2) - 2;
-  const innerRight = innerLeft + 3 + Math.floor(((width - 20) * rng()) / 8);
-  const innerTop = Math.floor(height / 2) - 2;
-  const innerBottom = innerTop + 3 + Math.floor(((height - 20) * rng()) / 8);
-  const mirrorX = rng() < 0.5,
-    mirrorY = rng() < 0.5;
-  const orient = (x: number, y: number) => point(mirrorX ? width - 1 - x : x, mirrorY ? height - 1 - y : y);
-  const start = orient(left, top);
-  const inner = orient(innerLeft, innerBottom);
-  return {
-    spawn: start,
-    clearings: [clearing(start), clearing(orient(right, bottom)), clearing(inner)],
-    trails: [
-      [
-        start,
-        orient(right, top),
-        orient(right, bottom),
-        orient(left, bottom),
-        orient(left, innerTop),
-        orient(innerRight, innerTop),
-        orient(innerRight, innerBottom),
-        inner,
+  },
+  spiral({ width, height, rng }) {
+    // Leave room for a blocking lane between each turn on the smallest map.
+    const left = 5,
+      right = width - 6,
+      top = 5,
+      bottom = height - 6;
+    const innerLeft = Math.floor(width / 2) - 2;
+    const innerRight = innerLeft + 3 + Math.floor(((width - 20) * rng()) / 8);
+    const innerTop = Math.floor(height / 2) - 2;
+    const innerBottom = innerTop + 3 + Math.floor(((height - 20) * rng()) / 8);
+    const mirrorX = rng() < 0.5,
+      mirrorY = rng() < 0.5;
+    const orient = (x: number, y: number) => point(mirrorX ? width - 1 - x : x, mirrorY ? height - 1 - y : y);
+    const start = orient(left, top);
+    const inner = orient(innerLeft, innerBottom);
+    return {
+      spawn: start,
+      clearings: [clearing(start), clearing(orient(right, bottom)), clearing(inner)],
+      trails: [
+        [
+          start,
+          orient(right, top),
+          orient(right, bottom),
+          orient(left, bottom),
+          orient(left, innerTop),
+          orient(innerRight, innerTop),
+          orient(innerRight, innerBottom),
+          inner,
+        ],
+        [inner, orient(innerLeft, bottom)],
       ],
-      [inner, orient(innerLeft, bottom)],
-    ],
-  };
-}
+    };
+  },
+};
 
 export function trailTiles(waypoints: readonly Position[]): Position[] {
   if (!waypoints.length) return [];

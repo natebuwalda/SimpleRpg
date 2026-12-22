@@ -141,3 +141,12 @@ test.each([
       }
     }
 });
+
+test.each(TRAIL_FAMILIES)('%s preserves the random stream for subsequent map generation', (family) => {
+  let draws = 0;
+  planTrails(family, 32, 32, () => {
+    draws++;
+    return 0.25;
+  });
+  expect(draws).toBe({ cross: 7, 'offset-loop': 6, spiral: 10 }[family]);
+});
