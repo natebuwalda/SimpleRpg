@@ -57,15 +57,17 @@ test('simultaneous Begin clicks compete safely for slot ten and retain the losin
   await expect(page.locator('#screen')).toHaveAttribute('aria-busy', 'true');
   await expect(second.locator('#screen')).toHaveAttribute('aria-busy', 'true');
   await page.evaluate(() => (window as LockWindow).__releaseRoster());
-  await expect
-    .poll(async () =>
-      [await page.getByLabel('Position').count(), await second.getByLabel('Position').count()].reduce(
-        (a, b) => a + b,
-        0,
-      ),
-    )
-    .toBe(1);
-  const loser = (await page.getByLabel('Position').count()) ? second : page;
+  // The winning tab loads the game while the other returns to character creation.
+  const tabs = [page, second];
+  await Promise.all(
+    tabs.map((tab) => {
+      const full = tab.getByRole('status', { name: 'Creation result' }).filter({ hasText: 'All 10 slots' });
+      return expect(tab.getByLabel('Position').or(full)).toBeVisible({ timeout: 20_000 });
+    }),
+  );
+  const [firstCount, secondCount] = await Promise.all(tabs.map((tab) => tab.getByLabel('Position').count()));
+  expect(firstCount + secondCount).toBe(1);
+  const loser = firstCount ? second : page;
   await expect(loser.getByRole('status', { name: 'Creation result' })).toContainText('All 10 slots');
   await loser.getByRole('button', { name: 'Back', exact: true }).click();
   await loser.getByRole('button', { name: 'Back', exact: true }).click();
