@@ -2,7 +2,7 @@ import { prepareRogue, playClassAction } from './class-combat';
 import { Character } from './character';
 import { readConsumable, type ConsumableId } from './consumables';
 import { Consumables, withElixir, type ConsumableState } from './consumable-effects';
-import { isGearAffix } from './affixes';
+import { isGearAffix, type GearAffix } from './affixes';
 import type {
   BattleClassAction,
   BattleEffects,
@@ -278,59 +278,61 @@ function playRound(
     rolls.push(entry);
   }
 
-  function performHeroAction(): BattleState | undefined {
-    if (command === 'useItem' && item) {
-      const values = {
-        hp: heroHp,
-        maxHp: maxHeroHp,
-        currentResources: classAction.currentResources,
-        availableCapacity: availableCapacity(classAction),
+  function useItem(item: NonNullable<ReturnType<typeof readConsumable>>): BattleState | undefined {
+    const use = new Consumables(items).use(item, {
+      hp: heroHp,
+      maxHp: maxHeroHp,
+      currentResources: classAction.currentResources,
+      availableCapacity: availableCapacity(classAction),
+    });
+    // Earlier actions in this round can make the chosen item unusable.
+    if (!use) {
+      return {
+        ...state,
+        heroHp,
+        enemyHp,
+        classAction,
+        effects,
+        monsterEffects,
+        bossTurns,
+        bossEffects,
+        heroPending: true,
+        lastTurn: rolls,
       };
-      const supplies = new Consumables(items);
-      if (supplies.unavailableReason(item, values)) {
-        return {
-          ...state,
-          heroHp,
-          enemyHp,
-          classAction,
-          effects,
-          monsterEffects,
-          bossTurns,
-          bossEffects,
-          heroPending: true,
-          lastTurn: rolls,
-        };
-      }
-      items = supplies.spend(item)!;
-      consumed = [...consumed, item.id];
-      let applied: number = item.amount;
-      if (item.kind === 'health-potion') {
-        applied = Math.min(applied, maxHeroHp - heroHp);
-        heroHp += applied;
-      } else if (item.kind === 'resource-potion') {
-        applied = Math.min(applied, values.availableCapacity - values.currentResources);
-        classAction = { ...classAction, currentResources: values.currentResources + applied };
-      } else {
-        const updated = updateElixirStats(state.baseCharacter, items, classAction, state.offense);
-        maxHeroHp = updated.stats.maxHp;
-        heroHp = Math.min(heroHp, maxHeroHp);
-        heroPools = { attack: updated.pools.attack, defense: updated.pools.defense };
-        classAction = updated.classAction;
-        initiative = {
-          ...initiative,
-          hero: { ...initiative.hero, rawInitiative: updated.stats.initiative },
-        };
-      }
-      rolls.push({ kind: 'itemUsed', item: item.id, amount: applied });
-    } else if (isGearAffix(command)) {
-      const tier = state.gearActions[command]!;
-      const cost = command === CombatCommand.Growth ? 0 : command === CombatCommand.Bind ? amount! : tier;
-      const duration = command === CombatCommand.Bind ? 1 : command === CombatCommand.Growth ? tier : 2;
-      if (command === CombatCommand.Bind) nextBind = cost;
-      else effects[command] = { tier, remaining: duration };
-      classAction = { ...classAction, currentResources: classAction.currentResources - cost };
-      rolls.push({ kind: 'affixCast', affix: command, cost, duration });
-    } else performClassAction();
+    }
+    items = use.items;
+    consumed = [...consumed, item.id];
+    if (item.kind === 'health-potion') heroHp += use.amount;
+    else if (item.kind === 'resource-potion')
+      classAction = { ...classAction, currentResources: classAction.currentResources + use.amount };
+    else {
+      const updated = updateElixirStats(state.baseCharacter, items, classAction, state.offense);
+      maxHeroHp = updated.stats.maxHp;
+      heroHp = Math.min(heroHp, maxHeroHp);
+      heroPools = { attack: updated.pools.attack, defense: updated.pools.defense };
+      classAction = updated.classAction;
+      initiative = {
+        ...initiative,
+        hero: { ...initiative.hero, rawInitiative: updated.stats.initiative },
+      };
+    }
+    rolls.push({ kind: 'itemUsed', item: item.id, amount: use.amount });
+    return undefined;
+  }
+
+  function castAffix(command: GearAffix) {
+    const tier = state.gearActions[command]!;
+    const cost = command === CombatCommand.Growth ? 0 : command === CombatCommand.Bind ? amount! : tier;
+    const duration = command === CombatCommand.Bind ? 1 : command === CombatCommand.Growth ? tier : 2;
+    if (command === CombatCommand.Bind) nextBind = cost;
+    else effects[command] = { tier, remaining: duration };
+    classAction = { ...classAction, currentResources: classAction.currentResources - cost };
+    rolls.push({ kind: 'affixCast', affix: command, cost, duration });
+  }
+  function performHeroAction(): BattleState | undefined {
+    if (command === 'useItem' && item) return useItem(item);
+    if (isGearAffix(command)) castAffix(command);
+    else performClassAction();
     return undefined;
   }
 

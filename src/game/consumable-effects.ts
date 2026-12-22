@@ -70,7 +70,18 @@ export class Consumables {
     return null;
   }
 
-  spend(item: Item): ConsumableState | null {
+  use(item: Item, values: ItemValues) {
+    if (this.unavailableReason(item, values)) return null;
+    const items = this.spend(item);
+    if (!items) return null;
+    let amount: number = item.amount;
+    if (item.kind === 'health-potion') amount = Math.min(amount, values.maxHp - values.hp);
+    if (item.kind === 'resource-potion')
+      amount = Math.min(amount, values.availableCapacity - values.currentResources);
+    return { items, amount };
+  }
+
+  private spend(item: Item): ConsumableState | null {
     const count = this.state.consumables[item.id] ?? 0;
     if (count < 1 || (item.kind === 'resource-potion' && this.state.overextended > 0)) return null;
     const consumables = { ...this.state.consumables };
@@ -142,12 +153,13 @@ export class ExplorationItems {
   use(id: ConsumableId): Checkpoint | null {
     const { checkpoint, items, values } = this;
     const item = readConsumable(id);
-    if (!item || items.unavailableReason(item, values)) return null;
-    const next = { ...checkpoint, ...items.spend(item)! };
-    if (item.kind === 'health-potion')
-      return { ...next, hp: Math.min(values.maxHp, values.hp + item.amount) };
+    if (!item) return null;
+    const use = items.use(item, values);
+    if (!use) return null;
+    const next = { ...checkpoint, ...use.items };
+    if (item.kind === 'health-potion') return { ...next, hp: values.hp + use.amount };
     if (item.kind === 'resource-potion') {
-      const resources = Math.min(values.availableCapacity, values.currentResources + item.amount);
+      const resources = values.currentResources + use.amount;
       return checkpoint.character.classId === 'warrior'
         ? { ...next, warriorCharge: resources }
         : { ...next, currentResources: resources };
