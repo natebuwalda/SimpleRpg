@@ -1,6 +1,8 @@
 name: Deploy game builds
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
     inputs:
       pr:
@@ -48,6 +50,7 @@ jobs:
   production:
     name: Build production
     needs: plan
+    if: needs.plan.outputs.lane != ''
     runs-on: ubuntu-latest
     steps:
       - name: Check out production revision
@@ -75,6 +78,7 @@ jobs:
   beta:
     name: Build beta
     needs: plan
+    if: needs.plan.outputs.lane != ''
     runs-on: ubuntu-latest
     steps:
       - name: Check out beta revision
@@ -107,6 +111,7 @@ jobs:
   acceptance:
     name: Build acceptance
     needs: plan
+    if: needs.plan.outputs.lane != ''
     runs-on: ubuntu-latest
     steps:
       - name: Check out acceptance revision

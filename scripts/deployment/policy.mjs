@@ -1,9 +1,10 @@
 import assert from 'node:assert/strict';
 
-export function assertGreen(pr, sha, repo, runs) {
+function assertGreen(pr, sha, repo, api) {
   assert.equal(pr.head.repo.full_name, repo, 'Only same-repository PRs can deploy');
   assert.equal(pr.base.ref, 'main');
   assert.equal(pr.head.sha, sha, 'PR head changed');
+  const runs = api('actions/workflows/ci.yml/runs?event=pull_request&head_sha=' + sha).workflow_runs;
   const latest = runs
     .filter(
       (run) =>
@@ -21,11 +22,22 @@ export function acceptance(input, repo, api) {
   assert.match(input.revision, /^[a-f0-9]{40}$/);
   const pr = api('pulls/' + input.pr);
   assert.equal(pr.state, 'open');
-  assertGreen(
-    pr,
-    input.revision,
-    repo,
-    api('actions/workflows/ci.yml/runs?event=pull_request&head_sha=' + input.revision).workflow_runs,
-  );
+  assertGreen(pr, input.revision, repo, api);
   return { lane: 'acceptance', sha: input.revision };
+}
+
+export function beta(merge, repo, api) {
+  const associated = api('commits/' + merge + '/pulls');
+  const pr = associated.find(
+    (candidate) =>
+      candidate.merged_at &&
+      candidate.merge_commit_sha === merge &&
+      candidate.base.ref === 'main' &&
+      /^codex\/iteration-\d+(?:-|$)/.test(candidate.head.ref),
+  );
+  if (!pr) return null;
+  assertGreen(pr, pr.head.sha, repo, api);
+  const tree = (sha) => api('git/commits/' + sha).tree.sha;
+  assert.equal(tree(merge), tree(pr.head.sha), 'Merged tree differs from the tested iteration');
+  return { lane: 'beta', sha: merge };
 }
