@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 import { createServer } from 'vite';
 import { BIOME_IDS } from '../src/game/biomes';
-import { BOSSES, BOSS_IDS_BY_BIOME } from '../src/game/bosses';
+import { BOSSES, BOSS_IDS_BY_BIOME, type BossId } from '../src/game/bosses';
 import { Wave } from '../src/game/waves';
 import { RARITY_ENCOUNTER_IDS } from '../src/game/types';
 import { isWalkable, STEP_OFFSETS } from '../src/game/terrain';
@@ -65,7 +65,9 @@ function blockOneWrite(page: Page) {
   });
 }
 
-async function bossSpriteOrigin(page: Page, lift = 2) {
+async function bossSpriteOrigin(page: Page, bossId: BossId) {
+  // These shorter silhouettes have room to sit two pixels above the shadow.
+  const lift = ['slymok', 'dire-boar', 'cave-bear', 'stone-basilisk'].includes(bossId) ? 2 : 0;
   const tile = await mapSpriteOrigin(page, bossPosition);
   await expectOutlinedMapSprites(page, [tile], 'boss');
   return { x: tile.x, y: tile.y - lift };
@@ -176,7 +178,7 @@ test('a phone player can fight Slymok after the three Slimes and earn one Tier 1
   await resume();
   await expect(find).toBeEnabled();
   const inventoryBeforeBoss = new Map(Object.entries((await readCheckpoint(page)).inventory));
-  const sprite = await bossSpriteOrigin(page);
+  const sprite = await bossSpriteOrigin(page, 'slymok');
   expect(await spritePixelMismatches(page, './sprites/bosses/slymok-map.png', sprite)).toBeLessThanOrEqual(1);
   await steps(page, 'right', 3);
   await expect(page.getByRole('heading', { name: 'Slymok' })).toBeVisible();
@@ -393,8 +395,7 @@ for (const biome of BIOME_IDS) {
       },
       equipment: { weapon: 'weapon:melee:prowess:3', armor: null },
     });
-    const fillsTile = bossId === 'black-dragon' || bossId === 'flesh-golem';
-    const sprite = await bossSpriteOrigin(page, fillsTile ? 0 : 2);
+    const sprite = await bossSpriteOrigin(page, bossId);
     const mapArt = `./sprites/bosses/${bossId}-map.png`;
     expect(await spritePixelMismatches(page, mapArt, sprite)).toBeLessThanOrEqual(1);
     await steps(page, 'right', 3);
@@ -619,7 +620,7 @@ test('a phone player unlocks the boss room durably, reads Charge, and retries on
   await page.getByRole('button', { name: 'Use item' }).click();
   await expect(page.getByLabel('Hero health')).toHaveText('11 / 13 Health');
   expect((await readCheckpoint(page)).consumables[potion]).toBeUndefined();
-  const sprite = await bossSpriteOrigin(page);
+  const sprite = await bossSpriteOrigin(page, 'dire-boar');
   expect(await spritePixelMismatches(page, './sprites/bosses/dire-boar-map.png', sprite)).toBeLessThanOrEqual(
     1,
   );
