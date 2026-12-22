@@ -7,7 +7,7 @@ import type { Checkpoint, BattleState } from '../game/types';
 import { adventureCharacter, withElixir } from '../game/consumable-effects';
 import { CLASS_DEFINITIONS, OFFENSIVE_ACTIONS } from '../game/combat-actions';
 import { Equipment, type GearLoadout } from '../game/gear';
-import { equipmentPicker, equipmentSummary, initiativeText } from './equipment';
+import { EquipmentComparison, equipmentSummary, initiativeText } from './equipment';
 import { classActionDetails } from './class-action';
 import { SKILL_KEYS, SKILL_DESCRIPTIONS } from '../game/skills';
 
@@ -40,5 +40,5 @@ export function characterDetails(
     ${unusedSkillSummary()}<p aria-label="Derived stats">Health <strong>${stats.maxHp}</strong> · Initiative <strong>${initiativeText(pools)}</strong> · Resource capacity <strong>${stats.resourceCapacity}</strong></p>
     <p aria-label="Character class">${CLASS_DEFINITIONS[character.classId].label}</p>
     <p aria-label="Combat pools">${OFFENSIVE_ACTIONS[offense].label} <strong>${pools.attack}d10</strong> · Defense <strong>${pools.defense}d10</strong></p>${classActionDetails(character)}${controls}
-    ${equipmentSummary(equipment, checkpoint.gold)}${equipmentDraft ? equipmentPicker(checkpoint, equipmentDraft, canSpend) : ''}</div></details>`;
+    ${equipmentSummary(equipment, checkpoint.gold)}${equipmentDraft ? new EquipmentComparison(checkpoint, equipmentDraft).pickerHtml(canSpend) : ''}</div></details>`;
 }

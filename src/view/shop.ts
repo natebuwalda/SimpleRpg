@@ -10,7 +10,7 @@ import { AFFIX_LABELS } from '../game/affixes';
 import { readGear, type GearId } from '../game/gear';
 import { SHOP_LABELS, buyPrice, sellPrice, type Shop } from '../game/shops';
 import type { Checkpoint, UiAction } from '../game/types';
-import { compareLoadouts, equipmentPreview, equipmentStats, gearDetail, gearLabel } from './equipment';
+import { EquipmentComparison, gearDetail, gearLabel } from './equipment';
 import { affixDescription } from './gear-actions';
 import { itemArtIcon } from './ui-art';
 
@@ -50,7 +50,7 @@ export function mountShop(
     const renderItemDetails = () => {
       const comparison =
         gear && mode === 'buy'
-          ? compareLoadouts(checkpoint, { ...checkpoint.equipment, [gear.slot]: gear.id })
+          ? new EquipmentComparison(checkpoint, { ...checkpoint.equipment, [gear.slot]: gear.id })
           : null;
       const equipped = gear ? checkpoint.equipment[gear.slot] : null;
       const wasOpen = statsOpen ?? !!preview.querySelector('.equipment-stats[open]');
@@ -61,8 +61,8 @@ export function mountShop(
       details.innerHTML = `${
         comparison
           ? `<p>Equipped ${gear!.slot} · ${equipped ? gearDetail(equipped) : 'None'}</p>
-        <h2 class="shop-comparison-heading">If equipped</h2><p class="equipment-preview">${equipmentPreview(comparison)}</p>
-        <details class="equipment-stats" ${wasOpen ? 'open' : ''}><summary>Effective stats</summary><ul>${equipmentStats(comparison)}</ul></details>`
+        <h2 class="shop-comparison-heading">If equipped</h2><p class="equipment-preview">${comparison.preview()}</p>
+        <details class="equipment-stats" ${wasOpen ? 'open' : ''}><summary>Effective stats</summary><ul>${comparison.statsHtml()}</ul></details>`
           : ''
       }
       ${consumable ? `<p>${consumableDescription(consumable.id)}</p>` : gear!.affixes.map((affix) => `<p><strong>${AFFIX_LABELS[affix]}</strong> · ${affixDescription(affix, gear!.tier)}</p>`).join('')}`;

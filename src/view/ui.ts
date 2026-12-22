@@ -20,13 +20,7 @@ import { CombatCommand, CLASS_DEFINITIONS } from '../game/combat-actions';
 import { BESTIARY } from '../game/monsters';
 import { Equipment, parseGearLoadout, type GearLoadout } from '../game/gear';
 import { bindPreviewText } from './gear-actions';
-import {
-  compareLoadouts,
-  equipmentPreview,
-  equipmentStats,
-  gearDetail,
-  selectedEquipment,
-} from './equipment';
+import { EquipmentComparison, gearDetail } from './equipment';
 import { BOSSES } from '../game/bosses';
 import {
   combatStatusChits,
@@ -333,13 +327,10 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     }
     const swapped = new Equipment(checkpoint.equipment).swap(checkpoint.inventory, proposed);
     equipmentDraft = swapped?.equipment ?? checkpoint.equipment;
-    picker.querySelector('[aria-label="Selected equipment"]')!.innerHTML = selectedEquipment(
-      checkpoint,
-      equipmentDraft,
-    );
-    const comparison = compareLoadouts(checkpoint, equipmentDraft);
-    picker.querySelector('[aria-label="Equipment preview"]')!.textContent = equipmentPreview(comparison);
-    picker.querySelector('.equipment-stats ul')!.innerHTML = equipmentStats(comparison);
+    const comparison = new EquipmentComparison(checkpoint, equipmentDraft);
+    picker.querySelector('[aria-label="Selected equipment"]')!.innerHTML = comparison.selectionHtml();
+    picker.querySelector('[aria-label="Equipment preview"]')!.textContent = comparison.preview();
+    picker.querySelector('.equipment-stats ul')!.innerHTML = comparison.statsHtml();
     picker.querySelector<HTMLButtonElement>('[data-action="equip"]')!.disabled = !swapped;
   });
   root.addEventListener('click', (event) => {

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { compareLoadouts } from '../src/view/equipment';
+import { EquipmentComparison } from '../src/view/equipment';
 import { makeCheckpoint } from './fixtures';
 
 test('reports gained and lost actions when the stats are equal', () => {
@@ -7,7 +7,10 @@ test('reports gained and lost actions when the stats are equal', () => {
     ...makeCheckpoint(),
     equipment: { weapon: 'weapon:melee:cunning:1:rare:growth', armor: null },
   } as const;
-  const info = compareLoadouts(checkpoint, { weapon: 'weapon:melee:cunning:1:rare:harm', armor: null });
+  const info = new EquipmentComparison(checkpoint, {
+    weapon: 'weapon:melee:cunning:1:rare:harm',
+    armor: null,
+  });
   expect(info.stats.every((stat) => !stat.changed)).toBe(true);
   expect(info.actions).toEqual(
     expect.arrayContaining([
@@ -23,7 +26,7 @@ test('reports a tier change when another source remains equipped', () => {
     ...makeCheckpoint(),
     equipment: { weapon: 'weapon:melee:prowess:1:rare:aid', armor: 'armor:resistance:3:rare:aid' },
   } as const;
-  expect(compareLoadouts(checkpoint, { ...checkpoint.equipment, armor: null }).actions).toEqual([
+  expect(new EquipmentComparison(checkpoint, { ...checkpoint.equipment, armor: null }).actions).toEqual([
     { label: 'Aid', before: 3, after: 1 },
   ]);
 });
@@ -36,7 +39,7 @@ test('shows resources removed by a lower equipment cap', () => {
     currentResources: 7,
     equipment: { weapon: null, armor: 'armor:resistance:1' },
   } as const;
-  expect(compareLoadouts(checkpoint, { weapon: null, armor: null }).stats).toContainEqual(
+  expect(new EquipmentComparison(checkpoint, { weapon: null, armor: null }).stats).toContainEqual(
     expect.objectContaining({
       label: 'Current Resources',
       before: '7',
