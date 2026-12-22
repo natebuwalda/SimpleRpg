@@ -3,7 +3,7 @@ import { EXPEDITION_ROUTES } from './expedition-routes';
 import type { ExpeditionNode } from './expedition';
 import { isReachableLayout } from './terrain';
 import { RARITY_ENCOUNTER_IDS, type Position, type WorldDefinition } from './types';
-import { selectWaveMonsters } from './waves';
+import { Wave } from './waves';
 
 const WIDTH = 20;
 const BORDER = '44444444444444444444';
@@ -210,7 +210,7 @@ export function createEncounterMap(node: ExpeditionNode, rng: RandomSource = Mat
     height: WIDTH,
     spawn: { ...spawn },
     tiles: [BORDER, BORDER, BORDER, ...interior.map((row) => '444' + row + '444'), BORDER, BORDER, BORDER],
-    encounters: selectWaveMonsters(node.effectiveWave, rng).map((monster, index) => ({
+    encounters: new Wave(node.effectiveWave).selectMonsters(rng).map((monster, index) => ({
       ...monster,
       id: RARITY_ENCOUNTER_IDS[index],
       position: { ...positions[index] },

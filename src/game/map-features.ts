@@ -1,7 +1,7 @@
 import { MAX_COMBAT_POOL, rollOpposed, rollPool, type RandomSource } from './dice';
 import { LootRoller, type ChestReward } from './loot';
 import { getDefensePool } from './combat-actions';
-import { trapAttackPool } from './waves';
+import { Wave } from './waves';
 import { adventureCharacter } from './consumable-effects';
 import { isWalkable, STEP_OFFSETS } from './terrain';
 import type { CharacterData, Checkpoint, Direction, Position } from './types';
@@ -172,5 +172,5 @@ export function resolveTrapAttack(
   rng = featureRandom(trap.seed),
 ): ReturnType<typeof rollOpposed> {
   const defense = Math.min(MAX_COMBAT_POOL, getDefensePool(hero));
-  return rollOpposed(trapAttackPool(wave, trap.tier), defense, rng);
+  return rollOpposed(new Wave(wave).trapAttackPool(trap.tier), defense, rng);
 }

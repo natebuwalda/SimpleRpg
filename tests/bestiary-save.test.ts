@@ -9,7 +9,7 @@ import type { VictoryAward } from '../src/game/loot';
 import { parseCheckpoint } from '../src/game/save';
 import { transition } from '../src/game/session';
 import type { Checkpoint } from '../src/game/types';
-import { monsterStats } from '../src/game/waves';
+import { Wave } from '../src/game/waves';
 import { makeCheckpoint } from './fixtures';
 import { scriptedFaces } from './rolls';
 
@@ -173,7 +173,7 @@ test.each([
   let rewards = 0;
   const awards: VictoryAward[] = [];
   for (const { species, position } of checkpoint.world.encounters) {
-    const stats = monsterStats(species, wave, 'bestiary');
+    const stats = new Wave(wave).monsterStats(species, 'bestiary');
     const battle = transition(
       {
         kind: 'exploring',
@@ -208,7 +208,7 @@ test.each([
 
 test('each enemy contributes its own attack, Defense, initiative, and Stealth detection pools', () => {
   const base = makeCheckpoint().character;
-  const atEight = (species: MonsterId) => ({ species, stats: monsterStats(species, 8, 'bestiary') });
+  const atEight = (species: MonsterId) => ({ species, stats: new Wave(8).monsterStats(species, 'bestiary') });
   const mantis = createBattle({ heroHp: 5, baseCharacter: base, enemy: atEight('mantis'), rng: miss });
   expect(mantis.turnOrder[0]).toMatchObject({ combatant: 'enemy', rawInitiative: 10 });
   const traded = new Battle(mantis).resolveTurn('melee', { rng: miss });
@@ -263,8 +263,8 @@ test('running returns to the prior tile and each Easy, Medium, or Hard victory p
     const sameEncounter = transition(escaped, step, miss);
     expect(sameEncounter).toMatchObject({ kind: 'battle', battle: { enemy: { species: species[0] } } });
     let draw = 0;
-    const enemyFirst = monsterStats(species[0], wave, 'bestiary').initiative > 6;
-    const enemyActionDice = enemyFirst ? monsterStats(species[0], wave, 'bestiary').attack + 4 : 0;
+    const enemyFirst = new Wave(wave).monsterStats(species[0], 'bestiary').initiative > 6;
+    const enemyActionDice = enemyFirst ? new Wave(wave).monsterStats(species[0], 'bestiary').attack + 4 : 0;
     const victory = transition(sameEncounter, { type: 'melee' }, () => {
       const die = draw++;
       return die >= enemyActionDice && die < enemyActionDice + 11 ? 0.8 : 0;

@@ -23,7 +23,7 @@ import {
   type SharedCharacterState,
 } from './roster';
 import { Progression, parseProgression } from './progression';
-import { isWave, isValidRarityRoster, isValidWaveRoster } from './waves';
+import { Wave, isWave } from './waves';
 import { SKILL_KEYS, type SkillRatings } from './skills';
 import { readFeatureLayout, readFeatureProgress } from './map-feature-save';
 export function parseCheckpoint(raw: string | null): Checkpoint | null {
@@ -135,17 +135,7 @@ function parseLocation(
     waveRules === 'rarity' && wave > 1,
     bossOnly,
   );
-  if (
-    !progress ||
-    (!bossOnly &&
-      !(waveRules === 'rarity'
-        ? isValidRarityRoster(progress.world.encounters, wave)
-        : isValidWaveRoster(
-            progress.world.encounters.map((encounter) => encounter.species),
-            wave,
-            waveRules,
-          )))
-  )
+  if (!progress || (!bossOnly && !new Wave(wave).acceptsEncounters(progress.world.encounters, waveRules)))
     return null;
   const initialWorld = parseInitialWorld(v.initialWorld, sourceWorldVersion);
   const biomeRotation = parseBiomeRotation(

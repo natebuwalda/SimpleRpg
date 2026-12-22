@@ -5,7 +5,7 @@ import { BOSS_IDS_BY_BIOME, bossStats } from '../src/game/bosses';
 import { BossRoomAccess, validateBossRoom } from '../src/game/boss-room';
 import { generateTerrainWithFeatures } from '../src/game/forest';
 import type { BiomeRotation } from '../src/game/biome-rotation';
-import { MAX_WAVE, rarityWaveBudget } from '../src/game/waves';
+import { Wave, MAX_WAVE } from '../src/game/waves';
 import { Progression, createProgression } from '../src/game/progression';
 import { makeCheckpoint } from './fixtures';
 import type { Checkpoint } from '../src/game/types';
@@ -41,7 +41,7 @@ test('Dire Boar gains three base stats by Wave 13 and six by Wave 16', () => {
 test('a normal full clear enters Wave 15 at Level 9 with 222 or 223 total XP', () => {
   let progress = createProgression();
   for (let wave = 1; wave < 15; wave++) {
-    progress = new Progression(progress).awardXp(rarityWaveBudget(wave));
+    progress = new Progression(progress).awardXp(new Wave(wave).rarityBudget);
     if ([4, 7, 10, 13].includes(wave))
       progress = new Progression(progress).awardXp(bossStats('dire-boar', wave).xp);
   }

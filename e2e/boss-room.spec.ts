@@ -2,7 +2,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { createServer } from 'vite';
 import { BIOME_IDS } from '../src/game/biomes';
 import { BOSSES, BOSS_IDS_BY_BIOME } from '../src/game/bosses';
-import { monsterStats, selectWaveMonsters } from '../src/game/waves';
+import { Wave } from '../src/game/waves';
 import { RARITY_ENCOUNTER_IDS } from '../src/game/types';
 import { isWalkable, STEP_OFFSETS } from '../src/game/terrain';
 import {
@@ -272,11 +272,13 @@ test('Wave 16 Flesh Golem keeps Stitch Flesh, the current turn, and Melee visibl
   const wave = 16;
   const order = ['crypt' as const, ...BIOME_IDS.filter((biome) => biome !== 'crypt')];
   const sidePathPositions = [...positions, { x: 7, y: 4 }];
-  const encounters = selectWaveMonsters(wave, () => 0).map((entry, index) => ({
-    ...entry,
-    id: RARITY_ENCOUNTER_IDS[index],
-    position: sidePathPositions[index],
-  }));
+  const encounters = new Wave(wave)
+    .selectMonsters(() => 0)
+    .map((entry, index) => ({
+      ...entry,
+      id: RARITY_ENCOUNTER_IDS[index],
+      position: sidePathPositions[index],
+    }));
   await seed(page, {
     ...checkpoint,
     wave,
@@ -362,11 +364,13 @@ for (const biome of BIOME_IDS) {
   }) => {
     await page.setViewportSize({ width: 320, height: 568 });
     const order = [biome, ...BIOME_IDS.filter((value) => value !== biome)];
-    const encounters = selectWaveMonsters(4, () => 0).map((entry, index) => ({
-      ...entry,
-      id: RARITY_ENCOUNTER_IDS[index],
-      position: positions[index],
-    }));
+    const encounters = new Wave(4)
+      .selectMonsters(() => 0)
+      .map((entry, index) => ({
+        ...entry,
+        id: RARITY_ENCOUNTER_IDS[index],
+        position: positions[index],
+      }));
     await seed(page, {
       ...checkpoint,
       wave: 4,
@@ -557,11 +561,13 @@ test('a phone player unlocks the boss room durably, reads Charge, and retries on
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  const encounters = selectWaveMonsters(7, () => 0).map((entry, index) => ({
-    ...entry,
-    id: RARITY_ENCOUNTER_IDS[index],
-    position: positions[index],
-  }));
+  const encounters = new Wave(7)
+    .selectMonsters(() => 0)
+    .map((entry, index) => ({
+      ...entry,
+      id: RARITY_ENCOUNTER_IDS[index],
+      position: positions[index],
+    }));
   const order = [...BIOME_IDS.filter((biome) => biome !== 'forest'), 'forest' as const];
   await seed(page, {
     ...checkpoint,
@@ -606,7 +612,7 @@ test('a phone player unlocks the boss room durably, reads Charge, and retries on
   const unlocked = await readCheckpoint(page);
   expect(unlocked.position).toEqual(beforeUnlock.position);
   expect(unlocked.progression.xp).toBe(
-    beforeUnlock.progression.xp + monsterStats(encounters[0], 7, 'rarity').xp,
+    beforeUnlock.progression.xp + new Wave(7).monsterStats(encounters[0], 'rarity').xp,
   );
   await page.reload();
   await resume();

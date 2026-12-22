@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { BESTIARY } from '../src/game/monsters';
-import { selectWaveMonsters, rarityWaveBudget, monsterStats, MAX_WAVE } from '../src/game/waves';
+import { Wave, MAX_WAVE } from '../src/game/waves';
 import { monsterThreat, monsterAffixTier } from '../src/game/monster-rarity';
 import { LootRoller, isValidVictoryLoot } from '../src/game/loot';
 
@@ -10,9 +10,9 @@ test('every varied wave spends precisely its budget', () => {
   for (const wave of [...budgets.map((_, index) => index + 1), MAX_WAVE]) {
     const counts = new Set<number>();
     for (let i = 0; i < 100; i++) {
-      const roster = selectWaveMonsters(wave, () => i / 100);
-      expect(roster.reduce((sum, entry) => sum + monsterThreat(entry), 0)).toBe(rarityWaveBudget(wave));
-      expect(rarityWaveBudget(wave)).toBe(budgets[wave - 1] ?? 20);
+      const roster = new Wave(wave).selectMonsters(() => i / 100);
+      expect(roster.reduce((sum, entry) => sum + monsterThreat(entry), 0)).toBe(new Wave(wave).rarityBudget);
+      expect(new Wave(wave).rarityBudget).toBe(budgets[wave - 1] ?? 20);
       expect(
         roster.every(
           (entry) => new Set(entry.affixes).size === ['common', 'rare', 'epic'].indexOf(entry.rarity),
@@ -39,16 +39,16 @@ test('every varied wave spends precisely its budget', () => {
 });
 
 test('Hard Epics scale after Wave 13 and keep fixed threat and affix tier', () => {
-  const monster = selectWaveMonsters(13, () => 0)[0];
+  const monster = new Wave(13).selectMonsters(() => 0)[0];
   const base = BESTIARY[monster.species];
-  expect(monsterStats(monster, 13, 'rarity')).toEqual({
+  expect(new Wave(13).monsterStats(monster, 'rarity')).toEqual({
     maxHp: base.maxHp,
     attack: base.attack,
     defense: base.defense,
     initiative: base.initiative,
     xp: 5,
   });
-  expect(monsterStats(monster, 14, 'rarity')).toEqual({
+  expect(new Wave(14).monsterStats(monster, 'rarity')).toEqual({
     maxHp: base.maxHp + 1,
     attack: base.attack + 1,
     defense: base.defense + 1,

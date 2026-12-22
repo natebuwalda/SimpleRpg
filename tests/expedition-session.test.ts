@@ -12,7 +12,7 @@ import { equippedCharacter } from '../src/game/gear';
 import { createSharedCharacter } from '../src/game/roster';
 import { isReachableLayout } from '../src/game/terrain';
 import type { GameState } from '../src/game/types';
-import { isValidRarityRoster, MAX_WAVE } from '../src/game/waves';
+import { Wave, MAX_WAVE } from '../src/game/waves';
 
 const zero = () => 0;
 const success = () => 0.75;
@@ -51,7 +51,7 @@ test('both authored Forest layouts have unique reachable monsters at low and hig
       expect(
         world.encounters.every((monster) => JSON.stringify(monster.position) !== JSON.stringify(world.spawn)),
       ).toBe(true);
-      expect(isValidRarityRoster(world.encounters, effectiveWave)).toBe(true);
+      expect(new Wave(effectiveWave).isValidRarityRoster(world.encounters)).toBe(true);
     }
   }
   const [moss, briar] = offer.nodes.map((node) =>
@@ -273,7 +273,7 @@ test('all Swamp and Badlands layouts are reachable and deterministic through the
         expect(isReachableLayout(world, positions)).toBe(true);
         expect(new Set(positions.map((position) => JSON.stringify(position))).size).toBe(positions.length);
         expect(positions).not.toContainEqual(world.spawn);
-        expect(isValidRarityRoster(world.encounters, effectiveWave)).toBe(true);
+        expect(new Wave(effectiveWave).isValidRarityRoster(world.encounters)).toBe(true);
       }
     }
   }

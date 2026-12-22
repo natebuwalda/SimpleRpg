@@ -11,7 +11,7 @@ import { applyVictoryLoot, LootRoller } from './loot';
 import { monsterAffixTier, monsterThreat } from './monster-rarity';
 import { bossStats } from './bosses';
 
-import { monsterStats } from './waves';
+import { Wave } from './waves';
 
 export function isBattleCommand(action: UiAction | GameCommand): action is BattleCommand {
   return action.type === 'useItem' || isCombatCommand(action.type);
@@ -105,7 +105,7 @@ function moveHero(
           rarity: encounter.rarity,
           affixes: encounter.affixes,
           affixTier: monsterAffixTier(wave),
-          stats: monsterStats(encounter, wave, waveRules),
+          stats: new Wave(wave).monsterStats(encounter, waveRules),
         }
       : { kind: 'boss' as const, bossId: boss!.bossId, stats: bossStats(boss!.bossId, wave) };
     return {

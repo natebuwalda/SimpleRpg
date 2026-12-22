@@ -10,7 +10,7 @@ import { BossRoomAccess, readBossRoom } from './boss-room';
 import { TUTORIAL_BOSS_ID } from './bosses';
 import { isBiomeId } from './biomes';
 import { readMonsterTraits } from './monster-rarity';
-import { isValidRarityRoster } from './waves';
+import { Wave } from './waves';
 import { isMonsterId } from './monsters';
 import { isReachableLayout, isWalkable } from './terrain';
 import { getLivingEncounterAt } from './world';
@@ -133,7 +133,7 @@ function parseWorld(
 
 export function parseInitialWorld(value: unknown, sourceWorldVersion: 4 | 5 | 6): WorldDefinition | null {
   const world = parseWorld(value, sourceWorldVersion, false);
-  return world?.tileset === 'forest' && isValidRarityRoster(world.encounters, 1) ? world : null;
+  return world?.tileset === 'forest' && new Wave(1).isValidRarityRoster(world.encounters) ? world : null;
 }
 
 type PlacedProgress = Pick<Checkpoint, 'world' | 'position' | 'hp' | 'completedEncounterIds'>;

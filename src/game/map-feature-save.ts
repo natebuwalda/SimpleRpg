@@ -1,9 +1,14 @@
 import { Consumables, type EncounterSettlement, type ConsumableState } from './consumable-effects';
-import { discoverMapTrap, type MapFeatureLayout, type MapFeatureProgress } from './map-features';
+import {
+  discoverMapTrap,
+  type MapFeatureLayout,
+  type MapFeatureProgress,
+  type TrapTier,
+} from './map-features';
 import type { Shop } from './shops';
 import { isReachableLayout } from './terrain';
 import type { Checkpoint, Position, WorldDefinition } from './types';
-import { trapTierForWave } from './waves';
+import { Wave } from './waves';
 
 const record = (value: unknown): Record<string, unknown> | null =>
   value && typeof value === 'object' && !Array.isArray(value) ? (value as Record<string, unknown>) : null;
@@ -18,7 +23,7 @@ const point = (value: unknown): Position | null => {
 };
 function readTrap(
   trap: Record<string, unknown> | null,
-  tier: NonNullable<ReturnType<typeof trapTierForWave>>,
+  tier: TrapTier,
   position: Position,
   reserved: Set<string>,
   world: WorldDefinition,
@@ -59,7 +64,7 @@ export function readFeatureLayout(
   const position = point(chest?.position);
   if (!position || !seedValue(chest?.seed) || reserved.has(pairKey(position))) return null;
   const result: MapFeatureLayout = { chest: { position, seed: chest.seed }, trap: null };
-  const tier = trapTierForWave(wave);
+  const tier = new Wave(wave).trapTier;
   const trap = record(layout.trap);
   if (tier !== null) {
     result.trap = readTrap(trap, tier, position, reserved, world);

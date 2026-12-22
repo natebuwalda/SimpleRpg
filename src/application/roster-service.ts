@@ -31,7 +31,7 @@ import { startingResources } from '../game/combat-actions';
 import { isStartingAllocation, type SkillRatings } from '../game/skills';
 import { World, createCheckpoint, generateWorld, restartCheckpoint } from '../game/world';
 import { Progression, type Rating } from '../game/progression';
-import { monsterStats } from '../game/waves';
+import { Wave } from '../game/waves';
 import { monsterThreat } from '../game/monster-rarity';
 import { Equipment, equippedCharacter, type GearLoadout } from '../game/gear';
 import {
@@ -363,6 +363,7 @@ function validUpdate(
   if (!hasAwardCount(awards, defeated.length)) return false;
   if (!validateSettlements(previous, next, defeated, status, settlements)) return false;
 
+  const wave = new Wave(previous.wave);
   let expected = previous;
   let xp = 0;
   for (const [i, id] of defeated.entries()) {
@@ -381,7 +382,7 @@ function validUpdate(
         !isValidVictoryLoot(award.loot, previous.wave, monsterThreat(encounter), encounter.rarity)
       )
         return false;
-      xp += monsterStats(encounter, previous.wave, previous.waveRules).xp;
+      xp += wave.monsterStats(encounter, previous.waveRules).xp;
     }
     expected = applyVictoryLoot(expected, award.loot);
   }

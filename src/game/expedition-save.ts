@@ -21,7 +21,7 @@ import { monsterThreat } from './monster-rarity';
 import type { KitTier, SharedCharacterState } from './roster';
 import { isDirection, isWalkable, STEP_OFFSETS } from './terrain';
 import type { Direction, EncounterId } from './types';
-import { monsterStats } from './waves';
+import { Wave } from './waves';
 
 export type NodeId = ExpeditionNode['id'];
 type Reward =
@@ -491,7 +491,7 @@ function rewardClaim(
       !map.completedEncounterIds.includes(monster.id) ||
       !isValidVictoryLoot(reward.award.loot, node.effectiveWave, monsterThreat(monster), monster.rarity) ||
       !natural(reward.xp) ||
-      reward.xp > monsterStats(monster, node.effectiveWave, 'rarity').xp
+      reward.xp > new Wave(node.effectiveWave).monsterStats(monster, 'rarity').xp
     )
       return null;
     return node.id + '/' + monster.id;

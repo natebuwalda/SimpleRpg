@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { BIOME_IDS } from '../src/game/biomes';
 import { generateTerrainWithFeatures } from '../src/game/forest';
-import { isValidRarityRoster, selectWaveMonsters } from '../src/game/waves';
+import { Wave } from '../src/game/waves';
 import { RARITY_ENCOUNTER_IDS } from '../src/game/types';
 import { isReachableLayout } from '../src/game/terrain';
 import { World, createCheckpoint, generateWorld, placeMonsters } from '../src/game/world';
@@ -22,7 +22,7 @@ test('minimum terrain reserves separate reachable side-path destinations for che
     for (const draw of [0, 0.5, 0.99]) {
       const monsters = placeMonsters(
         world,
-        selectWaveMonsters(11, () => 0.99),
+        new Wave(11).selectMonsters(() => 0.99),
         [],
         reserved,
         () => draw,
@@ -67,7 +67,7 @@ test('tutorial, chest-trap, and floor-trap maps retain the right monster budget 
       ];
       if (kind === 'floor') reserved.push(feature.trap!.position);
       else expect(feature.trap!.position).toEqual(feature.chest.position);
-      expect(isValidRarityRoster(cp.world.encounters, wave)).toBe(true);
+      expect(new Wave(wave).isValidRarityRoster(cp.world.encounters)).toBe(true);
       expect(new Set(reserved.map((tile) => `${tile.x},${tile.y}`)).size).toBe(reserved.length);
       expect(isReachableLayout(cp.world, reserved)).toBe(true);
     }

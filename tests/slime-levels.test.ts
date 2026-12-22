@@ -1,6 +1,6 @@
 import { Battle } from '../src/game/battle';
 import { expect, test } from 'vitest';
-import { isWave, MAX_WAVE, monsterStats } from '../src/game/waves';
+import { Wave, isWave, MAX_WAVE } from '../src/game/waves';
 import { World, restartCheckpoint } from '../src/game/world';
 import { transition } from '../src/game/session';
 import { createSlimeBattle as createBattle, makeCheckpoint } from './fixtures';
@@ -8,7 +8,7 @@ import { createSlimeBattle as createBattle, makeCheckpoint } from './fixtures';
 test('slime stats scale from the original baseline within the recorded dice limit', () => {
   for (const level of [1, 2, 3, 1022]) {
     expect(isWave(level)).toBe(true);
-    expect(monsterStats('slime', level, 'legacy-slime')).toEqual({
+    expect(new Wave(level).monsterStats('slime', 'legacy-slime')).toEqual({
       maxHp: level + 2,
       attack: level + 2,
       defense: level + 2,

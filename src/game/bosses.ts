@@ -1,6 +1,6 @@
 import type { BiomeId } from './biomes';
 import type { MonsterStats } from './monsters';
-import { rarityWaveBudget } from './waves';
+import { Wave } from './waves';
 
 export const BOSS_IDS_BY_BIOME = {
   forest: 'dire-boar',
@@ -43,6 +43,6 @@ export function bossStats(id: BossId, wave: number): MonsterStats {
     attack: attack + bonus,
     defense: defense + bonus,
     initiative: initiative + bonus,
-    xp: rarityWaveBudget(wave),
+    xp: new Wave(wave).rarityBudget,
   };
 }

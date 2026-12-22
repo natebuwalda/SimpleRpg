@@ -37,7 +37,7 @@
   "src/game/side-paths.ts": 8,
   "src/game/terrain.ts": 7,
   "src/game/trail-layouts.ts": 7,
-  "src/game/waves.ts": 24,
+  "src/game/waves.ts": 23,
   "src/game/world.ts": 1,
   "src/view/GameScene.ts": 7,
   "src/view/advancement.ts": 1,

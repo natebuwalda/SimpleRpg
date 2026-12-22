@@ -11,7 +11,7 @@ import type { MonsterId } from '../src/game/monsters';
 import type { RandomSource } from '../src/game/dice';
 import { createBattle } from '../src/game/battle';
 import type { Checkpoint, WorldDefinition } from '../src/game/types';
-import { monsterStats } from '../src/game/waves';
+import { Wave } from '../src/game/waves';
 import { createCheckpoint } from '../src/game/world';
 
 export function fixtureGeometry(width = 20, height = 20) {
@@ -70,7 +70,7 @@ export function createSlimeBattle(
   return createBattle({
     heroHp,
     baseCharacter: character,
-    enemy: { species: 'slime', stats: monsterStats('slime', wave, 'legacy-slime') },
+    enemy: { species: 'slime', stats: new Wave(wave).monsterStats('slime', 'legacy-slime') },
     rng,
     currentResources,
   });

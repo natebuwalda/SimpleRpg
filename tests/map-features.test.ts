@@ -1,7 +1,7 @@
 import { LootRoller } from '../src/game/loot';
 import { expect, test } from 'vitest';
 import { checkTrapDetection, resolveTrapAttack } from '../src/game/map-features';
-import { totalWaveThreatBudget, trapAttackPool, trapTierForWave } from '../src/game/waves';
+import { Wave } from '../src/game/waves';
 import { makeCheckpoint } from './fixtures';
 import { scriptedFaces } from './rolls';
 
@@ -11,11 +11,14 @@ const layout = { chest: { position: { x: 5, y: 5 }, seed: 23 }, trap };
 const hidden = { chestOpened: false, trapSpent: false, trapDetected: false, checkedPairs: [] };
 
 test('trap threat is additional and its attack follows existing late scaling', () => {
-  expect([1, 2, 3, 4, 6, 7].map(trapTierForWave)).toEqual([null, 1, 1, 2, 2, 3]);
-  expect(totalWaveThreatBudget(7)).toBe(8);
-  expect([trapAttackPool(2, 1), trapAttackPool(4, 2), trapAttackPool(7, 3), trapAttackPool(13, 3)]).toEqual([
-    7, 12, 16, 17,
-  ]);
+  expect([1, 2, 3, 4, 6, 7].map((wave) => new Wave(wave).trapTier)).toEqual([null, 1, 1, 2, 2, 3]);
+  expect(new Wave(7).totalThreatBudget).toBe(8);
+  expect([
+    new Wave(2).trapAttackPool(1),
+    new Wave(4).trapAttackPool(2),
+    new Wave(7).trapAttackPool(3),
+    new Wave(13).trapAttackPool(3),
+  ]).toEqual([7, 12, 16, 17]);
 });
 
 test('chests use an 80 percent consumable boundary and guarantee the gear branch', () => {

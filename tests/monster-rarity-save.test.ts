@@ -8,7 +8,7 @@ import { RARITY_ENCOUNTER_IDS, type Checkpoint } from '../src/game/types';
 import { parseCheckpoint } from '../src/game/save';
 import { loadRoster } from '../src/infrastructure/roster-storage';
 import { makeCheckpoint, worldWithSpecies } from './fixtures';
-import { monsterStats, selectWaveMonsters } from '../src/game/waves';
+import { Wave } from '../src/game/waves';
 import { World, restartCheckpoint } from '../src/game/world';
 
 const id = '00000000-0000-4000-8000-000000000001';
@@ -63,8 +63,11 @@ test('v24 keeps a late wave and only its previously pending Skill respecs', () =
     ),
   ).toBe(true);
   expect(
-    monsterStats(projectAdventure(active!)!.world.encounters[0], 15, projectAdventure(active!)!.waveRules),
-  ).toEqual(monsterStats('mantis', 15, 'bestiary'));
+    new Wave(15).monsterStats(
+      projectAdventure(active!)!.world.encounters[0],
+      projectAdventure(active!)!.waveRules,
+    ),
+  ).toEqual(new Wave(15).monsterStats('mantis', 'bestiary'));
   const parsed = parseCheckpoint(JSON.stringify(projectAdventure(active!)!));
   expect(parsed).toEqual(projectAdventure(active!)!);
   const advanced = new World({
@@ -81,7 +84,7 @@ test('v24 keeps a late wave and only its previously pending Skill respecs', () =
 
 test('current saves reject invalid composition, traits, placement, or completion IDs', () => {
   const base = makeCheckpoint();
-  const monsters = selectWaveMonsters(13, () => 0);
+  const monsters = new Wave(13).selectMonsters(() => 0);
   const encounters = monsters.map((monster, index) => ({
     ...monster,
     id: 'monster-' + (index + 1),
@@ -111,7 +114,7 @@ test('current saves reject invalid composition, traits, placement, or completion
 
 test('an Epic award saves exactly once and rejects missing, downgraded or oversized rewards', async () => {
   const base = makeCheckpoint();
-  const monsters = selectWaveMonsters(13, () => 0);
+  const monsters = new Wave(13).selectMonsters(() => 0);
   const checkpoint = {
     ...base,
     wave: 13,

@@ -24,7 +24,7 @@ import { Progression, type Rating } from './progression';
 import type { KitTier, SharedCharacterState } from './roster';
 import { STEP_OFFSETS } from './terrain';
 import { GameStateKind, type Direction, type GameState } from './types';
-import { monsterStats } from './waves';
+import { Wave } from './waves';
 
 export type ExpeditionStoreAction =
   | { type: 'kit'; tier: KitTier; runId?: string }
@@ -293,7 +293,7 @@ function settleFight(
     if (!loot || !isValidVictoryLoot(loot, node.effectiveWave, monsterThreat(encounter), encounter.rarity))
       return null;
     const { progression, creditedXp } = new Progression(shared.progression).creditXp(
-      monsterStats(encounter, node.effectiveWave, 'rarity').xp,
+      new Wave(node.effectiveWave).monsterStats(encounter, 'rarity').xp,
     );
     const { gold, inventory } = applyVictoryLoot(checkpoint, loot);
     nextShared = { ...nextShared, progression, gold, inventory };

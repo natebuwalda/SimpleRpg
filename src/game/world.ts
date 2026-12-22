@@ -31,7 +31,7 @@ import type { BiomeId } from './biomes';
 import { isWalkable, isReachableLayout, STEP_OFFSETS } from './terrain';
 export { isWalkable } from './terrain';
 import { createProgression } from './progression';
-import { FIRST_WAVE, MAX_WAVE, selectWaveMonsters, trapTierForWave } from './waves';
+import { Wave, FIRST_WAVE, MAX_WAVE } from './waves';
 import { commonMonster, type MonsterVariant } from './monster-rarity';
 import type { MonsterId } from './monsters';
 export function generateWorld(random: () => number = Math.random): WorldDefinition {
@@ -46,7 +46,8 @@ function worldForWave(
   kinds: ShopKind[] = [],
   boss?: BossId,
 ): { world: WorldDefinition; shops: Shop[] } {
-  const tier = trapTierForWave(wave);
+  const currentWave = new Wave(wave);
+  const tier = currentWave.trapTier;
   const floor = tier !== null && rng() >= 0.25;
   const {
     world: geometry,
@@ -64,7 +65,7 @@ function worldForWave(
   ];
   const encounters = placeMonsters(
     geometry,
-    selectWaveMonsters(wave, rng),
+    currentWave.selectMonsters(rng),
     [],
     reserved,
     rng,

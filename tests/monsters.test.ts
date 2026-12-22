@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest';
 import { BESTIARY } from '../src/game/monsters';
-import { monsterStats } from '../src/game/waves';
+import { Wave } from '../src/game/waves';
 
 test('the catalog contains the approved names, families, threat ratings, and stats', () => {
   expect(
@@ -44,7 +44,7 @@ test('overflow grows all four stats without adding XP, and old Slimes retain wav
     [14, 2],
     [1022, 1010],
   ]) {
-    expect(monsterStats('mantis', wave, 'bestiary')).toEqual({
+    expect(new Wave(wave).monsterStats('mantis', 'bestiary')).toEqual({
       maxHp: 9 + bonus,
       attack: 14 + bonus,
       defense: 7 + bonus,
@@ -52,20 +52,20 @@ test('overflow grows all four stats without adding XP, and old Slimes retain wav
       xp: 3,
     });
   }
-  expect(monsterStats('slime', 1, 'bestiary')).toEqual({
+  expect(new Wave(1).monsterStats('slime', 'bestiary')).toEqual({
     maxHp: 4,
     attack: 3,
     defense: 4,
     initiative: 3,
     xp: 1,
   });
-  expect(monsterStats('slime', 8, 'legacy-slime')).toEqual({
+  expect(new Wave(8).monsterStats('slime', 'legacy-slime')).toEqual({
     maxHp: 10,
     attack: 10,
     defense: 10,
     initiative: 10,
     xp: 8,
   });
-  expect(monsterStats('warg', 2, 'bestiary').xp).toBe(1);
-  expect(monsterStats('ooze', 4, 'bestiary').xp).toBe(2);
+  expect(new Wave(2).monsterStats('warg', 'bestiary').xp).toBe(1);
+  expect(new Wave(4).monsterStats('ooze', 'bestiary').xp).toBe(2);
 });
