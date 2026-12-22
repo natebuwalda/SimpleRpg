@@ -1,8 +1,17 @@
 import { Character } from '../game/character';
-import { AFFIX_LABELS } from '../game/affixes';
+import { AFFIX_LABELS, GEAR_AFFIXES } from '../game/affixes';
 import { OFFENSIVE_ACTIONS } from '../game/combat-actions';
 import { adventureCharacter, clampConsumableCaps } from '../game/consumable-effects';
-import { Equipment, gearBonuses, readGear, type GearId, type GearLoadout, type GearSlot } from '../game/gear';
+import {
+  Equipment,
+  GEAR_SLOTS,
+  gearBonuses,
+  readGear,
+  type GearInventory,
+  type GearId,
+  type GearLoadout,
+  type GearSlot,
+} from '../game/gear';
 import type { Checkpoint } from '../game/types';
 import { rarityFrameClass, rarityTextMarkup } from './rarity';
 import { itemArtIcon } from './ui-art';
@@ -14,6 +23,12 @@ export function initiativeText({ initiativeDice, rawInitiative }: EquippedStats)
   return rawInitiative === initiativeDice
     ? String(rawInitiative)
     : `${initiativeDice}d10 (raw ${rawInitiative})`;
+}
+
+export function ownedGear(inventory: Readonly<GearInventory>) {
+  return Object.keys(inventory)
+    .map(readGear)
+    .filter((item) => item !== null);
 }
 
 export function gearLabel(id: GearId): string {
@@ -116,35 +131,34 @@ export class EquipmentComparison {
 
     const oldActions = equipped.actionTiers;
     const nextActions = candidate.actionTiers;
-    const actions = Object.entries(AFFIX_LABELS).flatMap(([affix, label]) => {
-      const key = affix as keyof typeof AFFIX_LABELS;
-      const before = oldActions[key] ?? null,
-        after = nextActions[key] ?? null;
-      return before === after ? [] : [{ label, before, after }];
-    });
     this.stats = stats;
-    this.actions = actions;
+    this.actions = GEAR_AFFIXES.map((key) => ({
+      label: AFFIX_LABELS[key],
+      before: oldActions[key] ?? null,
+      after: nextActions[key] ?? null,
+    })).filter(({ before, after }) => before !== after);
   }
 
   preview(): string {
     const { stats, actions } = this;
-    const rows = actions.map(({ label, before, after }) =>
+    const actionRows = actions.map(({ label, before, after }) =>
       before === null
         ? `${label} T${after} gained`
         : after === null
           ? `${label} T${before} lost`
           : `${label} T${before} → T${after} (${signed(after - before)} tiers)`,
     );
-    const changedStats = stats.filter((stat) => stat.changed);
     const reducesCap = ({ label, delta }: StatChange) =>
       ['Health', 'Resource capacity', 'Current Resources', 'Banked Resources'].includes(label) &&
       !!delta?.startsWith('−');
-    changedStats.sort((a, b) => Number(reducesCap(b)) - Number(reducesCap(a)));
-    for (const { label, before, after, delta, nextLabel } of changedStats) {
-      rows.push(
-        `${label} ${before} → ${nextLabel && label !== nextLabel ? `${nextLabel} ` : ''}${after}${delta ? ` (${delta})` : ''}`,
+    const statRows = stats
+      .filter((stat) => stat.changed)
+      .sort((a, b) => Number(reducesCap(b)) - Number(reducesCap(a)))
+      .map(
+        ({ label, before, after, delta, nextLabel }) =>
+          `${label} ${before} → ${nextLabel && label !== nextLabel ? `${nextLabel} ` : ''}${after}${delta ? ` (${delta})` : ''}`,
       );
-    }
+    const rows = [...actionRows, ...statRows];
     return rows.length ? rows.join('\n') : 'No stat or action changes.';
   }
 
@@ -159,11 +173,10 @@ export class EquipmentComparison {
 
   selectionHtml(): string {
     const { checkpoint, draft } = this;
-    return (['weapon', 'armor'] as const)
-      .flatMap((slot) => {
-        if (draft[slot] === checkpoint.equipment[slot]) return [];
+    return GEAR_SLOTS.filter((slot) => draft[slot] !== checkpoint.equipment[slot])
+      .map((slot) => {
         const item = draft[slot];
-        return [`<p>${item ? gearDetail(item) : `${title(slot)} · None`}</p>`];
+        return `<p>${item ? gearDetail(item) : `${title(slot)} · None`}</p>`;
       })
       .join('');
   }
@@ -171,21 +184,17 @@ export class EquipmentComparison {
   pickerHtml(canChange: boolean): string {
     const { checkpoint, draft } = this;
     const { equipment, inventory } = checkpoint;
+    const items = ownedGear(inventory);
     const select = (slot: GearSlot) => {
       const equipped = equipment[slot];
-      const options = Object.keys(inventory)
-        .map(readGear)
-        .filter((item) => item?.slot === slot && item.id !== equipped);
+      const options = items.filter((item) => item.slot === slot && item.id !== equipped);
       const option = (id: GearId, label: string) =>
         `<option value="${id}" ${draft[slot] === id ? 'selected' : ''}>${label}</option>`;
       return `<label>${slot === 'weapon' ? 'Weapon setup' : 'Armor'}<select data-equipment-slot="${slot}">
       <option value="" ${draft[slot] === null ? 'selected' : ''}>None</option>
       ${equipped ? option(equipped, `${gearLabel(equipped)} · Equipped`) : ''}
-      ${options.map((item) => option(item!.id, `${gearLabel(item!.id)} · ×${inventory[item!.id]}`)).join('')}</select></label>`;
+      ${options.map(({ id }) => option(id, `${gearLabel(id)} · ×${inventory[id]}`)).join('')}</select></label>`;
     };
-    const items = Object.keys(inventory)
-      .map(readGear)
-      .filter((item) => item !== null);
 
     return `<fieldset class="equipment-picker" data-equipment-picker ${canChange ? '' : 'disabled data-unavailable'}>
     <legend>Equipment</legend>${select('weapon')}${select('armor')}

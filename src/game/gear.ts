@@ -144,21 +144,21 @@ export class Equipment {
     return readGear(this.loadout.weapon)?.weaponType ?? 'melee';
   }
 
+  private get items() {
+    return GEAR_SLOTS.map((slot) => readGear(this.loadout[slot])).filter((item) => item !== null);
+  }
+
   get actionTiers(): GearActionTiers {
     const tiers: GearActionTiers = {};
-    for (const slot of GEAR_SLOTS) {
-      const item = readGear(this.loadout[slot]);
-      if (item) for (const affix of item.affixes) tiers[affix] = Math.max(tiers[affix] ?? 0, item.tier);
+    for (const { affixes, tier } of this.items) {
+      for (const affix of affixes) tiers[affix] = Math.max(tiers[affix] ?? 0, tier);
     }
     return tiers;
   }
 
   applyTo(character: CharacterData): CharacterData {
     const attributes = { ...character.attributes };
-    for (const slot of GEAR_SLOTS) {
-      const item = readGear(this.loadout[slot]);
-      if (item) for (const { key, amount } of gearBonuses(item)) attributes[key] += amount;
-    }
+    for (const { key, amount } of this.items.flatMap(gearBonuses)) attributes[key] += amount;
     return { ...character, attributes };
   }
 

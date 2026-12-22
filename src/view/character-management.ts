@@ -1,13 +1,13 @@
 import { Character } from '../game/character';
 import { CLASS_DEFINITIONS, OFFENSIVE_ACTIONS } from '../game/combat-actions';
 import { adventureCharacter } from '../game/consumable-effects';
-import { Equipment, equippedCharacter, readGear } from '../game/gear';
+import { Equipment, equippedCharacter } from '../game/gear';
 import { isMaterialId, materialLabel } from '../game/materials';
 import { Progression, xpForLevel } from '../game/progression';
 import { projectAdventure, type RosterSlot } from '../game/roster';
 import { SKILL_DESCRIPTIONS, SKILL_GROUPS, UNUSED_SKILLS } from '../game/skills';
 import { classActionDetails } from './class-action';
-import { gearDetail, initiativeText } from './equipment';
+import { gearDetail, initiativeText, ownedGear } from './equipment';
 import { consumableDetail, ownedConsumables } from './items';
 import { actionArtIcon, itemArtIcon, materialArt, uiArtIcon } from './ui-art';
 
@@ -60,10 +60,9 @@ function equippedContent({ weapon, armor }: RosterSlot['shared']['equipment']): 
 }
 
 function equipmentContent(slot: RosterSlot): string {
-  const gear = Object.keys(slot.shared.inventory).flatMap((id) => {
-    const item = readGear(id);
-    return item ? [`<li>${gearDetail(item.id)} <span>× ${slot.shared.inventory[item.id]}</span></li>`] : [];
-  });
+  const gear = ownedGear(slot.shared.inventory).map(
+    ({ id }) => `<li>${gearDetail(id)} <span>× ${slot.shared.inventory[id]}</span></li>`,
+  );
   return `<section class="character-card"><h2>Equipped</h2>${equippedContent(slot.shared.equipment)}</section>
     <section class="character-card"><h2>Gear in your bag</h2>${
       gear.length ? `<ul class="character-items">${gear.join('')}</ul>` : '<p>No spare gear in your bag.</p>'

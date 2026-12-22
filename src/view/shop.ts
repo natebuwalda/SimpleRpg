@@ -10,7 +10,7 @@ import { AFFIX_LABELS } from '../game/affixes';
 import { readGear, type GearId } from '../game/gear';
 import { SHOP_LABELS, buyPrice, sellPrice, type Shop } from '../game/shops';
 import type { Checkpoint, UiAction } from '../game/types';
-import { EquipmentComparison, gearDetail, gearLabel } from './equipment';
+import { EquipmentComparison, gearDetail, gearLabel, ownedGear } from './equipment';
 import { affixDescription } from './gear-actions';
 import { itemArtIcon } from './ui-art';
 
@@ -92,11 +92,9 @@ export function mountShop(
 
   function render() {
     const statsOpen = !!query('.equipment-stats[open]');
-    const stocked = Object.keys(checkpoint.inventory)
-      .map(readGear)
-      .filter((item) => item !== null);
+    const stocked = ownedGear(checkpoint.inventory);
     const stockedItems = ownedConsumables(checkpoint.consumables);
-    if (![...stocked.map((item) => item.id), ...stockedItems].some((id) => id === saleItem))
+    if (!stocked.some(({ id }) => id === saleItem) && !stockedItems.some((id) => id === saleItem))
       saleItem = stocked[0]?.id ?? stockedItems[0];
     const buyOptions = shop.offers.map(
       ({ item, sold }, index) =>
