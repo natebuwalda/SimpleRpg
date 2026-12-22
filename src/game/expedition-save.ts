@@ -72,9 +72,11 @@ function pool(value: unknown): value is PoolRoll {
     value.bonus.length > MAX_COMBAT_POOL
   )
     return false;
-  const faces = [...value.original, ...value.bonus];
+  const faces = Array<unknown>().concat(value.original, value.bonus);
   return (
-    faces.every((face) => Number.isInteger(face) && face >= 1 && face <= 10) &&
+    faces.every(
+      (face): face is number => typeof face === 'number' && Number.isInteger(face) && face >= 1 && face <= 10,
+    ) &&
     value.bonus.length === value.original.filter((face) => face === 10).length &&
     value.successes === faces.filter((face) => face >= 8).length
   );

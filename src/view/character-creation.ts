@@ -237,6 +237,8 @@ export function mountCharacterCreation(root: HTMLElement, callbacks: Callbacks, 
         return;
       }
       switch (button.dataset.creationAction) {
+        case undefined:
+          break;
         case 'next':
           if (readyForNext() && step < 2) {
             step++;

@@ -83,7 +83,7 @@ export function parseShops(
     if (!validDiscount(kind, discountIndex)) return null;
     const stock = parseStockedGear(offers, kind, tier, legacyClass);
     if (!stock) return null;
-    const rawItems = withConsumables ? candidate.consumableOffers : [];
+    const rawItems: unknown = withConsumables ? candidate.consumableOffers : [];
     const consumableOffers = parseStockedConsumables(rawItems, kind, tier);
     if (!consumableOffers) return null;
     const tile: Position = { x: position.x, y: position.y };
@@ -101,7 +101,9 @@ function parseStockedConsumables(value: unknown, kind: ShopKind, tier: number): 
   const offers: ConsumableOffer[] = [];
   for (const [index, offer] of value.entries()) {
     const item = readConsumable(offer?.item);
-    if (!item || item.tier !== tier || typeof offer.sold !== 'boolean') return null;
+    if (!item || item.tier !== tier) return null;
+    const sold: unknown = offer.sold;
+    if (typeof sold !== 'boolean') return null;
     if (kind === 'general') {
       const expected = index < 2 ? 'health-potion' : index === 2 ? 'resource-potion' : 'elixir';
       if (item.rarity !== 'common' || item.kind !== expected) return null;
@@ -110,7 +112,7 @@ function parseStockedConsumables(value: unknown, kind: ShopKind, tier: number): 
       if (kind === 'black-market' && item.rarity !== 'rare' && !(index === 1 && item.rarity === 'epic'))
         return null;
     }
-    offers.push({ item: item.id, sold: offer.sold });
+    offers.push({ item: item.id, sold });
   }
   return offers;
 }

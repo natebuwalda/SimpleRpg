@@ -3,7 +3,7 @@ import { MAX_GEAR_TIER } from './gear';
 
 export const POTION_KINDS = ['health-potion', 'resource-potion'] as const;
 export const ELIXIR_KINDS = ['prowess-elixir', 'cunning-elixir', 'resistance-elixir'] as const;
-export type ConsumableKind = (typeof POTION_KINDS)[number] | (typeof ELIXIR_KINDS)[number];
+type ConsumableKind = (typeof POTION_KINDS)[number] | (typeof ELIXIR_KINDS)[number];
 export type ConsumableId = `${ConsumableKind}:${GearRarity}:${number}`;
 export type ConsumableInventory = Partial<Record<ConsumableId, number>>;
 export type ConsumableOffer = { item: ConsumableId; sold: boolean };
@@ -15,7 +15,7 @@ const ATTRIBUTES = {
   'cunning-elixir': 'cunning',
   'resistance-elixir': 'resistance',
 } as const;
-export const STARTER_HEALTH_POTION = 'health-potion:common:1' as const;
+const STARTER_HEALTH_POTION = 'health-potion:common:1' as const;
 
 export function readConsumable(value: unknown) {
   if (typeof value !== 'string') return null;
@@ -44,7 +44,7 @@ export function parseConsumableInventory(value: unknown): ConsumableInventory | 
   const inventory: ConsumableInventory = {};
   for (const [id, count] of Object.entries(value)) {
     const item = readConsumable(id);
-    if (!item || !Number.isSafeInteger(count) || count < 1) return null;
+    if (!item || typeof count !== 'number' || !Number.isSafeInteger(count) || count < 1) return null;
     inventory[item.id] = count;
   }
   return inventory;

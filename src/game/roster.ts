@@ -25,7 +25,7 @@ export type SharedCharacterState = SharedFields & {
   materials: MaterialInventory;
 };
 export type AdventureStatus = 'active' | 'defeated';
-export type AdventureSave = { status: AdventureStatus; checkpoint: Omit<Checkpoint, keyof SharedFields> };
+type AdventureSave = { status: AdventureStatus; checkpoint: Omit<Checkpoint, keyof SharedFields> };
 export type CharacterId = ReturnType<typeof crypto.randomUUID>;
 export type RosterSlot = {
   id: CharacterId;

@@ -31,7 +31,8 @@ export function parseMaterialInventory(value: unknown): MaterialInventory | null
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const materials: MaterialInventory = {};
   for (const [id, count] of Object.entries(value)) {
-    if (!isMaterialId(id) || !Number.isSafeInteger(count) || count < 0) return null;
+    if (!isMaterialId(id) || typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0)
+      return null;
     if (count) materials[id] = count;
   }
   return materials;

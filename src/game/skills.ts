@@ -15,7 +15,7 @@ export type SkillRatings = Record<SkillKey, number>;
 export const SKILL_KEYS = Object.values(SKILL_GROUPS).flat();
 export const STARTING_SKILL_POINTS = 12;
 export const SKILL_POINTS_PER_LEVEL = 2;
-export const MAX_STARTING_SKILL = 5;
+const MAX_STARTING_SKILL = 5;
 export const LEGACY_SKILL_KEYS = ['combat', 'subterfuge', 'lore'] as const;
 
 export const SKILL_DESCRIPTIONS: Record<SkillKey, string> = {

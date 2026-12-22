@@ -29,7 +29,7 @@ export type ExpeditionRun = {
   maps: Partial<Record<NodeId, MapProgress>>;
 };
 
-export type ExpeditionSettlement = {
+type ExpeditionSettlement = {
   runId: string;
   nodeId: NodeId;
   outcome: EncounterSettlement;

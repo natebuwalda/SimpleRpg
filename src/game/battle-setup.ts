@@ -75,7 +75,7 @@ function createClassAction(
 
 type EncounterEnemy = (Pick<BattleMonster, 'species' | 'stats'> & Partial<BattleMonster>) | BattleBoss;
 
-export interface BattleSetup {
+interface BattleSetup {
   heroHp: number;
   baseCharacter: CharacterData;
   enemy: EncounterEnemy;

@@ -252,7 +252,7 @@ export async function enterBattle(page: Page) {
   await setCombatFaces(page, [...tradingFaces, 8, 8, 8, 8, 8, 1, 1, 1, 1]);
 }
 
-export const tradingFaces = [8, 8, 1, 1, 1, 1, 1, 1, 1, 8, 8, 8, 8, 1, 1, 1];
+const tradingFaces = [8, 8, 1, 1, 1, 1, 1, 1, 1, 8, 8, 8, 8, 1, 1, 1];
 export const losingFaces = [1, 1, 1, 1, 1, 1, 1, 1, 1, 8, 8, 8, 1, 1, 1, 1];
 declare global {
   interface Window {

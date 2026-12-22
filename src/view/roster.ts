@@ -196,6 +196,8 @@ export function mountRoster(root: HTMLElement, callbacks: Callbacks) {
       if (!button || button.disabled) return;
       if (button.dataset.id) selected = button.dataset.id;
       switch (button.dataset.roster) {
+        case undefined:
+          break;
         case 'explore': {
           const slot = find();
           if (slot) callbacks.onExplore(slot.id);

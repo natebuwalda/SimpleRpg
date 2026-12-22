@@ -499,11 +499,10 @@ export function parseVersionedRoster(
     slots: RosterSave['slots'] = [];
   for (const item of value.slots) {
     if (
-      !item ||
-      typeof item !== 'object' ||
-      typeof item.id !== 'string' ||
-      !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(item.id) ||
+      !isRecord(item) ||
+      !isCharacterId(item.id) ||
       ids.has(item.id) ||
+      typeof item.revision !== 'number' ||
       !Number.isSafeInteger(item.revision) ||
       item.revision < 1 ||
       (version >= 24 && item.needsSkillRespec !== undefined && item.needsSkillRespec !== true)
@@ -521,4 +520,11 @@ export function parseVersionedRoster(
     slots.push(slot);
   }
   return { version: CURRENT_ROSTER_VERSION, slots };
+}
+
+function isCharacterId(value: unknown): value is SlotIdentity['id'] {
+  return (
+    typeof value === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value)
+  );
 }

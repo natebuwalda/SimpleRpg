@@ -3,3 +3,7 @@ docs/
 public/
 .github/
 *.md
+
+reports/
+.stryker-tmp/
+architecture.mmd

@@ -1,0 +1,16 @@
+{
+  "testRunner": "vitest",
+  "mutate": ["src/game/dice.ts"],
+  "vitest": {
+    "configFile": "vite.config.ts"
+  },
+  "reporters": ["clear-text", "html", "json"],
+  "concurrency": 2,
+  "coverageAnalysis": "perTest",
+  "thresholds": {
+    "high": 90,
+    "low": 75,
+    "break": 0
+  },
+  "ignorePatterns": ["public/**", "docs/**", "reports/**", ".superpowers/**"]
+}

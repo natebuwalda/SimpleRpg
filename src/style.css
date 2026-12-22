@@ -138,9 +138,6 @@ p {
   color: #b2c1b4;
   overflow-wrap: anywhere;
   min-width: 0;
-}
-.action-reason,
-.battle-pools {
   margin: 6px 0 0;
 }
 .battle-class-values,
@@ -371,6 +368,7 @@ button.primary:hover:not(:disabled) {
   float: right;
 }
 .save-status {
+  grid-area: save;
   font-size: 11px;
   color: #a3b3a6;
   min-height: 17px;
@@ -495,8 +493,6 @@ button.primary:hover:not(:disabled) {
   justify-content: space-between;
   gap: 12px;
   align-items: baseline;
-}
-.roster-count {
   margin: 24px 0 12px;
 }
 .roster-count span {
@@ -698,6 +694,7 @@ button.primary:hover:not(:disabled) {
   margin: 0;
 }
 .creation-derived {
+  margin: 20px 0;
   border: 1px solid var(--ui-edge);
   background: var(--ui-raised);
   border-radius: 3px;
@@ -756,9 +753,6 @@ button.primary:hover:not(:disabled) {
   text-align: center;
   font-size: 18px;
   font-variant-numeric: tabular-nums;
-}
-.creation-derived {
-  margin: 20px 0;
 }
 .creation-stats {
   display: grid;
@@ -1033,9 +1027,6 @@ footer {
 }
 .detail-region {
   grid-area: detail;
-}
-.save-status {
-  grid-area: save;
 }
 .hero-region .stats {
   flex-wrap: wrap;

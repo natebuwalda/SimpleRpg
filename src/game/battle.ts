@@ -41,7 +41,7 @@ import {
   rankRound,
 } from './battle-rules';
 
-export { createBattle, type BattleSetup } from './battle-setup';
+export { createBattle } from './battle-setup';
 
 function prepareRogue(action: Extract<BattleClassAction, { kind: 'exploit' }>) {
   return {
@@ -449,6 +449,9 @@ function playRound(
     if (bossAction === 'stitchPrep' && hpBeforeTurn * 2 > enemy.maxHp) bossAction = 'attack';
     if (bossAction) bossTurns++;
     switch (bossAction) {
+      case 'attack':
+      case null:
+        break;
       case 'windUp':
         rolls.push({ kind: 'bossWindUp' });
         return 'active';

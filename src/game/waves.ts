@@ -42,7 +42,7 @@ export function totalWaveThreatBudget(wave: number): number {
   return waveBudget(wave) + (trapTierForWave(wave) ?? 0);
 }
 
-export function monsterScalingBonus(wave: number): number {
+function monsterScalingBonus(wave: number): number {
   return Math.max(0, waveBudget(wave) - MAX_COMPOSITION_BUDGET);
 }
 

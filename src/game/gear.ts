@@ -45,7 +45,7 @@ export function starterGear(classId: ClassId): GearLoadout {
   return { weapon: `weapon:${starterWeaponType(classId)}:${variant}:1`, armor: `armor:${variant}:1` };
 }
 
-export function starterWeaponType(classId: ClassId): WeaponType {
+function starterWeaponType(classId: ClassId): WeaponType {
   return classId === 'wizard' ? 'magic' : 'melee';
 }
 
@@ -129,7 +129,13 @@ export function parseGearInventory(
   const inventory: GearInventory = {};
   for (const [id, count] of Object.entries(value)) {
     const item = legacyClass ? readLegacyGear(id, legacyClass) : readGear(id);
-    if (!item || (!allowAffixes && item.rarity !== 'common') || !Number.isSafeInteger(count) || count <= 0)
+    if (
+      !item ||
+      (!allowAffixes && item.rarity !== 'common') ||
+      typeof count !== 'number' ||
+      !Number.isSafeInteger(count) ||
+      count <= 0
+    )
       return null;
     inventory[item.id] = count;
   }

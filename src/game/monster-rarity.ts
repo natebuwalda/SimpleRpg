@@ -30,14 +30,15 @@ export function readMonsterTraits(
   rarity: unknown,
   affixes: unknown,
 ): Pick<MonsterVariant, 'rarity' | 'affixes'> | null {
-  const rank = MONSTER_RARITIES.findIndex((value) => value === rarity);
+  const validRarity = MONSTER_RARITIES.find((value) => value === rarity);
+  if (!validRarity) return null;
+  const rank = MONSTER_RARITIES.indexOf(validRarity);
   if (
-    rank < 0 ||
     !Array.isArray(affixes) ||
     affixes.length !== rank ||
     new Set(affixes).size !== rank ||
-    !affixes.every((affix) => MONSTER_AFFIXES.includes(affix))
+    !affixes.every((affix): affix is MonsterAffix => MONSTER_AFFIXES.includes(affix))
   )
     return null;
-  return { rarity: MONSTER_RARITIES[rank], affixes: [...affixes] };
+  return { rarity: validRarity, affixes: [...affixes] };
 }

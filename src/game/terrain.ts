@@ -3,7 +3,7 @@ import { isBiomeId } from './biomes';
 import { SIGHT_BUFFER } from './viewport';
 
 export const MAP_BORDER = SIGHT_BUFFER;
-export const MAX_EMPTY_BRANCH_STEPS = 4;
+const MAX_EMPTY_BRANCH_STEPS = 4;
 export const STEP_OFFSETS: Record<Direction, Position> = {
   up: { x: 0, y: -1 },
   down: { x: 0, y: 1 },

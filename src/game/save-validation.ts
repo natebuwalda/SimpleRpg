@@ -25,7 +25,7 @@ export function decodeRecord(raw: string | null): Record<string, unknown> | null
     return null;
   }
 }
-export function validProgress(
+function validProgress(
   value: Record<string, unknown>,
   allowedIds: readonly string[],
   maxHp: number,

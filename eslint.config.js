@@ -1,10 +1,22 @@
+import sonarjs from 'eslint-plugin-sonarjs';
 import js from '@eslint/js';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import tseslint from '@simple-rpg/lint';
 
 export default defineConfig([
-  globalIgnores(['dist/', '.superpowers/', 'test-results/', 'playwright-report/']),
+  globalIgnores([
+    'reports/',
+    '.stryker-tmp/',
+    'dist/',
+    '.superpowers/',
+    'test-results/',
+    'playwright-report/',
+  ]),
   js.configs.recommended,
+  {
+    files: ['.dependency-cruiser.cjs'],
+    languageOptions: { globals: { module: 'readonly', require: 'readonly' } },
+  },
   {
     files: ['**/*.ts'],
     extends: [tseslint.configs.recommended],
@@ -53,7 +65,19 @@ export default defineConfig([
   },
   {
     files: ['src/**/*.ts'],
+    plugins: { sonarjs },
+    languageOptions: { parserOptions: { projectService: true } },
     rules: {
+      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-misused-promises': 'error',
+      '@typescript-eslint/no-unnecessary-type-assertion': 'error',
+      '@typescript-eslint/no-unsafe-assignment': 'error',
+      '@typescript-eslint/no-unsafe-return': 'error',
+      '@typescript-eslint/switch-exhaustiveness-check': [
+        'error',
+        { considerDefaultExhaustiveForUnions: true },
+      ],
+      'sonarjs/cognitive-complexity': ['error', 37],
       complexity: ['error', { max: 20, variant: 'modified' }],
     },
   },

@@ -364,7 +364,7 @@ function validUpdate(
   const count = previous.completedEncounterIds.length;
   if (!same(previous.completedEncounterIds, next.completedEncounterIds.slice(0, count))) return false;
   const defeated = next.completedEncounterIds.slice(count);
-  if (!Array.isArray(awards) || awards.length !== defeated.length) return false;
+  if (!hasAwardCount(awards, defeated.length)) return false;
   if (!validateSettlements(previous, next, defeated, status, settlements)) return false;
 
   let expected = previous;
@@ -394,4 +394,8 @@ function validUpdate(
     expected.gold === next.gold &&
     same(Object.entries(expected.inventory).sort(), Object.entries(next.inventory).sort())
   );
+}
+
+function hasAwardCount(awards: readonly VictoryAward[], count: number) {
+  return Array.isArray(awards) && awards.length === count;
 }

@@ -140,7 +140,7 @@ export type BattleClassAction = { currentResources: number; maxResources: number
 export type BattleMonster = MonsterVariant & { kind?: 'monster'; stats: MonsterStats; affixTier: 1 | 2 | 3 };
 export type BattleBoss = { kind: 'boss'; bossId: BossId; stats: MonsterStats };
 export type BattleEnemy = BattleMonster | BattleBoss;
-export type MonsterBattleEffects = {
+type MonsterBattleEffects = {
   guarded: boolean;
   frenzied: boolean;
   regeneration: 'waiting' | 0 | 1 | 2;
