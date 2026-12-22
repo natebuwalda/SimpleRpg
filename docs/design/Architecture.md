@@ -22,6 +22,21 @@ The browser runs the entire game. [main.ts](../../src/main.ts) connects the UI a
 
 Views can calculate previews from domain rules. The application rechecks actions when applying them. Treat snapshots as read-only. Local snapshots share references with session data.
 
+## Where behavior lives
+
+Commands, snapshots and combat entries remain plain data. The objects that act on them belong to a session or to the module that defines the rule. Keep those objects out of the save format.
+
+| Change | Starting point | Invariant |
+| --- | --- | --- |
+| Handle a shop or adventure action | [AdventureCommands](../../src/application/adventure-commands.ts) | Use the selected slot revision. Only a clean, writable session supplies a slot for mutation. |
+| Handle expedition navigation or movement | [ExpeditionCommands](../../src/application/expedition-commands.ts) | Generate a seed only for an accepted action that needs one. The service retains pending work for retry. |
+| Change permitted turns | [Session state handlers](../../src/game/session.ts) | Each state handles its own commands. Ignored turns return the same object without consuming randomness. |
+| Create battles | [BattleFactory](../../src/game/battle-setup.ts) | Roll hero initiative before enemy initiative. Both draws use the supplied random source. |
+| Add a class ability | [Combat rules](../../src/game/battle-rules.ts) and [class strategies](../../src/game/class-combat.ts) | Check encounter status, basic actions, equipment and class rules in that order. Keep the class eligibility reason alongside the action it governs. The round applies shared effects and records outcomes. |
+| Select a boss turn | [Boss strategies](../../src/game/boss-combat.ts) | Use a cycle for a repeating pattern. Keep conditional decisions such as Stitch Flesh in the boss strategy. |
+| Add a trail family | [Trail plans](../../src/game/trail-layouts.ts) | Preserve the initial six random draws shared by all layouts. Later map generation uses the same random stream. |
+| Present a combat entry | [Turn visitors](../../src/view/turn-details.ts) | Every entry needs a description. Supply a dice renderer only when the default no-roll text is insufficient. |
+
 ## Save and recovery contracts
 
 - The repository operates on a whole roster because one saved document contains all slots. A write to one slot must preserve newer changes to other slots.
