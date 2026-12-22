@@ -27,4 +27,14 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium
       # Browser tests build and serve the production /SimpleRpg/ path.
-      - run: npm run test:e2e
+      - run: npm run test:e2e -- --workers=2
+        env:
+          PLAYWRIGHT_OUTPUT_DIR: ${{ runner.temp }}/simple-rpg-playwright
+      - name: Retain failed browser traces and screenshots
+        if: failure()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: playwright-failures-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/simple-rpg-playwright
+          if-no-files-found: ignore
+          retention-days: 7

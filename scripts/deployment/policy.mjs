@@ -41,3 +41,17 @@ export function beta(merge, repo, api) {
   assert.equal(tree(merge), tree(pr.head.sha), 'Merged tree differs from the tested iteration');
   return { lane: 'beta', sha: merge };
 }
+
+export function manual(input, repo, api, revision) {
+  if (input.action === 'acceptance') return acceptance(input, repo, api);
+  if (input.action === 'release') {
+    assert.match(input.revision, /^v\d+\.\d+\.\d+$/);
+    return { lane: 'production', sha: revision('refs/tags/' + input.revision) };
+  }
+  const lane = /^rollback-(acceptance|beta|production)$/.exec(input.action)?.[1];
+  assert.ok(lane, 'Unknown deployment action');
+  assert.match(input.revision, /^[a-f0-9]{40}$/);
+  const previous = revision('refs/tags/deploy-history/' + lane + '/' + input.revision);
+  assert.equal(previous, input.revision, 'Rollback tag must match the deployed revision');
+  return { lane, sha: previous };
+}

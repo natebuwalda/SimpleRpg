@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest';
-import { acceptance, beta } from './policy.mjs';
+import { acceptance, beta, manual } from './policy.mjs';
 
 const repo = 'owner/game';
 const sha = 'a'.repeat(40);
@@ -70,4 +70,24 @@ test('direct pushes, unrelated merges and unmerged heads do not deploy', () => {
   expect(promote([{ ...merged, merged_at: null }])).toBeNull();
   expect(promote([{ ...merged, merge_commit_sha: 'other' }])).toBeNull();
   expect(promote([{ ...merged, head: { ...merged.head, ref: 'docs' } }])).toBeNull();
+});
+
+test('rollback requires the same environment and the exact recorded revision', () => {
+  const input = { action: 'rollback-acceptance', revision: sha };
+  const rollback = (params) =>
+    manual(params, repo, null, (ref) => (ref === 'refs/tags/deploy-history/acceptance/' + sha ? sha : null));
+  expect(rollback(input)).toEqual({ lane: 'acceptance', sha });
+  expect(() => rollback({ ...input, action: 'rollback-beta' })).toThrow();
+  expect(() => rollback({ ...input, revision: 'main' })).toThrow();
+  expect(() => rollback({ ...input, action: 'beta' })).toThrow();
+});
+test('production requires an explicit version tag', () => {
+  const release = (revision) =>
+    manual({ action: 'release', revision }, repo, null, (ref) => {
+      expect(ref).toBe('refs/tags/v0.1.0');
+      return sha;
+    });
+  expect(release('v0.1.0')).toEqual({ lane: 'production', sha });
+  expect(() => release(sha)).toThrow();
+  expect(() => release('main')).toThrow();
 });

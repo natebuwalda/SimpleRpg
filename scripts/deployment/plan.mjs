@@ -1,4 +1,4 @@
-import { acceptance, beta } from './policy.mjs';
+import { manual, beta } from './policy.mjs';
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';
 
@@ -20,7 +20,7 @@ if (main !== process.env.GITHUB_SHA) throw new Error('Stale workflow run. Main h
 const selection =
   process.env.GITHUB_EVENT_NAME === 'push'
     ? beta(main, repo, api)
-    : acceptance(JSON.parse(process.env.INPUTS), repo, api);
+    : manual(JSON.parse(process.env.INPUTS), repo, api, revision);
 if (!selection) {
   appendFileSync(process.env.GITHUB_STEP_SUMMARY, 'No iteration PR merged. Deployment skipped.\n');
   process.exit(0);
@@ -31,7 +31,13 @@ appendFileSync(
   process.env.GITHUB_OUTPUT,
   'lane=' + lane + '\nprevious=' + current[lane] + '\nrevision=' + sha + '\n',
 );
+const editions = {};
 for (const [lane, sha] of Object.entries(target)) {
+  const ui = execFileSync('git', ['show', sha + ':src/view/ui.ts'], { encoding: 'utf8' });
+  const edition = /class="edition">(ITERATION \d+)</.exec(ui)?.[1];
+  if (!edition) throw new Error('Missing edition for ' + lane);
+  editions[lane] = edition;
   appendFileSync(process.env.GITHUB_OUTPUT, lane + '=' + sha + '\n');
-  appendFileSync(process.env.GITHUB_STEP_SUMMARY, '- ' + lane + ' `' + sha + '`\n');
+  appendFileSync(process.env.GITHUB_STEP_SUMMARY, '- ' + lane + ' ' + edition + ' `' + sha + '`\n');
 }
+appendFileSync(process.env.GITHUB_OUTPUT, 'editions=' + JSON.stringify(editions) + '\n');
