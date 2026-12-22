@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { BiomeId } from '../src/game/biomes';
 import { checkpoint, readCheckpoint, seed, steps, worldWithSpecies } from './helpers';
-import { captureStage, mapSpriteOrigin, spritePixelMismatches } from './sprite-pixels';
+import { expectOutlinedMapSprites, mapSpriteOrigin, spritePixelMismatches } from './sprite-pixels';
 
 const biomes: BiomeId[] = ['swamp', 'grass', 'desert', 'badlands', 'cave', 'dungeon', 'crypt', 'forest'];
 
@@ -126,38 +126,7 @@ for (const tileset of biomes) {
       biomeRotation: { order: biomes, index: biomes.indexOf(tileset), blockStartWave: 2 },
     });
     const origins = await Promise.all(positions.map((position) => mapSpriteOrigin(page, position)));
-    const { shot, width, height } = await captureStage(page);
-    const markers = await page.evaluate(
-      async ({ shot, width, height, origins }) => {
-        const image = new Image();
-        image.src = 'data:image/png;base64,' + shot;
-        await image.decode();
-        const ctx = new OffscreenCanvas(width, height).getContext('2d')!;
-        ctx.drawImage(image, 0, 0);
-        return origins.map(({ x, y }) => {
-          const { data } = ctx.getImageData(x, y, 32, 32);
-          const rows = new Set<number>();
-          const columns = new Set<number>();
-          let shadow = 0;
-          let darkEdge = 0;
-          for (let pixel = 0; pixel < 1024; pixel++) {
-            const i = pixel * 4;
-            if (data[i] === 16 && data[i + 1] === 12 && data[i + 2] === 19) darkEdge++;
-            if (pixel >= 24 * 32 && data[i] === 25 && data[i + 1] === 44 && data[i + 2] === 43) shadow++;
-            if (data[i] === 255 && data[i + 1] === 230 && data[i + 2] === 172) {
-              rows.add(Math.floor(pixel / 32));
-              columns.add(pixel % 32);
-            }
-          }
-          return { rows: rows.size, columns: columns.size, darkEdge, shadow };
-        });
-      },
-      { shot, width, height, origins },
-    );
-    for (const marker of markers) {
-      expect(marker.darkEdge).toBeGreaterThan(28);
-      expect(marker.shadow).toBeGreaterThan(0);
-    }
+    const markers = await expectOutlinedMapSprites(page, origins);
     for (const marker of markers.slice(0, 2)) expect(marker.rows).toBeGreaterThanOrEqual(28);
     expect(markers[2]?.columns).toBeGreaterThanOrEqual(28);
   });

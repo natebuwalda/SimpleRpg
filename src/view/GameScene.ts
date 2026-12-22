@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { drawMapMonster } from './map-monster';
+import { drawMapMonster, type MapMonsterStyle } from './map-monster';
 import { CLASS_DEFINITIONS } from '../game/combat-actions';
 import { BIOME_IDS } from '../game/biomes';
 import { SHOP_LABELS, type ShopKind } from '../game/shops';
@@ -561,15 +561,14 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private mapMonsterTexture(sourceKey: string, rarity: MonsterRarity): string {
-    const common = rarity === 'common';
-    const key = sourceKey + (common ? '-outlined' : '-fitted');
+  private mapMonsterTexture(sourceKey: string, style: MapMonsterStyle): string {
+    const key = sourceKey + '-' + style;
     if (this.textures.exists(key)) return key;
     if (!this.textures.exists(sourceKey)) return sourceKey;
     const texture = this.textures.createCanvas(key, MAP_FRAME_SIZE, MAP_FRAME_SIZE);
     if (!texture) return sourceKey;
     const source = this.textures.getFrame(sourceKey).source.image as HTMLImageElement;
-    drawMapMonster(texture.context, source, common);
+    drawMapMonster(texture.context, source, style);
     texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
     texture.refresh();
     return key;
@@ -588,7 +587,10 @@ export class GameScene extends Phaser.Scene {
       const px = tile.x * TILE_SIZE,
         py = tile.y * TILE_SIZE;
       this.drawGroundShadow(g, px, py);
-      const key = this.mapMonsterTexture('monster-map-' + placement.species, placement.rarity);
+      const key = this.mapMonsterTexture(
+        'monster-map-' + placement.species,
+        placement.rarity === 'common' ? 'outlined' : 'fitted',
+      );
       if (!this.showMonster(index, key, placement.rarity, px, py)) {
         if (placement.rarity !== 'common')
           g.lineStyle(1, GLOW_COLORS[placement.rarity]).strokeRoundedRect(px + 1, py + 3, 15, 11, 4);
@@ -623,13 +625,16 @@ export class GameScene extends Phaser.Scene {
         const x = tile.x * TILE_SIZE,
           y = tile.y * TILE_SIZE;
         g.lineStyle(1, 0xffd483).strokeRect(x + 1, y + 1, 14, 14);
-        if (!this.showSprite(this.bossSprite, `boss-map-${room.bossId}`, x, y)) {
+        this.drawGroundShadow(g, x, y);
+        const key = this.mapMonsterTexture('boss-map-' + room.bossId, 'boss');
+        // Raise the artwork one logical pixel to expose the shadow below the rim.
+        const top = y - 1;
+        if (!this.showSprite(this.bossSprite, key, x, top)) {
           g.fillStyle(0xa76442).fillRect(x + 3, y + 3, 10, 10);
         } else if (room.bossId === 'black-dragon') {
-          // Scale the silhouette within its marker while keeping the feet near the original baseline.
           this.bossSprite
             ?.setScale(DRAGON_MAP_SCALE)
-            .setPosition(x * RENDER_SCALE - 6, y * RENDER_SCALE - 11);
+            .setPosition(x * RENDER_SCALE - 6, top * RENDER_SCALE - 11);
         }
       }
     }

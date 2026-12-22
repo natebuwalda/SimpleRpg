@@ -33,7 +33,7 @@ function addOutline(context: CanvasRenderingContext2D, layer: CanvasRenderingCon
   context.drawImage(layer.canvas, 0, 0);
 }
 
-export function drawMapMonster(context: CanvasRenderingContext2D, source: HTMLImageElement, common: boolean) {
+function fitEncounter(context: CanvasRenderingContext2D, source: HTMLImageElement) {
   const size = context.canvas.width;
   context.drawImage(source, 0, 0);
   const bounds = silhouette(context.getImageData(0, 0, size, size));
@@ -49,7 +49,21 @@ export function drawMapMonster(context: CanvasRenderingContext2D, source: HTMLIm
   const x = Math.floor((size - width) / 2);
   const y = footLine - height;
   context.drawImage(source, bounds.left, bounds.top, bounds.width, bounds.height, x, y, width, height);
-  if (!common) return;
+}
+
+export type MapMonsterStyle = 'boss' | 'outlined' | 'fitted';
+
+export function drawMapMonster(
+  context: CanvasRenderingContext2D,
+  source: HTMLImageElement,
+  style: MapMonsterStyle,
+) {
+  // Boss art already has its own scale and baseline within the gold marker.
+  if (style === 'boss') context.drawImage(source, 0, 0);
+  else fitEncounter(context, source);
+  if (style === 'fitted') return;
+
+  const size = context.canvas.width;
 
   const layer = document.createElement('canvas');
   layer.width = layer.height = size;
