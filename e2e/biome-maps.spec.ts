@@ -104,7 +104,9 @@ test('production does not offer or dispatch an early biome switch', async ({ pag
 });
 
 for (const tileset of biomes) {
-  test(`common monsters have outlines and ground shadows on ${tileset} terrain`, async ({ page }) => {
+  test(`common monsters have dark outlines, light rims and ground shadows on ${tileset} terrain`, async ({
+    page,
+  }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     const world = worldWithSpecies(checkpoint.world, ['zombie', 'thug', 'slime']);
     world.tileset = tileset;
@@ -137,20 +139,25 @@ for (const tileset of biomes) {
           const rows = new Set<number>();
           const columns = new Set<number>();
           let shadow = 0;
+          let darkEdge = 0;
           for (let pixel = 0; pixel < 1024; pixel++) {
             const i = pixel * 4;
+            if (data[i] === 16 && data[i + 1] === 12 && data[i + 2] === 19) darkEdge++;
             if (pixel >= 24 * 32 && data[i] === 25 && data[i + 1] === 44 && data[i + 2] === 43) shadow++;
             if (data[i] === 255 && data[i + 1] === 230 && data[i + 2] === 172) {
               rows.add(Math.floor(pixel / 32));
               columns.add(pixel % 32);
             }
           }
-          return { rows: rows.size, columns: columns.size, shadow };
+          return { rows: rows.size, columns: columns.size, darkEdge, shadow };
         });
       },
       { shot, width, height, origins },
     );
-    for (const marker of markers) expect(marker.shadow).toBeGreaterThan(0);
+    for (const marker of markers) {
+      expect(marker.darkEdge).toBeGreaterThan(28);
+      expect(marker.shadow).toBeGreaterThan(0);
+    }
     for (const marker of markers.slice(0, 2)) expect(marker.rows).toBeGreaterThanOrEqual(28);
     expect(markers[2]?.columns).toBeGreaterThanOrEqual(28);
   });

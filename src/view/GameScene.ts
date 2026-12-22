@@ -569,7 +569,7 @@ export class GameScene extends Phaser.Scene {
     const texture = this.textures.createCanvas(key, MAP_FRAME_SIZE, MAP_FRAME_SIZE);
     if (!texture) return sourceKey;
     const source = this.textures.getFrame(sourceKey).source.image as HTMLImageElement;
-    drawMapMonster(texture.context, source, common ? '#ffe6ac' : undefined);
+    drawMapMonster(texture.context, source, common);
     texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
     texture.refresh();
     return key;
