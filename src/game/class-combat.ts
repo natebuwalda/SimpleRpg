@@ -1,0 +1,182 @@
+import { CombatCommand } from './combat-actions';
+import { rollPool, type RandomSource } from './dice';
+import type { BattleClassAction, BattleState, TurnRolls } from './types';
+
+export function prepareRogue(action: Extract<BattleClassAction, { kind: 'exploit' }>) {
+  return {
+    ...action,
+    currentResources: action.currentResources - 1,
+    openingPrepareAvailable: false,
+    stealthed: true,
+  };
+}
+
+export function validResourceAmount(amount: number | undefined, maximum: number): boolean {
+  return amount !== undefined && Number.isSafeInteger(amount) && amount >= 1 && amount <= maximum;
+}
+
+interface Check {
+  state: BattleState;
+  command: CombatCommand;
+  currentResources: number;
+  amount?: number;
+}
+interface Turn {
+  command: CombatCommand | 'useItem';
+  amount: number | undefined;
+  heroHp: number;
+  initiative: number;
+  defense: () => number;
+  rng: RandomSource;
+  hurtEnemy: (damage: number) => number;
+}
+interface Outcome {
+  action: BattleClassAction;
+  entry: TurnRolls[number];
+}
+interface ClassStrategy<K extends BattleClassAction['kind']> {
+  reason(action: Extract<BattleClassAction, { kind: K }>, check: Check): string | null;
+  play(action: Extract<BattleClassAction, { kind: K }>, turn: Turn): Outcome | undefined;
+}
+const unavailable = 'This action is unavailable for your class.';
+const warrior: ClassStrategy<'momentum'> = {
+  reason(action, { state, command, currentResources }) {
+    if (command === CombatCommand.Momentum) {
+      if (!state.meleeWeapon) return 'Momentum requires a Melee weapon.';
+      return action.stacks <= BigInt(currentResources)
+        ? null
+        : 'Momentum costs one Resource per current stack.';
+    }
+    if (command === CombatCommand.Execute)
+      return state.enemyHp < currentResources
+        ? null
+        : 'Execute requires less target Health than your current Resources.';
+    return unavailable;
+  },
+  play(action, { command }) {
+    if (command === CombatCommand.Execute) return { action, entry: { kind: 'execute' } };
+    if (command !== CombatCommand.Momentum) return;
+    const cost = Number(action.stacks);
+    const stacks = action.stacks + 1n;
+    const currentResources = action.currentResources - cost;
+    return {
+      action: { ...action, stacks, currentResources },
+      entry: { kind: 'momentum', stacks, currentResources, cost },
+    };
+  },
+};
+const rogue: ClassStrategy<'exploit'> = {
+  reason(action, { state, command, currentResources }) {
+    if (command === CombatCommand.OpeningPrepare && !action.openingPrepareAvailable)
+      return 'Opening Prepare is available before the first round.';
+    if (command === CombatCommand.Prepare || command === CombatCommand.OpeningPrepare)
+      return currentResources > 0 ? null : 'Prepare requires one Resource.';
+    if (command === CombatCommand.Exploit) {
+      if (state.turnOrder[0].combatant !== 'hero') return 'Exploit requires acting before the target.';
+      return action.stacks > 0n ? null : 'Exploit requires at least one stack.';
+    }
+    return unavailable;
+  },
+  play(action, { command, initiative, hurtEnemy }) {
+    if (command === CombatCommand.Prepare) {
+      const prepared = prepareRogue(action);
+      return {
+        action: prepared,
+        entry: { kind: 'prepare', successes: initiative + 1, currentResources: prepared.currentResources },
+      };
+    }
+    if (command !== CombatCommand.Exploit) return;
+    const { stacks, currentResources, maxResources } = action;
+    const space = BigInt(maxResources - currentResources);
+    const resourceGain = Number(stacks < space ? stacks : space);
+    const balance = currentResources + resourceGain;
+    const damage = hurtEnemy(balance);
+    return {
+      action: { ...action, stacks: 0n, currentResources: balance, stealthed: false },
+      entry: { kind: 'exploit', damage, stacks, resourceGain, currentResources: balance },
+    };
+  },
+};
+const wizard: ClassStrategy<'nuke'> = {
+  reason(action, { command, currentResources, amount }) {
+    if (command === CombatCommand.Nuke)
+      return currentResources > 0 ? null : 'Nuke requires one available Resource.';
+    if (command === CombatCommand.Study) {
+      if (action.reservedResources > 0) return null;
+      if (currentResources === 0) return 'Study requires an available Resource.';
+      return validResourceAmount(amount, currentResources)
+        ? null
+        : 'Enter a whole number within your available Resources.';
+    }
+    return unavailable;
+  },
+  play(action, { command, amount, defense: enemyDefense, rng, hurtEnemy }) {
+    if (command === CombatCommand.Study) {
+      const released = action.reservedResources;
+      const reservedResources = released > 0 ? 0 : amount!;
+      const currentResources = action.currentResources + released - reservedResources;
+      return {
+        action: { ...action, reservedResources, currentResources },
+        entry: { kind: 'study', reservedResources, released, currentResources },
+      };
+    }
+    if (command !== CombatCommand.Nuke) return;
+    const baseDamage = action.damage;
+    const defense = rollPool(enemyDefense(), rng);
+    const damage = hurtEnemy(Math.max(0, baseDamage - defense.successes));
+    const currentResources = action.currentResources - 1;
+    return {
+      action: { ...action, currentResources },
+      entry: { kind: 'nuke', baseDamage, defense, damage, currentResources },
+    };
+  },
+};
+const cleric: ClassStrategy<'cleric'> = {
+  reason(action, { command, currentResources }) {
+    const { maxResources } = action;
+    if (command === CombatCommand.Heal)
+      return currentResources > 0 ? null : 'Heal requires at least one Resource.';
+    if (command === CombatCommand.Smite)
+      return currentResources < maxResources ? null : 'Resources are full.';
+    return unavailable;
+  },
+  play(action, { command, heroHp, rng, hurtEnemy }) {
+    if (command !== CombatCommand.Heal && command !== CombatCommand.Smite) return;
+    const healing = command === CombatCommand.Heal;
+    const roll = rollPool(healing ? action.pool : action.smitePool, rng);
+    const amount = healing
+      ? Math.min(roll.successes, action.currentResources, action.maxHp - heroHp)
+      : hurtEnemy(Math.min(roll.successes, action.maxResources - action.currentResources));
+    const currentResources = action.currentResources + (healing ? -1 : 1);
+    return {
+      action: { ...action, currentResources },
+      entry: { kind: command, roll, amount, currentResources },
+    };
+  },
+};
+
+export function classActionReason(check: Check) {
+  const action = check.state.classAction;
+  switch (action.kind) {
+    case 'momentum':
+      return warrior.reason(action, check);
+    case 'exploit':
+      return rogue.reason(action, check);
+    case 'nuke':
+      return wizard.reason(action, check);
+    case 'cleric':
+      return cleric.reason(action, check);
+  }
+}
+export function playClassAction(action: BattleClassAction, turn: Turn) {
+  switch (action.kind) {
+    case 'momentum':
+      return warrior.play(action, turn);
+    case 'exploit':
+      return rogue.play(action, turn);
+    case 'nuke':
+      return wizard.play(action, turn);
+    case 'cleric':
+      return cleric.play(action, turn);
+  }
+}

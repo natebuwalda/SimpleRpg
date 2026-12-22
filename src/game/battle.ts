@@ -1,3 +1,4 @@
+import { prepareRogue, playClassAction } from './class-combat';
 import { Character } from './character';
 import { readConsumable, type ConsumableId } from './consumables';
 import { consumeItem, itemReason, withElixir, type ConsumableState } from './consumable-effects';
@@ -42,15 +43,6 @@ import {
 } from './battle-rules';
 
 export { createBattle } from './battle-setup';
-
-function prepareRogue(action: Extract<BattleClassAction, { kind: 'exploit' }>) {
-  return {
-    ...action,
-    currentResources: action.currentResources - 1,
-    openingPrepareAvailable: false,
-    stealthed: true,
-  };
-}
 
 function updateElixirStats(
   base: CharacterData,
@@ -266,53 +258,24 @@ function playRound(
     });
   }
 
-  function castSpellOrAttack() {
-    if (command === CombatCommand.Study && classAction.kind === 'nuke') {
-      const released = classAction.reservedResources;
-      const reservedResources = released > 0 ? 0 : amount!;
-      classAction = {
-        ...classAction,
-        reservedResources,
-        currentResources: classAction.currentResources + released - reservedResources,
-      };
-      rolls.push({
-        kind: 'study',
-        reservedResources,
-        released,
-        currentResources: classAction.currentResources,
-      });
-    } else if (command === CombatCommand.Nuke && classAction.kind === 'nuke') {
-      const baseDamage = classAction.damage;
-      const defense = rollPool(bossCombatPools({ enemy: state.enemy, bossEffects }).defense, rng);
-      const damage = hurtEnemy(Math.max(0, baseDamage - defense.successes));
-      classAction = { ...classAction, currentResources: classAction.currentResources - 1 };
-      rolls.push({
-        kind: 'nuke',
-        baseDamage,
-        defense,
-        damage,
-        currentResources: classAction.currentResources,
-      });
-    } else if (
-      (command === CombatCommand.Heal || command === CombatCommand.Smite) &&
-      classAction.kind === 'cleric'
-    ) {
-      const roll = rollPool(command === CombatCommand.Heal ? classAction.pool : classAction.smitePool, rng);
-      const { currentResources, maxResources, maxHp } = classAction;
-      let amount =
-        command === CombatCommand.Heal
-          ? Math.min(roll.successes, currentResources, maxHp - heroHp)
-          : Math.min(roll.successes, maxResources - currentResources);
-      if (command === CombatCommand.Heal) heroHp += amount;
-      else amount = hurtEnemy(amount);
-      classAction = {
-        ...classAction,
-        currentResources: currentResources + (command === CombatCommand.Heal ? -1 : 1),
-      };
-      rolls.push({ kind: command, roll, amount, currentResources: classAction.currentResources });
-    } else {
-      heroAttack();
-    }
+  function performClassAction() {
+    const outcome = playClassAction(classAction, {
+      command,
+      amount,
+      heroHp,
+      initiative: initiative.hero.successes,
+      defense: () => bossCombatPools({ enemy: state.enemy, bossEffects }).defense,
+      rng,
+      hurtEnemy,
+    });
+    if (!outcome) return heroAttack();
+    const { action, entry } = outcome;
+    classAction = action;
+    if (entry.kind === 'execute') enemyHp = 0;
+    if (entry.kind === 'heal') heroHp += entry.amount;
+    if (entry.kind === 'prepare')
+      initiative = { ...initiative, hero: { ...initiative.hero, successes: entry.successes } };
+    rolls.push(entry);
   }
 
   function performHeroAction(): BattleState | undefined {
@@ -366,36 +329,7 @@ function playRound(
       else effects[command] = { tier, remaining: duration };
       classAction = { ...classAction, currentResources: classAction.currentResources - cost };
       rolls.push({ kind: 'affixCast', affix: command, cost, duration });
-    } else if (command === CombatCommand.Execute) {
-      enemyHp = 0;
-      rolls.push({ kind: 'execute' });
-    } else if (command === CombatCommand.Momentum && classAction.kind === 'momentum') {
-      const cost = Number(classAction.stacks);
-      classAction = {
-        ...classAction,
-        stacks: classAction.stacks + 1n,
-        currentResources: classAction.currentResources - cost,
-      };
-      rolls.push({
-        kind: 'momentum',
-        stacks: classAction.stacks,
-        currentResources: classAction.currentResources,
-        cost,
-      });
-    } else if (command === CombatCommand.Exploit && classAction.kind === 'exploit') {
-      const { stacks, currentResources, maxResources } = classAction;
-      const space = BigInt(maxResources - currentResources);
-      const resourceGain = Number(stacks < space ? stacks : space);
-      const balance = currentResources + resourceGain;
-      classAction = { ...classAction, stacks: 0n, currentResources: balance, stealthed: false };
-      const damage = hurtEnemy(balance);
-      rolls.push({ kind: 'exploit', damage, stacks, resourceGain, currentResources: balance });
-    } else if (command === CombatCommand.Prepare && classAction.kind === 'exploit') {
-      const successes = initiative.hero.successes + 1;
-      initiative = { ...initiative, hero: { ...initiative.hero, successes } };
-      classAction = prepareRogue(classAction);
-      rolls.push({ kind: 'prepare', successes, currentResources: classAction.currentResources });
-    } else castSpellOrAttack();
+    } else performClassAction();
     return undefined;
   }
 

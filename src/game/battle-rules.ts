@@ -1,6 +1,7 @@
+import { classActionReason, validResourceAmount } from './class-combat';
 import { readConsumable, type ConsumableId } from './consumables';
 import { itemReason } from './consumable-effects';
-import { AFFIX_LABELS, isGearAffix } from './affixes';
+import { AFFIX_LABELS, isGearAffix, type GearAffix } from './affixes';
 import type { BattleClassAction, BattleState, InitiativeResult, TurnOrder } from './types';
 import { GAZE_PENALTY, MURK_PENALTY, gazeInBindPreview } from './boss-combat';
 import { CombatCommand } from './combat-actions';
@@ -57,10 +58,6 @@ export function previewBind(state: BattleState, amount: number): TurnOrder | nul
     : null;
 }
 
-function validResourceAmount(amount: number | undefined, maximum: number): boolean {
-  return amount !== undefined && Number.isSafeInteger(amount) && amount >= 1 && amount <= maximum;
-}
-
 export function combatCommandUnavailableReason(
   state: BattleState,
   command: CombatCommand,
@@ -73,67 +70,21 @@ export function combatCommandUnavailableReason(
     command === CombatCommand.OpeningPrepare
       ? action.currentResources
       : projectHeroStart(state).currentResources;
-  if (isGearAffix(command)) {
-    const tier = state.gearActions[command];
-    if (!tier) return 'Equip gear that grants this action.';
-    if (command === CombatCommand.Growth) return null;
-    if (command === CombatCommand.Bind) {
-      if (currentResources === 0) return 'Bind requires at least one Resource.';
-      const max = Math.min(tier, currentResources);
-      return validResourceAmount(amount, max) ? null : `Enter a whole number from 1 to ${max} for Bind.`;
-    }
-    return currentResources >= tier
-      ? null
-      : `${AFFIX_LABELS[command]} requires ${tier} ${tier === 1 ? 'Resource' : 'Resources'}.`;
+  if (isGearAffix(command)) return gearActionReason(state, command, currentResources, amount);
+  return classActionReason({ state, command, currentResources, amount });
+}
+function gearActionReason(state: BattleState, command: GearAffix, currentResources: number, amount?: number) {
+  const tier = state.gearActions[command];
+  if (!tier) return 'Equip gear that grants this action.';
+  if (command === CombatCommand.Growth) return null;
+  if (command === CombatCommand.Bind) {
+    if (currentResources === 0) return 'Bind requires at least one Resource.';
+    const max = Math.min(tier, currentResources);
+    return validResourceAmount(amount, max) ? null : `Enter a whole number from 1 to ${max} for Bind.`;
   }
-  return action.kind === 'momentum' || action.kind === 'exploit' ? physicalActionReason() : spellReason();
-
-  function physicalActionReason() {
-    if (action.kind === 'momentum') {
-      if (command === CombatCommand.Momentum) {
-        if (!state.meleeWeapon) return 'Momentum requires a Melee weapon.';
-        return action.stacks <= BigInt(currentResources)
-          ? null
-          : 'Momentum costs one Resource per current stack.';
-      }
-      if (command === CombatCommand.Execute)
-        return state.enemyHp < currentResources
-          ? null
-          : 'Execute requires less target Health than your current Resources.';
-    }
-    if (action.kind === 'exploit') {
-      if (command === CombatCommand.OpeningPrepare && !action.openingPrepareAvailable)
-        return 'Opening Prepare is available before the first round.';
-      if (command === CombatCommand.Prepare || command === CombatCommand.OpeningPrepare)
-        return currentResources > 0 ? null : 'Prepare requires one Resource.';
-      if (command === CombatCommand.Exploit) {
-        if (state.turnOrder[0].combatant !== 'hero') return 'Exploit requires acting before the target.';
-        return action.stacks > 0n ? null : 'Exploit requires at least one stack.';
-      }
-    }
-    return 'This action is unavailable for your class.';
-  }
-  function spellReason() {
-    const { maxResources } = action;
-    if (action.kind === 'nuke') {
-      if (command === CombatCommand.Nuke)
-        return currentResources > 0 ? null : 'Nuke requires one available Resource.';
-      if (command === CombatCommand.Study) {
-        if (action.reservedResources > 0) return null;
-        if (currentResources === 0) return 'Study requires an available Resource.';
-        return validResourceAmount(amount, currentResources)
-          ? null
-          : 'Enter a whole number within your available Resources.';
-      }
-    }
-    if (action.kind === 'cleric') {
-      if (command === CombatCommand.Heal)
-        return currentResources > 0 ? null : 'Heal requires at least one Resource.';
-      if (command === CombatCommand.Smite)
-        return currentResources < maxResources ? null : 'Resources are full.';
-    }
-    return 'This action is unavailable for your class.';
-  }
+  return currentResources >= tier
+    ? null
+    : `${AFFIX_LABELS[command]} requires ${tier} ${tier === 1 ? 'Resource' : 'Resources'}.`;
 }
 
 export function canUseCombatCommand(state: BattleState, command: CombatCommand, amount?: number): boolean {
