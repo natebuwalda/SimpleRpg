@@ -1,6 +1,7 @@
+import { ExpeditionCommands } from './expedition-commands';
+import { AdventureCommands, type RosterAction } from './adventure-commands';
 import { SaveResultKind, type RosterResult } from './roster-repository';
 import { World } from '../game/world';
-import { Progression } from '../game/progression';
 import type { EncounterSettlement } from '../game/consumable-effects';
 import { advanceEncounterLog, type EncounterLogEntry } from './encounter-log';
 import {
@@ -8,13 +9,11 @@ import {
   type UiAction,
   type GameCommand,
   type GameState,
-  type Checkpoint,
   type ExpeditionUiAction,
 } from '../game/types';
 import { createSession, isBattleCommand, transition } from '../game/session';
-import { slotRevision, type SlotRevision, type RosterCommand, type RosterService } from './roster-service';
+import { slotRevision, type SlotRevision, type RosterService } from './roster-service';
 import { projectAdventure, type CharacterId, type RosterSlot } from '../game/roster';
-import { canReachShop } from '../game/shop-placement';
 import type { VictoryAward } from '../game/loot';
 import { isUnspentFloorTrapAt, type MapFeatureAction } from '../game/map-features';
 import { projectExpeditionMap, transitionExpeditionMap } from '../game/expedition-session';
@@ -40,43 +39,6 @@ const unsaved: SaveNotice = { kind: 'failure', reason: SaveResultKind.Unavailabl
 
 type ActiveExpedition = Extract<NonNullable<RosterSlot['expedition']>, { kind: 'run' }>;
 
-type ShopAction = Extract<
-  UiAction,
-  { type: 'openShop' | 'closeShop' | 'buyGear' | 'sellGear' | 'buyConsumable' | 'sellConsumable' }
->;
-
-type AdventureUpdate = Extract<
-  UiAction,
-  { type: 'findMoreMonsters' | 'findInNextBiome' | 'findAndSpawnBoss' | 'spendPoint' | 'equip' | 'useItem' }
->;
-
-function adventureNotice(action: AdventureUpdate, checkpoint: Checkpoint): SaveNotice {
-  switch (action.type) {
-    case 'equip':
-      return { kind: 'equipped' };
-    case 'useItem':
-      return { kind: 'itemUsed' };
-    case 'findAndSpawnBoss':
-      return { kind: 'bossUnlocked' };
-    case 'spendPoint': {
-      const { group, key } = action.rating;
-      const progression = new Progression(checkpoint.progression);
-      const hero = progression.applyTo(checkpoint.character);
-      const rating = group === 'attributes' ? hero.attributes[key] : hero.skills[key];
-      return { kind: 'ratingRaised', key, rating, availablePoints: progression.availablePoints.toString() };
-    }
-    default:
-      return { kind: 'monstersFound' };
-  }
-}
-
-function changesMap({ type }: AdventureUpdate) {
-  return type === 'findMoreMonsters' || type === 'findInNextBiome' || type === 'findAndSpawnBoss';
-}
-
-type RosterAction =
-  Extract<UiAction, { type: 'deleteSlot' | 'resetRoster' | 'restartSlot' }> | { type: 'restart' };
-
 export class LocalGameService implements GameService {
   private events: GameEvent[] = [];
   private pendingSettlements: EncounterSettlement[] = [];
@@ -98,7 +60,29 @@ export class LocalGameService implements GameService {
     log?: readonly EncounterLogEntry[];
   } | null = null;
 
+  private readonly expeditions: ExpeditionCommands;
+  private readonly commands: AdventureCommands;
+  private commandContext() {
+    return {
+      state: this.state,
+      writableSlot: this.canMutate && !this.dirty && !this.stale ? this.selected : null,
+    };
+  }
   constructor(private readonly options: LocalGameOptions) {
+    this.expeditions = new ExpeditionCommands(options.random, options.newRunId);
+    this.commands = new AdventureCommands(
+      options.store,
+      options.allowEarlyBiome,
+      (change) => {
+        this.state = change.state;
+        if (change.slot) {
+          this.selected = change.slot;
+          this.saveNotice = change.notice;
+          if (change.mapChanged) this.events.push({ type: 'mapChanged' });
+        }
+      },
+      (failure) => this.failed(failure),
+    );
     this.canMutate = options.canMutate;
   }
 
@@ -118,10 +102,6 @@ export class LocalGameService implements GameService {
       () => undefined,
     );
     return response;
-  }
-
-  private expeditionSeed() {
-    return Math.floor(this.options.random() * 0x100000000);
   }
 
   private observation(events = this.events) {
@@ -369,61 +349,19 @@ export class LocalGameService implements GameService {
   }
 
   private async processExpeditionCommand(action: ExpeditionUiAction, slot: RosterSlot) {
-    const runId = slot.expedition?.run.route.runId;
-    const { command } = action;
-    if (command === 'overview') {
-      this.expeditionScreen = 'overview';
-      return;
-    }
-    if (command === 'preview' && this.expeditionScreen === 'overview') {
-      const { difficulty } = action;
-      if (slot.expeditionOffers[difficulty]) {
-        this.previewDifficulty = difficulty;
-        this.expeditionScreen = 'preview';
-      } else
-        await this.saveExpedition({
-          type: 'offer',
-          runId: this.options.newRunId(),
-          seed: this.expeditionSeed(),
-          difficulty,
-        });
-      return;
-    }
-    if (command === 'kit') {
-      await this.saveExpedition({ type: command, tier: action.tier, runId });
-      return;
-    }
-    if (command === 'start') {
-      const preview = slot.expeditionOffers[this.previewDifficulty];
-      if (this.expeditionScreen === 'preview' && preview)
-        await this.saveExpedition({ type: 'start', runId: preview.runId });
-      return;
-    }
-    if (!runId || command === 'preview') return;
-    if (command === 'scout') await this.saveExpedition({ type: command, runId, seed: this.expeditionSeed() });
-    else if (command === 'enter')
-      await this.saveExpedition({ type: command, runId, node: action.node, seed: this.expeditionSeed() });
-    else await this.saveExpedition({ type: command, runId });
+    const command = this.expeditions.route(action, slot, this.expeditionScreen, this.previewDifficulty);
+    if (!command) return;
+    if (command.type === 'showOverview') this.expeditionScreen = 'overview';
+    else if (command.type === 'showPreview') {
+      this.previewDifficulty = command.difficulty;
+      this.expeditionScreen = 'preview';
+    } else await this.saveExpedition(command);
   }
-
   private async processExpeditionMap(action: UiAction, save: ActiveExpedition, shared: RosterSlot['shared']) {
     const { runId } = save.run.route;
     if (this.state.kind === GameStateKind.Exploring) {
-      if (
-        action.type === 'move' &&
-        new World(this.state.checkpoint).move(action.direction) !== this.state.checkpoint.position
-      )
-        await this.saveExpedition({
-          type: 'move',
-          runId,
-          direction: action.direction,
-          seed: this.expeditionSeed(),
-        });
-      else if (action.type === 'equip')
-        await this.saveExpedition({ type: 'gear', runId, loadout: action.loadout });
-      else if (action.type === 'useItem')
-        await this.saveExpedition({ type: 'useItem', runId, item: action.item });
-      else if (action.type === 'retreatExpedition') await this.saveExpedition({ type: 'retreat', runId });
+      const command = this.expeditions.map(action, this.state.checkpoint, runId);
+      if (command) await this.saveExpedition(command);
       return;
     }
     if (this.state.kind !== GameStateKind.Battle || !this.canMutate || !isBattleCommand(action)) return;
@@ -529,39 +467,6 @@ export class LocalGameService implements GameService {
     }
   }
 
-  private async processShop(action: ShopAction) {
-    if (action.type === 'openShop') {
-      if (this.state.kind !== GameStateKind.Exploring) return;
-      const shop = this.state.checkpoint.shops.find((shop) => shop.kind === action.shop);
-      if (shop && canReachShop(this.state.checkpoint.position, shop))
-        this.state = { kind: GameStateKind.Shopping, checkpoint: this.state.checkpoint, shop: shop.kind };
-      return;
-    }
-    if (action.type === 'closeShop') {
-      if (this.state.kind === GameStateKind.Shopping)
-        this.state = { kind: GameStateKind.Exploring, checkpoint: this.state.checkpoint };
-      return;
-    }
-    if (
-      this.state.kind !== GameStateKind.Shopping ||
-      action.shop !== this.state.shop ||
-      !this.selected ||
-      this.dirty ||
-      this.stale ||
-      !this.canMutate
-    )
-      return;
-    const result = await this.options.store.transact({
-      ...action,
-      ...slotRevision(this.selected),
-    });
-    if (result.kind === SaveResultKind.Saved && result.slot) {
-      this.selected = result.slot;
-      this.state = { ...this.state, checkpoint: projectAdventure(result.slot)! };
-      this.saveNotice = { kind: action.type.startsWith('buy') ? 'purchased' : 'sold' };
-    } else if (result.kind !== SaveResultKind.Saved) this.failed(result);
-  }
-
   private mapInteraction(action: UiAction): MapFeatureAction | 'blocked' | undefined {
     if (this.state.kind !== GameStateKind.Exploring) return;
     const destination =
@@ -626,62 +531,8 @@ export class LocalGameService implements GameService {
     }
   }
 
-  private async updateAdventure(action: AdventureUpdate) {
-    if (
-      (action.type === 'findInNextBiome' || action.type === 'findAndSpawnBoss') &&
-      !this.options.allowEarlyBiome
-    )
-      return;
-    if (
-      !this.selected ||
-      this.state.kind !== GameStateKind.Exploring ||
-      this.dirty ||
-      this.stale ||
-      !this.canMutate
-    )
-      return;
-    const revision = slotRevision(this.selected);
-    const result = await this.options.store.transact(
-      action.type === 'findMoreMonsters' || action.type === 'findInNextBiome'
-        ? { type: 'findMoreMonsters', ...revision, early: action.type === 'findInNextBiome' }
-        : { ...action, ...revision },
-    );
-    if (result.kind === SaveResultKind.Saved && result.slot) {
-      const checkpoint = projectAdventure(result.slot)!;
-      const discovered =
-        !this.state.checkpoint.mapFeatures?.trapDetected && checkpoint.mapFeatures?.trapDetected;
-      this.selected = result.slot;
-      this.state = { kind: GameStateKind.Exploring, checkpoint };
-      if (changesMap(action)) this.events.push({ type: 'mapChanged' });
-      this.saveNotice = { ...adventureNotice(action, checkpoint), trapDetected: !!discovered };
-    } else if (result.kind !== SaveResultKind.Saved) this.failed(result);
-  }
-
-  private rosterCommand(action: RosterAction): RosterCommand | null {
-    if (action.type === 'restart') {
-      if (
-        !this.selected ||
-        this.state.kind !== GameStateKind.Defeat ||
-        this.dirty ||
-        this.stale ||
-        !this.canMutate
-      )
-        return null;
-      return { type: 'restart', ...slotRevision(this.selected) };
-    }
-    if (this.state.kind !== GameStateKind.Title) return null;
-    switch (action.type) {
-      case 'resetRoster':
-        return { type: 'reset', expectedRaw: action.raw, source: action.source };
-      case 'deleteSlot':
-        return { type: 'delete', ...slotRevision(action) };
-      case 'restartSlot':
-        return { type: 'restart', ...slotRevision(action) };
-    }
-  }
-
   private async manageRoster(action: RosterAction) {
-    const command = this.rosterCommand(action);
+    const command = this.commands.rosterCommand(action, this.commandContext());
     if (!command) return;
     const result = await this.options.store.transact(command);
     if (result.kind === SaveResultKind.Saved) {
@@ -738,13 +589,13 @@ export class LocalGameService implements GameService {
         return this.startAdventure(action);
       case 'useItem':
         if (this.state.kind !== GameStateKind.Exploring) return this.playTurn(action);
-        return this.updateAdventure(action);
+        return this.commands.update(action, this.commandContext());
       case 'findMoreMonsters':
       case 'findInNextBiome':
       case 'findAndSpawnBoss':
       case 'spendPoint':
       case 'equip':
-        return this.updateAdventure(action);
+        return this.commands.update(action, this.commandContext());
       case 'restart':
         return this.manageRoster({ type: 'restart' });
       case 'restartSlot':
@@ -787,7 +638,7 @@ export class LocalGameService implements GameService {
       case 'sellGear':
       case 'buyConsumable':
       case 'sellConsumable':
-        return this.processShop(action);
+        return this.commands.shop(action, this.commandContext());
       default:
         if (this.state.kind !== GameStateKind.Shopping) return this.processAdventure(action);
     }
