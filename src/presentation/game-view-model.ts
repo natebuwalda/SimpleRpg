@@ -39,6 +39,8 @@ function expeditionMapDisplay({ selected, state }: GameSnapshot): ExpeditionMapD
   const save = selected?.expedition;
   if (save?.kind !== 'run') return;
   const { route } = save.run;
+  const node = route.nodes[route.mapNode ?? route.cursor];
+  if (!node) return;
   const afterBattle =
     state.kind === GameStateKind.Defeat || (state.kind === GameStateKind.Victory && route.phase === 'ended')
       ? 'View expedition summary'
@@ -46,7 +48,7 @@ function expeditionMapDisplay({ selected, state }: GameSnapshot): ExpeditionMapD
         ? 'Return to route'
         : undefined;
   return {
-    node: route.nodes[route.mapNode ?? route.cursor].name,
+    node: node.name,
     routeName: EXPEDITION_ROUTES[route.offer.difficulty].name,
     fortitude: route.fortitude,
     maximumFortitude: route.maximumFortitude,

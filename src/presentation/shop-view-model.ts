@@ -37,7 +37,7 @@ export function shopViewModel({ shop, gold, mode, offerIndex, consumableOffer, s
         ? { type: 'buyGear', shop: shop.kind, offerIndex }
         : { type: 'sellGear', shop: shop.kind, item: gear.id };
   } else return null;
-  const sold = mode === 'buy' && offer.sold;
+  const sold = mode === 'buy' && offer?.sold === true;
   const balance = BigInt(gold);
   const total = mode === 'buy' ? balance - BigInt(price) : balance + BigInt(price);
   const affordable = total >= 0n;

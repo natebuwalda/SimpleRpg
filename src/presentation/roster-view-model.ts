@@ -4,7 +4,7 @@ import type { Checkpoint } from '../game/types';
 import { projectAdventure, type RosterSlot } from '../game/roster';
 import { characterVitals } from './adventure-view-model';
 
-const title = (text: string) => text[0].toUpperCase() + text.slice(1);
+const title = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 function waveProgress(checkpoint: Checkpoint): string {
   const count = checkpoint.world.encounters.length;
   const room = getBossRoomState(checkpoint);

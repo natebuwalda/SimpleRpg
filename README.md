@@ -30,7 +30,7 @@ Run `npm run lint` and `npm run format:check` locally before every commit. Apply
 
 ESLint checks JavaScript and TypeScript. The game uses TypeScript 7. The `tools/lint` workspace keeps the parser and its TypeScript 6 dependencies together. A single `npm ci` installs both.
 
-ESLint limits modified cyclomatic complexity to 20 per function in application code.
+Run `npm run analyze` for the pull request checks. This runs ESLint, Prettier, TypeScript, the indexed access check, Knip, dependency-cruiser and Stylelint. Run `npm run verify` to include unit tests, the production build and Chromium tests. See [Quality checks](docs/design/Quality.md) for the architecture diagram, baseline and optional reports.
 
 Run `npm run typecheck`, `npm test`, and `npm run test:e2e` to verify types, unit tests, and the production build in Chromium. Install the browser with `npx playwright install chromium`. Cloud hosts can set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium`.
 

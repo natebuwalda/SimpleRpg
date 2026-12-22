@@ -26,11 +26,14 @@
     "preview": "vite preview --host 127.0.0.1",
     "deadcode": "knip",
     "architecture": "depcruise src --config .dependency-cruiser.cjs",
-    "diagram": "depcruise src --config .dependency-cruiser.cjs --output-type mermaid --collapse 2 --include-only ^src/ --output-to architecture.mmd",
+    "diagram": "depcruise src --config .dependency-cruiser.cjs --output-type mermaid --collapse 2 --output-to architecture.mmd",
     "lint:css": "stylelint \"src/**/*.css\"",
     "duplication": "jscpd src --reporters console,json --output reports/duplication",
     "mutate": "stryker run",
-    "complexity": "eslint src --rule \"sonarjs/cognitive-complexity: [warn, 15]\""
+    "complexity": "eslint src --rule \"sonarjs/cognitive-complexity: [warn, 15]\"",
+    "check:indexes": "node scripts/check-indexes.mjs",
+    "analyze": "npm run lint && npm run format:check && npm run typecheck && npm run check:indexes && npm run deadcode && npm run architecture && npm run lint:css",
+    "verify": "npm run analyze && npm test && npm run test:e2e"
   },
   "dependencies": {
     "phaser": "4.2.1"

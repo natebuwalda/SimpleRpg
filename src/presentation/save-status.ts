@@ -41,7 +41,7 @@ function noticeText(notice: SaveNotice): string {
       return failureNotices[notice.reason];
     case 'ratingRaised': {
       const { key, rating, availablePoints } = notice;
-      const label = key[0].toUpperCase() + key.slice(1);
+      const label = key.charAt(0).toUpperCase() + key.slice(1);
       return `${label} raised to ${rating}. ${availablePoints} points available.`;
     }
     case 'rosterChanged':
