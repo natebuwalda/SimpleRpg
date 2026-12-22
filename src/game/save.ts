@@ -1,119 +1,350 @@
 import { parseMaterialInventory } from './materials';
 import { parseExpedition, parseExpeditionOffers, parseExpeditionPreview } from './expedition-save';
 import { parseConsumables } from './consumable-save';
-import { emptyConsumableState, withElixir } from './consumable-effects';
+import { Consumables, withElixir } from './consumable-effects';
 import { parseConsumableInventory, starterConsumables } from './consumables';
 import { parseShops } from './shop-save';
 import { BOSS_IDS_BY_BIOME, TUTORIAL_BOSS_ID } from './bosses';
 import { validateBossRoom } from './boss-room';
 import { isBiomeCapstone, parseBiomeRotation } from './biome-rotation';
-import type {Checkpoint} from './types';
-import {decodeRecord,parsePlacedProgress,parseInitialWorld} from './save-validation';
-import {createStarterCharacter,deriveStats,isValidCharacter,isValidLegacyCharacter} from './character';
+import type { Checkpoint } from './types';
+import { decodeRecord, parsePlacedProgress, parseInitialWorld } from './save-validation';
+import { Character, createStarterCharacter, isValidCharacter, isValidLegacyCharacter } from './character';
 import { migrateEquipment } from './legacy-equipment';
-import { parseGearInventory, parseGearLoadout, withGear } from './gear';
-import {CURRENT_ROSTER_VERSION, getSaveKeys, previousSaveKeys, type PreviousRosterVersion} from './save-keys';
-import { adventureFields, createSharedCharacter, MAX_CHARACTERS, withAdventure, type KitTier, type RosterSave, type RosterObservation, type SharedCharacterState } from './roster';
-import {effectiveCharacter,hasSupportedCombatPools,parseProgression,refundAttributePoints} from './progression';
-import { isWave, isValidRarityRoster, isValidWaveRoster } from './waves';
+import { Equipment, parseGearInventory, parseGearLoadout } from './gear';
+import { CURRENT_ROSTER_VERSION, type PreviousRosterVersion } from './save-keys';
+import {
+  adventureFields,
+  createSharedCharacter,
+  MAX_CHARACTERS,
+  withAdventure,
+  isKitTier,
+  type RosterSave,
+  type SharedCharacterState,
+} from './roster';
+import { Progression, parseProgression } from './progression';
+import { Wave, isWave } from './waves';
 import { SKILL_KEYS, type SkillRatings } from './skills';
 import { readFeatureLayout, readFeatureProgress } from './map-feature-save';
-export const ROSTER_KEY=getSaveKeys(import.meta.env.BASE_URL).current;
 export function parseCheckpoint(raw: string | null): Checkpoint | null {
   return parseVersionedCheckpoint(raw, CURRENT_ROSTER_VERSION);
 }
 
-function parseVersionedCheckpoint(raw: string | null, version: typeof CURRENT_ROSTER_VERSION | PreviousRosterVersion): Checkpoint | null {
-  const v = decodeRecord(raw);
-  const legacy = version <= 18;
-  const checkpointVersion = version === 16 ? 15 : legacy ? 16 : Math.min(version, 26) - 2;
-  const allowAffixes = version >= 20;
-  const sourceWorldVersion = version >= 26 ? 6 : version === 25 ? 5 : 4;
+type SaveVersion = typeof CURRENT_ROSTER_VERSION | PreviousRosterVersion;
+type RawSave = Record<string, unknown>;
+function parseHero(v: RawSave, version: SaveVersion) {
   const expandedSkills = version >= 24;
-  if (!v || v.version !== checkpointVersion) return null;
   const legacyCharacter = !expandedSkills && isValidLegacyCharacter(v.character) ? v.character : undefined;
-  const incomingCharacter = expandedSkills && version < 27
-    ? addNavigation(v.character, 'skills')
-    : v.character;
-  const sourceCharacter = expandedSkills && isValidCharacter(incomingCharacter) ? incomingCharacter : legacyCharacter;
+  const incomingCharacter =
+    expandedSkills && version < 27 ? addNavigation(v.character, 'skills') : v.character;
+  const sourceCharacter =
+    expandedSkills && isValidCharacter(incomingCharacter) ? incomingCharacter : legacyCharacter;
   if (!sourceCharacter) return null;
-  const {name,classId,attributes:a,skills:s}=sourceCharacter;
-  const skills = expandedSkills ? Object.fromEntries(SKILL_KEYS.map(key => [key, (s as SkillRatings)[key]])) as SkillRatings : createStarterCharacter().skills;
-  const character={name,classId,attributes:{prowess:a.prowess,cunning:a.cunning,resistance:a.resistance},skills};
-  const incomingProgression = expandedSkills && version < 27 && isRecord(v.progression)
-    ? { ...v.progression, investments: addNavigation(v.progression.investments, 'skills') }
-    : v.progression;
+  const { name, classId, attributes: a, skills: s } = sourceCharacter;
+  const skills = expandedSkills
+    ? (Object.fromEntries(SKILL_KEYS.map((key) => [key, (s as SkillRatings)[key]])) as SkillRatings)
+    : createStarterCharacter().skills;
+  const character = {
+    name,
+    classId,
+    attributes: { prowess: a.prowess, cunning: a.cunning, resistance: a.resistance },
+    skills,
+  };
+  const incomingProgression =
+    expandedSkills && version < 27 && isRecord(v.progression)
+      ? { ...v.progression, investments: addNavigation(v.progression.investments, 'skills') }
+      : v.progression;
   const savedProgression = parseProgression(incomingProgression, false, !expandedSkills, legacyCharacter);
-  const { wave, waveRules } = v;
-  if (!savedProgression || !isWave(wave) || (waveRules !== 'bestiary' && !(version >= 25 && waveRules === 'rarity'))) return null;
-  if (!legacy && Object.values(savedProgression.investments.attributes).some(rating => rating !== 0)) return null;
-  const equipment = legacy ? migrateEquipment(v.equipment, wave, classId) : parseGearLoadout(v.equipment, allowAffixes, expandedSkills ? undefined : classId);
-  const inventory = legacy ? {} : parseGearInventory(v.inventory, allowAffixes, expandedSkills ? undefined : classId);
+  return { character, savedProgression };
+}
+
+function parseBelongings(
+  v: RawSave,
+  version: SaveVersion,
+  wave: number,
+  classId: Checkpoint['character']['classId'],
+) {
+  const legacy = version <= 18;
+  const allowAffixes = version >= 20;
+  const expandedSkills = version >= 24;
+  const equipment = legacy
+    ? migrateEquipment(v.equipment, wave, classId)
+    : parseGearLoadout(v.equipment, allowAffixes, expandedSkills ? undefined : classId);
+  const inventory = legacy
+    ? {}
+    : parseGearInventory(v.inventory, allowAffixes, expandedSkills ? undefined : classId);
   const gold = legacy ? '0' : v.gold;
   if (!equipment || !inventory || typeof gold !== 'string' || !/^(?:0|[1-9][0-9]*)$/.test(gold)) return null;
   const hasConsumables = version >= 22;
-  const items = hasConsumables ? parseConsumables(v) : { ...emptyConsumableState(), consumables: wave === 1 ? starterConsumables() : {} };
+  const items = hasConsumables
+    ? parseConsumables(v)
+    : { ...Consumables.empty(), consumables: wave === 1 ? starterConsumables() : {} };
   if (!items) return null;
-  const savedHero = effectiveCharacter(character, savedProgression);
-  if (expandedSkills && !hasSupportedCombatPools(savedHero)) return null;
-  const { maxHp, resourceCapacity } = deriveStats(legacy ? savedHero : withElixir(withGear(savedHero, equipment), items.activeElixir));
-  if (items.warriorCharge > resourceCapacity || (items.warriorCharge > 0 && (classId !== 'warrior' || !items.overextended))) return null;
-  const currentResources = v.currentResources;
+  return { equipment, inventory, gold, items };
+}
+
+function parseResources(
+  currentResources: unknown,
+  classId: Checkpoint['character']['classId'],
+  resourceCapacity: number,
+  items: NonNullable<ReturnType<typeof parseBelongings>>['items'],
+) {
+  if (
+    items.warriorCharge > resourceCapacity ||
+    (items.warriorCharge > 0 && (classId !== 'warrior' || !items.overextended))
+  )
+    return null;
   let resources: Pick<Checkpoint, 'currentResources'> = {};
   if (classId === 'cleric' || classId === 'rogue') {
-    if (typeof currentResources !== 'number' || !Number.isSafeInteger(currentResources) || currentResources < 0 || currentResources > resourceCapacity) return null;
+    if (
+      typeof currentResources !== 'number' ||
+      !Number.isSafeInteger(currentResources) ||
+      currentResources < 0 ||
+      currentResources > resourceCapacity
+    )
+      return null;
     resources = { currentResources };
   } else if (currentResources !== undefined) return null;
+  return resources;
+}
+
+function parseLocation(
+  v: RawSave,
+  version: SaveVersion,
+  wave: number,
+  waveRules: Checkpoint['waveRules'],
+  maxHp: number,
+) {
+  const sourceWorldVersion = version >= 26 ? 6 : version === 25 ? 5 : 4;
   const shortcut = v.bossShortcutFromWave;
-  if (shortcut !== undefined && (typeof shortcut !== 'number' || !Number.isInteger(shortcut) || shortcut < 1
-    || shortcut >= wave || sourceWorldVersion !== 6 || waveRules !== 'rarity')) return null;
+  if (
+    shortcut !== undefined &&
+    (typeof shortcut !== 'number' ||
+      !Number.isInteger(shortcut) ||
+      shortcut < 1 ||
+      shortcut >= wave ||
+      sourceWorldVersion !== 6 ||
+      waveRules !== 'rarity')
+  )
+    return null;
   const bossOnly = shortcut !== undefined;
-  const progress = parsePlacedProgress(v, maxHp, sourceWorldVersion, waveRules === 'rarity' && wave > 1, bossOnly);
-  if (!progress || (!bossOnly && !(waveRules === 'rarity' ? isValidRarityRoster(progress.world.encounters, wave)
-    : isValidWaveRoster(progress.world.encounters.map(encounter => encounter.species), wave, waveRules)))) return null;
+  const progress = parsePlacedProgress(
+    v,
+    maxHp,
+    sourceWorldVersion,
+    waveRules === 'rarity' && wave > 1,
+    bossOnly,
+  );
+  if (!progress || (!bossOnly && !new Wave(wave).acceptsEncounters(progress.world.encounters, waveRules)))
+    return null;
   const initialWorld = parseInitialWorld(v.initialWorld, sourceWorldVersion);
-  const biomeRotation = parseBiomeRotation(version === 16 ? null : v.biomeRotation, shortcut ?? wave, progress.world.tileset);
+  const biomeRotation = parseBiomeRotation(
+    version === 16 ? null : v.biomeRotation,
+    shortcut ?? wave,
+    progress.world.tileset,
+  );
   if (!initialWorld || biomeRotation === undefined) return null;
+  return { progress, initialWorld, biomeRotation, shortcut, bossOnly };
+}
+type LocationState = NonNullable<ReturnType<typeof parseLocation>>;
+
+function parseStores(
+  v: RawSave,
+  version: SaveVersion,
+  wave: number,
+  classId: Checkpoint['character']['classId'],
+  { progress, biomeRotation, bossOnly }: LocationState,
+) {
+  const expandedSkills = version >= 24;
+  const hasConsumables = version >= 22;
   const hasShops = version >= 21;
   const scheduled = hasShops ? v.earlyBlackMarketWave : null;
-  if (scheduled !== null && scheduled !== 2 && scheduled !== 3 && scheduled !== 4 && scheduled !== 5) return null;
-  const shops = hasShops ? parseShops(v.shops, progress.world, wave, biomeRotation?.blockStartWave === wave, bossOnly ? null : scheduled, hasConsumables, expandedSkills ? undefined : classId) : [];
+  if (scheduled !== null && scheduled !== 2 && scheduled !== 3 && scheduled !== 4 && scheduled !== 5)
+    return null;
+  const shops = hasShops
+    ? parseShops(
+        v.shops,
+        progress.world,
+        wave,
+        biomeRotation?.blockStartWave === wave,
+        bossOnly ? null : scheduled,
+        hasConsumables,
+        expandedSkills ? undefined : classId,
+      )
+    : [];
   if (!shops) return null;
+  return { shops, scheduled };
+}
+
+function parseLayouts(
+  v: RawSave,
+  version: SaveVersion,
+  wave: number,
+  { progress, initialWorld, biomeRotation, bossOnly }: LocationState,
+  shops: Checkpoint['shops'],
+) {
   const hasFeatures = version >= 23;
   const layout = hasFeatures ? readFeatureLayout(v.world, progress.world, wave, shops) : undefined;
   const initialLayout = hasFeatures ? readFeatureLayout(v.initialWorld, initialWorld, 1, []) : undefined;
   if (layout === null || initialLayout === null) return null;
   const { bossRoom } = progress.world;
   if (bossOnly && (!bossRoom || shops.length || layout)) return null;
-  const expectedBoss = wave === 1 ? TUTORIAL_BOSS_ID
-    : bossOnly || isBiomeCapstone(wave, biomeRotation) ? BOSS_IDS_BY_BIOME[progress.world.tileset] : undefined;
-  if (bossRoom && (bossRoom.bossId !== expectedBoss
-    || !validateBossRoom(progress.world, bossRoom, [
-      ...progress.world.encounters.map(entry => entry.position), ...shops.map(shop => shop.position),
-      ...(layout ? [layout.chest.position, ...(layout.trap ? [layout.trap.position] : [])] : []),
-    ]))) return null;
-  if (initialWorld.bossRoom && !validateBossRoom(initialWorld, initialWorld.bossRoom, [
-    ...initialWorld.encounters.map(entry => entry.position), ...(initialLayout ? [initialLayout.chest.position] : []),
-  ])) return null;
+  const expectedBoss =
+    wave === 1
+      ? TUTORIAL_BOSS_ID
+      : bossOnly || isBiomeCapstone(wave, biomeRotation)
+        ? BOSS_IDS_BY_BIOME[progress.world.tileset]
+        : undefined;
+  if (
+    bossRoom &&
+    (bossRoom.bossId !== expectedBoss ||
+      !validateBossRoom(progress.world, bossRoom, [
+        ...progress.world.encounters.map((entry) => entry.position),
+        ...shops.map((shop) => shop.position),
+        ...(layout ? [layout.chest.position, ...(layout.trap ? [layout.trap.position] : [])] : []),
+      ]))
+  )
+    return null;
+  if (
+    initialWorld.bossRoom &&
+    !validateBossRoom(initialWorld, initialWorld.bossRoom, [
+      ...initialWorld.encounters.map((entry) => entry.position),
+      ...(initialLayout ? [initialLayout.chest.position] : []),
+    ])
+  )
+    return null;
+  return { layout, initialLayout };
+}
+
+function parseMapState(
+  v: RawSave,
+  version: SaveVersion,
+  wave: number,
+  { progress, initialWorld }: LocationState,
+  { layout, initialLayout }: NonNullable<ReturnType<typeof parseLayouts>>,
+) {
+  const hasFeatures = version >= 23;
+  const expandedSkills = version >= 24;
+  const { bossRoom } = progress.world;
   const mapFeatures = layout ? readFeatureProgress(v.mapFeatures, layout, !expandedSkills) : undefined;
   if (mapFeatures === null || (!layout && hasFeatures && v.mapFeatures !== undefined)) return null;
   const initialChestOpened = initialLayout ? v.initialChestOpened : undefined;
-  if (initialLayout ? typeof initialChestOpened !== 'boolean' : hasFeatures && v.initialChestOpened !== undefined) return null;
-  if (wave === 1 && (JSON.stringify(bossRoom) !== JSON.stringify(initialWorld.bossRoom)
-    || JSON.stringify(layout) !== JSON.stringify(initialLayout) || mapFeatures?.chestOpened !== initialChestOpened)) return null;
+  if (
+    initialLayout
+      ? typeof initialChestOpened !== 'boolean'
+      : hasFeatures && v.initialChestOpened !== undefined
+  )
+    return null;
+  if (
+    wave === 1 &&
+    (JSON.stringify(bossRoom) !== JSON.stringify(initialWorld.bossRoom) ||
+      JSON.stringify(layout) !== JSON.stringify(initialLayout) ||
+      mapFeatures?.chestOpened !== initialChestOpened)
+  )
+    return null;
   if (layout) progress.world.features = layout;
   if (initialLayout) initialWorld.features = initialLayout;
-  const progression = legacy ? refundAttributePoints(savedProgression) : savedProgression;
+  return { mapFeatures, initialChestOpened };
+}
+
+function parseHeroState(v: RawSave, version: SaveVersion) {
+  const legacy = version <= 18;
+  const expandedSkills = version >= 24;
+  const hero = parseHero(v, version);
+  if (!hero) return null;
+  const { character, savedProgression } = hero;
+  const { classId } = character;
+  const { wave, waveRules } = v;
+  if (
+    !savedProgression ||
+    !isWave(wave) ||
+    (waveRules !== 'bestiary' && !(version >= 25 && waveRules === 'rarity'))
+  )
+    return null;
+  if (!legacy && Object.values(savedProgression.investments.attributes).some((rating) => rating !== 0))
+    return null;
+  const belongings = parseBelongings(v, version, wave, classId);
+  if (!belongings) return null;
+  const { equipment, items } = belongings;
+  const savedHero = new Progression(savedProgression).applyTo(character);
+  if (expandedSkills && !new Character(savedHero).hasSupportedCombatPools) return null;
+  const { maxHp, resourceCapacity } = new Character(
+    legacy ? savedHero : withElixir(new Equipment(equipment).applyTo(savedHero), items.activeElixir),
+  ).stats;
+  const resources = parseResources(v.currentResources, classId, resourceCapacity, items);
+  if (!resources) return null;
+  return {
+    character,
+    savedProgression,
+    wave,
+    waveRules,
+    maxHp,
+    resourceCapacity,
+    resources,
+    ...belongings,
+  } as const;
+}
+
+function parseVersionedCheckpoint(
+  raw: string | null,
+  version: typeof CURRENT_ROSTER_VERSION | PreviousRosterVersion,
+): Checkpoint | null {
+  const v = decodeRecord(raw);
+  const legacy = version <= 18;
+  const checkpointVersion = version === 16 ? 15 : legacy ? 16 : Math.min(version, 26) - 2;
+  if (!v || v.version !== checkpointVersion) return null;
+  const hero = parseHeroState(v, version);
+  if (!hero) return null;
+  const {
+    character,
+    savedProgression,
+    wave,
+    waveRules,
+    maxHp,
+    resourceCapacity,
+    resources,
+    equipment,
+    inventory,
+    gold,
+    items,
+  } = hero;
+  const location = parseLocation(v, version, wave, waveRules, maxHp);
+  if (!location) return null;
+  const { progress, initialWorld, biomeRotation, shortcut } = location;
+  const stores = parseStores(v, version, wave, character.classId, location);
+  if (!stores) return null;
+  const { shops, scheduled } = stores;
+  const layouts = parseLayouts(v, version, wave, location, shops);
+  if (!layouts) return null;
+  const features = parseMapState(v, version, wave, location, layouts);
+  if (!features) return null;
+  const { mapFeatures, initialChestOpened } = features;
+  const progression = legacy ? new Progression(savedProgression).refundAttributePoints() : savedProgression;
   const limits = legacy
-    ? deriveStats(withGear(effectiveCharacter(character, progression), equipment))
+    ? new Character(new Equipment(equipment).applyTo(new Progression(progression).applyTo(character))).stats
     : { maxHp, resourceCapacity };
   return {
-    ...progress, ...items, version: 24, shops, earlyBlackMarketWave: scheduled, equipment, inventory, gold, character, progression, initialWorld, wave, waveRules, biomeRotation,
+    ...progress,
+    ...items,
+    version: 24,
+    shops,
+    earlyBlackMarketWave: scheduled,
+    equipment,
+    inventory,
+    gold,
+    character,
+    progression,
+    initialWorld,
+    wave,
+    waveRules,
+    biomeRotation,
     ...(shortcut === undefined ? {} : { bossShortcutFromWave: shortcut }),
     ...(mapFeatures ? { mapFeatures } : {}),
     ...(typeof initialChestOpened === 'boolean' ? { initialChestOpened } : {}),
     hp: Math.min(progress.hp, limits.maxHp),
-    ...(resources.currentResources === undefined ? {} : { currentResources: Math.min(resources.currentResources, limits.resourceCapacity) }),
+    ...(resources.currentResources === undefined
+      ? {}
+      : { currentResources: Math.min(resources.currentResources, limits.resourceCapacity) }),
   };
 }
 
@@ -126,95 +357,164 @@ function addNavigation(value: unknown, key: string): unknown {
   return { ...value, [key]: { ...value[key], navigation: 0 } };
 }
 
-function readKitTier(value: unknown): value is KitTier {
-  return value === 1 || value === 2 || value === 3 || value === 4;
-}
-
 function parseShared(value: unknown, legacyMaterials: boolean): SharedCharacterState | null {
   if (!isRecord(value)) return null;
   const { character, gold, ownedKitTiers, equippedKitTier } = value;
-  if (!isValidCharacter(character) || typeof gold !== 'string' || !/^(?:0|[1-9][0-9]*)$/.test(gold)) return null;
+  if (!isValidCharacter(character) || typeof gold !== 'string' || !/^(?:0|[1-9][0-9]*)$/.test(gold))
+    return null;
   const progression = parseProgression(value.progression);
   const equipment = parseGearLoadout(value.equipment);
   const inventory = parseGearInventory(value.inventory);
   const consumables = parseConsumableInventory(value.consumables);
   const materials = legacyMaterials ? {} : parseMaterialInventory(value.materials);
-  if (!progression || Object.values(progression.investments.attributes).some(Boolean)
-    || !hasSupportedCombatPools(effectiveCharacter(character, progression))
-    || !equipment || !inventory || !consumables || !materials
-    || !Array.isArray(ownedKitTiers) || !ownedKitTiers.every(readKitTier)
-    || new Set(ownedKitTiers).size !== ownedKitTiers.length || !readKitTier(equippedKitTier)
-    || !ownedKitTiers.includes(equippedKitTier)) return null;
-  return { character, progression, gold, equipment, inventory, consumables, ownedKitTiers: [...ownedKitTiers], equippedKitTier, materials };
+  if (
+    !progression ||
+    Object.values(progression.investments.attributes).some(Boolean) ||
+    !new Character(new Progression(progression).applyTo(character)).hasSupportedCombatPools ||
+    !equipment ||
+    !inventory ||
+    !consumables ||
+    !materials ||
+    !Array.isArray(ownedKitTiers) ||
+    !ownedKitTiers.every(isKitTier) ||
+    new Set(ownedKitTiers).size !== ownedKitTiers.length ||
+    !isKitTier(equippedKitTier) ||
+    !ownedKitTiers.includes(equippedKitTier)
+  )
+    return null;
+  return {
+    character,
+    progression,
+    gold,
+    equipment,
+    inventory,
+    consumables,
+    ownedKitTiers: [...ownedKitTiers],
+    equippedKitTier,
+    materials,
+  };
 }
 
-export function parseRoster(raw:string|null):RosterSave|null{
+export function parseRoster(raw: string | null): RosterSave | null {
   return parseVersionedRoster(raw, CURRENT_ROSTER_VERSION);
 }
 
-function parseVersionedRoster(raw: string | null, version: typeof CURRENT_ROSTER_VERSION | PreviousRosterVersion): RosterSave | null {
-  const value=decodeRecord(raw);
-  if(!value||value.version!==version||!Array.isArray(value.slots)||value.slots.length>MAX_CHARACTERS)return null;
-  const ids=new Set<string>(),slots:RosterSave['slots']=[];
-  for(const item of value.slots){
-    if (!item || typeof item !== 'object' || typeof item.id !== 'string'
-      || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(item.id) || ids.has(item.id)
-      || !Number.isSafeInteger(item.revision) || item.revision < 1
-      || (version >= 24 && item.needsSkillRespec !== undefined && item.needsSkillRespec !== true)) return null;
-    const pending = version < 24 || item.needsSkillRespec === true;
-    const identity = { id: item.id, revision: item.revision, ...(pending ? { needsSkillRespec: true as const } : {}) };
-    ids.add(item.id);
-    if (version < 27) {
-      if (item.status !== 'active' && item.status !== 'defeated') return null;
-      const checkpoint = parseVersionedCheckpoint(JSON.stringify(item.checkpoint), version);
-      if (!checkpoint) return null;
-      slots.push(withAdventure({
-        ...identity, shared: createSharedCharacter(checkpoint.character), adventure: null, expedition: null, expeditionOffers: {},
-      }, checkpoint, item.status));
-      continue;
-    }
-    const legacyMaterials = version === 27;
-    const shared = parseShared(item.shared, legacyMaterials);
-    if (!shared) return null;
-    const legacy = version === 27 || version === 28 ? version : undefined;
-    const oldPreview = legacy && isRecord(item.expedition) && item.expedition.kind === 'offer'
-      ? parseExpeditionPreview(item.expedition, legacy) : null;
-    const expedition = item.expedition === null || oldPreview ? null : parseExpedition(item.expedition, shared, legacy);
-    const expeditionOffers = legacy ? oldPreview ? { easy: oldPreview } : {} : parseExpeditionOffers(item.expeditionOffers);
-    if (!expeditionOffers || (expedition && expedition.run.route.phase !== 'ended' && Object.keys(expeditionOffers).length)
-      || Object.values(expeditionOffers).some(offer => offer.runId === expedition?.run.route.runId)) return null;
-    if ((item.expedition !== null && !expedition && !oldPreview) || (pending && (expedition || Object.keys(expeditionOffers).length))) return null;
-    const slot = { ...identity, shared, adventure: null, expedition, expeditionOffers };
-    if (item.adventure === null) {
-      if (pending) return null;
-      slots.push(slot);
-      continue;
-    }
-    if (!isRecord(item.adventure) || !isRecord(item.adventure.checkpoint)
-      || (item.adventure.status !== 'active' && item.adventure.status !== 'defeated')) return null;
-    const checkpoint = parseCheckpoint(JSON.stringify({ ...item.adventure.checkpoint, ...adventureFields(shared) }));
+function parseSlotExpedition(item: RawSave, version: SaveVersion, shared: SharedCharacterState) {
+  const legacy = version === 27 || version === 28 ? version : undefined;
+  const oldPreview =
+    legacy && isRecord(item.expedition) && item.expedition.kind === 'offer'
+      ? parseExpeditionPreview(item.expedition, legacy)
+      : null;
+  const expedition =
+    item.expedition === null || oldPreview ? null : parseExpedition(item.expedition, shared, legacy);
+  const expeditionOffers = legacy
+    ? oldPreview
+      ? { easy: oldPreview }
+      : {}
+    : parseExpeditionOffers(item.expeditionOffers);
+  if (
+    !expeditionOffers ||
+    (expedition && expedition.run.route.phase !== 'ended' && Object.keys(expeditionOffers).length) ||
+    Object.values(expeditionOffers).some((offer) => offer.runId === expedition?.run.route.runId)
+  )
+    return null;
+  return { expedition, expeditionOffers, oldPreview };
+}
+
+type SlotIdentity = Pick<RosterSave['slots'][number], 'id' | 'revision' | 'needsSkillRespec'>;
+function parseSlot(
+  item: RawSave,
+  version: SaveVersion,
+  identity: SlotIdentity,
+): RosterSave['slots'][number] | null {
+  const pending = identity.needsSkillRespec === true;
+  if (version < 27) {
+    if (item.status !== 'active' && item.status !== 'defeated') return null;
+    const checkpoint = parseVersionedCheckpoint(JSON.stringify(item.checkpoint), version);
     if (!checkpoint) return null;
-    slots.push(withAdventure(slot, checkpoint, item.adventure.status));
+    return withAdventure(
+      {
+        ...identity,
+        shared: createSharedCharacter(checkpoint.character),
+        adventure: null,
+        expedition: null,
+        expeditionOffers: {},
+      },
+      checkpoint,
+      item.status,
+    );
   }
-  return {version: CURRENT_ROSTER_VERSION,slots};
+  const legacyMaterials = version === 27;
+  const shared = parseShared(item.shared, legacyMaterials);
+  if (!shared) return null;
+  const state = parseSlotExpedition(item, version, shared);
+  if (!state) return null;
+  const { expedition, expeditionOffers, oldPreview } = state;
+  if (
+    (item.expedition !== null && !expedition && !oldPreview) ||
+    (pending && (expedition || Object.keys(expeditionOffers).length))
+  )
+    return null;
+  const slot = { ...identity, shared, adventure: null, expedition, expeditionOffers };
+  if (item.adventure === null) {
+    if (pending) return null;
+    return slot;
+  }
+  if (
+    !isRecord(item.adventure) ||
+    !isRecord(item.adventure.checkpoint) ||
+    (item.adventure.status !== 'active' && item.adventure.status !== 'defeated')
+  )
+    return null;
+  const checkpoint = parseCheckpoint(
+    JSON.stringify({ ...item.adventure.checkpoint, ...adventureFields(shared) }),
+  );
+  if (!checkpoint) return null;
+  return withAdventure(slot, checkpoint, item.adventure.status);
 }
-export function loadRoster(storage:Pick<Storage,'getItem'>,key=ROSTER_KEY):RosterObservation{
-  try {
-    const raw = storage.getItem(key);
-    if (raw !== null) {
-      const roster = parseRoster(raw);
-      return { status: roster ? 'ready' : 'invalid', raw, roster };
-    }
-    for (const { key: previousKey, version } of previousSaveKeys(key)) {
-      const previous = storage.getItem(previousKey);
-      if (previous !== null) {
-        const roster = parseVersionedRoster(previous, version);
-        return { status: roster ? 'ready' : 'invalid', raw: previous, source: version, roster };
-      }
-    }
-    return { status: 'empty', raw, roster: { version: CURRENT_ROSTER_VERSION, slots: [] } };
-  }catch{return {status:'unavailable',raw:null,roster:null};}
+
+export function parseVersionedRoster(
+  raw: string | null,
+  version: typeof CURRENT_ROSTER_VERSION | PreviousRosterVersion,
+): RosterSave | null {
+  const value = decodeRecord(raw);
+  if (
+    !value ||
+    value.version !== version ||
+    !Array.isArray(value.slots) ||
+    value.slots.length > MAX_CHARACTERS
+  )
+    return null;
+  const ids = new Set<string>(),
+    slots: RosterSave['slots'] = [];
+  for (const item of value.slots) {
+    if (
+      !isRecord(item) ||
+      !isCharacterId(item.id) ||
+      ids.has(item.id) ||
+      typeof item.revision !== 'number' ||
+      !Number.isSafeInteger(item.revision) ||
+      item.revision < 1 ||
+      (version >= 24 && item.needsSkillRespec !== undefined && item.needsSkillRespec !== true)
+    )
+      return null;
+    const pending = version < 24 || item.needsSkillRespec === true;
+    const identity = {
+      id: item.id,
+      revision: item.revision,
+      ...(pending ? { needsSkillRespec: true as const } : {}),
+    };
+    ids.add(item.id);
+    const slot = parseSlot(item, version, identity);
+    if (!slot) return null;
+    slots.push(slot);
+  }
+  return { version: CURRENT_ROSTER_VERSION, slots };
 }
-export function writeRoster(storage:Pick<Storage,'setItem'>,save:RosterSave,key=ROSTER_KEY):boolean{
-  try{const canonical=parseRoster(JSON.stringify(save));if(!canonical)return false;storage.setItem(key,JSON.stringify(canonical));return true;}catch{return false;}
+
+function isCharacterId(value: unknown): value is SlotIdentity['id'] {
+  return (
+    typeof value === 'string' &&
+    /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value)
+  );
 }

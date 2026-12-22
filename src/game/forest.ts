@@ -3,7 +3,13 @@ import { carveBossRoom } from './boss-room';
 import type { BiomeId } from './biomes';
 import type { RandomSource } from './dice';
 import { isReachableLayout, isValidLayout, MAP_BORDER, STEP_OFFSETS } from './terrain';
-import { hasInteriorThroughTrail, planTrails, TRAIL_FAMILIES, trailTiles, type TrailFamily } from './trail-layouts';
+import {
+  hasInteriorThroughTrail,
+  planTrails,
+  TRAIL_FAMILIES,
+  trailTiles,
+  type TrailFamily,
+} from './trail-layouts';
 import { carveSidePathsWithTerminals } from './side-paths';
 import { placeShops } from './shop-placement';
 import type { ShopKind } from './shops';
@@ -11,10 +17,16 @@ import type { Position, WorldGeometry } from './types';
 
 const MAX_CANDIDATES = 6;
 
-function carveTerrain(tileset: BiomeId, width: number, height: number, family: TrailFamily, rng: RandomSource) {
+function carveTerrain(
+  tileset: BiomeId,
+  width: number,
+  height: number,
+  family: TrailFamily,
+  rng: RandomSource,
+) {
   const { spawn, clearings, trails } = planTrails(family, width, height, rng);
   const randomInt = (range: number) => Math.floor(rng() * range);
-  const variation = (base: number) => String(base + Number(rng() < .25));
+  const variation = (base: number) => String(base + Number(rng() < 0.25));
   const tiles = Array.from({ length: height }, () => Array.from({ length: width }, () => variation(4)));
   for (const { center, radiusX, radiusY } of clearings) {
     for (let y = center.y - radiusY; y <= center.y + radiusY; y++)
@@ -29,14 +41,23 @@ function carveTerrain(tileset: BiomeId, width: number, height: number, family: T
     const [{ x, y }] = rocks.splice(randomInt(rocks.length), 1);
     tiles[y][x] = variation(6);
   }
-  const world: WorldGeometry = { tileset, width, height, spawn, tiles: tiles.map(row => row.join('')) };
+  const world: WorldGeometry = { tileset, width, height, spawn, tiles: tiles.map((row) => row.join('')) };
   const start = clearings[0];
   const startingRoom: Position[] = [];
   for (let y = spawn.y - start.radiusY; y <= spawn.y + start.radiusY; y++)
     for (let x = spawn.x - start.radiusX; x <= spawn.x + start.radiusX; x++) startingRoom.push({ x, y });
-  startingRoom.sort((a, b) => Math.abs(a.x - spawn.x) + Math.abs(a.y - spawn.y) - Math.abs(b.x - spawn.x) - Math.abs(b.y - spawn.y));
-  const junctions = trails.flatMap(trailTiles).filter(({ x, y }) => Object.values(STEP_OFFSETS)
-    .filter(step => /^[23]$/.test(world.tiles[y + step.y]?.[x + step.x] ?? '')).length >= 3);
+  startingRoom.sort(
+    (a, b) =>
+      Math.abs(a.x - spawn.x) + Math.abs(a.y - spawn.y) - Math.abs(b.x - spawn.x) - Math.abs(b.y - spawn.y),
+  );
+  const junctions = trails
+    .flatMap(trailTiles)
+    .filter(
+      ({ x, y }) =>
+        Object.values(STEP_OFFSETS).filter((step) =>
+          /^[23]$/.test(world.tiles[y + step.y]?.[x + step.x] ?? ''),
+        ).length >= 3,
+    );
   return { world, startingRoom, junctions, mainTrail: trails.flatMap(trailTiles) };
 }
 
@@ -46,16 +67,29 @@ function repeatsLayout(world: WorldGeometry, previous?: WorldGeometry): boolean 
   return world.tiles.every((row, y) => mask(row) === mask(previous.tiles[y]));
 }
 
-export function generateTerrain(tileset: BiomeId, rng: RandomSource, previous?: WorldGeometry): WorldGeometry {
+export function generateTerrain(
+  tileset: BiomeId,
+  rng: RandomSource,
+  previous?: WorldGeometry,
+): WorldGeometry {
   return generateTerrainWithShops(tileset, rng, [], previous).world;
 }
 
-export function generateTerrainWithShops(tileset: BiomeId, rng: RandomSource, kinds: readonly ShopKind[], previous?: WorldGeometry) {
+export function generateTerrainWithShops(
+  tileset: BiomeId,
+  rng: RandomSource,
+  kinds: readonly ShopKind[],
+  previous?: WorldGeometry,
+) {
   return generateMapTerrain(tileset, rng, kinds, previous);
 }
 
 export function generateTerrainWithFeatures(
-  tileset: BiomeId, rng: RandomSource, kinds: readonly ShopKind[], request: { floorTrap: boolean; boss?: BossId }, previous?: WorldGeometry,
+  tileset: BiomeId,
+  rng: RandomSource,
+  kinds: readonly ShopKind[],
+  request: { floorTrap: boolean; boss?: BossId },
+  previous?: WorldGeometry,
 ) {
   const result = generateMapTerrain(tileset, rng, kinds, previous, request);
   if (!result.chest) throw new Error('No terminal for the required chest.');
@@ -63,7 +97,11 @@ export function generateTerrainWithFeatures(
 }
 
 function generateMapTerrain(
-  tileset: BiomeId, rng: RandomSource, kinds: readonly ShopKind[], previous?: WorldGeometry, request?: { floorTrap: boolean; boss?: BossId },
+  tileset: BiomeId,
+  rng: RandomSource,
+  kinds: readonly ShopKind[],
+  previous?: WorldGeometry,
+  request?: { floorTrap: boolean; boss?: BossId },
 ) {
   const width = 20 + Math.floor(rng() * 21);
   const height = 20 + Math.floor(rng() * 21);
@@ -78,20 +116,37 @@ function generateMapTerrain(
     if (expanded.terminals.length < minimum) return null;
     const shops = placeShops(world.spawn, startingRoom, junctions, expanded.terminals, kinds);
     if (!shops || repeatsLayout(expanded.world, previous)) return null;
-    const occupied = [world.spawn, ...Object.values(shops)];
-    const free = (tile: Position) => !occupied.some(other => tile.x === other.x && tile.y === other.y);
-    const chest = request ? expanded.terminals.find(free) : undefined;
+    const features = placeFeatures(world.spawn, Object.values(shops), expanded.terminals, mainTrail);
+    if (!features) return null;
+    const { occupied, chest, floorTrap } = features;
+    if (!isReachableLayout(expanded.world, occupied)) return null;
+    const room = request?.boss && carveBossRoom(expanded.world, request.boss, occupied, rng);
+    if (request?.boss && !room) return null;
+    if (room && repeatsLayout(room.world, previous)) return null;
+    return {
+      world: room ? room.world : expanded.world,
+      shops,
+      chest,
+      floorTrap,
+      bossRoom: room ? room.bossRoom : undefined,
+    };
+  }
+  function placeFeatures(
+    spawn: Position,
+    shopTiles: Position[],
+    terminals: readonly Position[],
+    mainTrail: readonly Position[],
+  ) {
+    const occupied = [spawn, ...shopTiles];
+    const free = (tile: Position) => !occupied.some((other) => tile.x === other.x && tile.y === other.y);
+    const chest = request ? terminals.find(free) : undefined;
     if (request && !chest) return null;
     if (chest) occupied.push(chest);
     const availableTrail = request?.floorTrap ? mainTrail.filter(free) : [];
     const floorTrap = request?.floorTrap ? availableTrail[Math.floor(rng() * availableTrail.length)] : null;
     if (request?.floorTrap && !floorTrap) return null;
     if (floorTrap) occupied.push(floorTrap);
-    if (!isReachableLayout(expanded.world, occupied)) return null;
-    const room = request?.boss && carveBossRoom(expanded.world, request.boss, occupied, rng);
-    if (request?.boss && !room) return null;
-    if (room && repeatsLayout(room.world, previous)) return null;
-    return { world: room ? room.world : expanded.world, shops, chest, floorTrap, bossRoom: room ? room.bossRoom : undefined };
+    return { occupied, chest, floorTrap };
   }
 
   for (let attempt = 0; attempt < MAX_CANDIDATES; attempt++) {
@@ -101,14 +156,23 @@ function generateMapTerrain(
   }
   // Cross and spiral have different masks on every supported rectangle.
   for (const family of ['cross', 'spiral', 'offset-loop'] as const) {
-    const result = accept(carveTerrain(tileset, width, height, family, () => 0), false);
+    const result = accept(
+      carveTerrain(tileset, width, height, family, () => 0),
+      false,
+    );
     if (result) return result;
   }
   if (request?.boss) {
     // A small map can have no isolated chamber after the other features reserve their tiles.
     // Try roomier layouts with distinct dimensions so one cannot repeat the previous map.
-    for (const [fallbackWidth, fallbackHeight] of [[30, 30], [32, 28]]) {
-      const result = accept(carveTerrain(tileset, fallbackWidth, fallbackHeight, 'cross', () => 0), false);
+    for (const [fallbackWidth, fallbackHeight] of [
+      [30, 30],
+      [32, 28],
+    ]) {
+      const result = accept(
+        carveTerrain(tileset, fallbackWidth, fallbackHeight, 'cross', () => 0),
+        false,
+      );
       if (result) return result;
     }
   }

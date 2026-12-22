@@ -1,17 +1,42 @@
 export const EXPEDITION_ROUTES = {
   easy: {
-    label: 'Easy', name: 'Fernwood Trail', biome: 'forest', biomeLabel: 'Forest', kitTier: 2, materialTier: 1,
-    nodes: [{ id: 'moss-hollow', name: 'Moss Hollow' }, { id: 'briar-crossing', name: 'Briar Crossing' }],
+    label: 'Easy',
+    name: 'Fernwood Trail',
+    biome: 'forest',
+    biomeLabel: 'Forest',
+    kitTier: 2,
+    materialTier: 1,
+    nodes: [
+      { id: 'moss-hollow', name: 'Moss Hollow' },
+      { id: 'briar-crossing', name: 'Briar Crossing' },
+    ],
   },
   medium: {
-    label: 'Medium', name: 'Reedwater Reach', biome: 'swamp', biomeLabel: 'Swamp', kitTier: 3, materialTier: 2,
-    nodes: [{ id: 'sedge-bank', name: 'Sedge Bank' }, { id: 'reed-maze', name: 'Reed Maze' },
-      { id: 'drowned-causeway', name: 'Drowned Causeway' }],
+    label: 'Medium',
+    name: 'Reedwater Reach',
+    biome: 'swamp',
+    biomeLabel: 'Swamp',
+    kitTier: 3,
+    materialTier: 2,
+    nodes: [
+      { id: 'sedge-bank', name: 'Sedge Bank' },
+      { id: 'reed-maze', name: 'Reed Maze' },
+      { id: 'drowned-causeway', name: 'Drowned Causeway' },
+    ],
   },
   hard: {
-    label: 'Hard', name: 'Redstone Pass', biome: 'badlands', biomeLabel: 'Badlands', kitTier: 4, materialTier: 3,
-    nodes: [{ id: 'dust-gate', name: 'Dust Gate' }, { id: 'shale-gully', name: 'Shale Gully' },
-      { id: 'sunscar-ridge', name: 'Sunscar Ridge' }, { id: 'redstone-summit', name: 'Redstone Summit' }],
+    label: 'Hard',
+    name: 'Redstone Pass',
+    biome: 'badlands',
+    biomeLabel: 'Badlands',
+    kitTier: 4,
+    materialTier: 3,
+    nodes: [
+      { id: 'dust-gate', name: 'Dust Gate' },
+      { id: 'shale-gully', name: 'Shale Gully' },
+      { id: 'sunscar-ridge', name: 'Sunscar Ridge' },
+      { id: 'redstone-summit', name: 'Redstone Summit' },
+    ],
   },
 } as const;
 

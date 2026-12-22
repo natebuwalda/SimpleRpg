@@ -1,15 +1,21 @@
 import type { BiomeId } from './biomes';
 import type { MonsterStats } from './monsters';
-import { rarityWaveBudget } from './waves';
+import { Wave } from './waves';
 
 export const BOSS_IDS_BY_BIOME = {
-  forest: 'dire-boar', swamp: 'black-dragon', grass: 'bandit-lord', cave: 'cave-bear',
-  desert: 'toxic-scorpion', badlands: 'stone-basilisk', crypt: 'flesh-golem', dungeon: 'ogre-hulk',
+  forest: 'dire-boar',
+  swamp: 'black-dragon',
+  grass: 'bandit-lord',
+  cave: 'cave-bear',
+  desert: 'toxic-scorpion',
+  badlands: 'stone-basilisk',
+  crypt: 'flesh-golem',
+  dungeon: 'ogre-hulk',
 } as const satisfies Record<BiomeId, string>;
 
 export const TUTORIAL_BOSS_ID = 'slymok';
 export const SLYMOK_GOLD_MAX = 3;
-export type BossId = typeof BOSS_IDS_BY_BIOME[BiomeId] | typeof TUTORIAL_BOSS_ID;
+export type BossId = (typeof BOSS_IDS_BY_BIOME)[BiomeId] | typeof TUTORIAL_BOSS_ID;
 type BossDefinition = Omit<MonsterStats, 'xp'> & { name: string };
 
 export const BOSSES = {
@@ -32,6 +38,11 @@ export function bossStats(id: BossId, wave: number): MonsterStats {
   const { maxHp, attack, defense, initiative } = BOSSES[id];
   if (id === TUTORIAL_BOSS_ID) return { maxHp, attack, defense, initiative, xp: 1 };
   const bonus = Math.floor(Math.max(0, Math.min(wave, 13) - 4) / 3) + Math.max(0, wave - 13);
-  return { maxHp: maxHp + bonus, attack: attack + bonus, defense: defense + bonus,
-    initiative: initiative + bonus, xp: rarityWaveBudget(wave) };
+  return {
+    maxHp: maxHp + bonus,
+    attack: attack + bonus,
+    defense: defense + bonus,
+    initiative: initiative + bonus,
+    xp: new Wave(wave).rarityBudget,
+  };
 }

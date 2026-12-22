@@ -3,9 +3,13 @@ import { attack, checkpoint, readCheckpoint, seed, setCombatFaces, steps } from 
 
 test('a phone player reads both sides of combat and opens an effect without acting', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
-  await seed(page, { ...checkpoint, position: { x: 14, y: 15 },
-    character: { ...checkpoint.character, classId: 'rogue' }, currentResources: 2,
-    activeElixir: { item: 'cunning-elixir:rare:1', remaining: 2 }, overextended: 1,
+  await seed(page, {
+    ...checkpoint,
+    position: { x: 14, y: 15 },
+    character: { ...checkpoint.character, classId: 'rogue' },
+    currentResources: 2,
+    activeElixir: { item: 'cunning-elixir:rare:1', remaining: 2 },
+    overextended: 1,
   });
   const hero = page.getByRole('group', { name: 'Hero effects' });
   const enemy = page.getByRole('group', { name: 'Enemy effects' });
@@ -37,7 +41,9 @@ test('a phone player reads both sides of combat and opens an effect without acti
 
 test('an expired focused Shield chit returns focus to the basic attack', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
-  await seed(page, { ...checkpoint, position: { x: 14, y: 15 },
+  await seed(page, {
+    ...checkpoint,
+    position: { x: 14, y: 15 },
     character: { ...checkpoint.character, classId: 'wizard' },
     equipment: { weapon: 'weapon:magic:prowess:1', armor: null },
   });
@@ -58,11 +64,16 @@ test('an expired focused Shield chit returns focus to the basic attack', async (
 
 test('choosing another action preserves chits and the partially resolved turn', async ({ page }) => {
   const potion = 'resource-potion:common:1';
-  await seed(page, { ...checkpoint, position: { x: 14, y: 15 }, consumables: { [potion]: 1 },
+  await seed(page, {
+    ...checkpoint,
+    position: { x: 14, y: 15 },
+    consumables: { [potion]: 1 },
     equipment: { weapon: 'weapon:melee:prowess:1', armor: null },
   });
   await steps(page, 'right', 1, [...Array(8).fill(1), 8, 1, 1]);
-  await expect(page.getByRole('list', { name: 'Turn Order' }).getByRole('listitem').first()).toContainText('Slime');
+  await expect(page.getByRole('list', { name: 'Turn Order' }).getByRole('listitem').first()).toContainText(
+    'Slime',
+  );
   await setCombatFaces(page, Array(20).fill(1));
   await page.getByRole('button', { name: 'Momentum', exact: true }).tap();
   for (let turn = 0; turn < 4; turn++) await attack(page, Array(20).fill(1));

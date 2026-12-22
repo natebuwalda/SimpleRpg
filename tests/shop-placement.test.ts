@@ -28,8 +28,14 @@ test('placement uses the starting clearing, junctions and terminal room, and req
 });
 
 test('a short unroomed fallback spur keeps the guaranteed market reachable', () => {
-  const world: WorldGeometry = { tileset: 'forest', width: 20, height: 20, spawn: { x: 4, y: 4 },
-    tiles: Array.from({ length: 20 }, (_, y) => Array.from({ length: 20 }, (_, x) => y === 4 && x >= 4 && x < 16 ? '2' : '4').join('')),
+  const world: WorldGeometry = {
+    tileset: 'forest',
+    width: 20,
+    height: 20,
+    spawn: { x: 4, y: 4 },
+    tiles: Array.from({ length: 20 }, (_, y) =>
+      Array.from({ length: 20 }, (_, x) => (y === 4 && x >= 4 && x < 16 ? '2' : '4')).join(''),
+    ),
   };
   const expanded = carveSidePathsWithTerminals(world, () => 0, 'required');
   expect(expanded.terminals).toHaveLength(1);
@@ -40,14 +46,15 @@ test('a short unroomed fallback spur keeps the guaranteed market reachable', () 
 });
 
 test('merchants coexist across biomes without blocking or sharing tiles with monsters', () => {
-  for (const biome of BIOME_IDS) for (let i = 1; i <= 16; i++) {
-    const rng = seeded(i * 2821);
-    const { world, shops } = generateTerrainWithShops(biome, rng, all);
-    const positions = all.map(kind => shops[kind]!);
-    expect(positions.every(position => position && isWalkable(world, position))).toBe(true);
-    const monsters = placeMonsters(world, ['slime', 'slime', 'slime'], [], positions, rng);
-    const occupied = [world.spawn, ...positions, ...monsters.map(monster => monster.position)];
-    expect(new Set(occupied.map(({ x, y }) => `${x},${y}`)).size).toBe(7);
-    expect(isReachableLayout(world, occupied)).toBe(true);
-  }
+  for (const biome of BIOME_IDS)
+    for (let i = 1; i <= 16; i++) {
+      const rng = seeded(i * 2821);
+      const { world, shops } = generateTerrainWithShops(biome, rng, all);
+      const positions = all.map((kind) => shops[kind]!);
+      expect(positions.every((position) => position && isWalkable(world, position))).toBe(true);
+      const monsters = placeMonsters(world, ['slime', 'slime', 'slime'], [], positions, rng);
+      const occupied = [world.spawn, ...positions, ...monsters.map((monster) => monster.position)];
+      expect(new Set(occupied.map(({ x, y }) => `${x},${y}`)).size).toBe(7);
+      expect(isReachableLayout(world, occupied)).toBe(true);
+    }
 });

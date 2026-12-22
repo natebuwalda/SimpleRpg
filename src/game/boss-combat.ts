@@ -1,15 +1,19 @@
+import type { BossId } from './bosses';
 import type { BattleState } from './types';
 import { MAX_COMBAT_POOL } from './dice';
 
-const patterns = {
-  'dire-boar': ['attack', 'windUp', 'charge'],
-  'black-dragon': ['attack', 'murk', 'attack'],
-  'bandit-lord': ['attack', 'parry', 'attack'],
-  'cave-bear': ['maul', 'recover'],
-  'stone-basilisk': ['attack', 'gazeWarning', 'gaze'],
-  slymok: ['attack', 'puffUp', 'deflate'],
-} as const;
-type PatternAction = typeof patterns[keyof typeof patterns][number];
+type PatternAction =
+  | 'attack'
+  | 'windUp'
+  | 'charge'
+  | 'murk'
+  | 'parry'
+  | 'maul'
+  | 'recover'
+  | 'gazeWarning'
+  | 'gaze'
+  | 'puffUp'
+  | 'deflate';
 export type BossAction = PatternAction | 'stitchPrep' | 'stitchHeal' | 'stitchInterrupted';
 export const BOAR_CHARGE_DICE = 4;
 export const MAUL_DICE = 3;
@@ -22,19 +26,65 @@ export const OGRE_DEFENSE_PENALTY = 2;
 export const SLYMOK_DEFENSE_SWING = 2;
 
 export function freshBossEffects() {
-  return { fog: false, parry: false, venomApplied: false, venomTicks: 0,
-    gazeActive: false, gazeQueued: false, stitchUsed: false, stitchDamage: null as number | null, chainsBroken: false, slymokDefense: 0 };
+  return {
+    fog: false,
+    parry: false,
+    venomApplied: false,
+    venomTicks: 0,
+    gazeActive: false,
+    gazeQueued: false,
+    stitchUsed: false,
+    stitchDamage: null as number | null,
+    chainsBroken: false,
+    slymokDefense: 0,
+  };
 }
 
-export function nextBossAction({ enemy, enemyHp, bossTurns, bossEffects }: Pick<BattleState, 'enemy' | 'enemyHp' | 'bossTurns' | 'bossEffects'>): BossAction | null {
+type BossTurn = Pick<BattleState, 'enemyHp' | 'bossTurns' | 'bossEffects'> & {
+  maxHp: number;
+  hpBeforeTurn: number;
+};
+type BossStrategy = (turn: BossTurn) => BossAction;
+
+function cycle(pattern: readonly [PatternAction, ...PatternAction[]]): BossStrategy {
+  return ({ bossTurns }) => pattern[bossTurns % pattern.length] ?? pattern[0];
+}
+
+const attack: BossStrategy = () => 'attack';
+
+const strategies: Record<BossId, BossStrategy> = {
+  'dire-boar': cycle(['attack', 'windUp', 'charge']),
+  'black-dragon': cycle(['attack', 'murk', 'attack']),
+  'bandit-lord': cycle(['attack', 'parry', 'attack']),
+  'cave-bear': cycle(['maul', 'recover']),
+  'stone-basilisk': cycle(['attack', 'gazeWarning', 'gaze']),
+  slymok: cycle(['attack', 'puffUp', 'deflate']),
+  'ogre-hulk': attack,
+  'toxic-scorpion': attack,
+  'flesh-golem'({ enemyHp, maxHp, hpBeforeTurn, bossEffects }) {
+    if (bossEffects.stitchDamage !== null)
+      return bossEffects.stitchDamage >= STITCH_INTERRUPT ? 'stitchInterrupted' : 'stitchHeal';
+    return !bossEffects.stitchUsed && Math.max(enemyHp, hpBeforeTurn) * 2 <= maxHp ? 'stitchPrep' : 'attack';
+  },
+};
+
+export function nextBossAction(
+  {
+    enemy,
+    enemyHp,
+    bossTurns,
+    bossEffects,
+  }: Pick<BattleState, 'enemy' | 'enemyHp' | 'bossTurns' | 'bossEffects'>,
+  hpBeforeTurn = enemyHp,
+): BossAction | null {
   if (enemy.kind !== 'boss') return null;
-  if (enemy.bossId === 'flesh-golem') {
-    if (bossEffects.stitchDamage !== null) return bossEffects.stitchDamage >= STITCH_INTERRUPT ? 'stitchInterrupted' : 'stitchHeal';
-    if (!bossEffects.stitchUsed && enemyHp * 2 <= enemy.stats.maxHp) return 'stitchPrep';
-  }
-  if (enemy.bossId === 'ogre-hulk' || enemy.bossId === 'toxic-scorpion' || enemy.bossId === 'flesh-golem') return 'attack';
-  const pattern = patterns[enemy.bossId];
-  return pattern[bossTurns % pattern.length];
+  return strategies[enemy.bossId]({
+    enemyHp,
+    hpBeforeTurn,
+    maxHp: enemy.stats.maxHp,
+    bossTurns,
+    bossEffects,
+  });
 }
 
 export function gazeInBindPreview(state: BattleState): boolean {
@@ -43,7 +93,18 @@ export function gazeInBindPreview(state: BattleState): boolean {
 
 export function bossCombatPools({ enemy, bossEffects }: Pick<BattleState, 'enemy' | 'bossEffects'>) {
   return {
-    attack: Math.min(MAX_COMBAT_POOL, enemy.stats.attack + (bossEffects.chainsBroken ? OGRE_ATTACK_BONUS : 0)),
-    defense: Math.min(MAX_COMBAT_POOL, Math.max(0, enemy.stats.defense + bossEffects.slymokDefense - (bossEffects.chainsBroken ? OGRE_DEFENSE_PENALTY : 0))),
+    attack: Math.min(
+      MAX_COMBAT_POOL,
+      enemy.stats.attack + (bossEffects.chainsBroken ? OGRE_ATTACK_BONUS : 0),
+    ),
+    defense: Math.min(
+      MAX_COMBAT_POOL,
+      Math.max(
+        0,
+        enemy.stats.defense +
+          bossEffects.slymokDefense -
+          (bossEffects.chainsBroken ? OGRE_DEFENSE_PENALTY : 0),
+      ),
+    ),
   };
 }

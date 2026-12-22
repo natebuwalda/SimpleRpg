@@ -24,11 +24,15 @@ test('a Rogue who wins initiative can choose Melee immediately', async ({ page }
   await expect(result(page)).toHaveText(/^Turn 1\./);
 });
 
-test('Opening Prepare spends once and Stealth can protect a Rogue who still acts second', async ({ page }) => {
+test('Opening Prepare spends once and Stealth can protect a Rogue who still acts second', async ({
+  page,
+}) => {
   await seed(page, { ...checkpoint, character: rogue, position: adjacent, currentResources: 0 });
   await steps(page, 'right', 1, behind);
   await expect(order(page)).toHaveText(['Slime · 3 successes', 'You · 1 success']);
-  await expect(opening(page)).toHaveAccessibleDescription(/1 Resource.*Slime would act first.*Slime acts on a Stealth tie/);
+  await expect(opening(page)).toHaveAccessibleDescription(
+    /1 Resource.*Slime would act first.*Slime acts on a Stealth tie/,
+  );
   await opening(page).tap();
   await expect(result(page)).toHaveText(/^Opening Prepare:/);
   await expect(order(page)).toHaveText(['Slime · 3 successes', 'You · 2 successes']);
@@ -71,13 +75,19 @@ test('an undetected Rogue can Run and still see the check that prevented the hit
   await expect(page.getByLabel('Slime detection dice')).toContainText('Successes: 0');
 });
 
-for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
-  test(`Opening Prepare stays reachable and held input spends once at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+for (const viewport of [
+  { width: 320, height: 568 },
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+]) {
+  test(`Opening Prepare stays reachable and held input spends once at ${viewport.width}×${viewport.height}`, async ({
+    page,
+  }) => {
     await page.setViewportSize(viewport);
     await seed(page, { ...checkpoint, character: rogue, position: adjacent, currentResources: 3 });
     await steps(page, 'right', 1, behind);
     const button = opening(page);
-    await button.evaluate(node => node.scrollIntoView({ block: 'center' }));
+    await button.evaluate((node) => node.scrollIntoView({ block: 'center' }));
     const box = (await button.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(48);
     await expect(button).toBeInViewport({ ratio: 1 });

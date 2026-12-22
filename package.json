@@ -3,23 +3,56 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "tools/lint"
+  ],
+  "overrides": {
+    "ts-api-utils": {
+      "typescript": "6.0.3"
+    }
+  },
   "engines": {
     "node": ">=24.21.0 <25"
   },
   "scripts": {
     "dev": "vite --host 127.0.0.1",
-    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "tsc --noEmit && tsc --project tsconfig.core.json",
     "test": "vitest run",
     "test:e2e": "npm run build && playwright test",
     "build": "vite build",
-    "preview": "vite preview --host 127.0.0.1"
+    "preview": "vite preview --host 127.0.0.1",
+    "deadcode": "knip",
+    "architecture": "depcruise src --config .dependency-cruiser.cjs",
+    "diagram": "depcruise src --config .dependency-cruiser.cjs --output-type mermaid --collapse 2 --output-to architecture.mmd",
+    "lint:css": "stylelint \"src/**/*.css\"",
+    "duplication": "jscpd src --reporters console,json --output reports/duplication",
+    "mutate": "stryker run",
+    "complexity": "eslint src --rule \"sonarjs/cognitive-complexity: [warn, 15]\"",
+    "check:indexes": "node scripts/check-indexes.mjs",
+    "analyze": "npm run lint && npm run format:check && npm run typecheck && npm run check:indexes && npm run deadcode && npm run architecture && npm run lint:css",
+    "verify": "npm run analyze && npm test && npm run test:e2e"
   },
   "dependencies": {
     "phaser": "4.2.1"
   },
   "devDependencies": {
+    "@eslint/js": "10.0.1",
     "@playwright/test": "1.65.1",
+    "@stryker-mutator/core": "10.2.0",
+    "@stryker-mutator/vitest-runner": "10.2.0",
+    "@swc/core": "1.16.32",
     "@types/node": "24.19.2",
+    "dependency-cruiser": "18.9.1",
+    "eslint": "10.17.0",
+    "eslint-plugin-sonarjs": "4.2.3",
+    "jscpd": "5.4.4",
+    "knip": "6.57.0",
+    "prettier": "3.10.3",
+    "stylelint": "18.2.0",
+    "stylelint-config-recommended": "19.1.0",
     "typescript": "7.0.2",
     "vite": "8.3.8",
     "vitest": "5.1.0"

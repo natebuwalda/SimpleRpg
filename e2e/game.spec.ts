@@ -1,6 +1,5 @@
 import { test, expect } from '@playwright/test';
-
-import { enterBattle, seed, checkpoint, attack, losingFaces, setCombatFaces, startAdventure, steps, readCheckpoint } from './helpers';
+import { enterBattle, seed, attack, setCombatFaces, startAdventure, steps, readCheckpoint } from './helpers';
 
 test('attack resolves one turn per activation', async ({ page }) => {
   await enterBattle(page);
@@ -66,7 +65,7 @@ test('blur and repeated keys do not add movement', async ({ page }) => {
 
 test('refresh continues exploration', async ({ page }) => {
   await seed(page);
-  await steps(page,'right');
+  await steps(page, 'right');
   await page.reload();
   await page.getByRole('button', { name: 'Resume', exact: true }).tap();
   await expect(page.getByLabel('Position')).toHaveText('4, 3');
@@ -83,9 +82,9 @@ test('refresh during battle restores safe checkpoint', async ({ page }) => {
 
 test('new game cancel preserves save', async ({ page }) => {
   await seed(page);
-  await steps(page,'right');
+  await steps(page, 'right');
   await page.reload();
-  await page.getByRole('button',{name:'New Character',exact:true}).click();
+  await page.getByRole('button', { name: 'New Character', exact: true }).click();
   await page.getByRole('button', { name: 'Cancel', exact: true }).tap();
   await page.getByRole('button', { name: 'Resume', exact: true }).tap();
   await expect(page.getByLabel('Position')).toHaveText('4, 3');
@@ -109,10 +108,19 @@ test('victory persists across refresh and cleared tile remains walkable', async 
 test('mobile controls fit through portrait and landscape rotation', async ({ page }) => {
   await page.goto('./');
   await startAdventure(page);
-  const { world: { spawn } } = await readCheckpoint(page);
-  for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
+  const {
+    world: { spawn },
+  } = await readCheckpoint(page);
+  for (const viewport of [
+    { width: 320, height: 568 },
+    { width: 390, height: 844 },
+    { width: 844, height: 390 },
+  ]) {
     await page.setViewportSize(viewport);
-    for (const button of await page.getByRole('button').filter({hasNotText:'Return to characters'}).all()) {
+    for (const button of await page
+      .getByRole('button')
+      .filter({ hasNotText: 'Return to characters' })
+      .all()) {
       const box = await button.boundingBox();
       expect(box).not.toBeNull();
       expect(box!.width).toBeGreaterThanOrEqual(48);
@@ -143,14 +151,18 @@ test('battle ignores commands while hidden and resumes cleanly', async ({ page }
 
 test('production base path loads assets and survives refresh', async ({ page }) => {
   const failures: string[] = [];
-  page.on('pageerror', error => failures.push(error.message));
-  page.on('response', response => { if (response.status() >= 400) failures.push(`${response.status()} ${response.url()}`); });
-  page.on('requestfailed', request => failures.push(request.url()));
+  page.on('pageerror', (error) => failures.push(error.message));
+  page.on('response', (response) => {
+    if (response.status() >= 400) failures.push(`${response.status()} ${response.url()}`);
+  });
+  page.on('requestfailed', (request) => failures.push(request.url()));
   await page.goto('./');
   await expect(page.locator('canvas')).toBeAttached();
   await page.screenshot({ path: 'test-results/phone-title.png', fullPage: true });
   await startAdventure(page);
-  const { world: { spawn } } = await readCheckpoint(page);
+  const {
+    world: { spawn },
+  } = await readCheckpoint(page);
   await expect(page.getByLabel('Position')).toHaveText(`${spawn.x}, ${spawn.y}`);
   await page.screenshot({ path: 'test-results/phone-exploration.png', fullPage: true });
   await page.reload();
@@ -184,7 +196,7 @@ test('keyboard focus survives battle resolution', async ({ page }) => {
   await page.keyboard.press('Enter');
   await expect(attack).toBeEnabled();
   await expect(attack).toBeFocused();
-  await setCombatFaces(page, [8,8,8,8,8,1,1,1,1]);
+  await setCombatFaces(page, [8, 8, 8, 8, 8, 1, 1, 1, 1]);
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
 });

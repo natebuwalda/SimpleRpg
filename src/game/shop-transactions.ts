@@ -13,15 +13,22 @@ export type ShopTrade =
 type Inventory<T extends string> = Partial<Record<T, number>>;
 type Offer<T extends string> = { item: T; sold: boolean };
 
-function purchase<T extends string>(offers: Offer<T>[], index: number, bag: Inventory<T>, gold: bigint, priceFor: (item: T) => number) {
+function purchase<T extends string>(
+  offers: Offer<T>[],
+  index: number,
+  bag: Inventory<T>,
+  gold: bigint,
+  priceFor: (item: T) => number,
+) {
   if (!Number.isSafeInteger(index) || index < 0 || index >= offers.length) return null;
   const { item, sold } = offers[index];
   const price = BigInt(priceFor(item));
   const count = (bag[item] ?? 0) + 1;
   if (sold || gold < price || !Number.isSafeInteger(count)) return null;
   return {
-    offers: offers.map((offer, at) => at === index ? { ...offer, sold: true } : offer),
-    bag: { ...bag, [item]: count }, gold: (gold - price).toString(),
+    offers: offers.map((offer, at) => (at === index ? { ...offer, sold: true } : offer)),
+    bag: { ...bag, [item]: count },
+    gold: (gold - price).toString(),
   };
 }
 
@@ -35,18 +42,40 @@ function sell<T extends string>(bag: Inventory<T>, item: T, gold: bigint, price:
 }
 
 export function applyShopTrade(checkpoint: Checkpoint, trade: ShopTrade): Checkpoint | null {
-  const shop = checkpoint.shops.find(shop => shop.kind === trade.shop);
+  const shop = checkpoint.shops.find((shop) => shop.kind === trade.shop);
   if (!shop || !canReachShop(checkpoint.position, shop)) return null;
   const gold = BigInt(checkpoint.gold);
   if (trade.type === 'buyGear') {
-    const bought = purchase(shop.offers, trade.offerIndex, checkpoint.inventory, gold, () => buyPrice(shop, trade.offerIndex));
-    return bought && { ...checkpoint, gold: bought.gold, inventory: bought.bag,
-      shops: checkpoint.shops.map(entry => entry === shop ? { ...shop, offers: bought.offers } : entry) };
+    const bought = purchase(shop.offers, trade.offerIndex, checkpoint.inventory, gold, () =>
+      buyPrice(shop, trade.offerIndex),
+    );
+    return (
+      bought && {
+        ...checkpoint,
+        gold: bought.gold,
+        inventory: bought.bag,
+        shops: checkpoint.shops.map((entry) => (entry === shop ? { ...shop, offers: bought.offers } : entry)),
+      }
+    );
   }
   if (trade.type === 'buyConsumable') {
-    const bought = purchase(shop.consumableOffers, trade.offerIndex, checkpoint.consumables, gold, consumableBuyPrice);
-    return bought && { ...checkpoint, gold: bought.gold, consumables: bought.bag,
-      shops: checkpoint.shops.map(entry => entry === shop ? { ...shop, consumableOffers: bought.offers } : entry) };
+    const bought = purchase(
+      shop.consumableOffers,
+      trade.offerIndex,
+      checkpoint.consumables,
+      gold,
+      consumableBuyPrice,
+    );
+    return (
+      bought && {
+        ...checkpoint,
+        gold: bought.gold,
+        consumables: bought.bag,
+        shops: checkpoint.shops.map((entry) =>
+          entry === shop ? { ...shop, consumableOffers: bought.offers } : entry,
+        ),
+      }
+    );
   }
   if (trade.type === 'sellGear') {
     const item = readGear(trade.item);

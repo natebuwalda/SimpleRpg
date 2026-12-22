@@ -5,7 +5,7 @@ const character = { ...checkpoint.character, name: 'Ash', classId: 'cleric' as c
 const adjacent = { x: 14, y: 15 };
 const balance = (page: Page) => page.getByLabel('Resources', { exact: true });
 const command = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const oneSuccess = [8,1,1, 1,1,1, 1,1,1,1];
+const oneSuccess = [8, 1, 1, 1, 1, 1, 1, 1, 1, 1];
 
 test('a Cleric starts with half Resources and can spend or restore one on a turn', async ({ page }) => {
   await page.goto('./');
@@ -13,7 +13,9 @@ test('a Cleric starts with half Resources and can spend or restore one on a turn
   await createCharacter(page, { ...character, attributes: { prowess: 2, cunning: 4, resistance: 2 } });
   await expect(page.getByLabel('Character class')).toHaveText('Cleric');
   await expect(page.getByLabel('Creation Heal and Smite pool')).toHaveText('5d10 · 5d10');
-  await page.evaluate(() => { Math.random = () => 0; });
+  await page.evaluate(() => {
+    Math.random = () => 0;
+  });
   await command(page, 'Begin adventure').click();
   await expect(balance(page)).toHaveText('5 / 10 Resources');
   await walkToEncounter(page);
@@ -21,12 +23,17 @@ test('a Cleric starts with half Resources and can spend or restore one on a turn
   await setCombatFaces(page, Array(14).fill(1));
   await command(page, 'Heal').tap();
   await expect(balance(page)).toHaveText('4 / 10 Resources');
-  await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Heal: 0 Health restored. Spent 1 Resource.');
-  const healRow = page.getByRole('list', { name: 'Last turn' }).getByRole('listitem').filter({ hasText: 'Heal: 0 Health restored.' });
+  await expect(page.getByRole('status', { name: 'Combat result' })).toContainText(
+    'Heal: 0 Health restored. Spent 1 Resource.',
+  );
+  const healRow = page
+    .getByRole('list', { name: 'Last turn' })
+    .getByRole('listitem')
+    .filter({ hasText: 'Heal: 0 Health restored.' });
   await expect(healRow).toBeVisible();
   await expect(healRow.locator('.player-healing')).toHaveCount(0);
   await expect(command(page, 'Smite')).toBeEnabled();
-  await setCombatFaces(page, [8,8,8,8,1]);
+  await setCombatFaces(page, [8, 8, 8, 8, 1]);
   await command(page, 'Smite').focus();
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
@@ -37,11 +44,12 @@ test('a Cleric starts with half Resources and can spend or restore one on a turn
   await expect(page.getByLabel('Slime defense dice')).toHaveCount(0);
 });
 
-
-test('Heal stops at zero and a failed Smite victory save retries Health, XP and Resources together', async ({ page }) => {
+test('Heal stops at zero and a failed Smite victory save retries Health, XP and Resources together', async ({
+  page,
+}) => {
   await seed(page, { ...checkpoint, position: adjacent, hp: 2, character, currentResources: 1 });
   await steps(page, 'right');
-  await setCombatFaces(page, [8,8,8, 1,1,1, 1,1,1,1]);
+  await setCombatFaces(page, [8, 8, 8, 1, 1, 1, 1, 1, 1, 1]);
   await command(page, 'Heal').focus();
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('Hero health')).toHaveText('3 / 5 Health');
@@ -54,11 +62,14 @@ test('Heal stops at zero and a failed Smite victory save retries Health, XP and 
     const setItem = Storage.prototype.setItem;
     let failOnce = true;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v29') && failOnce) { failOnce = false; throw Error('quota'); }
+      if (key.endsWith('.save.v29') && failOnce) {
+        failOnce = false;
+        throw Error('quota');
+      }
       setItem.call(this, key, value);
     };
   });
-  await setCombatFaces(page, [10,8,8,8]);
+  await setCombatFaces(page, [10, 8, 8, 8]);
   await command(page, 'Smite').tap();
   await expect(command(page, 'Retry save')).toBeVisible();
   await expect(balance(page)).toHaveText('1 / 5 Resources');
@@ -73,7 +84,9 @@ test('Heal stops at zero and a failed Smite victory save retries Health, XP and 
   await expect(page.getByLabel('Character progression')).toContainText('1 / 5 total XP');
 });
 
-test('full Resources disables Smite and Run carries the live balance into Resume and roster details', async ({ page }) => {
+test('full Resources disables Smite and Run carries the live balance into Resume and roster details', async ({
+  page,
+}) => {
   await seed(page, { ...checkpoint, position: adjacent, hp: 2, character, currentResources: 4 });
   await steps(page, 'right');
   await setCombatFaces(page, Array(10).fill(1));
@@ -83,7 +96,9 @@ test('full Resources disables Smite and Run carries the live balance into Resume
   await expect(command(page, 'Smite')).toHaveAccessibleDescription('Resources are full.');
   await command(page, 'Run').tap();
   await expect(page.getByLabel('Position')).toHaveText('14, 15');
-  await expect(page.getByRole('status', { name: 'Save status' })).toHaveText('Adventure saved on this device.');
+  await expect(page.getByRole('status', { name: 'Save status' })).toHaveText(
+    'Adventure saved on this device.',
+  );
   await page.reload();
   await command(page, 'View').tap();
   await expect(balance(page)).toHaveText('5 / 5 Resources');
@@ -92,13 +107,20 @@ test('full Resources disables Smite and Run carries the live balance into Resume
   await expect(balance(page)).toHaveText('5 / 5 Resources');
 });
 
-
-for (const viewport of [{ width: 320, height: 568 }, { width: 390, height: 844 }, { width: 844, height: 390 }]) {
-  test(`four Cleric actions fit and held input resolves once at ${viewport.width}×${viewport.height}`, async ({ page }) => {
+for (const viewport of [
+  { width: 320, height: 568 },
+  { width: 390, height: 844 },
+  { width: 844, height: 390 },
+]) {
+  test(`four Cleric actions fit and held input resolves once at ${viewport.width}×${viewport.height}`, async ({
+    page,
+  }) => {
     await page.setViewportSize(viewport);
     await seed(page, { ...checkpoint, position: adjacent, character, currentResources: 3 });
     await steps(page, 'right');
-    await page.locator('.four-combat-actions').evaluate(controls => controls.scrollIntoView({ block: 'center' }));
+    await page
+      .locator('.four-combat-actions')
+      .evaluate((controls) => controls.scrollIntoView({ block: 'center' }));
     for (const name of ['Melee', 'Heal', 'Smite', 'Run']) {
       const action = command(page, name);
       const box = (await action.boundingBox())!;

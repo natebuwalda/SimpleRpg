@@ -3,7 +3,11 @@ import { attack, checkpoint, readCheckpoint, seed, setCombatFaces, steps } from 
 
 test('desktop combat groups health, Resources, and initiative by ownership', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
-  await seed(page, { ...checkpoint, position: { x: 14, y: 15 }, character: { ...checkpoint.character, name: 'Gerrin' } });
+  await seed(page, {
+    ...checkpoint,
+    position: { x: 14, y: 15 },
+    character: { ...checkpoint.character, name: 'Gerrin' },
+  });
   await steps(page, 'right');
   const hero = page.getByRole('region', { name: 'Gerrin', exact: true });
   const enemy = page.getByRole('region', { name: 'Slime', exact: true });
@@ -13,8 +17,15 @@ test('desktop combat groups health, Resources, and initiative by ownership', asy
   await expect(enemy.getByLabel('Monster rarity')).toHaveText('Common');
   await expect(enemy.getByLabel('Resources', { exact: true })).toHaveCount(0);
   await expect(hero.getByRole('heading')).toHaveCSS('font-family', /^Georgia/);
-  await expect(enemy.getByRole('heading')).toHaveCSS('font-size', await hero.getByRole('heading').evaluate(heading => getComputedStyle(heading).fontSize));
-  const [heroBox, enemyBox, orderBox] = await Promise.all([hero.boundingBox(), enemy.boundingBox(), page.getByRole('list', { name: 'Turn Order' }).boundingBox()]);
+  await expect(enemy.getByRole('heading')).toHaveCSS(
+    'font-size',
+    await hero.getByRole('heading').evaluate((heading) => getComputedStyle(heading).fontSize),
+  );
+  const [heroBox, enemyBox, orderBox] = await Promise.all([
+    hero.boundingBox(),
+    enemy.boundingBox(),
+    page.getByRole('list', { name: 'Turn Order' }).boundingBox(),
+  ]);
   expect(heroBox!.x).toBeLessThan(enemyBox!.x);
   expect(orderBox!.x).toBeGreaterThan(heroBox!.x + heroBox!.width);
   const stage = (await page.locator('#canvas').boundingBox())!;
@@ -29,10 +40,12 @@ test('desktop combat groups health, Resources, and initiative by ownership', asy
   }
 });
 
-test('desktop combat keeps supporting panes in their columns and shares outcome styling', async ({ page }) => {
+test('desktop combat keeps supporting panes in their columns and shares outcome styling', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await seed(page, { ...checkpoint, position: { x: 15, y: 14 } });
-  await steps(page, 'down', 1, [1,1,1,1,1,1,8,1,1]);
+  await steps(page, 'down', 1, [1, 1, 1, 1, 1, 1, 8, 1, 1]);
   const current = page.getByRole('region', { name: 'Current turn' });
   await expect(current.getByRole('heading', { name: 'Current turn' })).toBeVisible();
   await expect(current).toContainText('vs 4d10 defense');
@@ -44,10 +57,12 @@ test('desktop combat keeps supporting panes in their columns and shares outcome 
   const items = commands.locator('[data-items-panel]');
   await expect(items.locator('summary')).toHaveCSS('font-family', /^Georgia/);
   await items.locator('summary').click();
-  await expect(items.getByLabel('Selected item').locator('p').first()).toHaveText('Tier 1 Common Health Potion');
+  await expect(items.getByLabel('Selected item').locator('p').first()).toHaveText(
+    'Tier 1 Common Health Potion',
+  );
   const preview = items.locator('.player-healing');
   await expect(preview).toHaveText('2 Health');
-  await attack(page, [8,1,1,1,1,1,1,8,1,1,1,1,1,1,1,1]);
+  await attack(page, [8, 1, 1, 1, 1, 1, 1, 8, 1, 1, 1, 1, 1, 1, 1, 1]);
   const rolls = commands.locator('[data-roll-details]');
   await expect(rolls.locator('summary')).toHaveCSS('font-family', /^Georgia/);
   await rolls.locator('summary').click();
@@ -55,7 +70,7 @@ test('desktop combat keeps supporting panes in their columns and shares outcome 
   await expect(current.locator('.turn-rolls').first()).toBeVisible();
   const damage = current.locator('.player-damage');
   await expect(damage).toHaveText('1 damage');
-  const damageColor = await damage.evaluate(el => getComputedStyle(el).color);
+  const damageColor = await damage.evaluate((el) => getComputedStyle(el).color);
   await expect(rolls.locator('.player-damage')).toHaveCSS('color', damageColor);
   await rolls.locator('summary').press('Escape');
   await setCombatFaces(page, Array(7).fill(1));
@@ -65,7 +80,10 @@ test('desktop combat keeps supporting panes in their columns and shares outcome 
   const history = commands.locator('[data-combat-log]');
   await expect(history.locator('summary')).toHaveCSS('font-family', /^Georgia/);
   await history.locator('summary').click();
-  await expect(history.locator('.player-healing')).toHaveCSS('color', await healing.evaluate(el => getComputedStyle(el).color));
+  await expect(history.locator('.player-healing')).toHaveCSS(
+    'color',
+    await healing.evaluate((el) => getComputedStyle(el).color),
+  );
   await expect(history.locator('.player-damage')).toHaveText('1 damage');
   await history.locator('summary').focus();
   await page.setViewportSize({ width: 640, height: 360 });
@@ -73,10 +91,18 @@ test('desktop combat keeps supporting panes in their columns and shares outcome 
   await expect(page.locator('[data-combat-log] summary')).toBeFocused();
 });
 
-test('short landscape fits the turn and next attack and keeps the open roll details on resize', async ({ page }) => {
+test('short landscape fits the turn and next attack and keeps the open roll details on resize', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 640, height: 360 });
-  await seed(page, { ...checkpoint, position: { x: 14, y: 15 },
-    equipment: { weapon: 'weapon:melee:cunning:2:epic:harm,growth', armor: 'armor:resistance:2:epic:aid,bind' } });
+  await seed(page, {
+    ...checkpoint,
+    position: { x: 14, y: 15 },
+    equipment: {
+      weapon: 'weapon:melee:cunning:2:epic:harm,growth',
+      armor: 'armor:resistance:2:epic:aid,bind',
+    },
+  });
   await steps(page, 'right');
   const canvas = page.locator('#canvas canvas');
   await expect(canvas).toHaveAttribute('width', '384');
@@ -92,7 +118,10 @@ test('short landscape fits the turn and next attack and keeps the open roll deta
   const order = await orderRows.allTextContents();
   const beforeResize = await readCheckpoint(page);
   await page.locator('[data-roll-details] summary').click();
-  for (const [width, height] of [[360, 640], [640, 360]]) {
+  for (const [width, height] of [
+    [360, 640],
+    [640, 360],
+  ]) {
     await page.setViewportSize({ width, height });
     await expect(canvas).toHaveAttribute('width', width < height ? '352' : '384');
     if (width < height) {
@@ -136,19 +165,26 @@ test('combat history starts closed and preserves completed rounds when opened', 
   await expect(next).toBeInViewport({ ratio: 1 });
   await attack(page, Array(25).fill(1));
   await expect(history).toHaveAttribute('open', '');
-  await expect(history.getByRole('heading')).toHaveText(['Round 1', 'Round 2', 'Round 3', 'Round 4', 'Round 5', 'Round 6']);
+  await expect(history.getByRole('heading')).toHaveText([
+    'Round 1',
+    'Round 2',
+    'Round 3',
+    'Round 4',
+    'Round 5',
+    'Round 6',
+  ]);
 });
 test('portrait combat opens log and rolls without changing the turn or losing focus', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
   await seed(page, { ...checkpoint, position: { x: 14, y: 15 } });
   await steps(page, 'right');
-  await attack(page, [8,8,...Array(28).fill(1)]);
+  await attack(page, [8, 8, ...Array(28).fill(1)]);
   const turn = page.getByRole('region', { name: 'Current turn' });
   const before = await turn.textContent();
   const log = page.getByRole('button', { name: 'Log & rolls', exact: true });
   const items = page.locator('[data-items-panel] summary');
   for (const control of [items, log]) {
-    const {width, height} = (await control.boundingBox())!;
+    const { width, height } = (await control.boundingBox())!;
     expect(width).toBeGreaterThanOrEqual(48);
     expect(height).toBeGreaterThanOrEqual(48);
   }

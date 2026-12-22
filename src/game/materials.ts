@@ -1,7 +1,8 @@
+import { parseInventory } from './inventory';
 import type { RandomSource } from './dice';
 
 const families = ['weapon', 'armor', 'kit', 'item'] as const;
-export type MaterialFamily = typeof families[number];
+export type MaterialFamily = (typeof families)[number];
 export type MaterialId = `${MaterialFamily}:${number}`;
 export type MaterialInventory = Partial<Record<MaterialId, number>>;
 
@@ -10,8 +11,12 @@ const labels: Record<MaterialFamily, string> = { weapon: 'Weapon', armor: 'Armor
 export function isMaterialId(value: unknown): value is MaterialId {
   if (typeof value !== 'string') return false;
   const [family, tier, extra] = value.split(':');
-  return extra === undefined && Object.hasOwn(labels, family) && /^[1-9]\d*$/.test(tier)
-    && Number.isSafeInteger(Number(tier));
+  return (
+    extra === undefined &&
+    Object.hasOwn(labels, family) &&
+    /^[1-9]\d*$/.test(tier) &&
+    Number.isSafeInteger(Number(tier))
+  );
 }
 
 export function materialLabel(id: MaterialId): string {
@@ -24,11 +29,5 @@ export function rollMaterial(rng: RandomSource, tier = 1): MaterialId {
 }
 
 export function parseMaterialInventory(value: unknown): MaterialInventory | null {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const materials: MaterialInventory = {};
-  for (const [id, count] of Object.entries(value)) {
-    if (!isMaterialId(id) || !Number.isSafeInteger(count) || count < 0) return null;
-    if (count) materials[id] = count;
-  }
-  return materials;
+  return parseInventory(value, (id) => (isMaterialId(id) ? id : null), 'omit');
 }

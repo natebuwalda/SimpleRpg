@@ -6,16 +6,29 @@ import { starterGear } from './gear';
 import { createProgression } from './progression';
 import type { MaterialInventory } from './materials';
 import type { CURRENT_ROSTER_VERSION } from './save-keys';
-import type { Character } from './character';
+import type { CharacterData } from './character';
 
 export const MAX_CHARACTERS = 10;
-export type KitTier = 1 | 2 | 3 | 4;
-type SharedFields = Pick<Checkpoint, 'character' | 'progression' | 'gold' | 'equipment' | 'inventory' | 'consumables'>;
-export type SharedCharacterState = SharedFields & { ownedKitTiers: KitTier[]; equippedKitTier: KitTier; materials: MaterialInventory };
+const kitTiers = [1, 2, 3, 4] as const;
+export type KitTier = (typeof kitTiers)[number];
+export function isKitTier(value: unknown): value is KitTier {
+  return kitTiers.some((tier) => tier === value);
+}
+
+type SharedFields = Pick<
+  Checkpoint,
+  'character' | 'progression' | 'gold' | 'equipment' | 'inventory' | 'consumables'
+>;
+export type SharedCharacterState = SharedFields & {
+  ownedKitTiers: KitTier[];
+  equippedKitTier: KitTier;
+  materials: MaterialInventory;
+};
 export type AdventureStatus = 'active' | 'defeated';
-export type AdventureSave = { status: AdventureStatus; checkpoint: Omit<Checkpoint, keyof SharedFields> };
+type AdventureSave = { status: AdventureStatus; checkpoint: Omit<Checkpoint, keyof SharedFields> };
+export type CharacterId = ReturnType<typeof crypto.randomUUID>;
 export type RosterSlot = {
-  id: string;
+  id: CharacterId;
   revision: number;
   shared: SharedCharacterState;
   adventure: AdventureSave | null;
@@ -31,11 +44,17 @@ export type RosterObservation = {
   roster: RosterSave | null;
 };
 
-export function createSharedCharacter(character: Character): SharedCharacterState {
+export function createSharedCharacter(character: CharacterData): SharedCharacterState {
   return {
-    character: structuredClone(character), progression: createProgression(), gold: '0',
-    equipment: starterGear(character.classId), inventory: {}, consumables: starterConsumables(),
-    ownedKitTiers: [1], equippedKitTier: 1, materials: {},
+    character: structuredClone(character),
+    progression: createProgression(),
+    gold: '0',
+    equipment: starterGear(character.classId),
+    inventory: {},
+    consumables: starterConsumables(),
+    ownedKitTiers: [1],
+    equippedKitTier: 1,
+    materials: {},
   };
 }
 

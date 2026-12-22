@@ -16,8 +16,8 @@ test('each of eight shuffled biomes lasts three waves before the rotation repeat
   const entries = tilesets.filter((_, index) => index % 3 === 0).slice(0, 8);
   expect(new Set(entries)).toEqual(new Set(BIOME_IDS));
   expect(entries[0]).not.toBe('forest');
-  expect(tilesets).toEqual([...entries.flatMap(id => [id, id, id]), entries[0]]);
-  expect(nextBiome(1, restartBiomeRotation(rotation), () => .9).tileset).toBe(entries[0]);
+  expect(tilesets).toEqual([...entries.flatMap((id) => [id, id, id]), entries[0]]);
+  expect(nextBiome(1, restartBiomeRotation(rotation), () => 0.9).tileset).toBe(entries[0]);
 });
 
 test('a Forest save joins the rotation at the next block boundary', () => {
@@ -50,8 +50,8 @@ test('all biomes share reachable rectangular terrain and changing art does not c
     expect(isReachableLayout(world, [])).toBe(true);
     expect(mask(world.tiles)).not.toBe(mask(previous.tiles));
     previous = world;
-    const dimensions = [0, .999];
-    const rectangle = generateTerrain(tileset, () => dimensions.shift() ?? .9);
+    const dimensions = [0, 0.999];
+    const rectangle = generateTerrain(tileset, () => dimensions.shift() ?? 0.9);
     expect(rectangle).toMatchObject({ width: 20, height: 40 });
     expect(isReachableLayout(rectangle, [])).toBe(true);
   }

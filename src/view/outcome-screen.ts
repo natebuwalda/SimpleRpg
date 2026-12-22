@@ -1,0 +1,70 @@
+import { uiArtIcon } from './ui-art';
+import { restartNote } from './save-recovery';
+import type { ExpeditionMapDisplay } from '../presentation/game-view-model';
+import { GameStateKind, type GameState } from '../game/types';
+import { gearDetail, gearLabel } from './equipment';
+import { turnResult } from './turn-details';
+
+type Outcome = Extract<GameState, { kind: 'victory' | 'defeat' }>;
+
+export function rewardText(
+  state: Extract<GameState, { kind: 'victory' }>,
+  format: 'plain' | 'detailed',
+): string {
+  const loot = state.award?.loot;
+  const highlight = format === 'detailed';
+  const formatGear = highlight ? gearDetail : gearLabel;
+  const amount = (kind: 'gold' | 'xp', label: string) =>
+    highlight ? `<strong class="reward-${kind}">${uiArtIcon(kind)}${label}</strong>` : label;
+  const xp = amount('xp', `+${state.xpAwarded} XP`);
+  const gold = loot ? ` ${amount('gold', `+${loot.gold} gold`)}.` : '';
+  const gear = loot?.gear ? ` Found ${formatGear(loot.gear)}${highlight ? '' : '.'}` : '';
+  const level = state.levelGained
+    ? `${highlight && gear ? '<br>' : ' '}Level ${state.checkpoint.progression.level} reached.`
+    : '';
+  return `${xp}.${gold}${gear}${level}`;
+}
+
+interface OutcomeOptions {
+  enemyName: string;
+  remainingText: string;
+  maxHp: number;
+  checkpointResources: string;
+  canChange: boolean;
+  unsavedProgress: boolean;
+  heroPortrait: string;
+  expedition?: ExpeditionMapDisplay;
+  saveStatus: string;
+  restartPending: boolean;
+}
+
+export function outcomeScreen(state: Outcome, options: OutcomeOptions): string {
+  const {
+    enemyName,
+    remainingText,
+    maxHp,
+    checkpointResources,
+    canChange,
+    unsavedProgress,
+    heroPortrait,
+    expedition,
+    saveStatus,
+  } = options;
+  const won = state.kind === GameStateKind.Victory;
+  const outcomeStatus =
+    () => `<div class="hero-region outcome-status"><img class="battle-hero-portrait" src="${heroPortrait}" width="128" height="128" alt=""><div class="outcome-heading"><h1 tabindex="-1">${won ? 'Victory!' : 'Defeated'}</h1>
+    ${won || state.enemyBossId || state.enemySpecies ? `<p class="description">${won ? `${enemyName} defeated.<br> ${remainingText}` : `Defeated by ${enemyName}.`}</p>` : ''}
+    </div><div class="outcome-vitals"><strong data-hero-name></strong><p aria-label="Hero health">${uiArtIcon('health')}${won ? state.checkpoint.hp : 0} / ${maxHp} Health</p>${won ? checkpointResources : ''}</div></div>
+    <div class="result-region" role="region" aria-label="Current turn" ${state.lastTurn?.length ? 'tabindex="0"' : 'hidden'}><h2 class="current-turn-title">Current turn</h2>${state.lastTurn ? turnResult(state.lastTurn, enemyName) : ''}</div>`;
+  return `${outcomeStatus()}
+    <div class="context-region outcome-actions">${
+      won
+        ? `<section class="outcome-rewards"><h2>Rewards</h2><p class="description" aria-label="Battle rewards">${rewardText(state, 'detailed')}</p></section>`
+        : `<p class="defeat-next">${expedition ? 'See the rewards you kept in the Expedition Summary.' : restartNote}</p>`
+    }
+    ${!won && options.restartPending ? `<p class="restart-pending" role="status">${saveStatus}</p>` : ''}
+    <div class="actions"><button class="primary" data-action="${won || expedition ? 'acknowledgeVictory' : 'restart'}" ${(!won || expedition) && !canChange ? 'disabled' : ''}>${expedition?.afterBattle ?? (won ? 'Return to map' : 'Restart adventure')}</button></div>
+    ${won && (!expedition || !expedition.afterBattle) ? `<p class="outcome-return">Return to ${state.checkpoint.position.x}, ${state.checkpoint.position.y}.</p>` : ''}
+    ${!won && !unsavedProgress ? '<button type="button" class="outcome-roster" data-action="returnToRoster">Return to characters</button>' : ''}</div>
+    <div class="detail-region"></div>`;
+}

@@ -1,0 +1,129 @@
+import { classActionReason, validResourceAmount } from './class-combat';
+import { readConsumable, type ConsumableId } from './consumables';
+import { Consumables } from './consumable-effects';
+import { AFFIX_LABELS, isGearAffix, type GearAffix } from './affixes';
+import type { BattleClassAction, BattleState, InitiativeResult, TurnOrder } from './types';
+import { GAZE_PENALTY, MURK_PENALTY, gazeInBindPreview } from './boss-combat';
+import { CombatCommand } from './combat-actions';
+import { MAX_COMBAT_POOL } from './dice';
+
+function rankInitiative(hero: InitiativeResult, enemyOrder: InitiativeResult): TurnOrder {
+  const enemyGoesFirst =
+    enemyOrder.successes > hero.successes ||
+    (enemyOrder.successes === hero.successes && enemyOrder.rawInitiative > hero.rawInitiative);
+  return enemyGoesFirst ? [enemyOrder, hero] : [hero, enemyOrder];
+}
+
+export function rankRound({ hero, enemy }: BattleState['initiative'], bind = 0, gaze = false): TurnOrder {
+  return rankInitiative(
+    gaze ? { ...hero, successes: Math.max(0, hero.successes - GAZE_PENALTY) } : hero,
+    bind ? { ...enemy, successes: Math.max(0, enemy.successes - bind) } : enemy,
+  );
+}
+
+export function incomingDamage(action: BattleClassAction, incoming: number) {
+  const absorbed = action.kind === 'nuke' ? Math.min(incoming, action.reservedResources) : 0;
+  const damage = incoming - absorbed;
+  const resourceGain = Number(
+    damage > 0 && action.kind === 'momentum' && action.currentResources < action.maxResources,
+  );
+  return { damage, absorbed, resourceGain };
+}
+
+export function projectHeroStart({
+  heroHp,
+  maxHeroHp,
+  classAction,
+  effects,
+  heroPending,
+  bossEffects,
+}: Pick<BattleState, 'heroHp' | 'maxHeroHp' | 'classAction' | 'effects'> &
+  Partial<Pick<BattleState, 'heroPending' | 'bossEffects'>>) {
+  const { currentResources } = classAction;
+  if (heroPending) return { hp: heroHp, currentResources };
+  const hp = effects.aid ? Math.min(maxHeroHp, heroHp + effects.aid.tier) : heroHp;
+  const resources = effects.growth
+    ? Math.min(availableCapacity(classAction), currentResources + 1)
+    : currentResources;
+  const venom = incomingDamage(
+    { ...classAction, currentResources: resources },
+    bossEffects?.venomTicks ? 1 : 0,
+  );
+  return { hp: Math.max(0, hp - venom.damage), currentResources: resources + venom.resourceGain };
+}
+
+export function previewBind(state: BattleState, amount: number): TurnOrder | null {
+  return canUseCombatCommand(state, 'bind', amount)
+    ? rankRound(state.initiative, amount, gazeInBindPreview(state))
+    : null;
+}
+
+export function combatCommandUnavailableReason(
+  state: BattleState,
+  command: CombatCommand,
+  amount?: number,
+): string | null {
+  if (state.result !== 'active') return 'The encounter has ended.';
+  if (command === CombatCommand.Run || command === state.offense) return null;
+  const action = state.classAction;
+  const currentResources =
+    command === CombatCommand.OpeningPrepare
+      ? action.currentResources
+      : projectHeroStart(state).currentResources;
+  if (isGearAffix(command)) return gearActionReason(state, command, currentResources, amount);
+  return classActionReason({ state, command, currentResources, amount });
+}
+function gearActionReason(state: BattleState, command: GearAffix, currentResources: number, amount?: number) {
+  const tier = state.gearActions[command];
+  if (!tier) return 'Equip gear that grants this action.';
+  if (command === CombatCommand.Growth) return null;
+  if (command === CombatCommand.Bind) {
+    if (currentResources === 0) return 'Bind requires at least one Resource.';
+    const max = Math.min(tier, currentResources);
+    return validResourceAmount(amount, max) ? null : `Enter a whole number from 1 to ${max} for Bind.`;
+  }
+  return currentResources >= tier
+    ? null
+    : `${AFFIX_LABELS[command]} requires ${tier} ${tier === 1 ? 'Resource' : 'Resources'}.`;
+}
+
+export function canUseCombatCommand(state: BattleState, command: CombatCommand, amount?: number): boolean {
+  return combatCommandUnavailableReason(state, command, amount) === null;
+}
+
+export function previewOpeningPrepare(state: BattleState): TurnOrder | null {
+  if (state.classAction.kind !== 'exploit' || !canUseCombatCommand(state, 'openingPrepare')) return null;
+  const { hero, enemy } = state.initiative;
+  return rankRound({ hero: { ...hero, successes: hero.successes + 1 }, enemy });
+}
+
+export function getBattlePools({
+  heroPools,
+  classAction,
+  bossEffects,
+}: Pick<BattleState, 'heroPools' | 'classAction'> &
+  Partial<Pick<BattleState, 'bossEffects'>>): BattleState['heroPools'] {
+  const ceiling = BigInt(MAX_COMBAT_POOL);
+  const bonus =
+    classAction.kind === 'momentum' ? Number(classAction.stacks < ceiling ? classAction.stacks : ceiling) : 0;
+  return {
+    attack: Math.max(
+      0,
+      Math.min(heroPools.attack + bonus, MAX_COMBAT_POOL) - (bossEffects?.fog ? MURK_PENALTY : 0),
+    ),
+    defense: Math.min(heroPools.defense + bonus, MAX_COMBAT_POOL),
+  };
+}
+
+export function availableCapacity(action: BattleClassAction): number {
+  return action.maxResources - (action.kind === 'nuke' ? action.reservedResources : 0);
+}
+
+export function itemUnavailableReason(state: BattleState, id: ConsumableId): string | null {
+  if (state.result !== 'active') return 'The encounter has ended.';
+  return new Consumables(state.items).unavailableReason(readConsumable(id), {
+    ...projectHeroStart(state),
+    maxHp: state.maxHeroHp,
+    availableCapacity: availableCapacity(state.classAction),
+  });
+}

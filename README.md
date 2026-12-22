@@ -22,7 +22,17 @@ Equipment and shops show which actions and stats a piece would change if equippe
 
 ## Development
 
-Use Node 24.21.0 (see .nvmrc), then `npm ci` and `npm run dev`. Append `/SimpleRpg/` to the printed URL. Checks: `npm run typecheck`, `npm test`, `npm run test:e2e`, `npm run build`. Install browser-test Chromium with `npx playwright install chromium`; cloud hosts can set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium`. No runtime dependencies were added for the roster.
+See [Game architecture](docs/design/Architecture.md) for the command flow, save boundaries, and service tests.
+
+Use Node 24.21.0 (see `.nvmrc`), then `npm ci` and `npm run dev`. Append `/SimpleRpg/` to the printed URL.
+
+Run `npm run lint` and `npm run format:check` locally before every commit. Apply Prettier with `npm run format` and rerun both checks after edits. Pull requests run the same checks.
+
+ESLint checks JavaScript and TypeScript. The game uses TypeScript 7. The `tools/lint` workspace keeps the parser and its TypeScript 6 dependencies together. A single `npm ci` installs both.
+
+Run `npm run analyze` for the pull request checks. This runs ESLint, Prettier, TypeScript, the indexed access check, Knip, dependency-cruiser and Stylelint. Run `npm run verify` to include unit tests, the production build and Chromium tests. See [Quality checks](docs/design/Quality.md) for the architecture diagram, baseline and optional reports.
+
+Run `npm run typecheck`, `npm test`, and `npm run test:e2e` to verify types, unit tests, and the production build in Chromium. Install the browser with `npx playwright install chromium`. Cloud hosts can set `PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium`.
 
 Playwright traces use the OS temporary directory to avoid OneDrive locks. `PLAYWRIGHT_OUTPUT_DIR` overrides that path; do not run suites concurrently with the same output directory. Explicit screenshots are in ignored `test-results/`. Designs, plans and iteration evidence are under `docs/superpowers/`.
 
@@ -111,6 +121,6 @@ Read **Next boss action** before choosing your move. Active effect chits under e
 
 ## Hosting
 
-GitHub Pages serves Production at `/SimpleRpg/`, Beta at `/SimpleRpg/beta/`, and Acceptance at `/SimpleRpg/acceptance/`. Their immutable revisions are declared together at the top of [pages.yml](.github/workflows/pages.yml); currently they are v0.1.0, Iteration 31, and Iteration 32 respectively. Each lane builds independently before one Pages artifact is assembled and deployed. Pull requests are validated separately by [ci.yml](.github/workflows/ci.yml), and ordinary merges cannot advance a deployment lane without changing its pinned ref. Beta applies its save-key patch from its own checkout. See [acceptance hosting](docs/superpowers/acceptance-hosting.md).
+GitHub Pages serves Production at `/SimpleRpg/`, Beta at `/SimpleRpg/beta/`, and Acceptance at `/SimpleRpg/acceptance/`. Their immutable revisions are declared together at the top of [pages.yml](.github/workflows/pages.yml); currently they are v0.1.0, Iteration 32, and Iteration 33 respectively. Each lane builds independently before one Pages artifact is assembled and deployed. Pull requests are validated separately by [ci.yml](.github/workflows/ci.yml), and ordinary merges cannot advance a deployment lane without changing its pinned ref. Beta applies its save-key patch from its own checkout. See [acceptance hosting](docs/superpowers/acceptance-hosting.md).
 
 With Playwright Chromium installed, run `node scripts/verify-deployment.mjs https://natebuwalda.github.io/SimpleRpg/ [expected-main-entry]`. The verifier runs release-specific browser checks on both paths. Iterations 29 and 30 check the Dire Boar gate, Charge warning, Epic reward persistence, and isolated saves.
