@@ -66,62 +66,70 @@ export function carveSidePathsWithTerminals(
       if (!available(first, root, open)) continue;
       const corridor = extend([first], new Set([...open, index(first)]));
       if (!corridor) continue;
-      for (const tile of corridor) {
-        tiles[tile.y][tile.x] = '2';
-        open.add(index(tile));
-      }
+
+      carve(corridor, () => '2');
       terminals.push(corridor.at(-1)!);
       if (terminals.length >= minimum) break;
     }
   }
+
+  function carve(path: readonly Position[], surface: () => string) {
+    for (const tile of path) {
+      tiles[tile.y][tile.x] = surface();
+      open.add(index(tile));
+    }
+  }
+
+  function planRoom(tip: Position, direction: Position, planned: ReadonlySet<number>) {
+    const center = add(add(tip, direction), direction);
+    const room = Array.from({ length: 9 }, (_, i) => ({
+      x: center.x + (i % 3) - 1,
+      y: center.y + Math.floor(i / 3) - 1,
+    }));
+    if (!room.every((tile) => inside(tile) && !planned.has(index(tile)))) return null;
+    const contacts = room.flatMap(neighbors).filter((tile) => planned.has(index(tile)));
+    const [entrance] = contacts;
+    return entrance && contacts.length === 1 && same(entrance, tip) ? { center, tiles: room } : null;
+  }
+
+  function planBranch(root: Position, step: Position) {
+    const first = add(root, step);
+    if (!available(first, root, open)) return null;
+    const planned = new Set(open);
+    const corridor = [first];
+    planned.add(index(first));
+    let tip = first,
+      direction = step;
+    const length = MIN_STEPS + pick(MAX_STEPS - MIN_STEPS + 1);
+    while (corridor.length < length) {
+      const choices = directions.filter((next) => available(add(tip, next), tip, planned));
+      if (!choices.length) break;
+      const next = choices[pick(choices.length)];
+      if (!next) break;
+      direction = next;
+      tip = add(tip, direction);
+      corridor.push(tip);
+      planned.add(index(tip));
+    }
+    if (corridor.length < MIN_STEPS) return null;
+    const room = rng() < 0.5 ? planRoom(tip, direction, planned) : null;
+    return { corridor, room, terminal: room?.center ?? tip };
+  }
+
   function carveRandomPaths() {
     for (
       let attempt = 0;
       attempt < target * ATTEMPTS_PER_BRANCH && terminals.length < target && candidates.length;
       attempt++
     ) {
-      const [{ root, step }] = candidates.splice(pick(candidates.length), 1);
-      const first = add(root, step);
-      if (!available(first, root, open)) continue;
-      const planned = new Set(open);
-      const corridor = [first];
-      planned.add(index(first));
-      let tip = first,
-        direction = step;
-      const length = MIN_STEPS + pick(MAX_STEPS - MIN_STEPS + 1);
-      while (corridor.length < length) {
-        const choices = directions.filter((next) => available(add(tip, next), tip, planned));
-        if (!choices.length) break;
-        direction = choices[pick(choices.length)];
-        tip = add(tip, direction);
-        corridor.push(tip);
-        planned.add(index(tip));
-      }
-      if (corridor.length < MIN_STEPS) continue;
-
-      let terminal = tip;
-      if (rng() < 0.5) {
-        const center = add(add(tip, direction), direction);
-        const room = Array.from({ length: 9 }, (_, index) => ({
-          x: center.x + (index % 3) - 1,
-          y: center.y + Math.floor(index / 3) - 1,
-        }));
-        if (room.every((tile) => inside(tile) && !planned.has(index(tile)))) {
-          const contacts = room.flatMap(neighbors).filter((tile) => planned.has(index(tile)));
-          if (contacts.length === 1 && same(contacts[0], tip)) {
-            terminal = center;
-            for (const tile of room) {
-              tiles[tile.y][tile.x] = rng() < 0.25 ? '1' : '0';
-              open.add(index(tile));
-            }
-          }
-        }
-      }
-      for (const tile of corridor) {
-        tiles[tile.y][tile.x] = rng() < 0.25 ? '3' : '2';
-        open.add(index(tile));
-      }
-      terminals.push(terminal);
+      const [candidate] = candidates.splice(pick(candidates.length), 1);
+      if (!candidate) break;
+      const branch = planBranch(candidate.root, candidate.step);
+      if (!branch) continue;
+      // Room surfaces consume their random draws before the connecting path.
+      if (branch.room) carve(branch.room.tiles, () => (rng() < 0.25 ? '1' : '0'));
+      carve(branch.corridor, () => (rng() < 0.25 ? '3' : '2'));
+      terminals.push(branch.terminal);
     }
   }
 }

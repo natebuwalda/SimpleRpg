@@ -34,7 +34,7 @@
   "src/game/materials.ts": 3,
   "src/game/shop-transactions.ts": 3,
   "src/game/shops.ts": 6,
-  "src/game/side-paths.ts": 8,
+  "src/game/side-paths.ts": 3,
   "src/game/terrain.ts": 7,
   "src/game/trail-layouts.ts": 7,
   "src/game/waves.ts": 23,
