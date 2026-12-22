@@ -1,3 +1,4 @@
+import { parseShops } from '../src/game/shop-save';
 import { currentRosterFixture } from './fixtures';
 import { adventureSnapshot } from './fixtures';
 import { projectAdventure } from '../src/game/roster';
@@ -229,4 +230,33 @@ test('new runs keep the chosen early Black Market wave across Find and reroll it
     inventory: cp.inventory,
     world: cp.initialWorld,
   });
+});
+
+test.each(['general', 'traveling', 'black-market'] as const)(
+  '%s stock preserves its slots and accepts gear-only saves',
+  (kind) => {
+    const { world } = atStore();
+    const stock = stockShop(kind, shop.position, 2, zero);
+    const parse = (consumableOffers: unknown) =>
+      parseShops([{ ...stock, consumableOffers }], world, 2, true, kind === 'black-market' ? 2 : 4, true);
+    expect(parse(stock.consumableOffers)).toEqual([stock]);
+    expect(parse([])).toEqual([{ ...stock, consumableOffers: [] }]);
+    expect(parse([...stock.consumableOffers].reverse())).toBeNull();
+    expect(parse(stock.consumableOffers.map((offer) => ({ ...offer, sold: 0 })))).toBeNull();
+  },
+);
+test('only the black market elixir slot may contain an epic consumable', () => {
+  const stock = stockShop('black-market', shop.position, 2, zero);
+  const parse = (potion: string, elixir: string) =>
+    parseShops(
+      [{ ...stock, consumableOffers: [potion, elixir].map((item) => ({ item, sold: false })) }],
+      atStore().world,
+      2,
+      true,
+      2,
+      true,
+    );
+  expect(parse('health-potion:rare:1', 'cunning-elixir:epic:1')).not.toBeNull();
+  expect(parse('health-potion:epic:1', 'cunning-elixir:rare:1')).toBeNull();
+  expect(parse('health-potion:rare:1', 'cunning-elixir:common:1')).toBeNull();
 });

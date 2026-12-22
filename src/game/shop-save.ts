@@ -1,32 +1,87 @@
-import { readConsumable, type ConsumableOffer } from './consumables';
+import { readConsumable } from './consumables';
 import { baseGearTier, GEAR_SLOTS, readGear, readLegacyGear } from './gear';
-import { SHOP_LABELS, type Shop, type ShopKind, type ShopOffer } from './shops';
+import { isShopKind, type Shop, type ShopKind } from './shops';
 import type { ClassId } from './combat-actions';
 import { isWalkable } from './terrain';
 import type { Position, WorldDefinition } from './types';
 
-function parseStockedGear(
-  offers: ShopOffer[],
-  kind: ShopKind,
+type Gear = NonNullable<ReturnType<typeof readGear>>;
+type Consumable = NonNullable<ReturnType<typeof readConsumable>>;
+
+interface StockPolicy {
+  gearCount: number;
+  consumableCount: number;
+  gear: (item: Gear, index: number) => boolean;
+  consumable: (item: Consumable, index: number) => boolean;
+}
+
+const generalSupplies = ['health-potion', 'health-potion', 'resource-potion', 'elixir'] as const;
+const potionThenElixir = (item: Consumable, index: number) => (item.kind === 'elixir') === (index === 1);
+const stockPolicies: Record<ShopKind, StockPolicy> = {
+  general: {
+    gearCount: GEAR_SLOTS.length * 2,
+    consumableCount: generalSupplies.length,
+    gear: (gear, index) =>
+      gear.rarity === 'common' &&
+      gear.slot === GEAR_SLOTS[Math.floor(index / 2)] &&
+      gear.variant.includes('-') === (index % 2 === 1),
+    consumable: (item, index) => item.rarity === 'common' && item.kind === generalSupplies[index],
+  },
+  traveling: {
+    gearCount: 3,
+    consumableCount: 2,
+    gear: () => true,
+    consumable: potionThenElixir,
+  },
+  'black-market': {
+    gearCount: 3,
+    consumableCount: 2,
+    gear: (item, index) => item.rarity === 'rare' || (index === 2 && item.rarity === 'epic'),
+    consumable: (item, index) =>
+      potionThenElixir(item, index) && (item.rarity === 'rare' || (index === 1 && item.rarity === 'epic')),
+  },
+};
+
+function parseOffers<T extends { id: string; tier: number }>(
+  raw: unknown,
+  count: number,
   tier: number,
-  legacyClass?: ClassId,
-): ShopOffer[] | null {
-  const stock: ShopOffer[] = [];
-  for (const [index, offer] of offers.entries()) {
-    const gear = legacyClass ? readLegacyGear(offer?.item, legacyClass) : readGear(offer?.item);
-    if (!gear || gear.tier !== tier || typeof offer.sold !== 'boolean') return null;
-    if (
-      kind === 'general' &&
-      (gear.rarity !== 'common' ||
-        gear.slot !== GEAR_SLOTS[Math.floor(index / 2)] ||
-        gear.variant.includes('-') !== (index % 2 === 1))
-    )
-      return null;
-    if (kind === 'black-market' && gear.rarity !== 'rare' && !(index === 2 && gear.rarity === 'epic'))
-      return null;
-    stock.push({ item: gear.id, sold: offer.sold });
+  read: (id: unknown) => T | null,
+  allowed: (item: T, index: number) => boolean,
+): { item: T['id']; sold: boolean }[] | null {
+  if (!Array.isArray(raw) || raw.length !== count) return null;
+  const stock: { item: T['id']; sold: boolean }[] = [];
+  for (const [index, offer] of raw.entries()) {
+    const item = read(offer?.item);
+    const sold: unknown = offer?.sold;
+    if (!item || item.tier !== tier || typeof sold !== 'boolean' || !allowed(item, index)) return null;
+    stock.push({ item: item.id, sold });
   }
   return stock;
+}
+
+function parseStock(
+  candidate: Partial<Shop>,
+  kind: ShopKind,
+  tier: number,
+  withConsumables: boolean,
+  legacyClass?: ClassId,
+) {
+  const policy = stockPolicies[kind];
+  const gearReader = legacyClass ? (id: unknown) => readLegacyGear(id, legacyClass) : readGear;
+  const offers = parseOffers(candidate.offers, policy.gearCount, tier, gearReader, policy.gear);
+  if (!offers) return null;
+  // Older gear-only maps can still have an empty consumables list after migration.
+  const items = withConsumables ? candidate.consumableOffers : [];
+  if (Array.isArray(items) && items.length === 0) return { offers, consumableOffers: [] };
+  const consumableOffers = parseOffers(
+    items,
+    policy.consumableCount,
+    tier,
+    readConsumable,
+    policy.consumable,
+  );
+  return consumableOffers && { offers, consumableOffers };
 }
 
 function allowedShopKind(
@@ -37,8 +92,7 @@ function allowedShopKind(
   earlyBlackMarketWave: number | null,
 ): kind is ShopKind {
   return !(
-    typeof kind !== 'string' ||
-    !Object.hasOwn(SHOP_LABELS, kind) ||
+    !isShopKind(kind) ||
     kinds.has(kind) ||
     (kind === 'general' && !startsBiomeBlock) ||
     (kind === 'black-market' && wave <= 5 && earlyBlackMarketWave !== wave)
@@ -57,7 +111,10 @@ function validShopPosition(
     reserved.some((tile) => tile.x === position.x && tile.y === position.y)
   );
 }
-function validDiscount(kind: ShopKind, index: Shop['discountIndex'] | undefined) {
+function validDiscount(
+  kind: ShopKind,
+  index: Shop['discountIndex'] | undefined,
+): index is Shop['discountIndex'] {
   return kind === 'traveling' ? index === 0 || index === 1 || index === 2 : index === null;
 }
 export function parseShops(
@@ -76,43 +133,16 @@ export function parseShops(
   const tier = baseGearTier(wave);
   for (const candidate of value) {
     if (!candidate || typeof candidate !== 'object') return null;
-    const { kind, position, offers, discountIndex } = candidate as Partial<Shop>;
+    const { kind, position, discountIndex } = candidate as Partial<Shop>;
     if (!allowedShopKind(kind, kinds, startsBiomeBlock, wave, earlyBlackMarketWave)) return null;
     if (!validShopPosition(position, world, reserved)) return null;
-    if (!Array.isArray(offers) || offers.length !== (kind === 'general' ? 4 : 3)) return null;
     if (!validDiscount(kind, discountIndex)) return null;
-    const stock = parseStockedGear(offers, kind, tier, legacyClass);
+    const stock = parseStock(candidate, kind, tier, withConsumables, legacyClass);
     if (!stock) return null;
-    const rawItems: unknown = withConsumables ? candidate.consumableOffers : [];
-    const consumableOffers = parseStockedConsumables(rawItems, kind, tier);
-    if (!consumableOffers) return null;
     const tile: Position = { x: position.x, y: position.y };
     reserved.push(tile);
     kinds.add(kind);
-    shops.push({ kind, position: tile, offers: stock, consumableOffers, discountIndex: discountIndex! });
+    shops.push({ kind, position: tile, ...stock, discountIndex });
   }
   return wave === earlyBlackMarketWave && !kinds.has('black-market') ? null : shops;
-}
-
-function parseStockedConsumables(value: unknown, kind: ShopKind, tier: number): ConsumableOffer[] | null {
-  if (!Array.isArray(value)) return null;
-  if (value.length === 0) return []; // Carried forward from a gear-only map.
-  if (value.length !== (kind === 'general' ? 4 : 2)) return null;
-  const offers: ConsumableOffer[] = [];
-  for (const [index, offer] of value.entries()) {
-    const item = readConsumable(offer?.item);
-    if (!item || item.tier !== tier) return null;
-    const sold: unknown = offer.sold;
-    if (typeof sold !== 'boolean') return null;
-    if (kind === 'general') {
-      const expected = index < 2 ? 'health-potion' : index === 2 ? 'resource-potion' : 'elixir';
-      if (item.rarity !== 'common' || item.kind !== expected) return null;
-    } else {
-      if ((item.kind === 'elixir') !== (index === 1)) return null;
-      if (kind === 'black-market' && item.rarity !== 'rare' && !(index === 1 && item.rarity === 'epic'))
-        return null;
-    }
-    offers.push({ item: item.id, sold });
-  }
-  return offers;
 }
