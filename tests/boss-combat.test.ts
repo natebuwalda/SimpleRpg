@@ -152,7 +152,11 @@ test('Parry spends its window and only a surviving Bandit Lord counters a basic 
     ...wizard,
     bossTurns: 2,
     bossEffects: stance.bossEffects,
-    classAction: { ...wizard.classAction, reservedResources: 1, currentResources: 0 },
+    classAction: {
+      ...wizard.classAction,
+      slots: { ...wizard.classAction.slots, shield: 1 },
+      currentResources: 0,
+    },
   }).resolveTurn('magic', {
     rng: () => (die++ === wizard.heroPools.attack + wizard.enemy.stats.defense ? 0.8 : 0),
   });
@@ -194,7 +198,11 @@ test('Venom applies once on Health damage, forecasts Aid and Shield, and can sto
   const shield = {
     ...wizard,
     bossEffects: { ...poisoned.bossEffects },
-    classAction: { ...wizard.classAction, reservedResources: 1, currentResources: 0 },
+    classAction: {
+      ...wizard.classAction,
+      slots: { ...wizard.classAction.slots, shield: 1 },
+      currentResources: 0,
+    },
   };
   expect(new Battle(shield).heroStart.hp).toBe(5);
   expect(new Battle(shield).resolveTurn('magic', { rng: miss }).heroHp).toBe(5);

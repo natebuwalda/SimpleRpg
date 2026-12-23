@@ -1,4 +1,5 @@
-import { CombatCommand } from './combat-actions';
+import { isStudySlot, type StudySlot } from './preparation';
+import { CombatCommand, nukePower } from './combat-actions';
 import { rollPool, type RandomSource } from './dice';
 import type { BattleClassAction, BattleState, TurnRolls } from './types';
 
@@ -16,12 +17,14 @@ export function validResourceAmount(amount: number | undefined, maximum: number)
 }
 
 interface Check {
+  slot?: StudySlot;
   state: BattleState;
   command: CombatCommand;
   currentResources: number;
   amount?: number;
 }
 interface Turn {
+  slot?: StudySlot;
   command: CombatCommand | 'useItem';
   amount: number | undefined;
   heroHp: number;
@@ -98,11 +101,12 @@ const rogue: ClassStrategy<'exploit'> = {
   },
 };
 const wizard: ClassStrategy<'nuke'> = {
-  reason(action, { command, currentResources, amount }) {
+  reason(action, { command, currentResources, amount, slot = 'shield' }) {
     if (command === CombatCommand.Nuke)
       return currentResources > 0 ? null : 'Nuke requires one available Resource.';
     if (command === CombatCommand.Study) {
-      if (action.reservedResources > 0) return null;
+      if (!isStudySlot(slot)) return unavailable;
+      if (action.slots[slot] > 0) return null;
       if (currentResources === 0) return 'Study requires an available Resource.';
       return validResourceAmount(amount, currentResources)
         ? null
@@ -110,18 +114,18 @@ const wizard: ClassStrategy<'nuke'> = {
     }
     return unavailable;
   },
-  play(action, { command, amount, defense: enemyDefense, rng, hurtEnemy }) {
+  play(action, { command, amount, slot = 'shield', defense: enemyDefense, rng, hurtEnemy }) {
     if (command === CombatCommand.Study) {
-      const released = action.reservedResources;
+      const released = action.slots[slot];
       const reservedResources = released > 0 ? 0 : amount!;
       const currentResources = action.currentResources + released - reservedResources;
       return {
-        action: { ...action, reservedResources, currentResources },
-        entry: { kind: 'study', reservedResources, released, currentResources },
+        action: { ...action, slots: { ...action.slots, [slot]: reservedResources }, currentResources },
+        entry: { kind: 'study', slot, reservedResources, released, currentResources },
       };
     }
     if (command !== CombatCommand.Nuke) return;
-    const baseDamage = action.damage;
+    const baseDamage = nukePower(action.damage, action.slots.nuke > 0, action.concentration);
     const defense = rollPool(enemyDefense(), rng);
     const damage = hurtEnemy(Math.max(0, baseDamage - defense.successes));
     const currentResources = action.currentResources - 1;

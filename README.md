@@ -60,7 +60,16 @@ Before the first action, both sides roll initiative. The player rolls Prowess + 
 
 A Warrior starts each encounter at zero Resources and gains one on each Melee and each hit that deals damage. **Momentum** requires an equipped Melee weapon and costs one Resource per existing stack before adding a new stack. Each stack adds one die to later Melee and Defense rolls, up to 1,024 dice per pool. **Execute** immediately defeats a target whose remaining Health is below the Warrior's Resources. Both Resources and Momentum clear when the encounter ends.
 
-A Wizard starts each encounter at full Resources. **Nuke** spends one Resource to deal Cunning + Arcana damage. The target rolls defense and blocks one damage per success, down to zero. **Study** reserves a chosen amount for Shield, which absorbs up to that amount on each hit. Use **Release Shield** on a later turn to return the reserved points.
+Wizards start every encounter at **100% Concentration**, even when injured. Losing 2 Health out of 10 maximum costs 20 percentage points after Shield. Healing does not restore Concentration. **Nuke** spends one available Resource. Multiply Cunning + Arcana by half power (unprepared) or full power (prepared), then by Concentration. Round down once and subtract enemy Defense successes. Basic Magic is unaffected by Concentration.
+
+**Study** takes a turn to reserve Resources in one slot or release that slot. Other slots stay active. All reservations return at encounter end. Adventure refills Wizard Resources each fight. Expedition carries unspent Resources forward.
+
+| Preparation | Effect |
+| --- | --- |
+| Shield | Block one damage per point on every hit. |
+| Nuke | Reserving at least one point unlocks full power. Keep a separate point available to cast. |
+| Missile | If basic Magic rolls at least one success, roll one extra die per reserved point within the 1,024-dice pool limit. Subtract Defense successes from the combined total. |
+| Rest | Recover 10 percentage points of Concentration per point at the start of each subsequent turn after venom, up to 100%. |
 
 A Rogue starts or Restarts at zero Resources, carries their balance between encounters, and enters combat with at least one Resource. Each basic attack adds an Exploit stack, even on a miss. **Exploit** requires a stack and first place in Turn Order. Convert all stacks to Resources up to the cap, then deal direct damage equal to the resulting balance. **Prepare** spends one Resource to gain Stealth and add an initiative success for the next round. After the opening initiative roll, **Opening Prepare** is available once for the same cost and applies its bonus before round one. While Stealth is active, the Rogue rolls Cunning + Stealth against an acting enemy's Initiative. The enemy skips its action if the Rogue wins outright. Stealth lasts until a basic attack, Exploit, or the encounter ends.
 

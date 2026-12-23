@@ -22,9 +22,7 @@ test('creation explains the class choices and previews Nuke damage', async ({ pa
   );
   await createCharacter(page, wizard);
   await expect(page.getByLabel('Creation Nuke damage')).toHaveText('4 base damage');
-  await expect(
-    page.getByText(/Cunning \+ Arcana damage, reduced by the target\u2019s defense successes/),
-  ).toBeVisible();
+  await expect(page.getByText(/half of Cunning .* Arcana/)).toBeVisible();
 });
 
 test('a saved Warrior builds Momentum, keeps it through Melee, and starts fresh after Run', async ({
@@ -66,6 +64,12 @@ test('a slime can defend against Nuke and the later Wizard victory persists', as
   await page.getByText('Character', { exact: true }).click();
   await expect(page.getByLabel('Character Nuke damage', { exact: true })).toHaveText('Nuke · 4 base damage');
   await steps(page, 'right');
+  await expect(page.getByLabel('Concentration', { exact: true })).toHaveText('Concentration · 100%');
+  await expect(page.getByLabel('Nuke damage', { exact: true })).toHaveText('Nuke · 2 base damage');
+  await page.getByRole('combobox', { name: 'Preparation' }).selectOption('nuke');
+  await page.getByRole('spinbutton', { name: 'Resources to reserve' }).fill('1');
+  await setCombatFaces(page, Array(7).fill(1));
+  await page.getByRole('button', { name: 'Study', exact: true }).tap();
   await expect(page.getByLabel('Nuke damage', { exact: true })).toHaveText('Nuke · 4 base damage');
   const nuke = page.getByRole('button', { name: 'Nuke', exact: true });
   const result = page.getByRole('status', { name: 'Combat result' });
@@ -162,7 +166,7 @@ for (const viewport of [
       await expect(page.getByRole('status', { name: 'Combat result' })).toHaveText(/^Turn 1\./);
       if (name === 'Momentum')
         await expect(page.getByRole('button', { name: /^Momentum ×/ })).toHaveAccessibleName('Momentum ×1');
-      else await expect(page.getByLabel('Enemy health')).toHaveText('1 / 5 Health');
+      else await expect(page.getByLabel('Enemy health')).toHaveText('3 / 5 Health');
     });
   }
 }

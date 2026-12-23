@@ -65,9 +65,13 @@ export const CLASS_ACTION_DEFINITIONS = {
   nuke: {
     label: 'Nuke',
     description:
-      'Spend one Resource to deal Cunning + Arcana damage, reduced by the target’s defense successes.',
+      'Spend one Resource. Nuke uses half of Cunning + Arcana unless Nuke is prepared. Concentration scales damage before Defense.',
   },
-  study: { label: 'Study', description: 'Reserve Resources for Shield. Study again to release them.' },
+  study: {
+    label: 'Study',
+    description:
+      'Reserve or release one slot per turn. Shield blocks damage, Nuke unlocks full power, Missile boosts Magic and Rest restores Concentration.',
+  },
   exploit: {
     label: 'Exploit',
     description:
@@ -121,6 +125,13 @@ export function getCappedCombatStats(
 
 export function getNukeDamage({ attributes, skills }: CharacterRatings): number {
   return attributes.cunning + skills.arcana;
+}
+
+export function nukePower(damage: number, prepared: boolean, concentration: number): number {
+  const power = damage * (prepared ? 1 : 0.5) * concentration;
+  // Avoid losing a whole point when repeated fractional hits leave a near-integer.
+  const nearest = Math.round(power);
+  return Math.abs(power - nearest) < Math.min(1e-9, Number.EPSILON * power * 4) ? nearest : Math.floor(power);
 }
 
 export function getDefensePool({ attributes, skills }: CharacterRatings): number {

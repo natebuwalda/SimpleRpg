@@ -96,14 +96,41 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
         'negative',
       );
   }
-  if (action.kind === 'nuke' && action.reservedResources)
+  if (action.kind === 'nuke' && action.slots.shield)
     add(
       hero,
       'shield',
-      `Shield · ${action.reservedResources} block`,
-      `Blocks up to ${action.reservedResources} damage per hit. Release Shield returns the reserved Resources.`,
+      `Shield · ${action.slots.shield} block`,
+      `Blocks up to ${action.slots.shield} damage per hit. Release Shield returns the reserved Resources.`,
       'positive',
     );
+  if (action.kind === 'nuke') {
+    const { nuke, missile, rest } = action.slots;
+    if (nuke)
+      add(
+        hero,
+        'nuke',
+        'Nuke prepared',
+        `${nuke} reserved. Nuke uses full power before Concentration and Defense.`,
+        'positive',
+      );
+    if (missile)
+      add(
+        hero,
+        'missile',
+        `Missile · +${missile}d10`,
+        'On at least one basic Magic success, roll one extra die per point. Defense opposes the combined successes.',
+        'positive',
+      );
+    if (rest)
+      add(
+        hero,
+        'rest',
+        `Rest · +${rest * 10}%`,
+        'Restores Concentration at the start of your turn, after venom.',
+        'positive',
+      );
+  }
   if (effects.aid)
     add(
       hero,

@@ -26,6 +26,42 @@ async function commandWithDice(page: Page, name: string, faces: number[]) {
   await expect(announcement(page)).not.toHaveText(before ?? '');
 }
 
+test('Study can hold all preparations and release Missile without dropping the others', async ({ page }) => {
+  await seed(page, { ...checkpoint, character: wizard, position: adjacent });
+  await steps(page, 'right');
+  const slot = page.getByRole('combobox', { name: 'Preparation' });
+  for (const name of ['shield', 'missile', 'nuke', 'rest']) {
+    await slot.selectOption(name);
+    await commandWithDice(page, 'Study', Array(7).fill(1));
+  }
+  await expect(resources(page)).toHaveText('1 / 5 Resources');
+  await slot.selectOption('missile');
+  await commandWithDice(page, 'Release Missile', Array(7).fill(1));
+  await expect(resources(page)).toHaveText('2 / 5 Resources');
+  await expect(button(page, 'Shield · 1 block')).toBeVisible();
+  await expect(button(page, 'Nuke prepared')).toBeVisible();
+  await expect(button(page, 'Rest · +10%')).toBeVisible();
+  await expect(button(page, 'Missile · +1d10')).toHaveCount(0);
+});
+
+test('Missile shows its own dice and combines successes against Defense', async ({ page }) => {
+  await seed(page, {
+    ...checkpoint,
+    character: wizard,
+    position: adjacent,
+    equipment: { weapon: 'weapon:magic:prowess:1', armor: null },
+  });
+  await steps(page, 'right');
+  await page.getByRole('combobox', { name: 'Preparation' }).selectOption('missile');
+  await commandWithDice(page, 'Study', Array(7).fill(1));
+  await expect(button(page, 'Missile · +1d10')).toBeVisible();
+  await commandWithDice(page, 'Magic', [8, 1, 1, 1, 1, 1, 9, 8, 1, 1, 1, ...Array(7).fill(1)]);
+  await expect(page.getByLabel('Enemy health')).toHaveText('3 / 4 Health');
+  await expect(announcement(page)).toContainText('Missile rolled 1 success.');
+  await page.getByText('Roll details', { exact: true }).click();
+  await expect(page.getByLabel('Missile dice')).toContainText('Original: 9.');
+});
+
 test('Warrior gains and spends Resources, and Execute uses a strict Health threshold', async ({ page }) => {
   await page.goto('./');
   await page.evaluate(() => {
@@ -119,6 +155,7 @@ test('Wizard reserves a chosen amount, shields hits, and can release at zero ava
   await expect(resources(page)).toHaveText('0 / 5 Resources');
   await commandWithDice(page, 'Release Shield', incoming);
   await expect(resources(page)).toHaveText('3 / 5 Resources');
+  await expect(page.getByLabel('Concentration', { exact: true })).toHaveText('Concentration · 40%');
   await expect(page.getByLabel('Hero health')).toHaveText('2 / 5 Health');
   await expect(page.getByRole('button', { name: /^Shield ·/ })).toHaveCount(0);
 });

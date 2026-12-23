@@ -84,7 +84,8 @@ test('Frenzy remains active after healing above half and does not stack when cro
 
 test('Guarded reduces direct damage and the Execute shortcut bypasses it', () => {
   const wizard = start(['guarded'], 3, 'wizard');
-  const round = new Battle(wizard).resolveTurn('nuke', { rng: miss });
+  const prepared = new Battle(wizard).resolveTurn('study', { slot: 'nuke', amount: 1, rng: miss });
+  const round = new Battle(prepared).resolveTurn('nuke', { rng: miss });
   expect(round.enemyHp).toBe(4);
   expect(round.lastTurn).toContainEqual({ kind: 'monsterGuarded', absorbed: 2 });
   const warrior = start(['guarded']);

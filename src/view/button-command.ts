@@ -1,3 +1,4 @@
+import type { StudySlot } from '../game/preparation';
 import { CombatCommand, isCombatCommand } from '../game/combat-actions';
 import type { ConsumableId } from '../game/consumables';
 import { isExpeditionDifficulty } from '../game/expedition-routes';
@@ -9,6 +10,7 @@ import { isDirection } from '../game/terrain';
 import type { ExpeditionUiAction, UiAction } from '../game/types';
 
 interface Selection {
+  readonly slot?: StudySlot;
   readonly amount?: number;
   readonly item?: ConsumableId;
   readonly loadout?: GearLoadout | null;
@@ -56,6 +58,7 @@ export function buttonCommand(data: Readonly<DOMStringMap>, selection: Selection
     case 'equip':
       return selection.loadout ? { type, loadout: selection.loadout } : null;
     case CombatCommand.Study:
+      return { type, amount: selection.amount, slot: selection.slot };
     case CombatCommand.Bind:
       return { type, amount: selection.amount };
     case 'openChest':

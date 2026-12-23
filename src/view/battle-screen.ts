@@ -1,3 +1,4 @@
+import { SLOT_NAMES } from '../game/preparation';
 import type { BattleViewModel } from '../presentation/battle-view-model';
 import { actionArtIcon, uiArtIcon } from './ui-art';
 import type { GameState } from '../game/types';
@@ -42,7 +43,9 @@ function classBattleDetails(model: BattleViewModel): string {
     case 'exploit':
       return '';
     case 'nuke':
-      return `<div class="battle-class-values"><span aria-label="Nuke damage">Nuke · ${action.damage} base damage</span></div>`;
+      return `<div class="battle-class-values"><span aria-label="Concentration">Concentration · ${Math.round(action.concentration * 100)}%</span>
+        <span aria-label="Nuke damage">Nuke · ${model.nukeDamage} base damage</span>
+        <span>${action.slots.nuke ? 'Nuke prepared' : 'Prepare Nuke for full power'}</span></div>`;
     case 'cleric':
       return '';
   }
@@ -58,6 +61,30 @@ interface BattleScreenOptions {
   waveLabel: string;
 }
 
+export function studyFields(model: BattleViewModel): string {
+  const explanations = {
+    shield: 'Block 1 damage per point per hit. Losing 10% of max Health costs 10% Concentration.',
+    nuke: 'Reserve at least 1 point for full power. Keep 1 free to cast.',
+    missile: 'On 1+ basic Magic successes, roll 1 extra die per point before Defense.',
+    rest: 'Recover 10% Concentration per point each turn. Healing alone does not restore it.',
+  };
+  return `<span>${explanations[model.slot]}</span>
+    ${model.canSelectAmount ? `<label class="study-amount">Resources to reserve <input id="study-amount" type="number" inputmode="numeric" min="1" max="${model.projectedResources}" step="1"></label>` : ''}`;
+}
+
+function studyControls(model: BattleViewModel): string {
+  const action = model.state.classAction;
+  if (action.kind !== 'nuke') return '';
+  const options = Object.entries(SLOT_NAMES)
+    .map(
+      ([key, label]) =>
+        `<option value="${key}" ${key === model.slot ? 'selected' : ''}>${label} · ${action.slots[key as keyof typeof SLOT_NAMES]} reserved</option>`,
+    )
+    .join('');
+  return `<label class="study-amount">Preparation <select id="study-slot">${options}</select></label>
+    <div id="study-fields">${studyFields(model)}</div>`;
+}
+
 export function battleScreen(
   state: Extract<GameState, { kind: 'battle' }>,
   options: BattleScreenOptions,
@@ -66,7 +93,7 @@ export function battleScreen(
   const { character, progression } = state.checkpoint;
   const { battle } = state;
   const actionState = battle.classAction;
-  const { availability, projectedResources, canSelectAmount } = model;
+  const { availability } = model;
   const actionButtons = availability
     .map(({ action, reason, icon, label }) => {
       return `<button data-combat-command data-action="${action}" ${reason ? `disabled data-unavailable aria-describedby="${action}-reason"` : ''}>${actionArtIcon(icon)}${label}</button>`;
@@ -112,7 +139,7 @@ export function battleScreen(
     <div class="phone-log-header"><h2 id="phone-log-title">Combat log</h2><form method="dialog"><button autofocus>Close</button></form></div>
     <div class="phone-log-content"></div>
   </dialog>
-  <div class="combat-command-info"><div class="combat-command-options"><div class="basic-attack"><h2>${actionArtIcon(battle.offense)}${OFFENSIVE_ACTIONS[battle.offense].label}</h2><p>Attack pool <strong>${pools.attack}d10</strong> · Resource cost <strong>0</strong></p></div>${canSelectAmount ? `<label class="study-amount">Resources to reserve <input id="study-amount" type="number" inputmode="numeric" min="1" max="${projectedResources}" step="1"></label>` : ''}
+  <div class="combat-command-info"><div class="combat-command-options"><div class="basic-attack"><h2>${actionArtIcon(battle.offense)}${OFFENSIVE_ACTIONS[battle.offense].label}</h2><p>Attack pool <strong>${pools.attack}d10</strong> · Resource cost <strong>0</strong></p></div>${studyControls(model)}
   ${actionReasons}</div></div></div></div>
   <div class="detail-region"><div class="battle-extra">${encounter.mechanics}${classBattleDetails(model)}
   ${battle.heroPending ? '<p class="action-reason">Choose another action to finish this turn.</p>' : ''}

@@ -1,0 +1,110 @@
+import { expect, test } from 'vitest';
+import { Battle } from '../src/game/battle';
+import { createSlimeBattle, makeCheckpoint } from './fixtures';
+import { scriptedFaces } from './rolls';
+
+const miss = () => 0;
+const wizard = { ...makeCheckpoint().character, classId: 'wizard' as const };
+const encounter = (hp: number) => createSlimeBattle(hp, wizard, 1, miss);
+
+test('Study reserves four independent slots and releases only the selected one', () => {
+  let state = encounter(5);
+  for (const slot of ['shield', 'nuke', 'missile', 'rest'] as const) {
+    state = new Battle(state).resolveTurn('study', { slot, amount: 1, rng: miss });
+  }
+  expect(state.classAction).toMatchObject({
+    currentResources: 1,
+    slots: { shield: 1, nuke: 1, missile: 1, rest: 1 },
+  });
+  const released = new Battle(state).resolveTurn('study', { slot: 'shield', rng: miss });
+  expect(released.classAction).toMatchObject({
+    currentResources: 2,
+    slots: { shield: 0, nuke: 1, missile: 1, rest: 1 },
+  });
+  expect(new Battle(released).resolveTurn('nuke', { rng: miss }).lastTurn?.[0]).toMatchObject({ damage: 4 });
+  const unprepared = new Battle(released).resolveTurn('study', { slot: 'nuke', rng: miss });
+  expect(new Battle(unprepared).resolveTurn('nuke', { rng: miss }).lastTurn?.[0]).toMatchObject({
+    damage: 2,
+  });
+});
+
+test('Rest recovers ten percentage points per reserved point on subsequent turns', () => {
+  const studied = new Battle(encounter(5)).resolveTurn('study', {
+    slot: 'rest',
+    amount: 2,
+    rng: scriptedFaces(8, 8, 1, 1, 1, 1, 1),
+  });
+  expect(studied.classAction).toMatchObject({ concentration: 0.6 });
+  expect(new Battle(studied).heroStart.concentration).toBeCloseTo(0.8);
+  const next = new Battle(studied).resolveTurn('magic', { rng: miss });
+  expect(next.classAction).toMatchObject({ concentration: 0.8 });
+  expect(new Battle(next).heroStart.concentration).toBe(1);
+});
+
+test('Missile requires a basic Magic success and rolls before Defense, even at reduced Concentration', () => {
+  const ready = new Battle(encounter(5)).resolveTurn('study', {
+    slot: 'missile',
+    amount: 2,
+    rng: scriptedFaces(8, 8, 1, 1, 1, 1, 1),
+  });
+  const magic = new Battle(ready);
+  const blanks = Array(ready.heroPools.attack - 1).fill(1);
+  const counter = Array(7).fill(1);
+  const missed = magic.resolveTurn('magic', { rng: scriptedFaces(1, ...blanks, 1, 1, 1, ...counter) });
+  expect(missed.enemyHp).toBe(3);
+  const hit = magic.resolveTurn('magic', { rng: scriptedFaces(8, ...blanks, 10, 1, 9, 8, 8, 1, ...counter) });
+  expect(hit.enemyHp).toBe(2);
+  expect(hit.lastTurn?.[0]).toMatchObject({
+    roll: {
+      attack: { successes: 1 },
+      extraAttack: { original: [10, 1], bonus: [9], successes: 2 },
+      defense: { successes: 2 },
+      damage: 1,
+    },
+  });
+  const blocked = magic.resolveTurn('magic', { rng: scriptedFaces(8, ...blanks, 1, 1, 8, 1, 1, ...counter) });
+  expect(blocked.enemyHp).toBe(3);
+  for (const offense of ['melee', 'ranged'] as const) {
+    const other = new Battle({ ...ready, offense }).resolveTurn(offense, {
+      rng: scriptedFaces(8, ...blanks, 1, 1, 1, ...counter),
+    });
+    expect(other.enemyHp).toBe(2);
+  }
+});
+
+test('even an injured Wizard enters each fight at full Concentration', () => {
+  const result = new Battle(encounter(1)).resolveTurn('nuke', { rng: miss });
+  expect(result.classAction).toMatchObject({ concentration: 1 });
+  expect(result.lastTurn?.[0]).toMatchObject({ kind: 'nuke', damage: 2 });
+});
+
+test('only HP lost through Shield reduces Concentration, and healing does not restore it', () => {
+  const ready = new Battle(encounter(5)).resolveTurn('study', { slot: 'nuke', amount: 1, rng: miss });
+  const shield = new Battle(ready).resolveTurn('study', {
+    amount: 1,
+    rng: scriptedFaces(8, 8, 8, 1, 1, 1, 1),
+  });
+  expect(shield).toMatchObject({ heroHp: 3, classAction: { concentration: 0.6 } });
+  const healed = new Battle({ ...shield, effects: { aid: { tier: 1, remaining: 2 } } }).resolveTurn('nuke', {
+    rng: scriptedFaces(8, 1, 1, 1, 1, 1, 1, 1, 1, 1),
+  });
+  expect(healed).toMatchObject({ heroHp: 4, classAction: { concentration: 0.6 } });
+  expect(healed.lastTurn).toContainEqual(expect.objectContaining({ kind: 'nuke', baseDamage: 2, damage: 1 }));
+});
+
+test('venom reduces the spell before casting and leaves ordinary Magic intact', () => {
+  const battle = encounter(5);
+  const poisoned = { ...battle, bossEffects: { ...battle.bossEffects, venomTicks: 1 } };
+  const cast = new Battle(poisoned).resolveTurn('nuke', { rng: miss });
+  expect(cast.lastTurn).toContainEqual(expect.objectContaining({ kind: 'nuke', damage: 1 }));
+  const attack = new Battle(poisoned).resolveTurn('magic', { rng: () => 0.75 });
+  expect(attack.lastTurn).toContainEqual(
+    expect.objectContaining({
+      kind: 'attack',
+      attacker: 'hero',
+      roll: expect.objectContaining({
+        attack: expect.objectContaining({ successes: battle.heroPools.attack }),
+      }),
+    }),
+  );
+});

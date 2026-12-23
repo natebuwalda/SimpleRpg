@@ -1,3 +1,4 @@
+import { emptyPreparations } from './preparation';
 import { Character } from './character';
 import { Consumables, withElixir, type ConsumableState } from './consumable-effects';
 import { type GearActionTiers } from './affixes';
@@ -47,7 +48,8 @@ function createClassAction(
       return {
         kind: 'nuke',
         damage: getNukeDamage(character),
-        reservedResources: 0,
+        concentration: 1,
+        slots: emptyPreparations(),
         currentResources: mode === 'expedition' ? (currentResources ?? maxResources) : maxResources,
         maxResources,
       };

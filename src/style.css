@@ -141,6 +141,9 @@ p {
   margin: 6px 0 0;
 }
 .battle-class-values,
+.study-amount select#study-slot {
+  width: auto;
+}
 .study-amount {
   display: flex;
   flex-wrap: wrap;
@@ -165,6 +168,11 @@ p {
   font-size: 13px;
   overflow-wrap: anywhere;
 }
+#study-fields {
+  font-size: 13px;
+  color: #b2c1b4;
+}
+.study-amount select,
 .study-amount input {
   min-height: 48px;
   width: 8rem;

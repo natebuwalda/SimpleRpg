@@ -113,7 +113,7 @@ test('a Rogue entering at zero can Prepare and win the next round’s initiative
 
 test('Study reserves a chosen amount, shields every hit, and releases at zero available', () => {
   const battle = createBattle(5, wizard, 9, scriptedFaces(8, 1, 1, 1, 1, 1, ...Array(11).fill(1)));
-  expect(battle.classAction).toMatchObject({ currentResources: 5, maxResources: 5, reservedResources: 0 });
+  expect(battle.classAction).toMatchObject({ currentResources: 5, maxResources: 5, slots: { shield: 0 } });
   const rng = vi.fn(miss);
   for (const invalid of [undefined, 0, -1, 1.5, 6, Infinity]) {
     expect(new Battle(battle).resolveTurn('study', { rng, amount: invalid })).toBe(battle);
@@ -123,7 +123,7 @@ test('Study reserves a chosen amount, shields every hit, and releases at zero av
   const shield = new Battle(battle).resolveTurn('study', { rng: scriptedFaces(...incoming), amount: 3 });
   expect(shield).toMatchObject({
     heroHp: 5,
-    classAction: { currentResources: 2, reservedResources: 3 },
+    classAction: { currentResources: 2, slots: { shield: 3 } },
     lastTurn: [
       { kind: 'study', reservedResources: 3 },
       { attacker: 'enemy', absorbed: 3 },
@@ -134,10 +134,10 @@ test('Study reserves a chosen amount, shields every hit, and releases at zero av
   const twice = new Battle(once).resolveTurn('nuke', { rng: scriptedFaces(...nukeRound) });
   expect(twice).toMatchObject({
     heroHp: 5,
-    enemyHp: 3,
-    classAction: { currentResources: 0, reservedResources: 3 },
+    enemyHp: 7,
+    classAction: { currentResources: 0, slots: { shield: 3 } },
     lastTurn: [
-      { kind: 'nuke', damage: 4, currentResources: 0 },
+      { kind: 'nuke', damage: 2, currentResources: 0 },
       { attacker: 'enemy', absorbed: 3 },
     ],
   });
@@ -145,7 +145,7 @@ test('Study reserves a chosen amount, shields every hit, and releases at zero av
   const released = new Battle(twice).resolveTurn('study', { rng: scriptedFaces(...incoming) });
   expect(released).toMatchObject({
     heroHp: 2,
-    classAction: { currentResources: 3, reservedResources: 0 },
+    classAction: { currentResources: 3, slots: { shield: 0 } },
     lastTurn: [{ kind: 'study', reservedResources: 0 }, { attacker: 'enemy' }],
   });
 });
@@ -170,6 +170,6 @@ test('a later Study cannot change an earlier hit and an earlier defeat prevents 
   ).toMatchObject({
     result: 'defeat',
     lastTurn: [{ attacker: 'enemy' }],
-    classAction: { reservedResources: 0 },
+    classAction: { slots: { shield: 0 } },
   });
 });
