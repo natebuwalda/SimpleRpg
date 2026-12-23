@@ -15,7 +15,7 @@ permissions:
 env:
   PRODUCTION_REF: 287c2a6b0020b7b670ab83f7df9ee784e168b199 # v0.1.0
   BETA_REF: acd74067c5406fb82d9b41ab44427bb72ad4f19a # Iteration 33 refactor and save recovery
-  ACCEPTANCE_REF: 4937137ecc5c3b52bf9493ce8a994e15185fd3a5 # Iteration 34 overworld monster visibility
+  ACCEPTANCE_REF: 6a0b8131b03c1380860f20e1d4399a47df2f48b4 # Iteration 34 complete boss roster
 
 concurrency:
   group: github-pages
