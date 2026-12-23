@@ -4,13 +4,17 @@ A small browser RPG. Create a character, explore eight biomes, collect gear, and
 
 **[Play SimpleRpg](https://natebuwalda.github.io/SimpleRpg/)**
 
+[What’s new in v0.2.0](docs/releases/v0.2.0.md)
+
 **[Acceptance game](https://natebuwalda.github.io/SimpleRpg/acceptance/)** — separately pinned candidate, with isolated browser saves.
 
-**[Beta game](https://natebuwalda.github.io/SimpleRpg/beta/)** — the Iteration 31 build with its own browser saves.
+**[Beta game](https://natebuwalda.github.io/SimpleRpg/beta/)** — the latest promoted iteration with its own browser saves.
 
 1. Choose **New Character**, pick a class, and spend your starting points.
 2. Tap the movement controls or use arrows/WASD. Step onto a monster to fight it. The first map is a Forest tutorial with three Slimes and an optional boss.
 3. Use **Character** to equip gear or spend Skill points. Check side paths for treasure and visit shops to buy supplies or sell spare gear.
+
+Choose **Explore** to take a character on expeditions through Fernwood Trail, Reedwater Reach, and Redstone Pass. Your character shares equipment, supplies, and progression across modes. Your Adventure keeps its own health, position, and defeated monsters.
 
 **Saves stay in the browser and on the device where you play.** Clearing site data removes your characters. Production, Beta, and Acceptance each have separate saves.
 
