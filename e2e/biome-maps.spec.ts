@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { BiomeId } from '../src/game/biomes';
 import { checkpoint, readCheckpoint, seed, steps, worldWithSpecies } from './helpers';
-import { mapSpriteOrigin, spritePixelMismatches } from './sprite-pixels';
+import { expectOutlinedMapSprites, mapSpriteOrigin, spritePixelMismatches } from './sprite-pixels';
 
 const biomes: BiomeId[] = ['swamp', 'grass', 'desert', 'badlands', 'cave', 'dungeon', 'crypt', 'forest'];
 
@@ -102,3 +102,32 @@ test('production does not offer or dispatch an early biome switch', async ({ pag
   await expect(page.getByRole('button', { name: 'Move up' })).toBeFocused();
   expect((await readCheckpoint(page)).world.tileset).toBe('swamp');
 });
+
+for (const tileset of biomes) {
+  test(`common monsters have dark outlines, light rims and ground shadows on ${tileset} terrain`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    const world = worldWithSpecies(checkpoint.world, ['zombie', 'thug', 'slime']);
+    world.tileset = tileset;
+    const positions = [
+      { x: 6, y: 7 },
+      { x: 5, y: 7 },
+      { x: 7, y: 6 },
+    ];
+    world.encounters = world.encounters.map((entry, index) => ({ ...entry, position: positions[index]! }));
+    world.tiles = world.tiles.map((row, y) => (y === 7 ? row.slice(0, 5) + '02' + row.slice(7) : row));
+    await seed(page, {
+      ...checkpoint,
+      world,
+      wave: 2,
+      earlyBlackMarketWave: null,
+      position: { x: 6, y: 6 },
+      biomeRotation: { order: biomes, index: biomes.indexOf(tileset), blockStartWave: 2 },
+    });
+    const origins = await Promise.all(positions.map((position) => mapSpriteOrigin(page, position)));
+    const markers = await expectOutlinedMapSprites(page, origins);
+    for (const marker of markers.slice(0, 2)) expect(marker.rows).toBeGreaterThanOrEqual(28);
+    expect(markers[2]?.columns).toBeGreaterThanOrEqual(28);
+  });
+}

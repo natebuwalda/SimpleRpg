@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { drawMapMonster, type MapMonsterStyle } from './map-monster';
 import { CLASS_DEFINITIONS } from '../game/combat-actions';
 import { BIOME_IDS } from '../game/biomes';
 import { SHOP_LABELS, type ShopKind } from '../game/shops';
@@ -57,7 +58,6 @@ const BOSS_BATTLE_FEET: Record<BossId, number> = {
   'stone-basilisk': 122,
   'toxic-scorpion': 106,
 };
-const DRAGON_MAP_SCALE = 1.375;
 const GLOW_COLORS = { rare: 0x529bff, epic: 0x9a63d8 } as const;
 const GLOW_PADDING = 2;
 
@@ -227,17 +227,20 @@ export class GameScene extends Phaser.Scene {
     if (rarity === 'common' || !this.textures.exists(key))
       return this.showSprite(this.monsterSprites[index], key, x, y);
     const glowKey = `${key}-${rarity}`;
+    const frame = this.textures.getFrame(key);
+    // Map glows must stay inside their own tile, even beside another encounter.
+    const padding = frame.width === MAP_FRAME_SIZE ? 0 : GLOW_PADDING;
     if (!this.textures.exists(glowKey)) {
-      const frame = this.textures.getFrame(key);
-      const source = frame.source.image as HTMLImageElement;
-      const pad = GLOW_PADDING * RENDER_SCALE;
+      const source = frame.source.image as HTMLImageElement | HTMLCanvasElement;
+      const pad = padding * RENDER_SCALE;
+      const radius = GLOW_PADDING * RENDER_SCALE;
       const texture = this.textures.createCanvas(glowKey, frame.width + pad * 2, frame.height + pad * 2);
       if (!texture) return this.showSprite(this.monsterSprites[index], key, x, y);
       const { context } = texture;
-      for (let dy = -pad; dy <= pad; dy++)
-        for (let dx = -pad; dx <= pad; dx++) {
+      for (let dy = -radius; dy <= radius; dy++)
+        for (let dx = -radius; dx <= radius; dx++) {
           const distance = Math.abs(dx) + Math.abs(dy);
-          if (distance === 0 || distance > pad) continue;
+          if (distance === 0 || distance > radius) continue;
           context.globalAlpha = distance <= RENDER_SCALE ? 1 : 0.32;
           context.drawImage(source, dx + pad, dy + pad);
         }
@@ -250,7 +253,7 @@ export class GameScene extends Phaser.Scene {
       texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
       texture.refresh();
     }
-    return this.showSprite(this.monsterSprites[index], glowKey, x - GLOW_PADDING, y - GLOW_PADDING);
+    return this.showSprite(this.monsterSprites[index], glowKey, x - padding, y - padding);
   }
 
   private updateWalkFrame(position: Position): void {
@@ -276,7 +279,7 @@ export class GameScene extends Phaser.Scene {
     g.clear();
     this.battleBackground?.setVisible(false);
     this.heroSprite?.setVisible(false);
-    this.bossSprite?.setScale(1).setVisible(false);
+    this.bossSprite?.setVisible(false);
     for (const sprite of [...this.monsterSprites, ...this.merchantSprites]) sprite.setVisible(false);
     const canvas = document.querySelector<HTMLElement>('#canvas');
     const inBattle =
@@ -523,6 +526,10 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private drawGroundShadow(g: Graphics, x: number, y: number) {
+    g.fillStyle(0x192c2b).fillEllipse(x + 8, y + 14, 12, 4);
+  }
+
   private drawMapHero(
     g: Graphics,
     hero: Position,
@@ -534,7 +541,7 @@ export class GameScene extends Phaser.Scene {
     if (inView(p)) {
       const px = p.x * TILE_SIZE,
         py = p.y * TILE_SIZE;
-      g.fillStyle(0x192c2b).fillEllipse(px + 8, py + 14, 12, 4);
+      this.drawGroundShadow(g, px, py);
       if (
         !this.showSprite(
           this.heroSprite,
@@ -553,6 +560,19 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private mapMonsterTexture(sourceKey: string, style: MapMonsterStyle): string {
+    const key = sourceKey + '-' + style;
+    if (this.textures.exists(key)) return key;
+    if (!this.textures.exists(sourceKey)) return sourceKey;
+    const texture = this.textures.createCanvas(key, MAP_FRAME_SIZE, MAP_FRAME_SIZE);
+    if (!texture) return sourceKey;
+    const source = this.textures.getFrame(sourceKey).source.image as HTMLImageElement;
+    drawMapMonster(texture.context, source, style);
+    texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
+    texture.refresh();
+    return key;
+  }
+
   private drawEncounters(
     g: Graphics,
     world: WorldDefinition,
@@ -565,11 +585,12 @@ export class GameScene extends Phaser.Scene {
       if (!inView(tile)) continue;
       const px = tile.x * TILE_SIZE,
         py = tile.y * TILE_SIZE;
-      if (world.tileset === 'forest') {
-        g.fillStyle(0xe0c28c).fillRect(px + 2, py + 13, 12, 2);
-        g.fillStyle(0x30372c).fillRect(px + 4, py + 13, 8, 1);
-      }
-      if (!this.showMonster(index, `monster-map-${placement.species}`, placement.rarity, px, py)) {
+      this.drawGroundShadow(g, px, py);
+      const key = this.mapMonsterTexture(
+        'monster-map-' + placement.species,
+        placement.rarity === 'common' ? 'outlined' : 'fitted',
+      );
+      if (!this.showMonster(index, key, placement.rarity, px, py)) {
         if (placement.rarity !== 'common')
           g.lineStyle(1, GLOW_COLORS[placement.rarity]).strokeRoundedRect(px + 1, py + 3, 15, 11, 4);
         g.fillStyle(0x9dc67c).fillRoundedRect(px + 2, py + 4, 13, 9, 4);
@@ -602,14 +623,10 @@ export class GameScene extends Phaser.Scene {
       if (inView(tile)) {
         const x = tile.x * TILE_SIZE,
           y = tile.y * TILE_SIZE;
-        g.lineStyle(1, 0xffd483).strokeRect(x + 1, y + 1, 14, 14);
-        if (!this.showSprite(this.bossSprite, `boss-map-${room.bossId}`, x, y)) {
+        this.drawGroundShadow(g, x, y);
+        const key = this.mapMonsterTexture('boss-map-' + room.bossId, 'boss');
+        if (!this.showSprite(this.bossSprite, key, x, y)) {
           g.fillStyle(0xa76442).fillRect(x + 3, y + 3, 10, 10);
-        } else if (room.bossId === 'black-dragon') {
-          // Scale the silhouette within its marker while keeping the feet near the original baseline.
-          this.bossSprite
-            ?.setScale(DRAGON_MAP_SCALE)
-            .setPosition(x * RENDER_SCALE - 6, y * RENDER_SCALE - 11);
         }
       }
     }

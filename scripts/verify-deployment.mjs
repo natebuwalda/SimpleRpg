@@ -1014,9 +1014,14 @@ try {
   async function exercise() {
     const currentEdition = await page.locator('.edition').textContent();
     if (
-      ['ITERATION 29', 'ITERATION 30', 'ITERATION 31', 'ITERATION 32', 'ITERATION 33'].includes(
-        currentEdition,
-      )
+      [
+        'ITERATION 29',
+        'ITERATION 30',
+        'ITERATION 31',
+        'ITERATION 32',
+        'ITERATION 33',
+        'ITERATION 34',
+      ].includes(currentEdition)
     )
       return exerciseBossPilot();
     if (currentEdition === 'ITERATION 28') return exerciseMonsterRarity();
@@ -1424,6 +1429,7 @@ try {
       'ITERATION 31',
       'ITERATION 32',
       'ITERATION 33',
+      'ITERATION 34',
     ].includes(mainEdition),
     `Unexpected main edition: ${mainEdition}`,
   );
@@ -1432,7 +1438,7 @@ try {
   const acceptance = new URL('acceptance/', root);
   const acceptanceEdition = await open(acceptance);
   assert.ok(
-    ['ITERATION 29', 'ITERATION 30', 'ITERATION 31', 'ITERATION 32', 'ITERATION 33'].includes(
+    ['ITERATION 29', 'ITERATION 30', 'ITERATION 31', 'ITERATION 32', 'ITERATION 33', 'ITERATION 34'].includes(
       acceptanceEdition,
     ),
     `Unexpected Acceptance edition: ${acceptanceEdition}`,

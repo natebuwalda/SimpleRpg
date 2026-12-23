@@ -4,13 +4,17 @@ A small browser RPG. Create a character, explore eight biomes, collect gear, and
 
 **[Play SimpleRpg](https://natebuwalda.github.io/SimpleRpg/)**
 
+[What’s new in v0.2.0](docs/releases/v0.2.0.md)
+
 **[Acceptance game](https://natebuwalda.github.io/SimpleRpg/acceptance/)** — separately pinned candidate, with isolated browser saves.
 
-**[Beta game](https://natebuwalda.github.io/SimpleRpg/beta/)** — the Iteration 31 build with its own browser saves.
+**[Beta game](https://natebuwalda.github.io/SimpleRpg/beta/)** — the latest promoted iteration with its own browser saves.
 
 1. Choose **New Character**, pick a class, and spend your starting points.
 2. Tap the movement controls or use arrows/WASD. Step onto a monster to fight it. The first map is a Forest tutorial with three Slimes and an optional boss.
 3. Use **Character** to equip gear or spend Skill points. Check side paths for treasure and visit shops to buy supplies or sell spare gear.
+
+Choose **Explore** to take a character on expeditions through Fernwood Trail, Reedwater Reach, and Redstone Pass. Your character shares equipment, supplies, and progression across modes. Your Adventure keeps its own health, position, and defeated monsters.
 
 **Saves stay in the browser and on the device where you play.** Clearing site data removes your characters. Production, Beta, and Acceptance each have separate saves.
 
@@ -121,6 +125,6 @@ Read **Next boss action** before choosing your move. Active effect chits under e
 
 ## Hosting
 
-GitHub Pages serves Production at `/SimpleRpg/`, Beta at `/SimpleRpg/beta/`, and Acceptance at `/SimpleRpg/acceptance/`. Their immutable revisions are declared together at the top of [pages.yml](.github/workflows/pages.yml). Production runs v0.1.0. Beta runs Iteration 33 and Acceptance runs Iteration 34. Each lane builds independently before one Pages artifact is assembled and deployed. Pull requests are validated separately by [ci.yml](.github/workflows/ci.yml), and ordinary merges cannot advance a deployment lane without changing its pinned ref. Beta applies its save-key patch from its own checkout. See [acceptance hosting](docs/superpowers/acceptance-hosting.md).
+GitHub Pages serves Production at `/SimpleRpg/`, Beta at `/SimpleRpg/beta/`, and Acceptance at `/SimpleRpg/acceptance/`. Use one PR per iteration. Run **Deploy game builds** from `main` to test an exact green PR head on Acceptance. Merging a tested iteration promotes it to Beta. Production releases and rollbacks require a manual selection. See the [deployment guide](docs/superpowers/acceptance-hosting.md) for inputs, verification and recovery.
 
 With Playwright Chromium installed, run `node scripts/verify-deployment.mjs https://natebuwalda.github.io/SimpleRpg/ [expected-main-entry]`. The verifier runs release-specific browser checks on both paths. Iterations 29 and 30 check the Dire Boar gate, Charge warning, Epic reward persistence, and isolated saves.

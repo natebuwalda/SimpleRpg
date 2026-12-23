@@ -56,11 +56,10 @@ export async function spritePixelMismatches(
   origin: Position,
   frame?: number,
   tint = [255, 255, 255],
-  scale = 1,
 ): Promise<number> {
   const stage = await captureStage(page);
   return page.evaluate(
-    async ({ file, frame, origin, shot, width, height, tint, scale }) => {
+    async ({ file, frame, origin, shot, width, height, tint }) => {
       const decode = async (src: string) => {
         const image = new Image();
         image.src = src;
@@ -70,6 +69,34 @@ export async function spritePixelMismatches(
         canvas.height = image.naturalHeight;
         const context = canvas.getContext('2d')!;
         context.drawImage(image, 0, 0);
+        // Compare each species against its original opaque pixels at the new map scale.
+        if (src === file && file.includes('/monsters/') && file.endsWith('-map.png')) {
+          const { data } = context.getImageData(0, 0, 32, 32);
+          const indices = Array.from({ length: 1024 }, (_, i) => i).filter((i) => data[i * 4 + 3] === 255);
+          if (!indices.length) throw Error('Empty monster sprite: ' + file);
+          const xs = indices.map((i) => i % 32);
+          const ys = indices.map((i) => Math.floor(i / 32));
+          const left = Math.min(...xs),
+            top = Math.min(...ys);
+          const w = Math.max(...xs) - left + 1,
+            h = Math.max(...ys) - top + 1;
+          const fit = Math.min(30 / w, 28 / h);
+          const targetW = Math.round(w * fit);
+          const targetH = Math.round(h * fit);
+          context.imageSmoothingEnabled = false;
+          context.clearRect(0, 0, 32, 32);
+          context.drawImage(
+            image,
+            left,
+            top,
+            w,
+            h,
+            Math.floor((32 - targetW) / 2),
+            29 - targetH,
+            targetW,
+            targetH,
+          );
+        }
         return context.getImageData(0, 0, canvas.width, canvas.height);
       };
       const source = await decode(file);
@@ -82,12 +109,9 @@ export async function spritePixelMismatches(
       const sx = frame === undefined ? 0 : (frame % 4) * size;
       const sy = frame === undefined ? 0 : Math.floor(frame / 4) * size;
       let differences = 0;
-      const renderedSize = Math.round(size * scale);
-      for (let y = 0; y < renderedSize; y++) {
-        for (let x = 0; x < renderedSize; x++) {
-          const sourceX = Math.floor((x + 0.5) / scale);
-          const sourceY = Math.floor((y + 0.5) / scale);
-          const expected = ((sy + sourceY) * source.width + sx + sourceX) * 4;
+      for (let y = 0; y < size; y++) {
+        for (let x = 0; x < size; x++) {
+          const expected = ((sy + y) * source.width + sx + x) * 4;
           if (source.data[expected + 3] !== 255) continue;
           const observed = ((origin.y + y) * actual.width + origin.x + x) * 4;
           if (
@@ -103,7 +127,7 @@ export async function spritePixelMismatches(
       }
       return differences;
     },
-    { file, frame, origin, tint, scale, ...stage },
+    { file, frame, origin, tint, ...stage },
   );
 }
 
@@ -131,4 +155,49 @@ export async function glowPixels(page: Page, origin: Position, size: number, col
     },
     { ...stage, origin, size, color },
   );
+}
+
+export async function expectOutlinedMapSprites(
+  page: Page,
+  origins: Position[],
+  kind: 'common' | 'boss' = 'common',
+) {
+  const { shot, width, height } = await captureStage(page);
+  const rim = kind === 'boss' ? [255, 138, 48] : [255, 230, 172];
+  const markers = await page.evaluate(
+    async ({ shot, width, height, origins, rim }) => {
+      const image = new Image();
+      image.src = 'data:image/png;base64,' + shot;
+      await image.decode();
+      const ctx = new OffscreenCanvas(width, height).getContext('2d')!;
+      ctx.drawImage(image, 0, 0);
+      return origins.map(({ x, y }) => {
+        const { data } = ctx.getImageData(x, y, 32, 32);
+        const rows = new Set<number>();
+        const columns = new Set<number>();
+        let shadow = 0;
+        let darkEdge = 0;
+        let goldBorder = 0;
+        for (let pixel = 0; pixel < 1024; pixel++) {
+          const i = pixel * 4;
+          if (data[i] === 16 && data[i + 1] === 12 && data[i + 2] === 19) darkEdge++;
+          if (pixel >= 24 * 32 && data[i] === 25 && data[i + 1] === 44 && data[i + 2] === 43) shadow++;
+          if (pixel < 4 * 32 && data[i] === 255 && data[i + 1] === 212 && data[i + 2] === 131) goldBorder++;
+          if (data[i] === rim[0] && data[i + 1] === rim[1] && data[i + 2] === rim[2]) {
+            rows.add(Math.floor(pixel / 32));
+            columns.add(pixel % 32);
+          }
+        }
+        return { rows: rows.size, columns: columns.size, darkEdge, shadow, goldBorder };
+      });
+    },
+    { shot, width, height, origins, rim },
+  );
+  for (const marker of markers) {
+    if (kind === 'boss') expect(marker.goldBorder).toBe(0);
+    expect(marker.darkEdge).toBeGreaterThan(28);
+    expect(marker.rows).toBeGreaterThan(0);
+    expect(marker.shadow).toBeGreaterThan(0);
+  }
+  return markers;
 }
