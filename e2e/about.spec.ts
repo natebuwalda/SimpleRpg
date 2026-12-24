@@ -4,7 +4,7 @@ for (const [width, height] of [
   [320, 568],
   [844, 390],
   [1280, 800],
-]) {
+] as const) {
   test(`About is readable and returns to the roster at ${width}×${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     await page.goto('./');

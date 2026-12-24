@@ -1,6 +1,6 @@
 # Simple RPG 0.3 class design review
 
-Reviewed 0.2.0 at `ae02f17`. This is a pre-implementation proposal. The requirements below come from the brief. All trial rules, numbers and inheritance choices need confirmation.
+The [0.3 roadmap](Class-roadmap-0.3.md) tracks scope, sequence and acceptance checks. The original code audit below describes 0.2.0 at `ae02f17`. The inheritance rules and Iteration 35 Wizard section take precedence over that baseline.
 
 ## Iteration 35 decision
 
@@ -13,7 +13,7 @@ The Wizard rules below supersede the original ceiling proposal. The audit descri
 - Keep open-ended leveling and the 1,024-dice pool limit. No new level, investment or stack ceilings. Retain old characters where practical.
 - Preserve the base Warrior's +1/+1 and Execute, Rogue's existing loop, Wizard's Nuke and Cleric's Heal and Smite. Balance returns Devotion to midpoint. Signature spells scale with Concentration. Basic Magic does not.
 
-## What the game actually does
+## Historical baseline before Iteration 35
 
 Paths in this section are relative to `src/game/`.
 
@@ -29,11 +29,11 @@ Paths in this section are relative to `src/game/`.
 | Dice and growth | `dice.ts` rolls an extra non-chaining die per original ten. Callers cap starting pools, rollPool itself does not cap total faces. `progression.ts` uses safe numeric limits and bigint XP arithmetic. Investment and save validation already constrain some raw pools. Preserve those safeguards and audit high-level saves separately from roll limits. |
 | Equipment and world | `gear.ts` selects offense by weapon, with melee fallback. An empty hand is distinct from an equipped melee weapon. `affixes.ts` and battle code supply Aid, Harm, Growth and Bind. `map-features.ts` supports traps and chests. Materials exist in `materials.ts`, Craft is unused in `skills.ts`. There is no general recipe or ambush system to assume. |
 
-## Decisions to approve before coding
+## Advancement rules and remaining decisions
 
-1. **Path count and choice.** Treat Champion as the base Warrior advancement. Making it a fourth subclass produces 17 paths. Trial level 10 using character level, including skipped levels and old saves. Allow deferral outside combat. Recommend a confirmed permanent choice retained on Restart, independent of skill respec. Compare levels 8, 10 and 12 against time to reach them in both modes.
-2. **Inheritance.** Trial keeping Execute for all Warriors, Prepare and Exploit for all Rogues, Study and Nuke for all Wizards, Heal and Smite for all Clerics except Paladin. Replace manual Momentum for the three subclasses to avoid double generation. Only explicit base choices get Champion, Mug, Focus or Balance. Decide whether Execute and Nuke should instead be exclusive after specialization.
-3. **Champion and the cap.** Replace the usual one bonus with two on hero attack and defense only. Trial a queue including bonus tens. For an unrestricted small pool, expected successes per original die are 0.33 normally, 0.36 with two nonrecursive bonuses and 0.375 recursively (0.30 divided by 0.80). Recursive gains average about 13.6% over normal before truncation. Recommend 1,024 original dice and a separate 1,024 bonus budget per pool, preserving ordinary behavior. A strict 1,024 total would change existing rolls and erase Champion at full pool. Approve the cap interpretation explicitly.
+1. **Path count and choice.** Champion is the advanced Warrior. All four families have one advanced base path and three subclasses. Trial level 10, including skipped levels and old saves. Deferral, permanence and respecialization policy remain open. Compare levels 8, 10 and 12 for time to unlock in both modes.
+2. **Inheritance.** Until a choice is made, keep all current actions. Advanced paths retain those actions and add their exclusive benefits. All Warriors build stacks with Momentum. Only Champion keeps Execute after advancement. Rogue subclasses keep stack generation and conversion, replacing Prepare (including the opener) and the Exploit damage combo with their own spenders and Stealth actions. Wizard subclasses keep Study, Rest and Concentration, replacing Nuke and using their own spell lists. Cleric subclasses move Devotion both ways through replacements for Smite and Heal.
+3. **Champion and the cap.** Replace the normal single bonus with two on hero attack and defense only. Trial recursive tens. Before truncation, expected successes per original die are 0.33 normally, 0.36 with two nonrecursive bonuses and 0.375 recursively. Preserve the 1,024-dice pool cap. Current bonus faces are generated separately. Decide how to count them before enabling recursion, and test ordinary rolls at saturation.
 4. **Preparation and Concentration (resolved for the base Wizard).** Use the four independent slots described below.
 5. **Carryover and allies.** Approve Spellsword stack persistence by mode, Squire recovery and targeting below. Decide whether escape should preserve newly earned stacks given repeated escape farming.
 6. **Content and economy.** Approve the trial kits below, including Mug rewards and the scope of crafting. Recommend one material exchange for existing gear variants before adding special affixes. Confirm material sources for Adventure-only players and access to a suitable weapon when choosing a path.
@@ -52,21 +52,21 @@ The middle column specifies the intended identity. The last column gives playtes
 
 | Choice | Identity | Trial loop and trade-off |
 | --- | --- | --- |
-| Warrior | Balanced Momentum and Execute | Champion as above. Invest turns in stacks or save Resources for Execute. No passive stack generation. |
-| Berserker | Aggression, +2 attack and zero defense per stack | Melee attempts add one stack. Other completed turns halve stacks rounding down. Second Wind spends a Resource to heal a third of max HP rounded up. Compare healing now with losing attack dice. No Exhaustion. |
-| Guardian | Protection and retaliation with Squire | +2 defense only per stack. Gain one when targeted by an enemy attack or intercepting, including a block, once per attack. Interpose redirects the next attack on the Squire for one round. Reprisal spends all stacks for extra melee dice. Stand Firm spends two to heal both. Giving up defense opens a risk window. |
-| Spellsword | Persistent melee enchantment fuel | No passive dice. Unenchanted melee adds one stack. Choose Off, Flame or Siphon with the attack. Spend one per enchanted attempt even on misses, earn none. On damage, Flame applies a short Harm effect or Siphon heals one. No drops required. Carry stacks through victory and escape within the run, clear on defeat or Restart, reset selection on entry. |
-| Rogue | Flexible Stealth and Exploit | Mug makes a basic damaging attack without adding a stack, breaks Stealth and consumes existing stacks for that much gold on a damaging hit. Require stacks. Pay once on victory only, discard on escape. Compare with immediate Exploit damage. |
-| Archer | Ranged precision and control | Prepare sets up the shot. Spend Opportunity on a ranged Pinning Shot to lower next-round initiative like Bind, or two for Piercing Shot to reduce defense. Both break Stealth. No free skips. Basic attacks and Exploit remain fallback options. |
-| Scout | Discovery and strong openings | Extra detection dice for existing traps plus one free opening Prepare in every encounter, replacing the paid opener. Less sustained output than precision shots. Test on trap-free maps too. |
-| Assassin | Attacking compromised targets | A damaging basic hit against a slowed or Harmed target grants one extra Opportunity. Provide a one-point Expose strike to enable this without gear for two turns. Cash in stacks with Exploit. Do not count multiple conditions twice. |
-| Wizard | Reliable high magic | Focus restores half Concentration while using Study to reserve points, once per encounter. Releasing cannot loop it. Compare with passive Rest and Shield timing. |
-| Abjurer | Sustained auras | Reserve two Preparation for either mitigation or damaging pulses at enemy turn start. Switching costs a turn. Share reservation accounting with Shield so the same points cannot fund both. |
-| Evoker | Higher burst under pressure | Trial a three-point capstone at twice normal power scaled by Concentration. Forgoes Focus and leaves fewer points for Shield. Compare damage per turn and per Preparation at full and low HP. |
-| Necromancer | Undead diversion | Spend two Preparation to raise a fragile attacker, one to empower its next turn. Recasting replaces the current servant. No action on summoning turn. Setup competes with immediate Nuke. |
+| Champion | Balanced Momentum and Execute | Add exceptional tens and Rally. Trial spending a turn and all stacks for one Health per stack without spending Resources. |
+| Berserker | Aggression, +2 attack and zero defense per stack | Attacks sustain stacks. Trial halving stacks after other completed turns except Momentum itself. Compare Second Wind or Brace against maintaining pressure. No Exhaustion. |
+| Guardian | Protection and retaliation with Squire | Trial +2 defense only per stack. Interpose redirects an attack on the Squire. Spend manually built stacks on Reprisal or Stand Firm. Test how much defense to sacrifice. |
+| Spellsword | Persistent melee enchantment fuel | No passive dice. Build stacks with Momentum. Trial Flame and Siphon from the outset, spending one stack per enchanted attempt including misses. Retain normal Resource generation. Decide carryover on escape, defeat and Restart separately. |
+| Advanced Rogue | Flexible Stealth and Exploit | Keep Prepare and Exploit. Trial Mug as a weapon attack that converts stacks and awards a bonus on damage. Settle rewards once on victory to prevent escape farming. |
+| Archer | Ranged precision and control | Take Cover grants Stealth. Convert stacks to Opportunity and spend it on Pinning or Piercing Shot. Test against Bind and without a ranged weapon. |
+| Scout | Discovery and strong openings | Trial trap detection, a Stealth opener and an Opportunity spender that disrupts the next attack. Verify value in fights without traps. |
+| Assassin | Attacking compromised targets | Trial a Stealth action that exposes the target and an Opportunity finisher against exposed, slowed or Harmed targets. Provide setup without gear. |
+| Advanced Wizard | Reliable high magic | Meditation takes a turn to restore 50 percentage points of Concentration and 25% of maximum Resources rounded up, respecting reservations. Keep preparations active. Trial without cooldown. |
+| Abjurer | Sustained auras | Reserve points for mitigation or damaging pulses alongside Rest. Trial scaling each pulse with current Concentration. |
+| Evoker | Higher burst under pressure | Trial a three-point capstone at twice normal power scaled by Concentration. Compare damage per turn and per Resource with prepared Nuke and measure the cost of reserving Rest. |
+| Necromancer | Undead diversion | Reserve points to summon and empower a servant. Trial scaling its combat pools with current Concentration, recovering effectiveness as Rest ticks. Decide replacement and first action timing. |
 | Cleric | Midpoint control | Balance spends a turn to set Devotion to ceil(capacity/2). No damage or healing. Check odd capacities and both extremes. |
 | Paladin | Melee at either extreme | Replace Heal and Smite with two melee strikes shifting Devotion by +1 or −1 within bounds. High grants attack dice and a ward that spends Devotion. Low grants armor piercing and a defensive drain that raises Devotion. Both defenses move inward. Choose direction each turn, including hybrid play. |
-| Priest | High Devotion miracles | Scale a solo damaging miracle and self-healing bonus with the filled fraction. Miracle spends one point so full Devotion has an outlet when Smite is blocked. Heal competes with damage. |
+| Priest | High Devotion miracles | Trial an attack that raises Devotion and a restorative miracle that spends it. Scale benefits with proximity to maximum. |
 | Cultist | Low Devotion power | Scale a forbidden attack with the empty fraction. Pay HP at minimum, disallow lethal payment. A recovery prayer raises Devotion and reduces the next attack's power. Retain safe ordinary attacks. |
 
 Use existing gear for two build trials per path, comparing offense against sustain. Examples include Prowess versus Resistance for martial paths, initiative investment with Bind versus Harm for Rogues, Cunning versus Resistance for Wizards and Arcana versus Medicine with different gear for Clerics. Test Paladin with Growth for high Devotion and paid affix actions for low. Trial exchanging same-tier weapon materials for a chosen existing weapon type or armor materials for defensive gear. Avoid exclusive recipes for core actions. Defer custom enchantment modifiers, enemy-family rewards and multi-target attacks until their dependencies exist.
@@ -77,4 +77,4 @@ Reuse the four combat fields of MonsterStats excluding xp. Keep actor identity, 
 
 Trial a Squire with half effective hero max HP, attack and defense pools rounded up, and hero raw initiative. Compare against level-matched enemies as skill allocations diverge. Roll its initiative independently. Prefer a small heal when the hero is below half and wounded, otherwise attack. Limit healing to once per encounter. Enemies choose uniformly among living opposing targets for ordinary attacks. Keep scripted boss mechanics on the hero initially. Log target, interception, action and incapacitation. Hero death ends combat immediately. A fallen Squire returns next encounter at full HP. Servants expire at encounter end.
 
-Preserve existing hero-first exact ties, then enemy then companion. Compare Rogue initiative against the target directly. Skip fallen actors and stop immediately on victory or escape. Resume interrupted rounds at the correct actor without replaying ticks. Check whether companion damage plus diverted attacks outweighs the loss of Champion or Focus.
+Trial hero-first exact ties, then enemy then companion. Compare Rogue initiative against the target directly. Skip fallen actors and stop immediately on victory or escape. Resume interrupted rounds at the correct actor without replaying ticks. Compare Guardian with Champion and Necromancer with advanced Wizard at matched investment.
