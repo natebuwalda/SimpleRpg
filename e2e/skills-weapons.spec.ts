@@ -84,7 +84,7 @@ test('a phone player can cancel, retry and persist a one-time Skill respec', asy
   await expect(page.getByRole('button', { name: 'Resume', exact: true })).toBeVisible();
 });
 
-test('a Rogue can swap equal-pool weapons and build an Exploit stack from a blocked Ranged attack', async ({
+test('a Rogue can swap equal-pool weapons and build an Exploit stack from a blocked shot', async ({
   page,
 }) => {
   const ranged = 'weapon:ranged:prowess:1';
@@ -102,15 +102,15 @@ test('a Rogue can swap equal-pool weapons and build an Exploit stack from a bloc
   });
   await page.getByText('Character', { exact: true }).click();
   await page.getByRole('combobox', { name: 'Weapon setup' }).selectOption(ranged);
-  await expect(page.getByLabel('Equipment preview')).toContainText(/Ranged.*7d10/);
+  await expect(page.getByLabel('Equipment preview')).toContainText(/Shoot.*7d10/);
   await page.getByRole('button', { name: 'Apply equipment' }).click();
-  await expect(page.getByLabel('Combat pools')).toHaveText('Ranged 7d10 · Defense 4d10');
+  await expect(page.getByLabel('Combat pools')).toHaveText('Shoot 7d10 · Defense 4d10');
   await steps(page, 'right');
-  await expect(page.getByRole('button', { name: 'Melee', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Strike', exact: true })).toHaveCount(0);
   await page.evaluate(() => {
     Math.random = () => 0;
   });
-  await page.getByRole('button', { name: 'Ranged', exact: true }).click();
+  await page.getByRole('button', { name: 'Shoot', exact: true }).click();
   await expect(page.getByLabel('Enemy health')).toHaveText('4 / 4 Health');
   await expect(page.getByRole('button', { name: 'Exploit ×1' })).toBeVisible();
 });

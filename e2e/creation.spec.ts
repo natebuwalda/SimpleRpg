@@ -68,7 +68,7 @@ test('three steps enforce budgets and show live custom stats through the named s
   await expect(page.getByLabel('Hero health')).toHaveText('7 / 7 Health');
   await page.getByText('Character', { exact: true }).click();
   await expect(page.getByLabel('Character name')).toHaveText('Moss');
-  await expect(page.getByLabel('Combat pools')).toHaveText('Melee 3d10 · Defense 4d10');
+  await expect(page.getByLabel('Combat pools')).toHaveText('Strike 3d10 · Defense 4d10');
   expect(await page.locator('.game-details input').count()).toBe(0);
 });
 
@@ -195,7 +195,7 @@ test('a Combat-zero adventure retains damage through victory and Restarts the sa
   const character = { ...scholar, name: 'Moss' };
   await seed(page, { ...checkpoint, character, position: { x: 15, y: 14 }, hp: 3 });
   await steps(page, 'down');
-  await expect(page.locator('.combat-result')).toHaveText('Melee 1d10 vs 4d10 defense.');
+  await expect(page.locator('.combat-result')).toHaveText('Strike 1d10 vs 4d10 defense.');
   await attack(page, [1, 1, 1, 1, 1, 8, 1, 1, 1, 1]);
   await expect(page.getByLabel('Hero health')).toHaveText('2 / 3 Health');
   await page.getByRole('button', { name: 'Run', exact: true }).click();

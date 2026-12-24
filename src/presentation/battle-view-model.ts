@@ -1,37 +1,24 @@
-import { SLOT_NAMES, type StudySlot } from '../game/preparation';
 import { Battle } from '../game/battle';
 import { bossCombatPools } from '../game/boss-combat';
 import { CLASS_ACTION_DEFINITIONS, CLASS_DEFINITIONS, nukePower } from '../game/combat-actions';
 import type { GameState } from '../game/types';
 
-export function battleViewModel(
-  state: Extract<GameState, { kind: 'battle' }>,
-  studyDraft: string,
-  slot: StudySlot = 'shield',
-) {
+export function battleViewModel(state: Extract<GameState, { kind: 'battle' }>) {
   const { character } = state.checkpoint;
   const { battle } = state;
   const encounterRules = new Battle(battle);
   const actionState = battle.classAction;
   const actions = CLASS_DEFINITIONS[character.classId].classActions;
-  const releasing = actionState.kind === 'nuke' && actionState.slots[slot] > 0;
   const { currentResources: projectedResources, concentration } = encounterRules.heroStart;
-  const canSelectAmount = actionState.kind === 'nuke' && !releasing && projectedResources > 0;
-  const studyAmount = studyDraft === '' ? undefined : Number(studyDraft);
   const availability = actions.map((action) => ({
     action,
-    label:
-      action === 'study' && releasing
-        ? `Release ${SLOT_NAMES[slot]}`
-        : CLASS_ACTION_DEFINITIONS[action].label,
-    icon: action === 'study' && releasing ? ('releaseShield' as const) : action,
-    reason: encounterRules.unavailableReason(action, studyAmount, slot),
+    label: CLASS_ACTION_DEFINITIONS[action].label,
+    reason: action === 'study' ? null : encounterRules.unavailableReason(action),
   }));
-
   return {
     state: battle,
     availability,
-    slot,
+    projectedConcentration: concentration,
     projectedResources,
     nukeDamage:
       actionState.kind === 'nuke'
@@ -41,7 +28,6 @@ export function battleViewModel(
             concentration ?? actionState.concentration,
           )
         : undefined,
-    canSelectAmount,
     maxBind: Math.min(projectedResources, battle.gearActions.bind ?? 0),
     firstCombatant: encounterRules.firstCombatant,
     openingOrder: encounterRules.openingOrder,

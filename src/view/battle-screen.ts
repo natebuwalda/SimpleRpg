@@ -1,4 +1,4 @@
-import { SLOT_NAMES } from '../game/preparation';
+import { preparationSummary } from './study-menu';
 import type { BattleViewModel } from '../presentation/battle-view-model';
 import { actionArtIcon, uiArtIcon } from './ui-art';
 import type { GameState } from '../game/types';
@@ -36,16 +36,19 @@ function classBattleDetails(model: BattleViewModel): string {
   switch (action.kind) {
     case 'momentum': {
       const pools = model.pools;
+      const attack = OFFENSIVE_ACTIONS[model.state.offense].label;
       return `<div class="battle-class-values"><span aria-label="Momentum cost">Momentum cost · ${action.stacks}</span>
-        <span aria-label="Battle Melee and Defense">Melee ${pools.attack}d10 · Defense ${pools.defense}d10</span>
+        <span aria-label="Battle ${attack} and Defense">${attack} ${pools.attack}d10 · Defense ${pools.defense}d10</span>
         <span aria-label="Execute threshold">Execute requires target Health below ${model.projectedResources}</span></div>`;
     }
     case 'exploit':
       return '';
     case 'nuke':
-      return `<div class="battle-class-values"><span aria-label="Concentration">Concentration · ${Math.round(action.concentration * 100)}%</span>
-        <span aria-label="Nuke damage">Nuke · ${model.nukeDamage} base damage</span>
-        <span>${action.slots.nuke ? 'Nuke prepared' : 'Prepare Nuke for full power'}</span></div>`;
+      return `<div class="nuke-preview" role="group" aria-label="Nuke preview">
+        <strong>Nuke · ${action.slots.nuke ? 'Prepared' : 'Half power'}</strong>
+        <b aria-label="Nuke damage">${model.nukeDamage} before Defense</b>
+        <span>${action.damage} potential${action.slots.nuke ? '' : ' × ½'} × ${Math.round(model.projectedConcentration! * 100)}% Concentration</span>
+      </div>`;
     case 'cleric':
       return '';
   }
@@ -61,30 +64,6 @@ interface BattleScreenOptions {
   waveLabel: string;
 }
 
-export function studyFields(model: BattleViewModel): string {
-  const explanations = {
-    shield: 'Block 1 damage per point per hit. Losing 10% of max Health costs 10% Concentration.',
-    nuke: 'Reserve at least 1 point for full power. Keep 1 free to cast.',
-    missile: 'On 1+ basic Magic successes, roll 1 extra die per point before Defense.',
-    rest: 'Recover 10% Concentration per point each turn. Healing alone does not restore it.',
-  };
-  return `<span>${explanations[model.slot]}</span>
-    ${model.canSelectAmount ? `<label class="study-amount">Resources to reserve <input id="study-amount" type="number" inputmode="numeric" min="1" max="${model.projectedResources}" step="1"></label>` : ''}`;
-}
-
-function studyControls(model: BattleViewModel): string {
-  const action = model.state.classAction;
-  if (action.kind !== 'nuke') return '';
-  const options = Object.entries(SLOT_NAMES)
-    .map(
-      ([key, label]) =>
-        `<option value="${key}" ${key === model.slot ? 'selected' : ''}>${label} · ${action.slots[key as keyof typeof SLOT_NAMES]} reserved</option>`,
-    )
-    .join('');
-  return `<label class="study-amount">Preparation <select id="study-slot">${options}</select></label>
-    <div id="study-fields">${studyFields(model)}</div>`;
-}
-
 export function battleScreen(
   state: Extract<GameState, { kind: 'battle' }>,
   options: BattleScreenOptions,
@@ -95,12 +74,12 @@ export function battleScreen(
   const actionState = battle.classAction;
   const { availability } = model;
   const actionButtons = availability
-    .map(({ action, reason, icon, label }) => {
-      return `<button data-combat-command data-action="${action}" ${reason ? `disabled data-unavailable aria-describedby="${action}-reason"` : ''}>${actionArtIcon(icon)}${label}</button>`;
+    .map(({ action, reason, label }) => {
+      return `<button data-combat-command data-action="${action}" ${action === 'study' ? 'aria-haspopup="dialog"' : ''} ${reason ? `disabled data-unavailable aria-describedby="${action}-reason"` : ''}>${actionArtIcon(action)}${label}</button>`;
     })
     .join('');
   const actionReasons = availability
-    .filter(({ action, reason }) => reason || action === 'study')
+    .filter(({ reason }) => reason)
     .map(
       ({ action, reason }) =>
         `<p class="action-reason" id="${action}-reason" ${reason ? '' : 'hidden'}>${reason ?? ''}</p>`,
@@ -120,6 +99,7 @@ export function battleScreen(
       ${battleMeter(battle.heroHp, battle.maxHeroHp, 'health')}</div>
       <div class="battle-vital">${uiArtIcon('resources')}<p class="combatant-meta" aria-label="Resources">${resourceText(actionState.currentResources, actionState.maxResources)}</p>
       ${battleMeter(actionState.currentResources, actionState.maxResources, 'resources')}</div>
+      ${actionState.kind === 'nuke' ? `<div class="wizard-focus"><span aria-label="Concentration">Concentration <b>${Math.round(actionState.concentration * 100)}%</b></span><meter aria-label="Concentration level" min="0" max="1" value="${actionState.concentration}"></meter></div>${preparationSummary(battle)}` : ''}
       ${heroStatus}
     </section>
     <section class="combatant combat-enemy" aria-labelledby="combat-enemy-name" ${model.firstCombatant === 'enemy' ? 'data-acts-first' : ''}>
@@ -132,16 +112,16 @@ export function battleScreen(
   </div>${encounter.cue ?? ''}${turnOrderDetails(model, enemyName, heroPortrait)}
   <p class="battle-location"><strong>${state.checkpoint.world.tileset}</strong><span>${waveLabel}</span></p>
   <p class="battle-nameplate" data-hero-name aria-hidden="true"></p></div>
-  <div class="context-region"><div class="actions four-combat-actions"><button class="primary" data-combat-command data-action="${battle.offense}">${actionArtIcon(battle.offense)}${OFFENSIVE_ACTIONS[battle.offense].label}</button>
+  <div class="context-region">${actionState.kind === 'nuke' ? classBattleDetails(model) : ''}<div class="actions four-combat-actions"><button class="primary" data-combat-command data-action="${battle.offense}">${actionArtIcon(battle.offense)}${OFFENSIVE_ACTIONS[battle.offense].label}</button>
     ${actionButtons}<button data-combat-command data-action="run">${actionArtIcon('run')}Run</button></div>
   <div class="phone-combat-tools"><button type="button" data-open-phone-log aria-haspopup="dialog" aria-controls="phone-combat-log">Log &amp; rolls</button></div>
   <dialog id="phone-combat-log" class="phone-combat-log" aria-labelledby="phone-log-title">
     <div class="phone-log-header"><h2 id="phone-log-title">Combat log</h2><form method="dialog"><button autofocus>Close</button></form></div>
     <div class="phone-log-content"></div>
   </dialog>
-  <div class="combat-command-info"><div class="combat-command-options"><div class="basic-attack"><h2>${actionArtIcon(battle.offense)}${OFFENSIVE_ACTIONS[battle.offense].label}</h2><p>Attack pool <strong>${pools.attack}d10</strong> · Resource cost <strong>0</strong></p></div>${studyControls(model)}
+  <div class="combat-command-info"><div class="combat-command-options"><div class="basic-attack"><h2>${actionArtIcon(battle.offense)}${OFFENSIVE_ACTIONS[battle.offense].label}</h2><p>Attack pool <strong>${pools.attack}d10</strong> · Resource cost <strong>0</strong></p></div>
   ${actionReasons}</div></div></div></div>
-  <div class="detail-region"><div class="battle-extra">${encounter.mechanics}${classBattleDetails(model)}
+  <div class="detail-region"><div class="battle-extra">${encounter.mechanics}${actionState.kind !== 'nuke' ? classBattleDetails(model) : ''}
   ${battle.heroPending ? '<p class="action-reason">Choose another action to finish this turn.</p>' : ''}
   ${gearActionsPanel(battle, bindDraft, enemyName)}</div></div>`;
 }

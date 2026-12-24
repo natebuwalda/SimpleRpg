@@ -59,7 +59,7 @@ export const CLASS_ACTION_DEFINITIONS = {
   momentum: {
     label: 'Momentum',
     description:
-      'Spend one Resource per existing stack to gain another. Each stack adds one Melee and Defense die.',
+      'Spend one Resource per existing stack to gain another. Each stack adds one die to Strike and Defense.',
   },
   execute: { label: 'Execute', description: 'Defeat a target with less Health than your current Resources.' },
   nuke: {
@@ -89,9 +89,9 @@ export const CLASS_ACTION_DEFINITIONS = {
 } as const satisfies Record<ClassAction, { label: string; description: string }>;
 
 export const OFFENSIVE_ACTIONS = {
-  melee: { label: 'Melee', skill: 'melee' },
+  melee: { label: 'Strike', skill: 'melee' },
   magic: { label: 'Magic', skill: 'magic' },
-  ranged: { label: 'Ranged', skill: 'ranged' },
+  ranged: { label: 'Shoot', skill: 'ranged' },
 } as const satisfies Record<OffensiveAction, { label: string; skill: keyof CharacterRatings['skills'] }>;
 
 export function isClassId(value: unknown): value is ClassId {

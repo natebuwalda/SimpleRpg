@@ -60,7 +60,7 @@ function identityFields() {
     .map(([id, definition]) => `<option value="${id}">${definition.label}</option>`)
     .join(
       '',
-    )}</select></label><p class="creation-rule" id="class-help">Warriors start with Melee and build Momentum. Wizards start with Magic and use Arcana for Nuke. Rogues build Exploit stacks with any weapon attack. Clerics use Medicine for Heal and Arcana for Smite.</p>`;
+    )}</select></label><p class="creation-rule" id="class-help">Warriors start with Strike and build Momentum. Wizards start with Magic and use Arcana for Nuke. Rogues build Exploit stacks with any weapon attack. Clerics use Medicine for Heal and Arcana for Smite.</p>`;
 }
 export function mountCharacterCreation(root: HTMLElement, callbacks: Callbacks, respec?: Checkpoint) {
   let draft = respec

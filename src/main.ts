@@ -12,6 +12,7 @@ import { GameController } from './presentation/game-controller';
 import { LocalGameService } from './application/local-game-service';
 import './style.css';
 import './view/ui-art.css';
+import './view/submenu.css';
 import './view/shop-art.css';
 import './view/character-art.css';
 import './view/expedition-summary.css';

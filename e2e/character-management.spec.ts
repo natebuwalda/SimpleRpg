@@ -55,7 +55,7 @@ for (const viewport of [
     await expect(view).toBeFocused();
     await page.getByRole('button', { name: 'Resume', exact: true }).click();
     await steps(page, 'right');
-    const attack = page.getByRole('button', { name: 'Melee', exact: true });
+    const attack = page.getByRole('button', { name: 'Strike', exact: true });
     await expect(attack.locator('img')).toHaveAttribute('src', /melee\.png$/);
     await expect(page.getByRole('button', { name: 'Momentum', exact: true }).locator('img')).toHaveAttribute(
       'src',

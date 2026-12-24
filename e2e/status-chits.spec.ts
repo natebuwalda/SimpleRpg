@@ -39,7 +39,7 @@ test('a phone player reads both sides of combat and opens an effect without acti
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
-test('an expired focused Shield chit returns focus to the basic attack', async ({ page }) => {
+test('Study can be dismissed without releasing an active Shield', async ({ page }) => {
   await page.setViewportSize({ width: 844, height: 390 });
   await seed(page, {
     ...checkpoint,
@@ -50,16 +50,15 @@ test('an expired focused Shield chit returns focus to the basic attack', async (
   await steps(page, 'right');
   await setCombatFaces(page, Array(15).fill(1));
   await page.getByRole('button', { name: 'Study', exact: true }).tap();
-  const shield = page.getByRole('button', { name: 'Shield · 1 block' });
-  await shield.focus();
-  await page.keyboard.press('Enter');
-  await expect(page.locator('#hero-effect-detail')).toContainText('Blocks up to 1 damage per hit');
-  const release = page.getByRole('button', { name: 'Release Shield', exact: true });
-  await expect(release).toBeEnabled();
-  await setCombatFaces(page, Array(15).fill(1));
-  await release.evaluate((button: HTMLButtonElement) => button.click());
-  await expect(shield).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Magic', exact: true })).toBeFocused();
+  await page.getByRole('button', { name: 'Prepare Shield' }).tap();
+  const summary = page.getByLabel('Active preparations');
+  await expect(summary).toContainText('Shield 1');
+  const study = page.getByRole('button', { name: 'Study', exact: true });
+  await study.tap();
+  await expect(page.getByRole('button', { name: 'Release Shield' })).toBeEnabled();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).tap();
+  await expect(study).toBeFocused();
+  await expect(summary).toContainText('Shield 1');
 });
 
 test('choosing another action preserves chits and the partially resolved turn', async ({ page }) => {

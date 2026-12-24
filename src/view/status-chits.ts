@@ -75,7 +75,7 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
       hero,
       'momentum',
       `Momentum ×${action.stacks}`,
-      'Each stack adds one die to Melee and Defense. Momentum clears when the fight ends.',
+      'Each stack adds one die to Strike and Defense. Momentum clears when the fight ends.',
       'positive',
     );
   if (action.kind === 'exploit') {
@@ -94,41 +94,6 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
         `Exploit ×${action.stacks}`,
         'Exploit converts these stacks to Resources and deals damage. You must go first to use it.',
         'negative',
-      );
-  }
-  if (action.kind === 'nuke' && action.slots.shield)
-    add(
-      hero,
-      'shield',
-      `Shield · ${action.slots.shield} block`,
-      `Blocks up to ${action.slots.shield} damage per hit. Release Shield returns the reserved Resources.`,
-      'positive',
-    );
-  if (action.kind === 'nuke') {
-    const { nuke, missile, rest } = action.slots;
-    if (nuke)
-      add(
-        hero,
-        'nuke',
-        'Nuke prepared',
-        `${nuke} reserved. Nuke uses full power before Concentration and Defense.`,
-        'positive',
-      );
-    if (missile)
-      add(
-        hero,
-        'missile',
-        `Missile · +${missile}d10`,
-        'On at least one basic Magic success, roll one extra die per point. Defense opposes the combined successes.',
-        'positive',
-      );
-    if (rest)
-      add(
-        hero,
-        'rest',
-        `Rest · +${rest * 10}%`,
-        'Restores Concentration at the start of your turn, after venom.',
-        'positive',
       );
   }
   if (effects.aid)

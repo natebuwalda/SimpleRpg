@@ -157,9 +157,10 @@ const descriptions: TurnVisitor = {
     return `Stealth: ${entry.cunning.successes} vs ${entry.detection.successes}. ${outcome}`;
   },
   study(entry) {
-    return entry.released
-      ? `Study: Released ${entry.released} Resources from ${SLOT_NAMES[entry.slot]}. ${entry.currentResources} available.`
-      : `Study: Reserved ${entry.reservedResources} Resources for ${SLOT_NAMES[entry.slot]}. ${entry.currentResources} available.`;
+    const count = entry.released || entry.reservedResources;
+    const unit = count === 1 ? 'Resource' : 'Resources';
+    const change = entry.released ? `Released ${count} ${unit} from` : `Reserved ${count} ${unit} for`;
+    return `Study: ${change} ${SLOT_NAMES[entry.slot]}. ${entry.currentResources} available.`;
   },
   heal(entry, { health }) {
     return `Heal: ${health('player-healing', entry.amount, `${entry.amount} Health restored`)}. Spent 1 Resource. ${entry.currentResources} remaining.`;

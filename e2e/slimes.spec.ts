@@ -151,7 +151,7 @@ test('Restart restores the same three after partial progress and defeat', async 
     initialWorld: threeWorld,
   });
   await steps(page, 'right', 2);
-  await expect(page.getByRole('button', { name: 'Melee', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Strike', exact: true })).toBeVisible();
 });
 
 test('invalid v16 never resurrects valid older saves in the browser', async ({ page }) => {

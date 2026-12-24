@@ -19,7 +19,7 @@ test('a Cleric starts with half Resources and can spend or restore one on a turn
   await command(page, 'Begin adventure').click();
   await expect(balance(page)).toHaveText('5 / 10 Resources');
   await walkToEncounter(page);
-  for (const action of ['Melee', 'Heal', 'Smite', 'Run']) await expect(command(page, action)).toBeEnabled();
+  for (const action of ['Strike', 'Heal', 'Smite', 'Run']) await expect(command(page, action)).toBeEnabled();
   await setCombatFaces(page, Array(14).fill(1));
   await command(page, 'Heal').tap();
   await expect(balance(page)).toHaveText('4 / 10 Resources');
@@ -56,7 +56,7 @@ test('Heal stops at zero and a failed Smite victory save retries Health, XP and 
   await expect(balance(page)).toHaveText('0 / 5 Resources');
   await expect(command(page, 'Heal')).toBeDisabled();
   await expect(command(page, 'Heal')).toHaveAccessibleDescription('Heal requires at least one Resource.');
-  await expect(command(page, 'Melee')).toBeFocused();
+  await expect(command(page, 'Strike')).toBeFocused();
   const before = await page.evaluate(() => localStorage.getItem('simple-rpg.save.v29'));
   await page.evaluate(() => {
     const setItem = Storage.prototype.setItem;
@@ -121,7 +121,7 @@ for (const viewport of [
     await page
       .locator('.four-combat-actions')
       .evaluate((controls) => controls.scrollIntoView({ block: 'center' }));
-    for (const name of ['Melee', 'Heal', 'Smite', 'Run']) {
+    for (const name of ['Strike', 'Heal', 'Smite', 'Run']) {
       const action = command(page, name);
       const box = (await action.boundingBox())!;
       expect(box.width).toBeGreaterThanOrEqual(48);

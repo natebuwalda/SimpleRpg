@@ -27,7 +27,7 @@ test('run returns to safe tile', async ({ page }) => {
   await page.getByRole('button', { name: 'Run', exact: true }).tap();
   await expect(page.getByLabel('Position')).toHaveText('15, 14');
   await steps(page, 'down');
-  await expect(page.getByRole('button', { name: 'Melee', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Strike', exact: true })).toBeVisible();
 });
 
 test('title fits phone', async ({ page }) => {
@@ -177,7 +177,7 @@ test('a press begun during resolution cannot queue an attack', async ({ page }) 
   await page.clock.install({ time: now });
   await page.clock.pauseAt(new Date(now.getTime() + 60_000));
   await attack(page);
-  const button = page.getByRole('button', { name: 'Melee', exact: true });
+  const button = page.getByRole('button', { name: 'Strike', exact: true });
   const box = (await button.boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
   await page.mouse.down();
@@ -191,7 +191,7 @@ test('a press begun during resolution cannot queue an attack', async ({ page }) 
 
 test('keyboard focus survives battle resolution', async ({ page }) => {
   await enterBattle(page);
-  const attack = page.getByRole('button', { name: 'Melee', exact: true });
+  const attack = page.getByRole('button', { name: 'Strike', exact: true });
   await attack.focus();
   await page.keyboard.press('Enter');
   await expect(attack).toBeEnabled();
@@ -203,7 +203,7 @@ test('keyboard focus survives battle resolution', async ({ page }) => {
 
 test('space held during resolution cannot queue an attack', async ({ page }) => {
   await enterBattle(page);
-  const attack = page.getByRole('button', { name: 'Melee', exact: true });
+  const attack = page.getByRole('button', { name: 'Strike', exact: true });
   const now = new Date();
   await page.clock.install({ time: now });
   await page.clock.pauseAt(new Date(now.getTime() + 60_000));
