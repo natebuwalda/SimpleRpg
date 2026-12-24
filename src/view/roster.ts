@@ -1,3 +1,4 @@
+import { aboutDialog, playStudioLogo } from './about';
 import { modeCardArt, uiArtIcon, uiArtPath } from './ui-art';
 import { CHARACTER_SECTIONS, characterManagement, type CharacterSection } from './character-management';
 import { CURRENT_ROSTER_VERSION } from '../game/save-keys';
@@ -71,7 +72,7 @@ export function mountRoster(root: HTMLElement, callbacks: Callbacks) {
     const branding = welcome
       ? `<div class="welcome-brand"><img src="${uiArtPath('branding/wordmark.png')}" alt="Simple RPG"><p>A World in Your Pocket</p></div>`
       : '';
-    root.innerHTML = `${branding}<div class="roster-list"><h1 tabindex="-1">Your adventures</h1><div class="roster-count"><strong>Characters</strong><span aria-label="Roster capacity">${slots.length} / ${MAX_CHARACTERS} slots</span></div><button data-roster="create" data-focus="create" class="primary roster-wide" ${!canMutate || !observation.roster || slots.length >= MAX_CHARACTERS ? 'disabled' : ''}>New Character</button>${slots.length >= MAX_CHARACTERS ? `<p class="creation-notice">All ${MAX_CHARACTERS} slots are in use. Delete a character to make room for a new one.</p>` : ''}${observation.status === 'invalid' ? '<p class="creation-notice">Your roster could not be read.</p><button data-roster="reset" ' + (!canMutate ? 'disabled' : '') + '>Reset roster</button>' : ''}<div data-slots></div><p class="roster-message" role="status"></p><p class="save-status">Each character has their own Adventure and Exploration progress. Saves are stored in this browser.</p></div>`;
+    root.innerHTML = `${branding}<div class="roster-list"><h1 tabindex="-1">Your adventures</h1><div class="roster-count"><strong>Characters</strong><span aria-label="Roster capacity">${slots.length} / ${MAX_CHARACTERS} slots</span></div><button data-roster="create" data-focus="create" class="primary roster-wide" ${!canMutate || !observation.roster || slots.length >= MAX_CHARACTERS ? 'disabled' : ''}>New Character</button>${slots.length >= MAX_CHARACTERS ? `<p class="creation-notice">All ${MAX_CHARACTERS} slots are in use. Delete a character to make room for a new one.</p>` : ''}${observation.status === 'invalid' ? '<p class="creation-notice">Your roster could not be read.</p><button data-roster="reset" ' + (!canMutate ? 'disabled' : '') + '>Reset roster</button>' : ''}<div data-slots></div><p class="roster-message" role="status"></p><p class="save-status">Each character has their own Adventure and Exploration progress. Saves are stored in this browser.</p><button data-roster="about" data-focus="about" aria-haspopup="dialog" class="roster-wide">About Simple RPG</button></div>${aboutDialog}`;
     const container = root.querySelector('[data-slots]')!;
     const appendSlots = () => {
       for (const s of slots) {
@@ -203,6 +204,13 @@ export function mountRoster(root: HTMLElement, callbacks: Callbacks) {
           if (slot) callbacks.onExplore(slot.id);
           break;
         }
+        case 'studio':
+          playStudioLogo();
+          break;
+        case 'about':
+          root.querySelector<HTMLDialogElement>('dialog.about')!.showModal();
+          root.querySelector<HTMLElement>('.about-story')!.scrollTop = 0;
+          break;
         case 'create':
           callbacks.onCreate();
           break;

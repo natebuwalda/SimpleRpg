@@ -313,3 +313,62 @@ body:has(.submenu[open]) {
     font-size: 12px;
   }
 }
+
+.about-story {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--gutter);
+  font-size: 16px;
+  line-height: 1.5;
+  text-align: left;
+}
+.about-story h3 {
+  margin: 0;
+  font: bold 21px var(--ui-heading-font);
+  color: #ffdc9a;
+}
+.about-story p {
+  margin: 8px 0;
+}
+.about-story p + h3 {
+  margin-top: 20px;
+}
+.about-story aside {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 20px;
+  padding: 14px;
+  border-radius: 6px;
+  background: #342449;
+}
+.about-story img {
+  flex: none;
+  width: clamp(72px, 23vw, 112px);
+  height: auto;
+  image-rendering: pixelated;
+}
+.about-story q {
+  font-style: italic;
+}
+.about .submenu-top h2 {
+  font-size: clamp(18px, 5.5vw, 24px);
+}
+.studio-play {
+  width: 100%;
+  margin-top: 10px;
+}
+.studio-logo[open] {
+  width: min(768px, 96vw, calc((100dvh - 110px) * 1.6));
+  grid-template-rows: auto auto;
+}
+.studio-logo img {
+  width: 100%;
+  height: auto;
+  image-rendering: pixelated;
+}
+.studio-logo form {
+  display: flex;
+  justify-content: space-between;
+  padding: 10px;
+}
