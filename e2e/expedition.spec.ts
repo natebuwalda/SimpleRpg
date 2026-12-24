@@ -139,13 +139,13 @@ async function nextFight(page: Page) {
   for (const move of expedition.pendingFight ? [] : pathToEncounter(run.maps[node.id]!)) {
     await clickWithSeed(page, page.getByRole('button', { name: `Move ${move}` }), 0);
   }
-  await expect(page.getByRole('button', { name: 'Melee', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Strike', exact: true })).toBeEnabled();
 }
 
 async function fight(page: Page, outcome: 'win' | 'lose', checkLayout = false) {
   const { expedition, shared } = await runSave(page);
   let battle = resumeExpeditionFight(expedition, shared)!.battle;
-  const melee = page.getByRole('button', { name: 'Melee', exact: true });
+  const melee = page.getByRole('button', { name: 'Strike', exact: true });
   let turn = 0;
   while (battle.result === 'active' && turn < 12) {
     const enemy = battle.enemy.stats;
@@ -250,7 +250,7 @@ for (const ending of ['clear', 'defeat', 'bypass'] as const) {
       await nextFight(page);
       await page.reload();
       await openExploration(page);
-      await expect(page.getByRole('button', { name: 'Melee', exact: true })).toBeEnabled();
+      await expect(page.getByRole('button', { name: 'Strike', exact: true })).toBeEnabled();
     }
     await clearMap(page, ending === 'clear');
     await expect(page.getByRole('heading', { name: 'Briar Crossing' })).toBeVisible();

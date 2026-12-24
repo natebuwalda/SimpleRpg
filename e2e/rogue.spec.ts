@@ -46,7 +46,7 @@ test('a late Rogue keeps Exploit disabled, then Restart keeps the class and clea
   await expect(exploit).toBeDisabled();
   await expect(exploit).toHaveAccessibleDescription('Exploit requires acting before the target.');
   await setCombatFaces(page, [8, 1, 1, 1, 1, 1, 1]);
-  await page.getByRole('button', { name: 'Melee', exact: true }).tap();
+  await page.getByRole('button', { name: 'Strike', exact: true }).tap();
   await expect(page.getByRole('heading', { name: 'Defeated' })).toBeVisible();
   await page.reload();
   const slot = page.getByRole('article', { name: character.name, exact: true });
@@ -58,9 +58,9 @@ test('a late Rogue keeps Exploit disabled, then Restart keeps the class and clea
   await expect(page.getByLabel('Resources', { exact: true })).toHaveText('0 / 5 Resources');
 });
 
-test('a Warrior keeps Melee without Exploit', async ({ page }) => {
+test('a Warrior keeps Strike without Exploit', async ({ page }) => {
   await seed(page, { ...checkpoint, position: adjacent });
   await steps(page, 'right');
-  await expect(page.getByRole('button', { name: 'Melee', exact: true })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Strike', exact: true })).toBeEnabled();
   await expect(page.getByRole('button', { name: 'Exploit', exact: true })).toHaveCount(0);
 });

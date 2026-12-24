@@ -1,30 +1,33 @@
 import { Battle } from '../game/battle';
 import { bossCombatPools } from '../game/boss-combat';
-import { CLASS_ACTION_DEFINITIONS, CLASS_DEFINITIONS } from '../game/combat-actions';
+import { CLASS_ACTION_DEFINITIONS, CLASS_DEFINITIONS, nukePower } from '../game/combat-actions';
 import type { GameState } from '../game/types';
 
-export function battleViewModel(state: Extract<GameState, { kind: 'battle' }>, studyDraft: string) {
+export function battleViewModel(state: Extract<GameState, { kind: 'battle' }>) {
   const { character } = state.checkpoint;
   const { battle } = state;
   const encounterRules = new Battle(battle);
   const actionState = battle.classAction;
   const actions = CLASS_DEFINITIONS[character.classId].classActions;
-  const releaseShield = actionState.kind === 'nuke' && actionState.reservedResources > 0;
-  const projectedResources = encounterRules.heroStart.currentResources;
-  const canSelectAmount = actionState.kind === 'nuke' && !releaseShield && projectedResources > 0;
-  const studyAmount = studyDraft === '' ? undefined : Number(studyDraft);
+  const { currentResources: projectedResources, concentration } = encounterRules.heroStart;
   const availability = actions.map((action) => ({
     action,
-    label: action === 'study' && releaseShield ? 'Release Shield' : CLASS_ACTION_DEFINITIONS[action].label,
-    icon: action === 'study' && releaseShield ? ('releaseShield' as const) : action,
-    reason: encounterRules.unavailableReason(action, studyAmount),
+    label: CLASS_ACTION_DEFINITIONS[action].label,
+    reason: action === 'study' ? null : encounterRules.unavailableReason(action),
   }));
-
   return {
     state: battle,
     availability,
+    projectedConcentration: concentration,
     projectedResources,
-    canSelectAmount,
+    nukeDamage:
+      actionState.kind === 'nuke'
+        ? nukePower(
+            actionState.damage,
+            actionState.slots.nuke > 0,
+            concentration ?? actionState.concentration,
+          )
+        : undefined,
     maxBind: Math.min(projectedResources, battle.gearActions.bind ?? 0),
     firstCombatant: encounterRules.firstCombatant,
     openingOrder: encounterRules.openingOrder,

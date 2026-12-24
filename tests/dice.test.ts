@@ -44,3 +44,9 @@ test.each([
 ])('ties, defender wins and misses cause no damage (%i vs %i)', (attack, defense) => {
   expect(rollOpposed(1, 1, faces(attack, defense).rng).damage).toBe(0);
 });
+test('conditional attack dice use only the space left in the combat pool', () => {
+  const roll = rollOpposed(1023, 0, () => 0.75, 10);
+  expect(roll.extraAttack?.original).toEqual([8]);
+  expect(roll.damage).toBe(1024);
+  expect(rollOpposed(1024, 0, () => 0.75, 10).extraAttack).toBeUndefined();
+});

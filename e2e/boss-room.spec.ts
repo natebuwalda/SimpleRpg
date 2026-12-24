@@ -214,7 +214,7 @@ test('a phone player can fight Slymok after the three Slimes and earn one Tier 1
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
-test('Slymok’s warning, Momentum result, and full Melee button fit at 320×568', async ({ page }) => {
+test('Slymok’s warning, Momentum result, and full Strike button fit at 320×568', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   const ready = slymokTutorial();
   await seed(page, {
@@ -226,7 +226,7 @@ test('Slymok’s warning, Momentum result, and full Melee button fit at 320×568
   await page.getByRole('button', { name: 'Momentum', exact: true }).tap();
   const current = page.getByRole('region', { name: 'Current turn' });
   const warning = page.getByLabel('Next boss action');
-  const melee = page.getByRole('button', { name: 'Melee', exact: true });
+  const melee = page.getByRole('button', { name: 'Strike', exact: true });
   await expect(current).toContainText('Momentum: 1 stack gained');
   await expect(warning).toContainText('Puff Up');
   await expect(melee).toBeEnabled();
@@ -262,7 +262,7 @@ for (const [width, height] of [
     await attack(page, Array(40).fill(1));
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect(page.getByRole('region', { name: 'Current turn' })).toBeInViewport({ ratio: 1 });
-    const melee = page.getByRole('button', { name: 'Melee', exact: true });
+    const melee = page.getByRole('button', { name: 'Strike', exact: true });
     await expect(melee).toBeInViewport({ ratio: 1 });
     expect((await melee.boundingBox())!.height).toBeGreaterThanOrEqual(48);
     await expect(page.getByLabel('Next boss action')).toContainText('Deflate');
@@ -274,7 +274,7 @@ for (const [width, height] of [
   });
 }
 
-test('Wave 16 Flesh Golem keeps Stitch Flesh, the current turn, and Melee visible on a short phone', async ({
+test('Wave 16 Flesh Golem keeps Stitch Flesh, the current turn, and Strike visible on a short phone', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 568 });
@@ -310,7 +310,7 @@ test('Wave 16 Flesh Golem keeps Stitch Flesh, the current turn, and Melee visibl
   await attack(page, [...Array(12).fill(8), ...Array(50).fill(1)]);
   const current = page.getByRole('region', { name: 'Current turn' });
   const warning = page.getByLabel('Next boss action');
-  const melee = page.getByRole('button', { name: 'Melee', exact: true });
+  const melee = page.getByRole('button', { name: 'Strike', exact: true });
   await expect(current).toContainText('Deal 3 Health damage to interrupt it.');
   await expect(current).toContainText('12 damage');
   await expect(warning).toContainText('Heals up to 5 Health');
@@ -412,7 +412,7 @@ for (const biome of BIOME_IDS) {
         biome === 'swamp' ? 'Murk' : biome === 'grass' ? 'Parry stance' : 'Warning',
       );
       if (biome === 'badlands') {
-        const melee = page.getByRole('button', { name: 'Melee', exact: true });
+        const melee = page.getByRole('button', { name: 'Strike', exact: true });
         const turn = page.getByRole('region', { name: 'Current turn' });
         for (const locator of [cue, turn, melee]) await expect(locator).toBeInViewport({ ratio: 1 });
         await page.setViewportSize({ width: 1280, height: 720 });

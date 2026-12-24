@@ -26,6 +26,45 @@ async function commandWithDice(page: Page, name: string, faces: number[]) {
   await expect(announcement(page)).not.toHaveText(before ?? '');
 }
 
+async function openStudy(page: Page, name: string) {
+  await button(page, 'Study').tap();
+  await page.getByRole('radio', { name, exact: true }).check();
+}
+
+test('Study can hold all preparations and release Missile without dropping the others', async ({ page }) => {
+  await seed(page, { ...checkpoint, character: wizard, position: adjacent });
+  await steps(page, 'right');
+  for (const name of ['Shield', 'Missile', 'Nuke', 'Rest']) {
+    await openStudy(page, name);
+    await commandWithDice(page, 'Prepare ' + name, Array(7).fill(1));
+  }
+  await expect(resources(page)).toHaveText('1 / 5 Resources');
+  await expect(page.getByLabel('Active preparations')).toHaveText(/Shield 1.*Nuke 1.*Missile 1.*Rest 1/);
+  await openStudy(page, 'Missile');
+  await commandWithDice(page, 'Release Missile', Array(7).fill(1));
+  await expect(resources(page)).toHaveText('2 / 5 Resources');
+  await expect(page.getByLabel('Active preparations')).toHaveText(/Shield 1.*Nuke 1.*Rest 1/);
+  await expect(page.getByLabel('Active preparations')).not.toContainText('Missile');
+});
+
+test('Missile shows its own dice and combines successes against Defense', async ({ page }) => {
+  await seed(page, {
+    ...checkpoint,
+    character: wizard,
+    position: adjacent,
+    equipment: { weapon: 'weapon:magic:prowess:1', armor: null },
+  });
+  await steps(page, 'right');
+  await openStudy(page, 'Missile');
+  await commandWithDice(page, 'Prepare Missile', Array(7).fill(1));
+  await expect(page.getByLabel('Active preparations')).toContainText('Missile 1');
+  await commandWithDice(page, 'Magic', [8, 1, 1, 1, 1, 1, 9, 8, 1, 1, 1, ...Array(7).fill(1)]);
+  await expect(page.getByLabel('Enemy health')).toHaveText('3 / 4 Health');
+  await expect(announcement(page)).toContainText('Missile rolled 1 success.');
+  await page.getByText('Roll details', { exact: true }).click();
+  await expect(page.getByLabel('Missile dice')).toContainText('Original: 9.');
+});
+
 test('Warrior gains and spends Resources, and Execute uses a strict Health threshold', async ({ page }) => {
   await page.goto('./');
   await page.evaluate(() => {
@@ -94,16 +133,20 @@ test('Wizard reserves a chosen amount, shields hits, and can release at zero ava
     world: worldWithSpecies(checkpoint.world, ['pudding', 'ooze', 'slime']),
   });
   await steps(page, 'right', 1, [8, 1, 1, 1, 1, 1, ...Array(7).fill(1)]);
+  await openStudy(page, 'Shield');
   const amount = page.getByRole('spinbutton', { name: 'Resources to reserve' });
   const incoming = [8, 8, 8, ...Array(10).fill(1)];
   await expect(resources(page)).toHaveText('5 / 5 Resources');
   await amount.fill('1.5');
-  await expect(button(page, 'Study')).toBeDisabled();
+  await expect(button(page, 'Prepare Shield')).toBeDisabled();
   await expect(announcement(page)).toHaveText('');
-  await amount.fill('3');
-  await commandWithDice(page, 'Study', incoming);
+  await amount.fill('2');
+  await button(page, 'Increase amount').tap();
+  await expect(amount).toHaveValue('3');
+  await expect(page.getByRole('dialog')).toContainText('Block 3 per hit · 2 free');
+  await commandWithDice(page, 'Prepare Shield', incoming);
   await expect(resources(page)).toHaveText('2 / 5 Resources');
-  await expect(page.getByRole('button', { name: 'Shield · 3 block' })).toBeVisible();
+  await expect(page.getByLabel('Active preparations')).toContainText('Shield 3');
   await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 Health');
   await expect(announcement(page)).toContainText('Shield absorbed 3');
   const blocked = page
@@ -117,16 +160,23 @@ test('Wizard reserves a chosen amount, shields hits, and can release at zero ava
   await commandWithDice(page, 'Nuke', nukeRound);
   await expect(button(page, 'Nuke')).toBeDisabled();
   await expect(resources(page)).toHaveText('0 / 5 Resources');
+  await openStudy(page, 'Rest');
+  await expect(button(page, 'Prepare Rest')).toBeDisabled();
+  await page.getByRole('radio', { name: 'Shield', exact: true }).check();
   await commandWithDice(page, 'Release Shield', incoming);
   await expect(resources(page)).toHaveText('3 / 5 Resources');
+  await expect(page.getByLabel('Concentration', { exact: true })).toHaveText('Concentration 40%');
   await expect(page.getByLabel('Hero health')).toHaveText('2 / 5 Health');
-  await expect(page.getByRole('button', { name: /^Shield ·/ })).toHaveCount(0);
+  await expect(page.getByLabel('Nuke preview')).toContainText('4 potential × ½ × 40% Concentration');
+  await expect(page.getByLabel('Nuke damage', { exact: true })).toHaveText('0 before Defense');
+  await expect(page.getByLabel('Active preparations')).toHaveCount(0);
 });
 
 for (const viewport of [
   { width: 320, height: 568 },
   { width: 390, height: 844 },
   { width: 844, height: 390 },
+  { width: 1366, height: 768 },
 ]) {
   test(`Study amount and four Wizard actions remain usable at ${viewport.width}×${viewport.height}`, async ({
     page,
@@ -139,8 +189,7 @@ for (const viewport of [
       equipment: { weapon: 'weapon:magic:prowess:1', armor: null },
     });
     await steps(page, 'right');
-    const amount = page.getByRole('spinbutton', { name: 'Resources to reserve' });
-    await amount.fill('2');
+
     await page.locator('.four-combat-actions').evaluate((group) => group.scrollIntoView({ block: 'center' }));
     for (const name of ['Magic', 'Nuke', 'Study', 'Run']) {
       const control = button(page, name);
@@ -149,19 +198,29 @@ for (const viewport of [
       expect(box.height).toBeGreaterThanOrEqual(48);
       await expect(control).toBeInViewport({ ratio: 1 });
     }
+    await openStudy(page, 'Shield');
+    const panel = page.getByRole('dialog', { name: 'Study' });
+    await expect(panel).toBeInViewport({ ratio: 1 });
+    expect(await panel.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect(panel.getByRole('radio')).toHaveCount(4);
+    await page.keyboard.press('Escape');
+    await expect(button(page, 'Study')).toBeFocused();
+    await expect(announcement(page)).toHaveText('');
+    await openStudy(page, 'Shield');
+    await page.getByRole('spinbutton', { name: 'Resources to reserve' }).fill('2');
     const now = new Date();
     await page.clock.install({ time: now });
     await page.clock.pauseAt(new Date(now.getTime() + 60_000));
     await setCombatFaces(page, Array(7).fill(1));
-    await button(page, 'Study').focus();
+    await button(page, 'Prepare Shield').focus();
     await page.keyboard.press('Enter');
     await page.keyboard.down(' ');
-    await expect(button(page, 'Release Shield')).toBeDisabled();
+    await expect(button(page, 'Study')).toBeDisabled();
     await page.clock.runFor(300);
-    await expect(button(page, 'Release Shield')).toBeEnabled();
+    await expect(button(page, 'Study')).toBeEnabled();
     await page.keyboard.up(' ');
     await page.clock.runFor(300);
-    await expect(button(page, 'Release Shield')).toBeFocused();
+    await expect(button(page, 'Study')).toBeFocused();
     await expect(announcement(page)).toHaveText(/^Turn 1\./);
     await expect(resources(page)).toHaveText('3 / 5 Resources');
   });

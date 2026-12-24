@@ -1,3 +1,4 @@
+import { reservedPoints, restConcentration, type StudySlot } from './preparation';
 import { classActionReason, validResourceAmount } from './class-combat';
 import { readConsumable, type ConsumableId } from './consumables';
 import { Consumables } from './consumable-effects';
@@ -22,12 +23,16 @@ export function rankRound({ hero, enemy }: BattleState['initiative'], bind = 0, 
 }
 
 export function incomingDamage(action: BattleClassAction, incoming: number) {
-  const absorbed = action.kind === 'nuke' ? Math.min(incoming, action.reservedResources) : 0;
+  const absorbed = action.kind === 'nuke' ? Math.min(incoming, action.slots.shield) : 0;
   const damage = incoming - absorbed;
   const resourceGain = Number(
     damage > 0 && action.kind === 'momentum' && action.currentResources < action.maxResources,
   );
   return { damage, absorbed, resourceGain };
+}
+
+export function concentrationAfterHit(current: number, lostHp: number, maxHp: number): number {
+  return Math.max(0, current - lostHp / maxHp);
 }
 
 export function projectHeroStart({
@@ -40,7 +45,8 @@ export function projectHeroStart({
 }: Pick<BattleState, 'heroHp' | 'maxHeroHp' | 'classAction' | 'effects'> &
   Partial<Pick<BattleState, 'heroPending' | 'bossEffects'>>) {
   const { currentResources } = classAction;
-  if (heroPending) return { hp: heroHp, currentResources };
+  const concentration = classAction.kind === 'nuke' ? classAction.concentration : undefined;
+  if (heroPending) return { hp: heroHp, currentResources, concentration };
   const hp = effects.aid ? Math.min(maxHeroHp, heroHp + effects.aid.tier) : heroHp;
   const resources = effects.growth
     ? Math.min(availableCapacity(classAction), currentResources + 1)
@@ -49,7 +55,17 @@ export function projectHeroStart({
     { ...classAction, currentResources: resources },
     bossEffects?.venomTicks ? 1 : 0,
   );
-  return { hp: Math.max(0, hp - venom.damage), currentResources: resources + venom.resourceGain };
+  return {
+    hp: Math.max(0, hp - venom.damage),
+    currentResources: resources + venom.resourceGain,
+    concentration:
+      classAction.kind === 'nuke'
+        ? restConcentration(
+            concentrationAfterHit(classAction.concentration, Math.min(hp, venom.damage), maxHeroHp),
+            classAction.slots.rest,
+          )
+        : undefined,
+  };
 }
 
 export function previewBind(state: BattleState, amount: number): TurnOrder | null {
@@ -62,6 +78,7 @@ export function combatCommandUnavailableReason(
   state: BattleState,
   command: CombatCommand,
   amount?: number,
+  slot?: StudySlot,
 ): string | null {
   if (state.result !== 'active') return 'The encounter has ended.';
   if (command === CombatCommand.Run || command === state.offense) return null;
@@ -71,7 +88,7 @@ export function combatCommandUnavailableReason(
       ? action.currentResources
       : projectHeroStart(state).currentResources;
   if (isGearAffix(command)) return gearActionReason(state, command, currentResources, amount);
-  return classActionReason({ state, command, currentResources, amount });
+  return classActionReason({ state, command, currentResources, amount, slot });
 }
 function gearActionReason(state: BattleState, command: GearAffix, currentResources: number, amount?: number) {
   const tier = state.gearActions[command];
@@ -87,8 +104,13 @@ function gearActionReason(state: BattleState, command: GearAffix, currentResourc
     : `${AFFIX_LABELS[command]} requires ${tier} ${tier === 1 ? 'Resource' : 'Resources'}.`;
 }
 
-export function canUseCombatCommand(state: BattleState, command: CombatCommand, amount?: number): boolean {
-  return combatCommandUnavailableReason(state, command, amount) === null;
+export function canUseCombatCommand(
+  state: BattleState,
+  command: CombatCommand,
+  amount?: number,
+  slot?: StudySlot,
+): boolean {
+  return combatCommandUnavailableReason(state, command, amount, slot) === null;
 }
 
 export function previewOpeningPrepare(state: BattleState): TurnOrder | null {
@@ -116,7 +138,7 @@ export function getBattlePools({
 }
 
 export function availableCapacity(action: BattleClassAction): number {
-  return action.maxResources - (action.kind === 'nuke' ? action.reservedResources : 0);
+  return action.maxResources - (action.kind === 'nuke' ? reservedPoints(action.slots) : 0);
 }
 
 export function itemUnavailableReason(state: BattleState, id: ConsumableId): string | null {

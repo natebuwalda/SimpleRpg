@@ -75,7 +75,7 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
       hero,
       'momentum',
       `Momentum ×${action.stacks}`,
-      'Each stack adds one die to Melee and Defense. Momentum clears when the fight ends.',
+      'Each stack adds one die to Strike and Defense. Momentum clears when the fight ends.',
       'positive',
     );
   if (action.kind === 'exploit') {
@@ -96,14 +96,6 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
         'negative',
       );
   }
-  if (action.kind === 'nuke' && action.reservedResources)
-    add(
-      hero,
-      'shield',
-      `Shield · ${action.reservedResources} block`,
-      `Blocks up to ${action.reservedResources} damage per hit. Release Shield returns the reserved Resources.`,
-      'positive',
-    );
   if (effects.aid)
     add(
       hero,

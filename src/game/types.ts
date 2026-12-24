@@ -1,3 +1,4 @@
+import type { StudySlot, Preparations } from './preparation';
 import type { CharacterId } from './roster';
 import type { ExpeditionDifficulty } from './expedition-routes';
 import type { SkillRatings } from './skills';
@@ -120,13 +121,13 @@ export type TurnRolls = readonly (
   | { kind: 'itemUsed'; item: ConsumableId; amount: number }
   | { kind: 'prepare' | 'openingPrepare'; successes: number; currentResources: number }
   | { kind: 'stealth'; cunning: PoolRoll; detection: PoolRoll; detected: boolean }
-  | { kind: 'study'; reservedResources: number; released: number; currentResources: number }
+  | { kind: 'study'; slot: StudySlot; reservedResources: number; released: number; currentResources: number }
   | ({ kind: 'heal' } & ResourceActionRoll)
   | ({ kind: 'smite' } & ResourceActionRoll)
 )[];
 export type BattleClassAction = { currentResources: number; maxResources: number } & (
   | { kind: 'momentum'; stacks: bigint }
-  | { kind: 'nuke'; damage: number; reservedResources: number }
+  | { kind: 'nuke'; damage: number; slots: Preparations; concentration: number }
   | {
       kind: 'exploit';
       stacks: bigint;
@@ -223,7 +224,8 @@ export type GameState =
     };
 export type BattleCommand =
   | { type: Exclude<CombatCommand, 'study' | 'bind'> }
-  | { type: 'study' | 'bind'; amount?: number }
+  | { type: 'study'; slot?: StudySlot; amount?: number }
+  | { type: 'bind'; amount?: number }
   | { type: 'useItem'; item: ConsumableId };
 
 export type GameCommand =

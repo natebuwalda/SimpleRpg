@@ -45,7 +45,7 @@ test('combat use honors reserved Wizard Resources and never consumes after a let
   });
   const restored = new Battle(spent).resolveTurn({ type: 'useItem', item: resource }, { rng: miss });
   expect(restored).toMatchObject({
-    classAction: { currentResources: 2, reservedResources: 3 },
+    classAction: { currentResources: 2, slots: { shield: 3 } },
     items: { overextended: 1 },
     consumed: [resource],
   });

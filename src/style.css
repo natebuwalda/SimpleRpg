@@ -140,7 +140,9 @@ p {
   min-width: 0;
   margin: 6px 0 0;
 }
-.battle-class-values,
+.battle-class-values {
+  width: auto;
+}
 .study-amount {
   display: flex;
   flex-wrap: wrap;

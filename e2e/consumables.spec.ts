@@ -127,7 +127,7 @@ for (const viewport of [
     await expect(items).toBeFocused();
     await expect(page.getByRole('button', { name: 'Cunning Elixir · 3 victories' })).toBeVisible();
     await expect(page.getByLabel('Hero health')).toHaveText('4 / 5 Health');
-    await expect(page.getByRole('button', { name: 'Melee', exact: true })).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Strike', exact: true })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Growth', exact: true })).toBeEnabled();
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(
       viewport.width,

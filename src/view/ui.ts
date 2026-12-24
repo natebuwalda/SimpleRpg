@@ -1,3 +1,5 @@
+import { mountSubmenu } from './submenu';
+import { studyMenu } from './study-menu';
 import { battleViewModel } from '../presentation/battle-view-model';
 import { capturePanelState, restorePanelFocus } from './panel-focus';
 import { Battle } from '../game/battle';
@@ -61,7 +63,7 @@ export interface Ui {
 export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   root.innerHTML = `
     <main class="game-shell" data-mode="title">
-      <header><span class="wordmark">SIMPLE RPG</span><span class="map-mode-title"></span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 34</span></header>
+      <header><span class="wordmark">SIMPLE RPG</span><span class="map-mode-title"></span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 35</span></header>
       <p id="combat-announcement" class="sr-only" role="status" aria-label="Combat result" aria-atomic="true"></p>
       <section class="play-area">
         <div class="world-frame scene-region"><p class="map-scene-caption" aria-hidden="true"></p><div id="canvas" role="img" aria-label="Forest overworld"></div></div>
@@ -99,7 +101,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   let pointerAllowed = false;
   let pendingFocus: string | null = null;
   const announceTurn = createTurnAnnouncer(root.querySelector('#combat-announcement')!);
-  let studyDraft = '1';
+  const submenu = mountSubmenu(root);
   let bindDraft = '1';
   let equipmentDraft: GearLoadout | null = null;
   let pendingEquipmentFocus = false;
@@ -280,27 +282,25 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     },
     true,
   );
+  function updateBindButton(reason: string | null) {
+    const button = root.querySelector<HTMLButtonElement>('[data-action="bind"]')!;
+    const details = root.querySelector<HTMLElement>('#bind-reason')!;
+    button.toggleAttribute('data-unavailable', !!reason);
+    button.disabled = busy || !!reason;
+    details.textContent = reason ?? '';
+    details.hidden = !reason;
+  }
   root.addEventListener('input', (event) => {
     if (!(event.target instanceof HTMLInputElement) || currentState.kind !== GameStateKind.Battle) return;
     const { id, value, valueAsNumber } = event.target;
-    if (id !== 'study-amount' && id !== 'bind-amount') return;
-    const action = id === 'study-amount' ? 'study' : 'bind';
-    if (action === 'study') studyDraft = value;
-    else bindDraft = value;
+    if (id !== 'bind-amount') return;
+    bindDraft = value;
     const { battle } = currentState;
-    const reason = new Battle(battle).unavailableReason(action, valueAsNumber);
-    const button = root.querySelector<HTMLButtonElement>(`[data-action="${action}"]`)!;
-    const details = root.querySelector<HTMLElement>(`#${action}-reason`)!;
-    button.toggleAttribute('data-unavailable', !!reason);
-    button.disabled = busy || !!reason;
-    if (action === 'bind') {
-      event.target.setAttribute('aria-invalid', String(!!reason));
-      root.querySelector('#bind-preview')!.textContent =
-        reason ?? bindPreviewText(battle, valueAsNumber, battleEnemyName(battle));
-    } else if (reason) button.setAttribute('aria-describedby', details.id);
-    else button.removeAttribute('aria-describedby');
-    details.textContent = reason ?? '';
-    details.hidden = !reason;
+    const reason = new Battle(battle).unavailableReason('bind', valueAsNumber);
+    updateBindButton(reason);
+    event.target.setAttribute('aria-invalid', String(!!reason));
+    root.querySelector('#bind-preview')!.textContent =
+      reason ?? bindPreviewText(battle, valueAsNumber, battleEnemyName(battle));
   });
   root.addEventListener('change', (event) => {
     if (event.target instanceof HTMLSelectElement && event.target.hasAttribute('data-item-choice')) {
@@ -375,8 +375,18 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
 
   const dispatchAction = (button: HTMLButtonElement) => {
     const { action } = button.dataset;
+    if (action === CombatCommand.Study && currentState.kind === GameStateKind.Battle) {
+      if (!busy)
+        submenu.open(
+          button,
+          studyMenu(currentState.battle, (slot, amount) => {
+            if (!busy && active) handler({ type: 'study', slot, amount });
+          }),
+        );
+      return;
+    }
     const amount =
-      action === CombatCommand.Study || action === CombatCommand.Bind
+      action === CombatCommand.Bind
         ? root.querySelector<HTMLInputElement>('#' + action + '-amount')?.valueAsNumber
         : undefined;
     const command = buttonCommand(button.dataset, {
@@ -510,13 +520,6 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   function updateDrafts(state: GameState) {
     const enteringBattle = state.kind === GameStateKind.Battle && currentState.kind !== GameStateKind.Battle;
     if (enteringBattle) bindDraft = '1';
-    if (
-      enteringBattle ||
-      (state.kind === GameStateKind.Battle &&
-        state.battle.classAction.kind === 'nuke' &&
-        state.battle.classAction.reservedResources > 0)
-    )
-      studyDraft = '1';
     if (state.kind !== GameStateKind.Title && !focusNewAdventure) return;
     equipmentDraft = null;
     chosenItem = undefined;
@@ -546,9 +549,10 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
 
   const api: Ui = {
     isConfirming() {
-      return !!discard;
+      return !!discard || submenu.isOpen;
     },
     renderExpedition(panel) {
+      submenu.close();
       currentState = { kind: GameStateKind.Title };
       currentDirty = false;
       equipmentDraft = null;
@@ -622,6 +626,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     },
     setBusy(nextBusy) {
       busy = nextBusy;
+      if (busy) submenu.close();
       shopView?.setBusy(busy);
       root
         .querySelectorAll<HTMLButtonElement>(
@@ -635,7 +640,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
             !!root.querySelector('.game-shell[data-recovering-expedition]');
         });
       updateItemControls();
-      root.querySelectorAll<HTMLInputElement>('#study-amount, #bind-amount').forEach((input) => {
+      root.querySelectorAll<HTMLInputElement>('#bind-amount').forEach((input) => {
         input.disabled = busy;
       });
 
@@ -689,6 +694,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         returningFromShop,
       } = captureTransition(state, unsavedProgress);
 
+      if (currentState !== state) submenu.close();
       updateDrafts(state);
       currentState = state;
       currentStatus = saveStatus;
@@ -768,7 +774,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
       }
       const renderEncounter = () => {
         if (state.kind === GameStateKind.Battle) {
-          const model = battleViewModel(state, studyDraft);
+          const model = battleViewModel(state);
           const { maxBind } = model;
           if (maxBind > 0 && Number(bindDraft) > maxBind) bindDraft = String(maxBind);
           root.querySelector('#screen')!.innerHTML = battleScreen(state, {
@@ -780,8 +786,6 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
             heroStatus: chitsFor('hero') + chitDetail('hero'),
             enemyStatus: chitsFor('enemy') + chitDetail('enemy'),
           });
-          const studyInput = root.querySelector<HTMLInputElement>('#study-amount');
-          if (studyInput) studyInput.value = studyDraft;
           const bindInput = root.querySelector<HTMLInputElement>('#bind-amount');
           if (bindInput) bindInput.value = bindDraft;
         }

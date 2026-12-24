@@ -1,3 +1,4 @@
+import { emptyPreparations, reservedPoints, restConcentration, type StudySlot } from './preparation';
 import { prepareRogue, playClassAction } from './class-combat';
 import { Character } from './character';
 import { readConsumable, type ConsumableId } from './consumables';
@@ -37,6 +38,7 @@ import {
   previewOpeningPrepare,
   getBattlePools,
   incomingDamage,
+  concentrationAfterHit,
   itemUnavailableReason,
   projectHeroStart,
   rankRound,
@@ -61,12 +63,16 @@ function updateElixirStats(
   };
   let classAction: BattleClassAction = limited;
   if (limited.kind === 'nuke') {
-    const reservedResources = Math.min(limited.reservedResources, maxResources);
+    const slots = { ...limited.slots };
+    // If an elixir expires or is replaced, preserve Shield first.
+    for (const slot of ['rest', 'missile', 'nuke', 'shield'] as const) {
+      slots[slot] -= Math.min(slots[slot], Math.max(0, reservedPoints(slots) - maxResources));
+    }
     classAction = {
       ...limited,
-      reservedResources,
+      slots,
       damage: getNukeDamage(hero),
-      currentResources: Math.min(limited.currentResources, maxResources - reservedResources),
+      currentResources: Math.min(limited.currentResources, maxResources - reservedPoints(slots)),
     };
   } else if (limited.kind === 'cleric') {
     classAction = {
@@ -82,6 +88,7 @@ function updateElixirStats(
 }
 
 interface TurnOptions {
+  slot?: StudySlot;
   rng?: RandomSource;
   amount?: number;
   mode?: 'adventure' | 'expedition';
@@ -105,11 +112,11 @@ export class Battle {
   previewBind(amount: number) {
     return previewBind(this.state, amount);
   }
-  unavailableReason(command: CombatCommand, amount?: number) {
-    return combatCommandUnavailableReason(this.state, command, amount);
+  unavailableReason(command: CombatCommand, amount?: number, slot?: StudySlot) {
+    return combatCommandUnavailableReason(this.state, command, amount, slot);
   }
-  canUse(command: CombatCommand, amount?: number) {
-    return canUseCombatCommand(this.state, command, amount);
+  canUse(command: CombatCommand, amount?: number, slot?: StudySlot) {
+    return canUseCombatCommand(this.state, command, amount, slot);
   }
   itemUnavailableReason(id: ConsumableId) {
     return itemUnavailableReason(this.state, id);
@@ -117,13 +124,17 @@ export class Battle {
 
   resolveTurn(
     action: CombatCommand | { type: 'useItem'; item: ConsumableId },
-    { rng = Math.random, amount, mode = 'adventure' }: TurnOptions = {},
+    { rng = Math.random, amount, slot, mode = 'adventure' }: TurnOptions = {},
   ): BattleState {
     const { state } = this;
 
     const command = typeof action === 'string' ? action : action.type;
     const item = typeof action === 'string' ? null : readConsumable(action.item);
-    if (command === 'useItem' ? !item || this.itemUnavailableReason(item.id) : !this.canUse(command, amount))
+    if (
+      command === 'useItem'
+        ? !item || this.itemUnavailableReason(item.id)
+        : !this.canUse(command, amount, slot)
+    )
       return state;
     if (command === CombatCommand.OpeningPrepare && state.classAction.kind === 'exploit') {
       const classAction = prepareRogue(state.classAction);
@@ -138,7 +149,7 @@ export class Battle {
         lastTurn: [{ kind: 'openingPrepare', successes, currentResources: classAction.currentResources }],
       };
     }
-    return playRound(state, command, item, rng, amount, mode);
+    return playRound(state, command, item, rng, amount, mode, slot);
   }
 }
 
@@ -149,6 +160,7 @@ function playRound(
   rng: RandomSource,
   amount: number | undefined,
   mode: 'adventure' | 'expedition',
+  slot?: StudySlot,
 ): BattleState {
   const enemy = state.enemy.stats;
   const affixTier = state.enemy.kind === 'boss' ? 1 : state.enemy.affixTier;
@@ -186,6 +198,15 @@ function playRound(
   };
   const hurtHero = (incoming: number) => {
     const hit = incomingDamage(classAction, incoming);
+    if (classAction.kind === 'nuke' && hit.damage > 0)
+      classAction = {
+        ...classAction,
+        concentration: concentrationAfterHit(
+          classAction.concentration,
+          Math.min(heroHp, hit.damage),
+          maxHeroHp,
+        ),
+      };
     heroHp = Math.max(0, heroHp - hit.damage);
     if (hit.resourceGain)
       classAction = { ...classAction, currentResources: classAction.currentResources + hit.resourceGain };
@@ -227,15 +248,27 @@ function playRound(
         const hit = hurtHero(1);
         bossEffects.venomTicks--;
         rolls.push({ kind: 'bossVenomTick', ...hit, remaining: bossEffects.venomTicks });
-        return heroHp === 0;
+        if (heroHp === 0) return true;
       }
+      if (classAction.kind === 'nuke' && classAction.slots.rest)
+        classAction = {
+          ...classAction,
+          concentration: restConcentration(classAction.concentration, classAction.slots.rest),
+        };
     }
     return false;
   }
 
   function heroAttack() {
     const pools = getBattlePools({ heroPools, classAction, bossEffects });
-    const roll = rollOpposed(pools.attack, bossCombatPools({ enemy: state.enemy, bossEffects }).defense, rng);
+    const missileDice =
+      classAction.kind === 'nuke' && command === CombatCommand.Magic ? classAction.slots.missile : 0;
+    const roll = rollOpposed(
+      pools.attack,
+      bossCombatPools({ enemy: state.enemy, bossEffects }).defense,
+      rng,
+      missileDice,
+    );
     const resourceGain =
       command === CombatCommand.Melee &&
       classAction.kind === 'momentum' &&
@@ -262,6 +295,7 @@ function playRound(
     const outcome = playClassAction(classAction, {
       command,
       amount,
+      slot,
       heroHp,
       initiative: initiative.hero.successes,
       defense: () => bossCombatPools({ enemy: state.enemy, bossEffects }).defense,
@@ -467,7 +501,12 @@ function playRound(
         currentResources: mode === 'expedition' ? classAction.currentResources : 0,
       };
     if (classAction.kind === 'exploit') classAction = { ...classAction, stacks: 0n, stealthed: false };
-    if (classAction.kind === 'nuke') classAction = { ...classAction, reservedResources: 0 };
+    if (classAction.kind === 'nuke')
+      classAction = {
+        ...classAction,
+        currentResources: classAction.currentResources + reservedPoints(classAction.slots),
+        slots: emptyPreparations(),
+      };
   }
   function finishRound(result: BattleState['result']): BattleState {
     if (result !== 'active') resetClassAction();

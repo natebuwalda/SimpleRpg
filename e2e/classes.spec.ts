@@ -43,7 +43,7 @@ test('a Wizard keeps the draft through Back and a failed Begin, then casts Magic
   const spawn = (await readCheckpoint(page)).world.spawn;
   await expect(page.getByLabel('Position')).toHaveText(`${spawn.x}, ${spawn.y}`);
   await walkToEncounter(page);
-  await expect(page.getByRole('button', { name: 'Melee', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Strike', exact: true })).toHaveCount(0);
   await attack(page, [8, 8, 8, 8, 8, 8, 1, 1, 1, 1]);
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
 });

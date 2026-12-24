@@ -141,6 +141,7 @@ function battleTransition(
   const command = action.type === 'useItem' ? action : action.type;
   const battle = new Battle(state.battle).resolveTurn(command, {
     rng,
+    slot: action.type === 'study' ? action.slot : undefined,
     amount: action.type === 'study' || action.type === 'bind' ? action.amount : undefined,
     mode,
   });
@@ -170,11 +171,7 @@ function finishBattleTurn(
   const { classAction } = battle;
   const resources =
     mode === 'expedition' || classAction.kind === 'cleric' || classAction.kind === 'exploit'
-      ? {
-          currentResources:
-            classAction.currentResources +
-            (mode === 'expedition' && classAction.kind === 'nuke' ? classAction.reservedResources : 0),
-        }
+      ? { currentResources: classAction.currentResources }
       : {};
   if (battle.result === 'escaped') return escapeBattle();
   if (battle.result === 'victory') return winBattle();

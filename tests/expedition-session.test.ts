@@ -255,8 +255,18 @@ test('a Wizard carries available Resources into the next expedition fight', () =
   )!;
   expect(attempt.play).toMatchObject({
     kind: 'battle',
-    battle: { classAction: { kind: 'nuke', currentResources: 2 } },
+    battle: { classAction: { kind: 'nuke', currentResources: 2, concentration: 1 } },
   });
+  const studied = transitionExpeditionMap(
+    spent,
+    wizard,
+    attempt.play,
+    { type: 'study', amount: 1 },
+    zero,
+    zero,
+  )!;
+  const escaped = transitionExpeditionMap(spent, wizard, studied.play, { type: 'run' }, zero, zero)!;
+  expect(escaped.run.vitals.currentResources).toBe(2);
 });
 
 test('all Swamp and Badlands layouts are reachable and deterministic through the Wave cap', () => {

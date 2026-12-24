@@ -109,7 +109,7 @@ test('short landscape fits the turn and next attack and keeps the open roll deta
   await expect(canvas).toHaveAttribute('height', '224');
   await attack(page, Array(60).fill(1));
   const current = page.locator('.combat-result');
-  const next = page.getByRole('button', { name: 'Melee', exact: true });
+  const next = page.getByRole('button', { name: 'Strike', exact: true });
   await expect(current).toBeInViewport();
   await expect(next).toBeInViewport();
   const resultRows = current.getByRole('listitem');
@@ -160,7 +160,7 @@ test('combat history starts closed and preserves completed rounds when opened', 
   await history.locator('summary').tap();
   await expect(current).toBeInViewport({ ratio: 1 });
   await history.getByRole('heading', { name: 'Round 5' }).scrollIntoViewIfNeeded();
-  const next = page.getByRole('button', { name: 'Melee', exact: true });
+  const next = page.getByRole('button', { name: 'Strike', exact: true });
   await expect(current).toBeInViewport({ ratio: 1 });
   await expect(next).toBeInViewport({ ratio: 1 });
   await attack(page, Array(25).fill(1));

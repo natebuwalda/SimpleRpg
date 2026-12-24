@@ -1,6 +1,6 @@
 export type RandomSource = () => number;
 export type PoolRoll = { original: number[]; bonus: number[]; successes: number };
-export type OpposedRoll = { attack: PoolRoll; defense: PoolRoll; damage: number };
+export type OpposedRoll = { attack: PoolRoll; extraAttack?: PoolRoll; defense: PoolRoll; damage: number };
 
 // Combat retains individual die faces for the roll log.
 export const MAX_COMBAT_POOL = 1024;
@@ -16,8 +16,17 @@ export function rollOpposed(
   attackSize: number,
   defenseSize: number,
   rng: RandomSource = Math.random,
+  diceOnSuccess = 0,
 ): OpposedRoll {
   const attack = rollPool(attackSize, rng);
+  const extraSize = Math.min(diceOnSuccess, MAX_COMBAT_POOL - attackSize);
+  const extraAttack = attack.successes > 0 && extraSize > 0 ? rollPool(extraSize, rng) : undefined;
+  const total = attack.successes + (extraAttack?.successes ?? 0);
   const defense = rollPool(defenseSize, rng);
-  return { attack, defense, damage: Math.max(0, attack.successes - defense.successes) };
+  return {
+    attack,
+    ...(extraAttack && { extraAttack }),
+    defense,
+    damage: Math.max(0, total - defense.successes),
+  };
 }

@@ -248,7 +248,7 @@ export async function enterBattle(page: Page) {
   await seed(page);
   await steps(page, 'right', 12);
   await steps(page, 'down', 12);
-  await expect(page.getByRole('button', { name: 'Melee', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Strike', exact: true })).toBeVisible();
   await setCombatFaces(page, [...tradingFaces, 8, 8, 8, 8, 8, 1, 1, 1, 1]);
 }
 
@@ -273,11 +273,11 @@ export async function setCombatFaces(page: Page, faces: number[]): Promise<void>
   }, faces);
 }
 export async function attack(page: Page, faces = tradingFaces): Promise<void> {
-  await expect(page.getByRole('button', { name: /^(Attack|Melee|Magic|Ranged)$/ })).toBeEnabled();
+  await expect(page.getByRole('button', { name: /^(Attack|Strike|Magic|Shoot)$/ })).toBeEnabled();
   const result = page.getByRole('status', { name: 'Combat result' }),
     before = await result.textContent();
   await setCombatFaces(page, faces);
-  await page.getByRole('button', { name: /^(Attack|Melee|Magic|Ranged)$/ }).tap();
+  await page.getByRole('button', { name: /^(Attack|Strike|Magic|Shoot)$/ }).tap();
   await expect(result).not.toHaveText(before ?? '');
   await page.evaluate(() => {
     Math.random = window.__combatOriginal!;

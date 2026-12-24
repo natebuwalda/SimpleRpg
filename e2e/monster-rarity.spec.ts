@@ -81,7 +81,7 @@ test('six monsters fit a phone and show rarity in text and sprite glows', async 
   await frenzied.click();
   await expect(enemy.locator('#enemy-effect-detail')).toContainText('at half Health or lower');
   await frenzied.click();
-  const melee = page.getByRole('button', { name: 'Melee', exact: true });
+  const melee = page.getByRole('button', { name: 'Strike', exact: true });
   expect(await melee.evaluate((button) => getComputedStyle(button, '::before').borderImageSource)).toContain(
     'button-focus.png',
   );

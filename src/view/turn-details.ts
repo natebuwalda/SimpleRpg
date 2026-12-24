@@ -1,3 +1,4 @@
+import { SLOT_NAMES } from '../game/preparation';
 import type { TurnRolls } from '../game/types';
 import { healthOutcome, type HealthOutcomeKind } from './health-outcome';
 import type { EncounterLogEntry } from '../application/encounter-log';
@@ -23,9 +24,13 @@ function attackEffects({
   attacker,
   resourceGain,
   stacksAdded,
+  roll,
   absorbed,
 }: Extract<TurnRolls[number], { kind: 'attack' }>): string {
   return [
+    roll.extraAttack
+      ? `Missile rolled ${roll.extraAttack.successes} ${roll.extraAttack.successes === 1 ? 'success' : 'successes'}.`
+      : '',
     resourceGain ? `Gained ${resourceGain} Resource.` : '',
     stacksAdded ? `Added ${stacksAdded} Exploit stack.` : '',
     attacker === 'enemy' && absorbed ? `Shield absorbed ${absorbed} damage.` : '',
@@ -152,9 +157,10 @@ const descriptions: TurnVisitor = {
     return `Stealth: ${entry.cunning.successes} vs ${entry.detection.successes}. ${outcome}`;
   },
   study(entry) {
-    return entry.released
-      ? `Study: Released ${entry.released} reserved Resources. ${entry.currentResources} available.`
-      : `Study: Reserved ${entry.reservedResources} Resources for Shield. ${entry.currentResources} available.`;
+    const count = entry.released || entry.reservedResources;
+    const unit = count === 1 ? 'Resource' : 'Resources';
+    const change = entry.released ? `Released ${count} ${unit} from` : `Reserved ${count} ${unit} for`;
+    return `Study: ${change} ${SLOT_NAMES[entry.slot]}. ${entry.currentResources} available.`;
   },
   heal(entry, { health }) {
     return `Heal: ${health('player-healing', entry.amount, `${entry.amount} Health restored`)}. Spent 1 Resource. ${entry.currentResources} remaining.`;
@@ -195,10 +201,11 @@ const descriptions: TurnVisitor = {
       damage,
       compact && !damage ? 'no damage' : `${damage} damage`,
     );
-    const outcome = compact ? applied : `${roll.attack.successes} vs ${roll.defense.successes} → ${applied}`;
-    const { attack, defense } = roll;
+    const successes = roll.attack.successes + (roll.extraAttack?.successes ?? 0);
+    const outcome = compact ? applied : `${successes} vs ${roll.defense.successes} → ${applied}`;
+    const { defense } = roll;
     if (!compact) return `${name}: ${outcome}.${effects ? ' ' + effects : ''}`;
-    const attackText = `${attack.successes} attack ${attack.successes === 1 ? 'success' : 'successes'}`;
+    const attackText = `${successes} attack ${successes === 1 ? 'success' : 'successes'}`;
     const defenseText = `${defense.successes} defense ${defense.successes === 1 ? 'success' : 'successes'}`;
     return `<span class="turn-attacker">${name}:</span> <span class="turn-damage">${outcome}.</span> <span class="turn-rolls"><span>${attackText}</span> <span class="turn-versus">vs</span> <span>${defenseText}</span><span class="turn-roll-period">.</span></span>${effects ? ` <span class="turn-effects">${effects}</span>` : ''}`;
   },
@@ -230,6 +237,7 @@ const rolls: Partial<TurnVisitor> = {
     const effects = attackEffects(entry);
     return (
       diceText(hero ? 'Your attack dice' : `${enemyName} attack dice`, entry.roll.attack) +
+      (entry.roll.extraAttack ? diceText('Missile dice', entry.roll.extraAttack) : '') +
       diceText(hero ? `${enemyName} defense dice` : 'Your defense dice', entry.roll.defense) +
       (effects ? `<p>${effects}</p>` : '')
     );

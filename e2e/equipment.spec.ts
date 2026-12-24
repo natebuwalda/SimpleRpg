@@ -63,11 +63,11 @@ test('victory reports loot, keeps it through a failed save, and applies owned ge
   await expect(page.getByLabel('Gold balance')).toHaveText('Gold 1');
   await expect(page.getByLabel('Inventory')).toContainText('Tier 3 Weapon · Melee · +6 Prowess · Common ×2');
   await weapon(page).selectOption(weaponDrop);
-  await expect(preview(page)).toContainText('Melee 7d10 → 12d10 (+5 dice)');
+  await expect(preview(page)).toContainText('Strike 7d10 → 12d10 (+5 dice)');
   expect((await readCheckpoint(page)).equipment).toEqual(hero.equipment);
   await apply(page).tap();
   await expect(save(page)).toHaveText('Equipment saved.');
-  await expect(page.getByLabel('Combat pools')).toHaveText('Melee 12d10 · Defense 5d10');
+  await expect(page.getByLabel('Combat pools')).toHaveText('Strike 12d10 · Defense 5d10');
   await expect(page.getByLabel('Hero health')).toHaveText('9 / 13 Health');
   const durable = await readCheckpoint(page);
   expect(durable.inventory).toEqual({ [weaponDrop]: 1, [hero.equipment.weapon]: 1 });
@@ -156,7 +156,7 @@ for (const viewport of [
     await page.keyboard.press('Enter');
     await expect(picker).toHaveValue(weaponDrop);
     await expect(picker).toBeFocused();
-    await expect(preview(page)).toContainText('Melee 5d10 → 11d10 (+6 dice)');
+    await expect(preview(page)).toContainText('Strike 5d10 → 11d10 (+6 dice)');
     await expect(preview(page)).not.toContainText('Defense');
     await apply(page).focus();
     await page.keyboard.press('Enter');

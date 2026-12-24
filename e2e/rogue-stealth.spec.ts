@@ -4,7 +4,7 @@ import { attack, checkpoint, seed, setCombatFaces, steps } from './helpers';
 const rogue = { ...checkpoint.character, classId: 'rogue' as const };
 const adjacent = { x: 14, y: 15 };
 const opening = (page: Page) => page.getByRole('button', { name: 'Opening Prepare', exact: true });
-const melee = (page: Page) => page.getByRole('button', { name: 'Melee', exact: true });
+const melee = (page: Page) => page.getByRole('button', { name: 'Strike', exact: true });
 const result = (page: Page) => page.getByRole('status', { name: 'Combat result', exact: true });
 const resources = (page: Page) => page.getByLabel('Resources', { exact: true });
 const order = (page: Page) => page.getByRole('list', { name: 'Turn Order' }).getByRole('listitem');
@@ -12,7 +12,7 @@ const misses = (length: number): number[] => Array(length).fill(1);
 const behind = [8, ...misses(5), 8, 8, 8];
 const hidden = [8, 1, 1, 1, 1, 1];
 
-test('a Rogue who wins initiative can choose Melee immediately', async ({ page }) => {
+test('a Rogue who wins initiative can choose Strike immediately', async ({ page }) => {
   await seed(page, { ...checkpoint, character: rogue, position: adjacent, currentResources: 0 });
   await steps(page, 'right', 1, [8, ...misses(8)]);
   await expect(order(page).first()).toContainText('You');

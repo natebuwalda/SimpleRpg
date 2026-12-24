@@ -18,16 +18,14 @@ test('creation explains the class choices and previews Nuke damage', async ({ pa
   await page.getByRole('button', { name: 'New Character', exact: true }).click();
   const classPicker = page.getByRole('combobox', { name: 'Class', exact: true });
   await expect(classPicker).toHaveAccessibleDescription(
-    /Warriors start with Melee.*Arcana for Nuke.*any weapon attack/,
+    /Warriors start with Strike.*Arcana for Nuke.*any weapon attack/,
   );
   await createCharacter(page, wizard);
   await expect(page.getByLabel('Creation Nuke damage')).toHaveText('4 base damage');
-  await expect(
-    page.getByText(/Cunning \+ Arcana damage, reduced by the target\u2019s defense successes/),
-  ).toBeVisible();
+  await expect(page.getByText(/half of Cunning .* Arcana/)).toBeVisible();
 });
 
-test('a saved Warrior builds Momentum, keeps it through Melee, and starts fresh after Run', async ({
+test('a saved Warrior builds Momentum, keeps it through Strike, and starts fresh after Run', async ({
   page,
 }) => {
   await seed(page, {
@@ -38,15 +36,15 @@ test('a saved Warrior builds Momentum, keeps it through Melee, and starts fresh 
   await steps(page, 'right');
   const momentum = page.getByRole('button', { name: 'Momentum', exact: true });
   const stacks = page.getByRole('button', { name: /^Momentum ×/ });
-  const pools = page.getByLabel('Battle Melee and Defense');
+  const pools = page.getByLabel('Battle Strike and Defense');
   await expect(momentum).toBeEnabled();
   await expect(stacks).toHaveCount(0);
-  await expect(pools).toHaveText('Melee 5d10 · Defense 4d10');
+  await expect(pools).toHaveText('Strike 5d10 · Defense 4d10');
   await setCombatFaces(page, [8, 1, 1, 1, 1, 1, 1, 8]);
   await momentum.tap();
   await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 Health');
   await expect(stacks).toHaveAccessibleName('Momentum ×1');
-  await expect(pools).toHaveText('Melee 6d10 · Defense 5d10');
+  await expect(pools).toHaveText('Strike 6d10 · Defense 5d10');
   await page.getByText('Roll details', { exact: true }).click();
   await expect(page.getByText('Momentum gained. No roll.', { exact: true })).toBeVisible();
   await expect(page.getByLabel('Your defense dice')).toContainText('1, 1, 1, 1, 8');
@@ -66,7 +64,14 @@ test('a slime can defend against Nuke and the later Wizard victory persists', as
   await page.getByText('Character', { exact: true }).click();
   await expect(page.getByLabel('Character Nuke damage', { exact: true })).toHaveText('Nuke · 4 base damage');
   await steps(page, 'right');
-  await expect(page.getByLabel('Nuke damage', { exact: true })).toHaveText('Nuke · 4 base damage');
+  await expect(page.getByLabel('Concentration', { exact: true })).toHaveText('Concentration 100%');
+  await expect(page.getByLabel('Nuke damage', { exact: true })).toHaveText('2 before Defense');
+  await page.getByRole('button', { name: 'Study', exact: true }).tap();
+  await page.getByRole('radio', { name: 'Nuke', exact: true }).check();
+  await page.getByRole('spinbutton', { name: 'Resources to reserve' }).fill('1');
+  await setCombatFaces(page, Array(7).fill(1));
+  await page.getByRole('button', { name: 'Prepare Nuke', exact: true }).tap();
+  await expect(page.getByLabel('Nuke damage', { exact: true })).toHaveText('4 before Defense');
   const nuke = page.getByRole('button', { name: 'Nuke', exact: true });
   const result = page.getByRole('status', { name: 'Combat result' });
   await setCombatFaces(page, [10, 1, 1, 1, 8, ...Array(7).fill(1)]);
@@ -157,12 +162,12 @@ for (const viewport of [
       await page.keyboard.up(' ');
       await page.clock.runFor(300);
       await expect(
-        name === 'Momentum' ? page.getByRole('button', { name: 'Melee', exact: true }) : action,
+        name === 'Momentum' ? page.getByRole('button', { name: 'Strike', exact: true }) : action,
       ).toBeFocused();
       await expect(page.getByRole('status', { name: 'Combat result' })).toHaveText(/^Turn 1\./);
       if (name === 'Momentum')
         await expect(page.getByRole('button', { name: /^Momentum ×/ })).toHaveAccessibleName('Momentum ×1');
-      else await expect(page.getByLabel('Enemy health')).toHaveText('1 / 5 Health');
+      else await expect(page.getByLabel('Enemy health')).toHaveText('3 / 5 Health');
     });
   }
 }
