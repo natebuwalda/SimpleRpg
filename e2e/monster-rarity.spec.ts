@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import type { EncounterPlacement } from '../src/game/types';
 import { attack, checkpoint, seed, steps } from './helpers';
 import {
   expectOutlinedMapSprites,
@@ -23,7 +24,7 @@ test('six monsters fit a phone with distinct map outlines and battle glows', asy
     { id: 'monster-4', species: 'warg', rarity: 'common', affixes: [], position: { x: 5, y: 6 } },
     { id: 'monster-5', species: 'zombie', rarity: 'common', affixes: [], position: { x: 6, y: 6 } },
     { id: 'monster-6', species: 'fly', rarity: 'common', affixes: [], position: { x: 7, y: 6 } },
-  ] as typeof checkpoint.world.encounters;
+  ] satisfies [EncounterPlacement, ...EncounterPlacement[]];
   await seed(page, {
     ...checkpoint,
     wave: 6,
@@ -31,7 +32,7 @@ test('six monsters fit a phone with distinct map outlines and battle glows', asy
     position: { x: 4, y: 4 },
     world: { ...checkpoint.world, encounters },
   });
-  const inTile = async (index: number, color: 'blue' | 'purple') =>
+  const inTile = async (index: 0 | 1 | 2, color: 'blue' | 'purple') =>
     glowPixels(page, await mapSpriteOrigin(page, encounters[index].position), 32, color);
   await expect(page.getByLabel('Monsters remaining')).toContainText('6 monsters');
   await page.getByText('Monsters', { exact: true }).click();

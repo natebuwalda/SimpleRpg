@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { RARITY_ENCOUNTER_IDS } from '../src/game/types';
+import type { EncounterPlacement } from '../src/game/types';
 import { attack, checkpoint, readCheckpoint, seed, setCombatFaces, steps } from './helpers';
 
 test('desktop combat groups health, Resources, and initiative by ownership', async ({ page }) => {
@@ -42,18 +42,17 @@ test('desktop combat groups health, Resources, and initiative by ownership', asy
 
 test('stacked enemy effects and expanded details stay clear of the battlefield', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
-  const encounters = checkpoint.world.encounters.map((entry, i) => ({
-    ...entry,
-    id: RARITY_ENCOUNTER_IDS[i],
-  }));
-  encounters[1].species = 'raider';
-  encounters[2].species = 'wyrm';
-  encounters[0] = {
-    ...encounters[0],
-    species: 'cerberus',
-    rarity: 'epic',
-    affixes: ['frenzied', 'regenerating'],
-  };
+  const encounters: EncounterPlacement[] = [
+    {
+      id: 'monster-1',
+      species: 'cerberus',
+      rarity: 'epic',
+      affixes: ['frenzied', 'regenerating'],
+      position: { x: 15, y: 15 },
+    },
+    { id: 'monster-2', species: 'raider', rarity: 'common', affixes: [], position: { x: 8, y: 8 } },
+    { id: 'monster-3', species: 'wyrm', rarity: 'common', affixes: [], position: { x: 10, y: 10 } },
+  ];
   await seed(page, {
     ...checkpoint,
     wave: 7,
@@ -72,7 +71,7 @@ test('stacked enemy effects and expanded details stay clear of the battlefield',
     [1280, 800],
     [980, 601],
     [320, 568],
-  ]) {
+  ] as const) {
     await page.setViewportSize({ width, height });
     for (const expanded of [false, true]) {
       if (expanded) await enemy.getByRole('button', { name: 'Frenzied' }).click();
@@ -166,7 +165,7 @@ test('short landscape fits the turn and next attack and keeps the open roll deta
   for (const [width, height] of [
     [360, 640],
     [640, 360],
-  ]) {
+  ] as const) {
     await page.setViewportSize({ width, height });
     await expect(canvas).toHaveAttribute('width', width < height ? '352' : '384');
     if (width < height) {
