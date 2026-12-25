@@ -17,7 +17,7 @@ Walking frames use this order in both rows.
 | Right | 2 | 6 |
 | Up | 3 | 7 |
 
-Warrior path walk frames end on row 29, counting from zero. Combat art keeps the original 32×32 stage footprint. The original hero's foot line is 62 pixels from the top at 2× render scale. The new art uses 124 pixels at 4×. The battle camera doubles the render density for a path hero, while the map always uses the original scale.
+Warrior path walk frames end on row 29, counting from zero. Combat art keeps the original 32×32 stage footprint. The original hero's foot line is 62 pixels from the top at 2× render scale. The new art uses 124 pixels at 4×. The battle camera doubles the render density for a path hero, while both Adventure and Explore draw their 32×32 map frames into 64×64 tiles on a 640×640 canvas. Map markers use a dark edge and a single solid rarity rim.
 
 ## Forest terrain
 

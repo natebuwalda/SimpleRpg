@@ -67,6 +67,45 @@ test('Berserker gains two Strike dice per stack and spends all stacks on Second 
   expect(next.classAction).toMatchObject({ stacks: 0n, currentResources: 4 });
 });
 
+test('Bloodlust requires a Berserker with a melee weapon, Momentum and a Resource', () => {
+  const state = warrior('berserker');
+  expect(new Battle(warrior('champion')).canUse('bloodlust')).toBe(false);
+  expect(new Battle(warrior('berserker', 0n)).canUse('bloodlust')).toBe(false);
+  expect(new Battle({ ...state, meleeWeapon: false }).canUse('bloodlust')).toBe(false);
+  state.classAction.currentResources = 0;
+  expect(new Battle(state).canUse('bloodlust')).toBe(false);
+  state.classAction.currentResources = 1;
+  expect(new Battle(state).canUse('bloodlust')).toBe(true);
+});
+
+test('Bloodlust spends all Resources on a miss without losing or gaining Momentum', () => {
+  const hero = new Battle(warrior('berserker'));
+  const next = hero.resolveTurn('bloodlust', { rng: () => 0 });
+  expect(next.classAction).toMatchObject({ stacks: 3n, currentResources: 0 });
+  expect(next.effects.harm).toBeUndefined();
+  expect(next.lastTurn).toContainEqual({ kind: 'bloodlust', tier: 0, cost: 4 });
+});
+
+test('one blocked Bloodlust success refreshes Harm at the original tier for two enemy turns', () => {
+  const state = warrior('berserker', 5n);
+  state.enemyHp = 15;
+  state.effects.harm = { tier: 1, remaining: 1 };
+  const hero = new Battle(state);
+  const rng = scriptedFaces(8, ...Array(hero.pools.attack - 1).fill(1), 8, ...Array(40).fill(1));
+  const next = hero.resolveTurn('bloodlust', { rng });
+  expect(next.lastTurn?.[0]).toMatchObject({
+    kind: 'attack',
+    roll: { damage: 0, attack: { successes: 1 }, defense: { successes: 1 } },
+  });
+  expect(next.lastTurn).toContainEqual({ kind: 'bloodlust', tier: 5, cost: 4 });
+  expect(next.classAction).toMatchObject({ stacks: 6n, currentResources: 0 });
+  expect(next.enemyHp).toBe(10);
+  expect(next.effects.harm).toEqual({ tier: 5, remaining: 1 });
+  const end = new Battle(next).resolveTurn('melee', { rng: () => 0 });
+  expect(end.enemyHp).toBe(5);
+  expect(end.effects.harm).toBeUndefined();
+});
+
 test('only the Champion side of opposed rolls gets recursive dice', () => {
   const state = warrior('champion', 0n);
   const hero = new Battle(state);

@@ -7,6 +7,7 @@ export type OffensiveAction = 'melee' | 'magic' | 'ranged';
 export type ClassAction =
   | 'rally'
   | 'secondWind'
+  | 'bloodlust'
   | 'momentum'
   | 'nuke'
   | 'exploit'
@@ -27,6 +28,7 @@ export const CombatCommand = {
   Smite: 'smite',
   Execute: 'execute',
   Rally: 'rally',
+  Bloodlust: 'bloodlust',
   SecondWind: 'secondWind',
   Prepare: 'prepare',
   Study: 'study',
@@ -75,6 +77,11 @@ export const CLASS_ACTION_DEFINITIONS = {
   rally: {
     label: 'Rally',
     description: 'Spend all Momentum to restore 5% of max Health per stack, rounded up.',
+  },
+  bloodlust: {
+    label: 'Bloodlust',
+    description:
+      'Spend all Resources (minimum one) to Strike with at least one Momentum. One attack success, even if blocked, applies Harm at your current stack count for two enemy turns, then grants one Momentum.',
   },
   secondWind: {
     label: 'Second Wind',
@@ -127,7 +134,7 @@ export function classActions({
   specialization,
 }: CharacterData): readonly [ClassAction, ...ClassAction[]] {
   if (specialization === 'champion') return ['momentum', 'execute', 'rally'];
-  if (specialization === 'berserker') return ['momentum', 'secondWind'];
+  if (specialization === 'berserker') return ['momentum', 'bloodlust', 'secondWind'];
   return CLASS_DEFINITIONS[classId].classActions;
 }
 

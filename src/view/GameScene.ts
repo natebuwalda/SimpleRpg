@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { drawMapMonster, type MapMonsterStyle } from './map-monster';
+import { drawMapMonster, GLOW_COLORS, type MapMonsterStyle } from './map-monster';
 import { heroArtId } from './hero-art';
 import { WARRIOR_PATHS } from '../game/specialization';
 import { CLASS_DEFINITIONS } from '../game/combat-actions';
@@ -23,6 +23,7 @@ import {
   BATTLE_GROUND,
   BATTLE_STAGE,
   DESKTOP_BATTLE_QUERY,
+  MAP_ZOOM,
   PORTRAIT_BATTLE_GROUND,
   PORTRAIT_BATTLE_QUERY,
   PORTRAIT_BATTLE_STAGE,
@@ -60,7 +61,6 @@ const BOSS_BATTLE_FEET: Record<BossId, number> = {
   'stone-basilisk': 122,
   'toxic-scorpion': 106,
 };
-const GLOW_COLORS = { rare: 0x529bff, epic: 0x9a63d8 } as const;
 const GLOW_PADDING = 2;
 
 function drawFallbackShop(g: Phaser.GameObjects.Graphics, kind: ShopKind, x: number, y: number) {
@@ -225,24 +225,21 @@ export class GameScene extends Phaser.Scene {
     return true;
   }
 
-  private showMonster(index: number, key: string, rarity: MonsterRarity, x: number, y: number): boolean {
-    if (rarity === 'common' || !this.textures.exists(key))
-      return this.showSprite(this.monsterSprites[index], key, x, y);
+  private showBattleMonster(key: string, rarity: MonsterRarity, x: number, y: number): boolean {
+    const sprite = this.monsterSprites[0];
+    if (rarity === 'common' || !this.textures.exists(key)) return this.showSprite(sprite, key, x, y);
     const glowKey = `${key}-${rarity}`;
     const frame = this.textures.getFrame(key);
-    // Map glows must stay inside their own tile, even beside another encounter.
-    const padding = frame.width === MAP_FRAME_SIZE ? 0 : GLOW_PADDING;
     if (!this.textures.exists(glowKey)) {
       const source = frame.source.image as HTMLImageElement | HTMLCanvasElement;
-      const pad = padding * RENDER_SCALE;
-      const radius = GLOW_PADDING * RENDER_SCALE;
+      const pad = GLOW_PADDING * RENDER_SCALE;
       const texture = this.textures.createCanvas(glowKey, frame.width + pad * 2, frame.height + pad * 2);
-      if (!texture) return this.showSprite(this.monsterSprites[index], key, x, y);
+      if (!texture) return this.showSprite(sprite, key, x, y);
       const { context } = texture;
-      for (let dy = -radius; dy <= radius; dy++)
-        for (let dx = -radius; dx <= radius; dx++) {
+      for (let dy = -pad; dy <= pad; dy++)
+        for (let dx = -pad; dx <= pad; dx++) {
           const distance = Math.abs(dx) + Math.abs(dy);
-          if (distance === 0 || distance > radius) continue;
+          if (distance === 0 || distance > pad) continue;
           context.globalAlpha = distance <= RENDER_SCALE ? 1 : 0.32;
           context.drawImage(source, dx + pad, dy + pad);
         }
@@ -255,7 +252,7 @@ export class GameScene extends Phaser.Scene {
       texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
       texture.refresh();
     }
-    return this.showSprite(this.monsterSprites[index], glowKey, x - padding, y - padding);
+    return this.showSprite(sprite, glowKey, x - GLOW_PADDING, y - GLOW_PADDING);
   }
 
   private updateWalkFrame(position: Position): void {
@@ -290,11 +287,7 @@ export class GameScene extends Phaser.Scene {
       state.kind === GameStateKind.Victory;
     const layout = this.stageLayout(inBattle);
     if (canvas) canvas.dataset.stage = inBattle ? 'battle' : 'world';
-    // A path battle texture has twice the native resolution of the original Warrior.
-    // Zoom the scene and shrink just the hero so both keep their original footprint.
-    const zoom = inBattle && state.checkpoint.character.specialization ? 2 : 1;
-    this.resizeStage(layout.stage, zoom);
-    this.heroSprite?.setScale(1 / zoom);
+    this.resizeStage(layout.stage, inBattle ? state : undefined);
     if (inBattle) {
       for (const sprite of this.terrainTiles) sprite.setVisible(false);
       canvas?.setAttribute('aria-label', 'Battle stage');
@@ -357,10 +350,18 @@ export class GameScene extends Phaser.Scene {
     return { stage, ground, wideBattle };
   }
 
-  private resizeStage(stage: Stage, zoom: number) {
+  private resizeStage(stage: Stage, battle?: BattleSceneState) {
+    // Only the larger path battle art needs compensation. Walking sprites
+    // scale with the map camera just like terrain and encounters.
+    const heroScale = battle?.checkpoint.character.specialization ? 0.5 : 1;
+    const zoom = battle ? 1 / heroScale : MAP_ZOOM;
+    this.heroSprite?.setScale(heroScale);
     const width = stage.width * RENDER_SCALE * zoom;
     const height = stage.height * RENDER_SCALE * zoom;
     this.cameras.main.setOrigin(0, 0).setZoom(zoom);
+    // Map coordinates are already integral. Phaser's Canvas rounding adds
+    // half a source pixel to each tile, overlapping its neighbor at 2×.
+    this.cameras.main.roundPixels = !!battle;
     if (this.scale.gameSize.width !== width || this.scale.gameSize.height !== height) {
       this.scale.resize(width, height);
     }
@@ -418,7 +419,7 @@ export class GameScene extends Phaser.Scene {
     } else if (species) {
       const { x, y } = battleSpriteOrigin(enemyGround, BATTLE_ENEMY_SIZE, MONSTER_BATTLE_FEET);
       g.fillStyle(0x152c29, 0.55).fillEllipse(enemyGround.x, enemyGround.y - 2, 38, 7);
-      if (!this.showMonster(0, `monster-battle-${species}`, rarity, x, y)) {
+      if (!this.showBattleMonster(`monster-battle-${species}`, rarity, x, y)) {
         if (rarity !== 'common')
           g.lineStyle(2, GLOW_COLORS[rarity]).strokeRoundedRect(x - 1, y + 7, 42, 29, 9);
         g.fillStyle(0xa6c777).fillRoundedRect(x, y + 8, 40, 27, 9);
@@ -593,11 +594,8 @@ export class GameScene extends Phaser.Scene {
       const px = tile.x * TILE_SIZE,
         py = tile.y * TILE_SIZE;
       this.drawGroundShadow(g, px, py);
-      const key = this.mapMonsterTexture(
-        'monster-map-' + placement.species,
-        placement.rarity === 'common' ? 'outlined' : 'fitted',
-      );
-      if (!this.showMonster(index, key, placement.rarity, px, py)) {
+      const key = this.mapMonsterTexture('monster-map-' + placement.species, placement.rarity);
+      if (!this.showSprite(this.monsterSprites[index], key, px, py)) {
         if (placement.rarity !== 'common')
           g.lineStyle(1, GLOW_COLORS[placement.rarity]).strokeRoundedRect(px + 1, py + 3, 15, 11, 4);
         g.fillStyle(0x9dc67c).fillRoundedRect(px + 2, py + 4, 13, 9, 4);

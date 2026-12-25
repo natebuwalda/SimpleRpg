@@ -62,7 +62,7 @@ export interface Ui {
   completeCreation(focusMap?: boolean): void;
 }
 
-export function mountUi(root: HTMLElement, acceptance = false): Ui {
+export function mountUi(root: HTMLElement, acceptance = false, testing = acceptance): Ui {
   root.innerHTML = `
     <main class="game-shell" data-mode="title">
       <header><span class="wordmark">SIMPLE RPG</span><span class="map-mode-title"></span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 36</span></header>
@@ -460,7 +460,19 @@ export function mountUi(root: HTMLElement, acceptance = false): Ui {
     if (creation) return;
     if (!roster)
       roster = mountRoster(root.querySelector<HTMLElement>('#screen')!, {
-        onChoosePath: acceptance
+        onTestCharacter: testing
+          ? (slot, level, wave) => {
+              if (!busy && active)
+                handler({
+                  type: 'createTestCharacter',
+                  id: slot.id,
+                  expectedRevision: slot.revision,
+                  level,
+                  wave,
+                });
+            }
+          : undefined,
+        onChoosePath: testing
           ? (button, slot) => {
               submenu.open(
                 button,

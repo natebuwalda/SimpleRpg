@@ -32,6 +32,7 @@ interface Turn {
   initiative: number;
   defense: () => number;
   rng: RandomSource;
+  heroAttack: () => number;
   hurtEnemy: (damage: number) => number;
 }
 interface Outcome {
@@ -50,6 +51,11 @@ const warrior: ClassStrategy<'momentum'> = {
       if (state.heroHp >= state.maxHeroHp) return 'Requires missing Health.';
       return action.stacks ? null : 'Requires Momentum.';
     }
+    if (command === CombatCommand.Bloodlust) {
+      if (!state.meleeWeapon) return 'Bloodlust requires a Melee weapon.';
+      if (!action.stacks) return 'Requires Momentum.';
+      return currentResources > 0 ? null : 'Bloodlust requires at least one Resource.';
+    }
     if (command === CombatCommand.Momentum) {
       if (!state.meleeWeapon) return 'Momentum requires a Melee weapon.';
       return action.stacks <= BigInt(currentResources)
@@ -62,7 +68,14 @@ const warrior: ClassStrategy<'momentum'> = {
         : 'Execute requires less target Health than your current Resources.';
     return unavailable;
   },
-  play(action, { command, heroHp, maxHeroHp }) {
+  play(action, { command, heroHp, maxHeroHp, heroAttack }) {
+    if (command === CombatCommand.Bloodlust) {
+      const hit = heroAttack() > 0;
+      return {
+        action: { ...action, stacks: hit ? action.stacks + 1n : action.stacks, currentResources: 0 },
+        entry: { kind: 'bloodlust', cost: action.currentResources, tier: hit ? Number(action.stacks) : 0 },
+      };
+    }
     if (command === 'rally' || command === 'secondWind') {
       const percent = command === 'rally' ? 5 : 10;
       const recovery = Math.ceil((maxHeroHp * percent * Number(action.stacks)) / 100);
@@ -71,6 +84,7 @@ const warrior: ClassStrategy<'momentum'> = {
     }
     if (command === CombatCommand.Execute) return { action, entry: { kind: 'execute' } };
     if (command !== CombatCommand.Momentum) return;
+    heroAttack();
     const cost = Number(action.stacks);
     const stacks = action.stacks + 1n;
     const currentResources = action.currentResources - cost;

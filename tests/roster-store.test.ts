@@ -53,7 +53,7 @@ function setup(count = 0, checkpoint = makeCheckpoint()) {
       }),
   };
 }
-it('only Acceptance Warriors at level 10 or above may choose and switch paths', async () => {
+it('path testing requires an enabled build and a Warrior at level 10 or above', async () => {
   const checkpoint = makeCheckpoint();
   const command = { type: 'choosePath', id: characterId(0), expectedRevision: 1, path: 'champion' } as const;
   const atXp = (xp: number) => ({
@@ -247,4 +247,59 @@ it('rejects revisions that cannot increment', async () => {
         .transact({ type: 'restart', id: characterId(0), expectedRevision: Number.MAX_SAFE_INTEGER })
     ).kind,
   ).toBe('invalid');
+});
+
+const testCommand = {
+  type: 'createTestCharacter',
+  id: characterId(0),
+  expectedRevision: 1,
+  level: 10,
+  wave: 16,
+} as const;
+
+it.each([1, 2, 10, 16, 20, 1022])(
+  'creates a persistent level 10 test copy at Wave %i without touching the source',
+  async (wave) => {
+    const checkpoint = makeCheckpoint();
+    checkpoint.progression = new Progression(new Progression(checkpoint.progression).awardXp(400)).spendPoint(
+      { group: 'skills', key: 'defense' },
+    );
+    checkpoint.character = { ...checkpoint.character, specialization: 'champion' };
+    const f = setup(1, checkpoint);
+    const store = f.store(true);
+    const original = store.read().roster!.slots[0];
+    expect((await store.transact({ ...testCommand, wave })).kind).toBe('saved');
+    const saved = store.read().roster!;
+    expect(saved.slots[0]).toEqual(original);
+    const copy = saved.slots[1]!;
+    expect(copy.id).toBe(characterId(1));
+    expect(copy.expedition).toBeNull();
+    expect(copy.shared.character.specialization).toBeUndefined();
+    expect(copy.shared.equipment).toEqual(original!.shared.equipment);
+    expect(copy.shared.progression).toMatchObject({ level: 10, xp: 0 });
+    expect(new Progression(copy.shared.progression).availablePoints).toBe(18n);
+    const map = projectAdventure(copy)!;
+    expect(map.wave).toBe(wave);
+    expect(map.position).toEqual(map.world.spawn);
+    expect(map.completedEncounterIds).toEqual([]);
+    if (wave === 16) expect(map.world.bossRoom).toBeDefined();
+  },
+);
+
+it('rejects disabled, stale, invalid and over-capacity playtest requests without writing', async () => {
+  const f = setup(1);
+  expect((await f.store().transact(testCommand)).kind).toBe('invalid');
+  expect((await f.store(true).transact({ ...testCommand, expectedRevision: 2 })).kind).toBe('stale');
+  for (const invalid of [
+    { wave: 0 },
+    { wave: 1023 },
+    { wave: 1.5 },
+    { level: 0 },
+    { level: 1.2 },
+    { level: Infinity },
+  ]) {
+    expect((await f.store(true).transact({ ...testCommand, ...invalid })).kind).toBe('invalid');
+  }
+  expect(f.storage.setItem).not.toHaveBeenCalled();
+  expect((await setup(10).store(true).transact(testCommand)).kind).toBe('full');
 });

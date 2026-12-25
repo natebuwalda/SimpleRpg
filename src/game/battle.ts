@@ -266,6 +266,8 @@ function playRound(
     return false;
   }
 
+  const aidAndHarmDuration = 2;
+
   function heroAttack() {
     const pools = getBattlePools({ heroPools, classAction, offense: state.offense, bossEffects });
     const missileDice =
@@ -297,6 +299,7 @@ function playRound(
       stacksAdded,
       ...(absorbed ? { absorbed } : {}),
     });
+    return roll.attack.successes;
   }
 
   function performClassAction() {
@@ -309,12 +312,16 @@ function playRound(
       initiative: initiative.hero.successes,
       defense: () => bossCombatPools({ enemy: state.enemy, bossEffects }).defense,
       rng,
+      heroAttack,
       hurtEnemy,
     });
-    if (!outcome) return heroAttack();
+    if (!outcome) {
+      heroAttack();
+      return;
+    }
     const { action, entry } = outcome;
-    // Roll with the existing stacks. The new stack applies to subsequent rolls.
-    if (entry.kind === 'momentum') heroAttack();
+    if (entry.kind === 'bloodlust' && entry.tier)
+      effects.harm = { tier: entry.tier, remaining: aidAndHarmDuration };
     classAction = action;
     if (entry.kind === 'execute') enemyHp = 0;
     if (entry.kind === 'heal' || entry.kind === 'rally' || entry.kind === 'secondWind')
@@ -369,7 +376,8 @@ function playRound(
   function castAffix(command: GearAffix) {
     const tier = state.gearActions[command]!;
     const cost = command === CombatCommand.Growth ? 0 : command === CombatCommand.Bind ? amount! : tier;
-    const duration = command === CombatCommand.Bind ? 1 : command === CombatCommand.Growth ? tier : 2;
+    const duration =
+      command === CombatCommand.Bind ? 1 : command === CombatCommand.Growth ? tier : aidAndHarmDuration;
     if (command === CombatCommand.Bind) nextBind = cost;
     else effects[command] = { tier, remaining: duration };
     classAction = { ...classAction, currentResources: classAction.currentResources - cost };
@@ -383,12 +391,13 @@ function playRound(
   }
 
   function finishHeroTurn() {
+    const attacked =
+      command === state.offense || command === CombatCommand.Momentum || command === CombatCommand.Bloodlust;
     if (
       classAction.kind === 'momentum' &&
       classAction.path === 'berserker' &&
       classAction.stacks > 0n &&
-      command !== state.offense &&
-      command !== 'momentum'
+      !attacked
     ) {
       const stacks = classAction.stacks / 2n;
       rolls.push({ kind: 'momentumLost', stacks: classAction.stacks - stacks });
@@ -404,7 +413,7 @@ function playRound(
     }
     if (bossEffects.parry) {
       bossEffects.parry = false;
-      if ((command === state.offense || command === CombatCommand.Momentum) && enemyHp > 0) {
+      if (attacked && enemyHp > 0) {
         rolls.push({ kind: 'bossCounter' });
         enemyAttack();
         return heroHp === 0;

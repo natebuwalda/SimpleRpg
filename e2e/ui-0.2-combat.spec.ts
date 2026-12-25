@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { RARITY_ENCOUNTER_IDS } from '../src/game/types';
 import { attack, checkpoint, readCheckpoint, seed, setCombatFaces, steps } from './helpers';
 
 test('desktop combat groups health, Resources, and initiative by ownership', async ({ page }) => {
@@ -31,12 +32,56 @@ test('desktop combat groups health, Resources, and initiative by ownership', asy
   const stage = (await page.locator('#canvas').boundingBox())!;
   expect(stage.width).toBeGreaterThan(750);
   expect(stage.y).toBeGreaterThan(heroBox!.y + heroBox!.height);
-  expect(enemyBox!.y).toBeGreaterThan(stage.y);
-  expect(enemyBox!.y + enemyBox!.height).toBeLessThan(stage.y + stage.height);
+  expect(enemyBox!.y + enemyBox!.height).toBeLessThan(stage.y);
   await expect(page.locator('#canvas canvas')).toHaveAttribute('width', '640');
   await expect(page.locator('.battle-location')).toContainText('Wave 1');
   for (const selector of ['.context-region', '.result-region']) {
     expect((await page.locator(selector).boundingBox())!.y).toBeGreaterThan(stage.y + stage.height);
+  }
+});
+
+test('stacked enemy effects and expanded details stay clear of the battlefield', async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  const encounters = checkpoint.world.encounters.map((entry, i) => ({
+    ...entry,
+    id: RARITY_ENCOUNTER_IDS[i],
+  }));
+  encounters[1].species = 'raider';
+  encounters[2].species = 'wyrm';
+  encounters[0] = {
+    ...encounters[0],
+    species: 'cerberus',
+    rarity: 'epic',
+    affixes: ['frenzied', 'regenerating'],
+  };
+  await seed(page, {
+    ...checkpoint,
+    wave: 7,
+    waveRules: 'rarity',
+    character: { ...checkpoint.character, classId: 'wizard' },
+    position: { x: 14, y: 15 },
+    world: { ...checkpoint.world, encounters },
+    equipment: { weapon: 'weapon:melee:prowess:1:rare:harm', armor: null },
+  });
+  await steps(page, 'right');
+  await setCombatFaces(page, Array(60).fill(1));
+  await page.getByRole('button', { name: 'Harm', exact: true }).click();
+  const enemy = page.locator('.combat-enemy');
+  await expect(enemy.locator('.status-chit')).toHaveCount(3);
+  for (const [width, height] of [
+    [1280, 800],
+    [980, 601],
+    [320, 568],
+  ]) {
+    await page.setViewportSize({ width, height });
+    for (const expanded of [false, true]) {
+      if (expanded) await enemy.getByRole('button', { name: 'Frenzied' }).click();
+      await expect(enemy.locator('#enemy-effect-detail')).toBeVisible({ visible: expanded });
+      const card = (await enemy.boundingBox())!;
+      const scene = (await page.locator('#canvas').boundingBox())!;
+      expect(card.y + card.height).toBeLessThanOrEqual(scene.y);
+    }
+    await enemy.getByRole('button', { name: 'Frenzied' }).click();
   }
 });
 
@@ -141,8 +186,8 @@ test('short landscape fits the turn and next attack and keeps the open roll deta
     expect(await readCheckpoint(page)).toEqual(beforeResize);
   }
   await page.getByRole('button', { name: 'Run', exact: true }).click();
-  await expect(canvas).toHaveAttribute('width', '320');
-  await expect(canvas).toHaveAttribute('height', '320');
+  await expect(canvas).toHaveAttribute('width', '640');
+  await expect(canvas).toHaveAttribute('height', '640');
   await expect(page.getByLabel('Position')).toHaveText('14, 15');
 });
 

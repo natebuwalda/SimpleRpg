@@ -153,6 +153,10 @@ const descriptions: TurnVisitor = {
   secondWind(entry) {
     return `Second Wind: Restored ${entry.amount} Health. Spent all Momentum.`;
   },
+  bloodlust(entry) {
+    const outcome = entry.tier ? `Harm tier ${entry.tier}. +1 Momentum.` : 'Miss.';
+    return `Bloodlust: ${outcome} Spent ${entry.cost} ${entry.cost === 1 ? 'Resource' : 'Resources'}.`;
+  },
   momentumLost(entry) {
     return `Lost ${entry.stacks} Momentum.`;
   },
@@ -223,6 +227,9 @@ const descriptions: TurnVisitor = {
 
 // Entries without a dedicated dice rendering use their description and the no-roll label.
 const rolls: Partial<TurnVisitor> = {
+  bloodlust(entry, context) {
+    return '<p>' + context.describe(entry) + '</p>';
+  },
   momentum(entry, context) {
     return '<p>' + context.describe(entry) + '</p>';
   },

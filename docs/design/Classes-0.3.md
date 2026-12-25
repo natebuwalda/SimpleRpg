@@ -53,7 +53,7 @@ The middle column specifies the intended identity. The last column gives playtes
 | Choice | Identity | Trial loop and trade-off |
 | --- | --- | --- |
 | Champion | Balanced Momentum and Execute | Add exceptional tens and Rally. Trial spending a turn and all stacks for 5% of maximum Health per stack, rounding the total up, without spending Resources. |
-| Berserker | Aggression, +2 Strike and zero defense per stack | Attacks sustain stacks. Second Wind spends a turn and all stacks for 10% of maximum Health per stack, rounding the total up. Other interruptions except Momentum halve stacks. No Exhaustion. |
+| Berserker | Aggression, +2 Strike and zero defense per stack | Attacks sustain stacks. With Momentum, Bloodlust spends all Resources (minimum one) for a full Strike. Any attack success applies two turns of Harm at the starting stack count and grants one stack. Second Wind spends a turn and all stacks for 10% of maximum Health per stack, rounding the total up. Other interruptions except Momentum halve stacks. No Exhaustion. |
 | Guardian | Protection and retaliation with Squire | Trial +2 defense only per stack. Interpose redirects an attack on the Squire. Spend manually built stacks on Reprisal or Stand Firm. Test how much defense to sacrifice. |
 | Spellsword | Persistent melee enchantment fuel | No passive dice. Build stacks with Momentum. Trial Flame and Siphon from the outset, spending one stack per enchanted attempt including misses. Retain normal Resource generation. Decide carryover on escape, defeat and Restart separately. |
 | Advanced Rogue | Flexible Stealth and Exploit | Keep Prepare and Exploit. Trial Mug as a weapon attack that converts stacks and awards a bonus on damage. Settle rewards once on victory to prevent escape farming. |

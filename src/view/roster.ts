@@ -1,3 +1,4 @@
+import { openTestConsole } from './test-console';
 import { aboutDialog, playStudioLogo } from './about';
 import { modeCardArt, uiArtIcon, uiArtPath } from './ui-art';
 import { CHARACTER_SECTIONS, characterManagement, type CharacterSection } from './character-management';
@@ -12,6 +13,7 @@ import { classLabel } from '../game/combat-actions';
 import { rosterSlotViewModel } from '../presentation/roster-view-model';
 import { canChooseWarriorPath } from '../game/specialization';
 type Callbacks = {
+  onTestCharacter?: (slot: RosterSlot, level: number, wave: number) => void;
   onChoosePath?: (button: HTMLButtonElement, slot: RosterSlot) => void;
   onCreate(): void;
   onExplore(id: CharacterId): void;
@@ -59,6 +61,10 @@ export function mountRoster(root: HTMLElement, callbacks: Callbacks) {
       callbacks.onChoosePath &&
       !slot.needsSkillRespec &&
       canChooseWarriorPath(c.classId, slot.shared.progression.level);
+    const testButton =
+      callbacks.onTestCharacter && !slot.needsSkillRespec
+        ? `<button data-roster="test" data-focus="test" class="roster-wide" aria-haspopup="dialog" ${canMutate ? '' : 'disabled'}>Playtest console</button>`
+        : '';
     const pathButton = eligible
       ? `<button data-roster="path" data-focus="path" class="roster-wide" aria-haspopup="dialog" ${canMutate ? '' : 'disabled'}>${c.specialization ? 'Switch' : 'Choose'} Warrior path</button>`
       : '';
@@ -66,7 +72,7 @@ export function mountRoster(root: HTMLElement, callbacks: Callbacks) {
       ? `<div class="roster-identity">${classSprite(c)}<div><h1 tabindex="-1" data-name></h1><p class="roster-class">${classLabel(c)}</p></div></div>
      <p class="description">${status}</p><div class="actions roster-mode-actions"><div class="mode-choices">${play}${explore}</div>${back}</div><p class="roster-message" role="status"></p>`
       : `${characterManagement(slot, characterSection, `<div class="character-footer"><p class="description">${status}</p>${slot.adventure?.status === 'defeated' ? `<p class="defeat-next">${restartNote}</p>` : ''}<div class="actions">${play}${explore}${back}</div></div>`)}
-       ${pathButton}<details class="game-details roster-details" ${detailsOpen ? 'open' : ''}><summary data-focus="detail-summary">${uiArtIcon('character')}Manage character</summary><div class="detail-content">
+       ${pathButton}${testButton}<details class="game-details roster-details" ${detailsOpen ? 'open' : ''}><summary data-focus="detail-summary">${uiArtIcon('character')}Manage character</summary><div class="detail-content">
        <button class="danger" data-roster="delete" data-focus="detail-delete">Delete character</button></div></details><p class="roster-message" role="status"></p>`;
     root.querySelector('[data-name]')!.textContent = c.name;
     root.querySelector<HTMLButtonElement>('[data-roster="play"]')!.disabled =
@@ -208,6 +214,11 @@ export function mountRoster(root: HTMLElement, callbacks: Callbacks) {
       if (!button || button.disabled) return;
       if (button.dataset.id) selected = button.dataset.id;
       switch (button.dataset.roster) {
+        case 'test': {
+          const slot = find();
+          if (slot && callbacks.onTestCharacter) openTestConsole(root, slot, callbacks.onTestCharacter);
+          break;
+        }
         case 'path': {
           const slot = find();
           if (slot) callbacks.onChoosePath?.(button, slot);
@@ -307,7 +318,8 @@ export function mountRoster(root: HTMLElement, callbacks: Callbacks) {
   return {
     select(id: CharacterId) {
       selected = id;
-      mode = 'choose';
+      mode = find()?.adventure ? 'detail' : 'choose';
+      characterSection = 'overview';
       detailsOpen = false;
       message = '';
       render();

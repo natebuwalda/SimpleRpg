@@ -116,6 +116,7 @@ export type TurnRolls = readonly (
   | { kind: 'bossPuffUp' | 'bossDeflate' | 'bossSlymokDefenseExpired' }
   | { kind: 'execute' }
   | { kind: 'rally' | 'secondWind'; amount: number }
+  | { kind: 'bloodlust'; cost: number; tier: number }
   | { kind: 'momentumLost'; stacks: bigint }
   | { kind: 'affixCast'; affix: GearAffix; cost: number; duration: number }
   | { kind: 'affixTick'; affix: TimedAffix; amount: number; remaining: number }
@@ -248,7 +249,16 @@ export type ExpeditionUiAction =
   | { type: 'expedition'; command: 'enter'; node: number }
   | { type: 'expedition'; command: 'kit'; tier: import('./roster').KitTier };
 
+export type TestCharacterCommand = {
+  type: 'createTestCharacter';
+  id: CharacterId;
+  expectedRevision: number;
+  wave: number;
+  level: number;
+};
+
 export type UiAction =
+  | TestCharacterCommand
   | {
       type: 'choosePath';
       id: CharacterId;

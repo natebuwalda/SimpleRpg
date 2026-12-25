@@ -47,9 +47,10 @@ function classBattleDetails(model: BattleViewModel): string {
     case 'momentum': {
       const pools = model.pools;
       const attack = OFFENSIVE_ACTIONS[model.state.offense].label;
+      const bloodlust = model.availability.find(({ action }) => action === 'bloodlust');
       return `<div class="battle-class-values"><span aria-label="Momentum cost">Momentum${model.state.meleeWeapon ? ' ' + momentumAttackDice(pools.attack) + 'd10' : ''} · Cost ${action.stacks}</span>
         <span aria-label="Battle ${attack} and Defense">${attack} ${pools.attack}d10 · Defense ${pools.defense}d10</span>
-        ${action.path === 'berserker' ? '<span>Attack or build Momentum to keep stacks.</span>' : `<span aria-label="Execute threshold">Execute requires target Health below ${model.projectedResources}</span>`}</div>`;
+        ${bloodlust ? `<span>Bloodlust · ${bloodlust.reason ?? `Harm ${action.stacks} · Cost ${model.projectedResources} (all)`}</span>` : `<span aria-label="Execute threshold">Execute requires target Health below ${model.projectedResources}</span>`}</div>`;
     }
     case 'exploit':
       return '';

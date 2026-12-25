@@ -1,8 +1,14 @@
 import { expect, test } from '@playwright/test';
 import { attack, checkpoint, seed, steps } from './helpers';
-import { battleSpritePixelOrigin, mapSpriteOrigin, spritePixelMismatches, glowPixels } from './sprite-pixels';
+import {
+  expectOutlinedMapSprites,
+  battleSpritePixelOrigin,
+  mapSpriteOrigin,
+  spritePixelMismatches,
+  glowPixels,
+} from './sprite-pixels';
 
-test('six monsters fit a phone and show rarity in text and sprite glows', async ({ page }) => {
+test('six monsters fit a phone with distinct map outlines and battle glows', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   const encounters = [
     { id: 'monster-1', species: 'slime', rarity: 'rare', affixes: ['guarded'], position: { x: 5, y: 4 } },
@@ -32,8 +38,8 @@ test('six monsters fit a phone and show rarity in text and sprite glows', async 
   const list = page.locator('[data-wave-monsters]');
   await expect(list).toContainText(/Slime.*Rare.*Guarded/);
   await expect(list).toContainText(/Thug.*Epic.*Swift.*Frenzied/);
-  expect(await inTile(0, 'blue')).toBeGreaterThan(4);
-  expect(await inTile(1, 'purple')).toBeGreaterThan(4);
+  await expectOutlinedMapSprites(page, [await mapSpriteOrigin(page, encounters[0].position)], 'rare');
+  await expectOutlinedMapSprites(page, [await mapSpriteOrigin(page, encounters[1].position)], 'epic');
   expect(await inTile(2, 'blue')).toBe(0);
   expect(await inTile(1, 'blue')).toBe(0);
   expect(await inTile(0, 'purple')).toBe(0);

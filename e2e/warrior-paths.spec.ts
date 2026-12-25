@@ -3,7 +3,7 @@ import { spritePixelMismatches, mapSpriteOrigin } from './sprite-pixels';
 import { createServer } from 'vite';
 import { checkpoint, wrapCheckpoint, steps, setCombatFaces } from './helpers';
 
-test('level 10 Warriors can defer, choose, reload and switch only on Acceptance', async ({ page }) => {
+test('level 10 Warriors can defer, choose, reload and switch paths in Acceptance', async ({ page }) => {
   const save = wrapCheckpoint({
     ...checkpoint,
     progression: { ...checkpoint.progression, level: 10 },
@@ -92,6 +92,8 @@ test('level 10 Warriors can defer, choose, reload and switch only on Acceptance'
     await checkWalk('berserker');
     await steps(page, 'right');
     await checkBattle('berserker', 704, 132, 208);
+    await expect(button('Bloodlust')).toBeDisabled();
+    await expect(button('Run')).toBeInViewport({ ratio: 1 });
     await expect(button('Second Wind')).toBeDisabled();
     await setCombatFaces(page, Array(30).fill(1));
     await button('Momentum').click();
@@ -101,6 +103,17 @@ test('level 10 Warriors can defer, choose, reload and switch only on Acceptance'
     await expect(button('Second Wind')).toBeDisabled();
     await expect(button('Execute')).toHaveCount(0);
     await expect(button('Rally')).toHaveCount(0);
+    await setCombatFaces(page, Array(40).fill(1));
+    await button('Strike').click();
+    await setCombatFaces(page, Array(40).fill(1));
+    await button('Momentum').click();
+    await expect(button('Bloodlust')).toBeEnabled();
+    await setCombatFaces(page, [8, ...Array(40).fill(1)]);
+    await button('Bloodlust').click();
+    await expect(button('Bloodlust')).toBeDisabled();
+    await button('Log & rolls').click();
+    await expect(page.getByRole('dialog')).toContainText('Bloodlust: Harm tier 1. +1 Momentum.');
+    await button('Close').click();
     await button('Run').click();
     await checkWalk('berserker');
   } finally {

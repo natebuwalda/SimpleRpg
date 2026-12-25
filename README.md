@@ -16,12 +16,16 @@ A small browser RPG. Create a character, explore eight biomes, collect gear, and
 
 ### Iteration 36 Warrior playtest
 
-In an Acceptance build, open **Your adventures → View → Choose Warrior path** at level 10 or later. Cancel to keep playing as a Warrior. Use **Switch Warrior path** from the same screen to compare builds between fights. The choice applies to Adventure and Explore. Look for the new portrait, walking frames and battle stance after choosing or switching paths. Existing characters start undecided. The test uses an optional field in the shared character record and keeps the v29 save key.
+In local development (`npm run dev`) and Acceptance, open **Your adventures → View → Playtest console** on a saved character. Choose the level and Adventure wave independently. The defaults are level 10 and Wave 16. **Create test copy** uses a spare roster slot and opens the copy for path selection. The original character, Adventure and Exploration runs stay intact.
+
+The copy keeps the starting build, equipment, inventory, gold and supplies. It begins a fresh Adventure at full Health, with no active expedition, no chosen path and all level-up points unspent. Skipped waves grant no loot. Use the character screen to spend points in the Adventure. Beta and Production do not enable the console.
+
+Open **Your adventures → View → Choose Warrior path** at level 10 or later. Cancel to keep playing as a Warrior. Use **Switch Warrior path** from the same screen to compare builds between fights. The choice applies to Adventure and Explore. Look for the new portrait, walking frames and battle stance after choosing or switching paths. Existing characters start undecided. The test uses an optional field in the shared character record and keeps the v29 save key.
 
 Both paths retain Strike and incoming damage Resource gains and the manual Momentum action. These values are provisional.
 
 - **Champion** keeps Execute and balanced Momentum. Each 10 on a hero attack or Defense roll adds two dice, including bonus tens, up to 1,024 total dice in that roll. Rally spends a turn and all stacks to recover 5% of maximum Health per stack, rounding the total up.
-- **Berserker** replaces Execute with Second Wind. Each stack adds two Strike dice and no Defense. Attacking or using Momentum preserves stacks. Second Wind spends a turn and all stacks to recover 10% of maximum Health per stack, rounding the total up. Other completed turns cost half the stacks, rounded up.
+- **Berserker** replaces Execute with Bloodlust and Second Wind. Bloodlust requires a melee weapon, Momentum and at least one Resource. It spends all Resources even on a miss. One or more Strike successes refresh Harm for two enemy turns at the current stack count, then grant one Momentum, even if Defense blocks all damage. Each stack adds two Strike dice and no Defense. Attacking or using Momentum preserves stacks. Second Wind spends a turn and all stacks to recover 10% of maximum Health per stack, rounding the total up. Other completed turns cost half the stacks, rounded up.
 
 Choose **Explore** to take a character on expeditions through Fernwood Trail, Reedwater Reach, and Redstone Pass. Your character shares equipment, supplies, and progression across modes. Your Adventure keeps its own health, position, and defeated monsters.
 
@@ -100,7 +104,7 @@ After clearing the required encounters, select **Find more monsters** for a new 
 
 Easy, Medium, and Hard have base threat of 1, 2, and 3. Common monsters have no affixes or extra threat. Rare monsters add 1 threat and one affix starting at Wave 2. Epics add 2 threat and two distinct affixes starting at Wave 4. The Wave 1–12 budgets are 3, 4, 5, 7, 8, 10, 11, 13, 14, 16, 18, and 19. From Wave 13 onward, four distinct Hard Epics spend 20 threat per wave. Each wave past 13 adds one point to all four of their combat stats.
 
-Rares glow blue and Epics glow purple on the map and in battle. **Swift** adds opening initiative dice. **Guarded** absorbs damage from the first damaging hit. **Regenerating** heals on two turns after the monster survives its first wound. **Frenzied** increases attack dice when the monster reaches half Health and stays active through healing. Affixes use the base wave gear tier up to Tier 3.
+Rare monsters have blue outlines and Epics have purple outlines on the map. In battle they glow in those same colors. **Swift** adds opening initiative dice. **Guarded** absorbs damage from the first damaging hit. **Regenerating** heals on two turns after the monster survives its first wound. **Frenzied** increases attack dice when the monster reaches half Health and stays active through healing. Affixes use the base wave gear tier up to Tier 3.
 
 Reload restores the saved layout, position, remaining monsters, defeats, and biome rotation. Restart restores the original Wave 1 map and full Health while preserving XP, levels, and gear. Use **Retry save** after an autosave failure. Acceptance also offers **Skip to next biome** for eligible maps and **Find and Spawn Boss** for quick boss tests.
 
