@@ -115,6 +115,8 @@ export type TurnRolls = readonly (
   | { kind: 'bossStitchHeal'; healed: number }
   | { kind: 'bossPuffUp' | 'bossDeflate' | 'bossSlymokDefenseExpired' }
   | { kind: 'execute' }
+  | { kind: 'rally' | 'secondWind'; amount: number }
+  | { kind: 'momentumLost'; stacks: bigint }
   | { kind: 'affixCast'; affix: GearAffix; cost: number; duration: number }
   | { kind: 'affixTick'; affix: TimedAffix; amount: number; remaining: number }
   | { kind: 'bindExpired' }
@@ -126,7 +128,7 @@ export type TurnRolls = readonly (
   | ({ kind: 'smite' } & ResourceActionRoll)
 )[];
 export type BattleClassAction = { currentResources: number; maxResources: number } & (
-  | { kind: 'momentum'; stacks: bigint }
+  | { kind: 'momentum'; stacks: bigint; path?: import('./specialization').WarriorPath }
   | { kind: 'nuke'; damage: number; slots: Preparations; concentration: number }
   | {
       kind: 'exploit';
@@ -247,6 +249,12 @@ export type ExpeditionUiAction =
   | { type: 'expedition'; command: 'kit'; tier: import('./roster').KitTier };
 
 export type UiAction =
+  | {
+      type: 'choosePath';
+      id: CharacterId;
+      expectedRevision: number;
+      path: import('./specialization').WarriorPath;
+    }
   | ExpeditionUiAction
   | { type: 'exploreSlot'; id: CharacterId }
   | { type: 'saveCharacter'; character: CharacterData }

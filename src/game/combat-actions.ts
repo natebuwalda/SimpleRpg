@@ -1,10 +1,20 @@
 import type { GearAffix } from './affixes';
-import type { CharacterRatings } from './character';
+import type { CharacterData, CharacterRatings } from './character';
 import { MAX_COMBAT_POOL } from './dice';
+import { WARRIOR_PATHS } from './specialization';
 
 export type OffensiveAction = 'melee' | 'magic' | 'ranged';
 export type ClassAction =
-  'momentum' | 'nuke' | 'exploit' | 'heal' | 'smite' | 'execute' | 'prepare' | 'study';
+  | 'rally'
+  | 'secondWind'
+  | 'momentum'
+  | 'nuke'
+  | 'exploit'
+  | 'heal'
+  | 'smite'
+  | 'execute'
+  | 'prepare'
+  | 'study';
 export type CombatCommand = OffensiveAction | ClassAction | GearAffix | 'run' | 'openingPrepare';
 export const CombatCommand = {
   Melee: 'melee',
@@ -16,6 +26,8 @@ export const CombatCommand = {
   Heal: 'heal',
   Smite: 'smite',
   Execute: 'execute',
+  Rally: 'rally',
+  SecondWind: 'secondWind',
   Prepare: 'prepare',
   Study: 'study',
   Aid: 'aid',
@@ -55,11 +67,23 @@ export const CLASS_DEFINITIONS = {
   { label: string; offense: OffensiveAction; classActions: readonly ClassAction[] }
 >;
 
+export function momentumAttackDice(strikeDice: number): number {
+  return Math.max(0, strikeDice - 1);
+}
+
 export const CLASS_ACTION_DEFINITIONS = {
+  rally: {
+    label: 'Rally',
+    description: 'Spend all Momentum to restore 5% of max Health per stack, rounded up.',
+  },
+  secondWind: {
+    label: 'Second Wind',
+    description: 'Spend all Momentum to restore 10% of max Health per stack, rounded up.',
+  },
   momentum: {
     label: 'Momentum',
     description:
-      'Spend one Resource per existing stack to gain another. Each stack adds one die to Strike and Defense.',
+      'Attack with one fewer die than Strike, then gain a stack even on a miss. Pay one Resource per existing stack and earn none from this attack. Each stack adds one die to Strike and Defense.',
   },
   execute: { label: 'Execute', description: 'Defeat a target with less Health than your current Resources.' },
   nuke: {
@@ -93,6 +117,19 @@ export const OFFENSIVE_ACTIONS = {
   magic: { label: 'Magic', skill: 'magic' },
   ranged: { label: 'Shoot', skill: 'ranged' },
 } as const satisfies Record<OffensiveAction, { label: string; skill: keyof CharacterRatings['skills'] }>;
+
+export function classLabel({ classId, specialization }: CharacterData) {
+  return specialization ? WARRIOR_PATHS[specialization] : CLASS_DEFINITIONS[classId].label;
+}
+
+export function classActions({
+  classId,
+  specialization,
+}: CharacterData): readonly [ClassAction, ...ClassAction[]] {
+  if (specialization === 'champion') return ['momentum', 'execute', 'rally'];
+  if (specialization === 'berserker') return ['momentum', 'secondWind'];
+  return CLASS_DEFINITIONS[classId].classActions;
+}
 
 export function isClassId(value: unknown): value is ClassId {
   return typeof value === 'string' && Object.hasOwn(CLASS_DEFINITIONS, value);

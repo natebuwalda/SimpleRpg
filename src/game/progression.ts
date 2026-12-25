@@ -93,8 +93,7 @@ export class Progression {
     const { investments } = this.data;
     const { attributes, skills } = base;
     return {
-      name: base.name,
-      classId: base.classId,
+      ...base,
       attributes: {
         prowess: attributes.prowess + investments.attributes.prowess,
         cunning: attributes.cunning + investments.attributes.cunning,

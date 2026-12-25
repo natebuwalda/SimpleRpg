@@ -29,6 +29,7 @@ export function itemArtIcon(kind: ItemArtKind) {
 type ActionArt = CombatCommand | 'shield' | 'stealth' | 'releaseShield';
 
 export function actionArtIcon(action: ActionArt) {
+  if (action === 'rally' || action === 'secondWind') action = 'heal';
   const file =
     action === 'openingPrepare' ? 'opening-prepare' : action === 'releaseShield' ? 'release-shield' : action;
   return `<img class="ui-art-icon action-art-icon" src="${import.meta.env.BASE_URL}sprites/actions/${file}.png" width="24" height="24" alt="">`;

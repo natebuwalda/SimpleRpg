@@ -117,7 +117,7 @@ test('Murk reduces only the next basic attack, and Maul alternates with Recover'
   ).toBe(false);
 });
 
-test('Parry spends its window and only a surviving Bandit Lord counters a basic attack', () => {
+test('Parry spends its window and only a surviving Bandit Lord counters a basic attack or Momentum', () => {
   const start = against('bandit-lord');
   const stance = { ...start, bossTurns: 2, bossEffects: { ...start.bossEffects, parry: true } };
   const counter = new Battle(stance).resolveTurn('melee', { rng: miss });
@@ -129,7 +129,7 @@ test('Parry spends its window and only a surviving Bandit Lord counters a basic 
     new Battle(stance)
       .resolveTurn('momentum', { rng: miss })
       .lastTurn?.filter((entry) => entry.kind === 'attack' && entry.attacker === 'enemy'),
-  ).toHaveLength(1);
+  ).toHaveLength(2);
   const killed = new Battle({ ...stance, enemyHp: 1 }).resolveTurn('melee', {
     rng: (() => {
       let i = 0;

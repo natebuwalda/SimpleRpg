@@ -6,9 +6,13 @@ import { MAX_CHARACTERS, type RosterObservation } from '../game/roster';
 import type { CharacterId, RosterSlot } from '../game/roster';
 import { mountConfirmation } from './confirmation';
 import { restartNote } from './save-recovery';
-import { CLASS_DEFINITIONS, type ClassId } from '../game/combat-actions';
+import { heroPortraitUrl } from './hero-art';
+import type { CharacterData } from '../game/character';
+import { classLabel } from '../game/combat-actions';
 import { rosterSlotViewModel } from '../presentation/roster-view-model';
+import { canChooseWarriorPath } from '../game/specialization';
 type Callbacks = {
+  onChoosePath?: (button: HTMLButtonElement, slot: RosterSlot) => void;
   onCreate(): void;
   onExplore(id: CharacterId): void;
   onRespec(slot: RosterSlot): void;
@@ -17,8 +21,8 @@ type Callbacks = {
   onDelete(id: CharacterId, revision: number): void;
   onReset(raw: string, source?: RosterObservation['source']): void;
 };
-const classSprite = (id: ClassId) =>
-  `<img class="class-sprite class-${id}" src="${import.meta.env.BASE_URL}sprites/classes/${id}-portrait.png" width="48" height="48" alt="">`;
+const classSprite = (character: CharacterData) =>
+  `<img class="class-sprite class-${character.classId}" src="${heroPortraitUrl(character)}" width="48" height="48" alt="">`;
 export function mountRoster(root: HTMLElement, callbacks: Callbacks) {
   let observation: RosterObservation = {
       status: 'empty',
@@ -51,11 +55,18 @@ export function mountRoster(root: HTMLElement, callbacks: Callbacks) {
       return { play, explore, back };
     };
     const { play, explore, back } = modeButtons();
+    const eligible =
+      callbacks.onChoosePath &&
+      !slot.needsSkillRespec &&
+      canChooseWarriorPath(c.classId, slot.shared.progression.level);
+    const pathButton = eligible
+      ? `<button data-roster="path" data-focus="path" class="roster-wide" aria-haspopup="dialog" ${canMutate ? '' : 'disabled'}>${c.specialization ? 'Switch' : 'Choose'} Warrior path</button>`
+      : '';
     root.innerHTML = choosing
-      ? `<div class="roster-identity">${classSprite(c.classId)}<div><h1 tabindex="-1" data-name></h1><p class="roster-class">${CLASS_DEFINITIONS[c.classId].label}</p></div></div>
+      ? `<div class="roster-identity">${classSprite(c)}<div><h1 tabindex="-1" data-name></h1><p class="roster-class">${classLabel(c)}</p></div></div>
      <p class="description">${status}</p><div class="actions roster-mode-actions"><div class="mode-choices">${play}${explore}</div>${back}</div><p class="roster-message" role="status"></p>`
       : `${characterManagement(slot, characterSection, `<div class="character-footer"><p class="description">${status}</p>${slot.adventure?.status === 'defeated' ? `<p class="defeat-next">${restartNote}</p>` : ''}<div class="actions">${play}${explore}${back}</div></div>`)}
-       <details class="game-details roster-details" ${detailsOpen ? 'open' : ''}><summary data-focus="detail-summary">${uiArtIcon('character')}Manage character</summary><div class="detail-content">
+       ${pathButton}<details class="game-details roster-details" ${detailsOpen ? 'open' : ''}><summary data-focus="detail-summary">${uiArtIcon('character')}Manage character</summary><div class="detail-content">
        <button class="danger" data-roster="delete" data-focus="detail-delete">Delete character</button></div></details><p class="roster-message" role="status"></p>`;
     root.querySelector('[data-name]')!.textContent = c.name;
     root.querySelector<HTMLButtonElement>('[data-roster="play"]')!.disabled =
@@ -81,7 +92,7 @@ export function mountRoster(root: HTMLElement, callbacks: Callbacks) {
         article.setAttribute('aria-label', s.shared.character.name);
         const { character, progression } = s.shared;
         const { checkpoint, location, maxHp, progress, shortLabel, defeated } = rosterSlotViewModel(s);
-        article.innerHTML = `<div class="roster-identity">${classSprite(character.classId)}<div><h2></h2><p class="roster-class">${CLASS_DEFINITIONS[character.classId].label} · Level ${progression.level}</p></div></div>
+        article.innerHTML = `<div class="roster-identity">${classSprite(character)}<div><h2></h2><p class="roster-class">${classLabel(character)} · Level ${progression.level}</p></div></div>
      <p>${checkpoint ? `${defeated ? '<strong class="roster-defeated">Defeated</strong>' : `${location} · ${checkpoint.hp} / ${maxHp} Health`} · ${progress}` : 'Adventure ready to start'}</p>
      ${defeated ? '<p class="defeat-next">Restart from Wave 1 with your character and gear.</p>' : ''}
      <div class="actions"><button class="primary" data-roster="slot-play">${shortLabel}</button><button data-roster="view">View</button></div>`;
@@ -197,6 +208,11 @@ export function mountRoster(root: HTMLElement, callbacks: Callbacks) {
       if (!button || button.disabled) return;
       if (button.dataset.id) selected = button.dataset.id;
       switch (button.dataset.roster) {
+        case 'path': {
+          const slot = find();
+          if (slot) callbacks.onChoosePath?.(button, slot);
+          break;
+        }
         case undefined:
           break;
         case 'explore': {

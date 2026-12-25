@@ -1,4 +1,5 @@
 import type { RandomSource } from '../game/dice';
+import { canChooseWarriorPath, isWarriorPath, type WarriorPath } from '../game/specialization';
 import { clampSavedExpedition } from '../game/expedition-save';
 import { changeExpedition, type ExpeditionStoreAction } from '../game/expedition-transactions';
 import { bossStats } from '../game/bosses';
@@ -66,6 +67,7 @@ export type RosterCommand =
   | (SlotRevision & SlotCommand);
 
 type SlotCommand =
+  | { type: 'choosePath'; path: WarriorPath }
   | { type: 'newAdventure' }
   | { type: 'updateExpedition'; action: ExpeditionStoreAction }
   | {
@@ -88,7 +90,7 @@ type SlotCommand =
 
 type AdventureCommand = Exclude<
   RosterCommand,
-  { type: 'reset' | 'create' | 'createCharacter' | 'delete' | 'updateExpedition' }
+  { type: 'reset' | 'create' | 'createCharacter' | 'delete' | 'updateExpedition' | 'choosePath' }
 >;
 type ActiveCommand = Exclude<AdventureCommand, { type: 'newAdventure' | 'respecSkills' | 'restart' }>;
 type AdventureChange = {
@@ -113,6 +115,7 @@ export interface RosterServiceOptions {
   readonly newWaveRandom?: RandomSource;
   readonly newAdventureRandom?: RandomSource;
   readonly allowEarlyBiome?: boolean;
+  readonly allowPathTesting?: boolean;
 }
 
 export class RosterService {
@@ -249,7 +252,7 @@ export class RosterService {
   }
 
   private createSlot(command: Extract<RosterCommand, { type: 'create' | 'createCharacter' }>) {
-    if (!isValidCharacter(command.character)) return null;
+    if (!isValidCharacter(command.character) || command.character.specialization) return null;
     let slot: RosterSlot = {
       id: (this.options.newId ?? (() => crypto.randomUUID()))(),
       revision: 1,
@@ -265,8 +268,22 @@ export class RosterService {
 
   private updateSlot(
     previous: RosterSlot,
-    command: AdventureCommand | Extract<RosterCommand, { type: 'updateExpedition' }>,
+    command: AdventureCommand | Extract<RosterCommand, { type: 'updateExpedition' | 'choosePath' }>,
   ): { slot: RosterSlot; featureOutcome?: MapFeatureOutcome } | null {
+    if (command.type === 'choosePath') {
+      const { character, progression } = previous.shared;
+      if (
+        !this.options.allowPathTesting ||
+        previous.needsSkillRespec ||
+        previous.revision === Number.MAX_SAFE_INTEGER ||
+        !canChooseWarriorPath(character.classId, progression.level) ||
+        !isWarriorPath(command.path) ||
+        command.path === character.specialization
+      )
+        return null;
+      const shared = { ...previous.shared, character: { ...character, specialization: command.path } };
+      return { slot: { ...previous, revision: previous.revision + 1, shared } };
+    }
     if (command.type === 'updateExpedition') {
       const slot = updateExpedition(previous, command.action);
       return slot ? { slot } : null;

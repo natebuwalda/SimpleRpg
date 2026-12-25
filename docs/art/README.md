@@ -1,8 +1,14 @@
-# Class walk sprites
+# Class sprites
 
-The enlarged ImageGen artwork is stored here. The game-size atlases are in `public/sprites/classes/` under the class IDs `warrior`, `wizard`, `rogue`, and `cleric`.
+Runtime PNGs live in `public/sprites/classes/`. Use the specialization ID when chosen and the creation class ID otherwise. Champion and Berserker ship with Iteration 36. The [Spellsword and Guardian files](warrior-paths/) are references for Iterations 41 and 42 and stay outside the public build until those paths are playable.
 
-Each transparent PNG is 64×32 pixels with eight 16×16 frames. Phaser can slice it with a frame width and height of 16 and zero margin or spacing. Load the atlas from `sprites/classes/<class-id>.png` relative to the app’s base URL.
+| File | Format |
+|---|---|
+| `<id>-portrait.png` | 128×128 transparent portrait |
+| `<id>.png` | 128×64 transparent atlas with eight 32×32 frames, no gutters |
+| `<id>-battle.png` | Right-facing transparent sprite, 64×64 for the four original heroes, 128×128 for the Warrior paths |
+
+Walking frames use this order in both rows.
 
 | Facing | Pose A | Pose B |
 |---|---:|---:|
@@ -11,9 +17,7 @@ Each transparent PNG is 64×32 pixels with eight 16×16 frames. Phaser can slice
 | Right | 2 | 6 |
 | Up | 3 | 7 |
 
-Center the frame horizontally within the tile. The last drawable row is one pixel above the bottom edge. Keep the frames at native size or use nearest-neighbor filtering when enlarging them.
-
-The 32×32 battle sprites use the same class IDs followed by `-battle.png`. Each PNG is a single right-facing pose exported from the enlarged artwork. Center it at x=44 with the bottom edge at y=112 on the battle stage.
+Warrior path walk frames end on row 29, counting from zero. Combat art keeps the original 32×32 stage footprint. The original hero's foot line is 62 pixels from the top at 2× render scale. The new art uses 124 pixels at 4×. The battle camera doubles the render density for a path hero, while the map always uses the original scale.
 
 ## Forest terrain
 

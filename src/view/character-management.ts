@@ -1,5 +1,6 @@
 import { Character } from '../game/character';
-import { CLASS_DEFINITIONS, OFFENSIVE_ACTIONS } from '../game/combat-actions';
+import { heroPortraitUrl } from './hero-art';
+import { classLabel, OFFENSIVE_ACTIONS } from '../game/combat-actions';
 import { adventureCharacter } from '../game/consumable-effects';
 import { Equipment, equippedCharacter } from '../game/gear';
 import { isMaterialId, materialLabel } from '../game/materials';
@@ -148,9 +149,9 @@ export function characterManagement(slot: RosterSlot, section: CharacterSection,
       )
       .join('')}</div>
     <section class="character-card character-profile" aria-label="Character profile">
-      <img class="character-portrait" src="${import.meta.env.BASE_URL}sprites/classes/${character.classId}-portrait.png" width="128" height="128" alt="">
+      <img class="character-portrait" src="${heroPortraitUrl(character)}" width="128" height="128" alt="">
       <h1 tabindex="-1" data-name></h1>
-      <p aria-label="Character class">${CLASS_DEFINITIONS[character.classId].label}</p>
+      <p aria-label="Character class">${classLabel(character)}</p>
       <p class="description" aria-label="Character progression">${new Progression(progression).summary}</p>
       <progress aria-label="Experience toward the next level" value="${progression.xp}" max="${levelXp}"></progress>
       <p class="character-gold" aria-label="Gold balance">${itemArtIcon('gold')}Gold <strong>${gold}</strong></p>

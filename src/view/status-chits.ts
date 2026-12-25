@@ -75,7 +75,9 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
       hero,
       'momentum',
       `Momentum ×${action.stacks}`,
-      'Each stack adds one die to Strike and Defense. Momentum clears when the fight ends.',
+      action.path === 'berserker'
+        ? 'Each stack adds two Strike dice. Attack or use Momentum to keep stacks.'
+        : 'Each stack adds one die to Strike and Defense. Momentum clears when the fight ends.',
       'positive',
     );
   if (action.kind === 'exploit') {
@@ -190,7 +192,7 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
         enemy,
         'parry',
         'Parry',
-        'A basic attack triggers a counter if the Bandit Lord survives.',
+        'A basic attack or Momentum triggers a counter if the Bandit Lord survives.',
         'positive',
       );
     if (boss.stitchDamage !== null)

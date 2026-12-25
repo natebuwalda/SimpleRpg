@@ -50,3 +50,15 @@ test('conditional attack dice use only the space left in the combat pool', () =>
   expect(roll.damage).toBe(1024);
   expect(rollOpposed(1024, 0, () => 0.75, 10).extraAttack).toBeUndefined();
 });
+
+test('ordinary bonus dice and Missile share the attack limit independently of Defense', () => {
+  const tens = () => 0.99;
+  expect(rollPool(1024, tens).bonus).toHaveLength(0);
+  expect(rollPool(1023, tens).bonus).toHaveLength(1);
+  const roll = rollOpposed(510, 1024, tens, 3);
+  expect(roll.attack.successes).toBe(1020);
+  expect(roll.extraAttack).toEqual({ original: [10, 10, 10], bonus: [10], successes: 4 });
+  expect(roll.defense.successes).toBe(1024);
+  expect(roll.damage).toBe(0);
+  expect(rollOpposed(512, 0, tens, 10).extraAttack).toBeUndefined();
+});

@@ -47,7 +47,7 @@ const bossCues: Record<BossAction, string> = {
   windUp: 'Wind-up · The boar announces Charge and spends its turn.',
   charge: `Charge · A heavy attack with +${BOAR_CHARGE_DICE} dice.`,
   murk: 'Murk · Spends its turn creating fog.',
-  parry: 'Parry stance · Prepares to counter a basic attack.',
+  parry: 'Parry stance · Prepares to counter a basic attack or Momentum.',
   maul: `Maul · +${MAUL_DICE} attack dice.`,
   recover: 'Recover · Spends its turn without attacking.',
   gazeWarning: 'Warning · Signals Petrifying Gaze.',

@@ -25,6 +25,7 @@ import {
 import {
   getClericPool,
   getNukeDamage,
+  momentumAttackDice,
   getStealthPool,
   CombatCommand,
   type OffensiveAction,
@@ -218,7 +219,13 @@ function playRound(
       MAX_COMBAT_POOL,
       pools.attack + bonus + (monsterEffects.frenzied ? affixTier + 1 : 0),
     );
-    const roll = rollOpposed(attack, getBattlePools({ heroPools, classAction }).defense, rng);
+    const roll = rollOpposed(
+      attack,
+      getBattlePools({ heroPools, classAction, offense: state.offense }).defense,
+      rng,
+      0,
+      state.baseCharacter.specialization === 'champion' ? 'defense' : undefined,
+    );
     const { damage, absorbed, resourceGain } = hurtHero(roll.damage);
     rolls.push({ kind: 'attack', attacker: 'enemy', roll, absorbed, resourceGain });
     if (bossId === 'toxic-scorpion' && damage > 0 && heroHp > 0 && !bossEffects.venomApplied) {
@@ -260,14 +267,15 @@ function playRound(
   }
 
   function heroAttack() {
-    const pools = getBattlePools({ heroPools, classAction, bossEffects });
+    const pools = getBattlePools({ heroPools, classAction, offense: state.offense, bossEffects });
     const missileDice =
       classAction.kind === 'nuke' && command === CombatCommand.Magic ? classAction.slots.missile : 0;
     const roll = rollOpposed(
-      pools.attack,
+      command === CombatCommand.Momentum ? momentumAttackDice(pools.attack) : pools.attack,
       bossCombatPools({ enemy: state.enemy, bossEffects }).defense,
       rng,
       missileDice,
+      state.baseCharacter.specialization === 'champion' ? 'attack' : undefined,
     );
     const resourceGain =
       command === CombatCommand.Melee &&
@@ -297,6 +305,7 @@ function playRound(
       amount,
       slot,
       heroHp,
+      maxHeroHp,
       initiative: initiative.hero.successes,
       defense: () => bossCombatPools({ enemy: state.enemy, bossEffects }).defense,
       rng,
@@ -304,9 +313,12 @@ function playRound(
     });
     if (!outcome) return heroAttack();
     const { action, entry } = outcome;
+    // Roll with the existing stacks. The new stack applies to subsequent rolls.
+    if (entry.kind === 'momentum') heroAttack();
     classAction = action;
     if (entry.kind === 'execute') enemyHp = 0;
-    if (entry.kind === 'heal') heroHp += entry.amount;
+    if (entry.kind === 'heal' || entry.kind === 'rally' || entry.kind === 'secondWind')
+      heroHp += entry.amount;
     if (entry.kind === 'prepare')
       initiative = { ...initiative, hero: { ...initiative.hero, successes: entry.successes } };
     rolls.push(entry);
@@ -371,6 +383,17 @@ function playRound(
   }
 
   function finishHeroTurn() {
+    if (
+      classAction.kind === 'momentum' &&
+      classAction.path === 'berserker' &&
+      classAction.stacks > 0n &&
+      command !== state.offense &&
+      command !== 'momentum'
+    ) {
+      const stacks = classAction.stacks / 2n;
+      rolls.push({ kind: 'momentumLost', stacks: classAction.stacks - stacks });
+      classAction = { ...classAction, stacks };
+    }
     if (bossEffects.fog) {
       bossEffects.fog = false;
       rolls.push({ kind: 'bossFogCleared' });
@@ -381,7 +404,7 @@ function playRound(
     }
     if (bossEffects.parry) {
       bossEffects.parry = false;
-      if (command === state.offense && enemyHp > 0) {
+      if ((command === state.offense || command === CombatCommand.Momentum) && enemyHp > 0) {
         rolls.push({ kind: 'bossCounter' });
         enemyAttack();
         return heroHp === 0;

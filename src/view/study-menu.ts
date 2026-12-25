@@ -32,7 +32,10 @@ export function studyMenu(
         detail: effects[slot],
         status: held ? `${held} reserved` : '',
         confirm: (held ? 'Release ' : 'Prepare ') + label,
-        amount: held || !available ? undefined : { label: 'Resources to reserve', max: available },
+        amount:
+          held || !available || slot === 'nuke'
+            ? undefined
+            : { label: 'Resources to reserve', max: available },
         preview(value) {
           const reason = battle.unavailableReason('study', value, slot);
           const free = available + held - (held ? 0 : value);
@@ -49,7 +52,9 @@ export function studyMenu(
         },
       };
     }),
-    onConfirm,
+    onConfirm(slot, amount) {
+      onConfirm(slot, slot === 'nuke' && !action.slots.nuke ? 1 : amount);
+    },
   };
 }
 

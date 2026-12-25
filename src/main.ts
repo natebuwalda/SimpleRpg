@@ -19,8 +19,8 @@ import './view/expedition-summary.css';
 import './view/outcome-recovery.css';
 
 const lootRandom = Math.random;
-const allowEarlyBiome = isAcceptanceBase(import.meta.env.BASE_URL);
-const ui = mountUi(document.querySelector<HTMLElement>('#app')!, allowEarlyBiome);
+const acceptance = isAcceptanceBase(import.meta.env.BASE_URL);
+const ui = mountUi(document.querySelector<HTMLElement>('#app')!, acceptance);
 const scene = new GameScene();
 let storage: Storage | null = null,
   locks: SaveLocks | undefined;
@@ -35,12 +35,12 @@ try {
   /* Browsers without locks can resume read-only. */
 }
 const repository = new LocalRosterRepository({ storage, locks, key: ROSTER_KEY });
-const store = new RosterService(repository, { allowEarlyBiome });
+const store = new RosterService(repository, { allowEarlyBiome: acceptance, allowPathTesting: acceptance });
 
 const service = new LocalGameService({
   store,
   canMutate: !!storage && !!locks,
-  allowEarlyBiome,
+  allowEarlyBiome: acceptance,
   lootRandom,
   random: () => Math.random(),
   newRunId: () => crypto.randomUUID(),

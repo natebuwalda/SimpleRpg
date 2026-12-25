@@ -5,14 +5,14 @@ import type { SaveLocks } from '../src/infrastructure/save-coordinator';
 import { characterId, currentRosterFixture, makeCheckpoint, makeWorld } from './fixtures';
 import { projectAdventure, type RosterSave } from '../src/game/roster';
 
-function setup(count = 0) {
+function setup(count = 0, checkpoint = makeCheckpoint()) {
   let raw = JSON.stringify(
     currentRosterFixture({
       slots: Array.from({ length: count }, (_, i) => ({
         id: characterId(i),
         revision: 1,
         status: 'active',
-        checkpoint: makeCheckpoint(),
+        checkpoint,
       })),
     }),
   );
@@ -41,9 +41,40 @@ function setup(count = 0) {
     newId,
     newWorld,
     read: () => JSON.parse(raw) as RosterSave,
-    store: () => localRoster({ storage, locks, key: 'test', newId, newWorld, newAdventureRandom: () => 0 }),
+    store: (allowPathTesting = false) =>
+      localRoster({
+        storage,
+        locks,
+        key: 'test',
+        newId,
+        newWorld,
+        newAdventureRandom: () => 0,
+        allowPathTesting,
+      }),
   };
 }
+it('only Acceptance Warriors at level 10 or above may choose and switch paths', async () => {
+  const checkpoint = makeCheckpoint();
+  const command = { type: 'choosePath', id: characterId(0), expectedRevision: 1, path: 'champion' } as const;
+  const atXp = (xp: number) => ({
+    ...checkpoint,
+    progression: new Progression(checkpoint.progression).awardXp(xp),
+  });
+  expect((await setup(1, atXp(224)).store(true).transact(command)).kind).toBe('invalid');
+  const wizard = setup(1, { ...atXp(225), character: { ...checkpoint.character, classId: 'wizard' } });
+  expect((await wizard.store(true).transact(command)).kind).toBe('invalid');
+  const f = setup(1, atXp(225));
+  expect((await f.store().transact(command)).kind).toBe('invalid');
+  expect((await f.store(true).transact(command)).kind).toBe('saved');
+  expect((await f.store(true).transact(command)).kind).toBe('stale');
+  const slot = f.store(true).read().roster!.slots[0]!;
+  expect(projectAdventure(slot)?.character.specialization).toBe('champion');
+  expect((await f.store(true).transact({ ...command, expectedRevision: 2, path: 'berserker' })).kind).toBe(
+    'saved',
+  );
+  expect(f.store(true).read().roster!.slots[0]!.shared.character.specialization).toBe('berserker');
+  expect((await setup(1, atXp(500)).store(true).transact(command)).kind).toBe('saved');
+});
 it('creates one independent slot durably at full Health', async () => {
   const f = setup();
   const result = await f.store().transact({ type: 'create', character: makeCheckpoint().character });

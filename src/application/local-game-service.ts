@@ -600,8 +600,16 @@ export class LocalGameService implements GameService {
     }
   }
 
+  private async choosePath(action: Extract<UiAction, { type: 'choosePath' }>) {
+    if (!this.canMutate || this.state.kind !== GameStateKind.Title) return;
+    const result = await this.transact(action);
+    this.refreshRoster();
+    if (result.kind !== SaveResultKind.Saved) this.failed(result);
+  }
+
   private process(action: UiAction) {
     if (this.expeditionScreen) return this.processExpedition(action);
+    if (action.type === 'choosePath') return this.choosePath(action);
     if (action.type === 'exploreSlot') return this.exploreSlot(action.id);
     if (action.type === 'saveCharacter' && this.state.kind === GameStateKind.Title)
       return this.saveCharacter(action);

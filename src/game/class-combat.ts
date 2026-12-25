@@ -1,5 +1,5 @@
 import { isStudySlot, type StudySlot } from './preparation';
-import { CombatCommand, nukePower } from './combat-actions';
+import { classActions, CombatCommand, nukePower } from './combat-actions';
 import { rollPool, type RandomSource } from './dice';
 import type { BattleClassAction, BattleState, TurnRolls } from './types';
 
@@ -28,6 +28,7 @@ interface Turn {
   command: CombatCommand | 'useItem';
   amount: number | undefined;
   heroHp: number;
+  maxHeroHp: number;
   initiative: number;
   defense: () => number;
   rng: RandomSource;
@@ -44,6 +45,11 @@ interface ClassStrategy<K extends BattleClassAction['kind']> {
 const unavailable = 'This action is unavailable for your class.';
 const warrior: ClassStrategy<'momentum'> = {
   reason(action, { state, command, currentResources }) {
+    if (!classActions(state.baseCharacter).some((available) => available === command)) return unavailable;
+    if (command === 'rally' || command === 'secondWind') {
+      if (state.heroHp >= state.maxHeroHp) return 'Requires missing Health.';
+      return action.stacks ? null : 'Requires Momentum.';
+    }
     if (command === CombatCommand.Momentum) {
       if (!state.meleeWeapon) return 'Momentum requires a Melee weapon.';
       return action.stacks <= BigInt(currentResources)
@@ -56,7 +62,13 @@ const warrior: ClassStrategy<'momentum'> = {
         : 'Execute requires less target Health than your current Resources.';
     return unavailable;
   },
-  play(action, { command }) {
+  play(action, { command, heroHp, maxHeroHp }) {
+    if (command === 'rally' || command === 'secondWind') {
+      const percent = command === 'rally' ? 5 : 10;
+      const recovery = Math.ceil((maxHeroHp * percent * Number(action.stacks)) / 100);
+      const amount = Math.min(maxHeroHp - heroHp, recovery);
+      return { action: { ...action, stacks: 0n }, entry: { kind: command, amount } };
+    }
     if (command === CombatCommand.Execute) return { action, entry: { kind: 'execute' } };
     if (command !== CombatCommand.Momentum) return;
     const cost = Number(action.stacks);
@@ -108,6 +120,7 @@ const wizard: ClassStrategy<'nuke'> = {
       if (!isStudySlot(slot)) return unavailable;
       if (action.slots[slot] > 0) return null;
       if (currentResources === 0) return 'Study requires an available Resource.';
+      if (slot === 'nuke' && amount !== 1) return 'Nuke reserves exactly one Resource.';
       return validResourceAmount(amount, currentResources)
         ? null
         : 'Enter a whole number within your available Resources.';

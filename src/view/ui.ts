@@ -1,5 +1,6 @@
 import { mountSubmenu } from './submenu';
 import { studyMenu } from './study-menu';
+import { warriorMenu } from './warrior-menu';
 import { battleViewModel } from '../presentation/battle-view-model';
 import { capturePanelState, restorePanelFocus } from './panel-focus';
 import { Battle } from '../game/battle';
@@ -18,7 +19,8 @@ import { consumableDescription, consumableDetail, itemPanel, ownedConsumables } 
 import { readConsumable, type ConsumableId } from '../game/consumables';
 import { ExplorationItems } from '../game/consumable-effects';
 import { mountShop } from './shop';
-import { CombatCommand, CLASS_DEFINITIONS } from '../game/combat-actions';
+import { heroPortraitUrl } from './hero-art';
+import { CombatCommand, classLabel } from '../game/combat-actions';
 import { BESTIARY } from '../game/monsters';
 import { Equipment, parseGearLoadout, type GearLoadout } from '../game/gear';
 import { bindPreviewText } from './gear-actions';
@@ -60,10 +62,10 @@ export interface Ui {
   completeCreation(focusMap?: boolean): void;
 }
 
-export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
+export function mountUi(root: HTMLElement, acceptance = false): Ui {
   root.innerHTML = `
     <main class="game-shell" data-mode="title">
-      <header><span class="wordmark">SIMPLE RPG</span><span class="map-mode-title"></span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 35</span></header>
+      <header><span class="wordmark">SIMPLE RPG</span><span class="map-mode-title"></span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 36</span></header>
       <p id="combat-announcement" class="sr-only" role="status" aria-label="Combat result" aria-atomic="true"></p>
       <section class="play-area">
         <div class="world-frame scene-region"><p class="map-scene-caption" aria-hidden="true"></p><div id="canvas" role="img" aria-label="Forest overworld"></div></div>
@@ -458,6 +460,17 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
     if (creation) return;
     if (!roster)
       roster = mountRoster(root.querySelector<HTMLElement>('#screen')!, {
+        onChoosePath: acceptance
+          ? (button, slot) => {
+              submenu.open(
+                button,
+                warriorMenu(slot.shared.character.specialization, (path) => {
+                  if (!busy && active)
+                    handler({ type: 'choosePath', id: slot.id, expectedRevision: slot.revision, path });
+                }),
+              );
+            }
+          : undefined,
         onCreate: openCreation,
         onRespec: openCreation,
         onExplore(id) {
@@ -499,8 +512,8 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
   const describeParticipants = (state: AdventureState) => {
     const { maxHp, resourceCapacity } = characterVitals(state.checkpoint);
     const { character, progression } = state.checkpoint;
-    const heroPortrait = `${import.meta.env.BASE_URL}sprites/classes/${character.classId}-portrait.png`;
-    const heroIdentity = `<p class="desktop-hero"><strong data-hero-name></strong><span>${CLASS_DEFINITIONS[character.classId].label} · Level ${progression.level}</span></p>`;
+    const heroPortrait = heroPortraitUrl(character);
+    const heroIdentity = `<p class="desktop-hero"><strong data-hero-name></strong><span>${classLabel(character)} · Level ${progression.level}</span></p>`;
     const { currentResources } = state.checkpoint;
     const checkpointResources =
       currentResources === undefined
@@ -744,8 +757,8 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
           ? ''
           : `<div class="find-controls">
         <button class="roster-wide" data-find-command data-action="findMoreMonsters" ${canChange ? '' : 'disabled data-unavailable'}>${findLabel}</button>
-        ${allowEarlyBiome ? `<button class="roster-wide" data-find-command data-action="findAndSpawnBoss" ${canChange ? '' : 'disabled data-unavailable'}>Find and Spawn Boss</button>` : ''}
-        ${allowEarlyBiome && adventure.canFindInNextBiome ? `<button class="roster-wide" data-find-command data-action="findInNextBiome" ${canChange ? '' : 'disabled data-unavailable'}>Skip to next biome</button>` : ''}
+        ${acceptance ? `<button class="roster-wide" data-find-command data-action="findAndSpawnBoss" ${canChange ? '' : 'disabled data-unavailable'}>Find and Spawn Boss</button>` : ''}
+        ${acceptance && adventure.canFindInNextBiome ? `<button class="roster-wide" data-find-command data-action="findInNextBiome" ${canChange ? '' : 'disabled data-unavailable'}>Skip to next biome</button>` : ''}
       </div>`;
         return { canFind, findControls };
       };
@@ -766,7 +779,7 @@ export function mountUi(root: HTMLElement, allowEarlyBiome = false): Ui {
         <div class="stats"><div>${uiArtIcon('health')}HERO <strong aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} Health</strong>${chitsFor('hero')}</div><span>POSITION <strong aria-label="Position">${state.checkpoint.position.x}, ${state.checkpoint.position.y}</strong></span></div>
         ${checkpointResources}${expedition ? `<p aria-label="Fortitude">${uiArtIcon('fortitude')}${expedition.fortitude} / ${expedition.maximumFortitude} Fortitude</p>` : ''}</div><div class="context-region"><p class="description"><span aria-label="Monsters remaining">${remainingText}</span><br>${remaining === 0 ? (roomStatus === 'open' ? 'Ordinary monsters defeated.' : canFind ? 'The clearing is peaceful.' : 'There are no higher waves.') : expedition ? 'Clear the encounter to claim its rewards.' : 'Explore the clearing.'}</p>
         <nav class="dpad" aria-label="Movement"><button data-direction="up" aria-label="Move up" ${movementDisabled}>↑</button><button data-direction="left" aria-label="Move left" ${movementDisabled}>←</button><button data-direction="down" aria-label="Move down" ${movementDisabled}>↓</button><button data-direction="right" aria-label="Move right" ${movementDisabled}>→</button></nav>${bossNotice}${chitDetail('hero')}${expedition ? `<button data-action="retreatExpedition" ${canChange ? '' : 'disabled'}>Retreat</button>` : ''}</div>
-        <div class="detail-region"><img class="map-rail-portrait" src="${import.meta.env.BASE_URL}sprites/classes/${character.classId}-portrait.png" width="128" height="128" alt=""><details class="game-details map-details" data-map-details ${keepMapDetailsOpen ? 'open' : ''}><summary>${uiArtIcon('map-details')}<span>Map details</span>${iconMarkup('chevron')}</summary>
+        <div class="detail-region"><img class="map-rail-portrait" src="${heroPortrait}" width="128" height="128" alt=""><details class="game-details map-details" data-map-details ${keepMapDetailsOpen ? 'open' : ''}><summary>${uiArtIcon('map-details')}<span>Map details</span>${iconMarkup('chevron')}</summary>
         <div class="detail-content"><p aria-label="World size">${state.checkpoint.world.width} × ${state.checkpoint.world.height} tiles</p>
         ${roomNotice ? `<p>${roomNotice}</p>` : ''}<button type="button" data-close-map-details>Close map details</button></div></details></div>`;
         };

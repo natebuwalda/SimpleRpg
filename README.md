@@ -14,6 +14,15 @@ A small browser RPG. Create a character, explore eight biomes, collect gear, and
 2. Tap the movement controls or use arrows/WASD. Step onto a monster to fight it. The first map is a Forest tutorial with three Slimes and an optional boss.
 3. Use **Character** to equip gear or spend Skill points. Check side paths for treasure and visit shops to buy supplies or sell spare gear.
 
+### Iteration 36 Warrior playtest
+
+In an Acceptance build, open **Your adventures → View → Choose Warrior path** at level 10 or later. Cancel to keep playing as a Warrior. Use **Switch Warrior path** from the same screen to compare builds between fights. The choice applies to Adventure and Explore. Look for the new portrait, walking frames and battle stance after choosing or switching paths. Existing characters start undecided. The test uses an optional field in the shared character record and keeps the v29 save key.
+
+Both paths retain Strike and incoming damage Resource gains and the manual Momentum action. These values are provisional.
+
+- **Champion** keeps Execute and balanced Momentum. Each 10 on a hero attack or Defense roll adds two dice, including bonus tens, up to 1,024 total dice in that roll. Rally spends a turn and all stacks to recover 5% of maximum Health per stack, rounding the total up.
+- **Berserker** replaces Execute with Second Wind. Each stack adds two Strike dice and no Defense. Attacking or using Momentum preserves stacks. Second Wind spends a turn and all stacks to recover 10% of maximum Health per stack, rounding the total up. Other completed turns cost half the stacks, rounded up.
+
 Choose **Explore** to take a character on expeditions through Fernwood Trail, Reedwater Reach, and Redstone Pass. Your character shares equipment, supplies, and progression across modes. Your Adventure keeps its own health, position, and defeated monsters.
 
 **Saves stay in the browser and on the device where you play.** Clearing site data removes your characters. Production, Beta, and Acceptance each have separate saves.
@@ -54,20 +63,20 @@ Tap directions or use arrows/WASD, one tile per press. Worlds independently choo
 
 Health = Prowess + Resistance; Initiative = Prowess + Cunning + Speed; resource capacity = Cunning + Resistance. Initiative determines combat turn order. Each class uses Resources in combat. **Character** shows the named build and derived values.
 
-Any class can equip a Melee weapon to **Strike**, a Ranged weapon to **Shoot**, or a Magic weapon to use **Magic**. The basic attack uses Prowess plus the equipped weapon’s matching Skill. An empty weapon slot uses **Strike** with the Melee skill. Wizards start with Magic weapons and the other classes start with Melee. All attacks roll against the monster's Defense pool. Each 8–10 is a success. An original 10 keeps its success and grants one bonus die, which never chains. Ones do nothing. Ties favor the defender; positive margin is damage. Monsters attack against Resistance + Defense. Zero damage is valid. **Roll details** shows original and bonus dice in the order attacks resolved. Victory removes the defeated monster and preserves the hero's remaining Health.
+Any class can equip a Melee weapon to **Strike**, a Ranged weapon to **Shoot**, or a Magic weapon to use **Magic**. The basic attack uses Prowess plus the equipped weapon’s matching Skill. An empty weapon slot uses **Strike** with the Melee skill. Wizards start with Magic weapons and the other classes start with Melee. All attacks roll against the monster's Defense pool. Each 8–10 is a success. Except for Champion, an original 10 keeps its success and grants one bonus die, which never chains. Each pool has room for 1,024 dice in total, including bonuses and any Missile dice. Ones do nothing. Ties favor the defender; positive margin is damage. Monsters attack against Resistance + Defense. Zero damage is valid. **Roll details** shows original and bonus dice in the order attacks resolved. Victory removes the defeated monster and preserves the hero's remaining Health.
 
 Before the first action, both sides roll initiative. The player rolls Prowess + Cunning + Speed. Monsters use their species' Initiative, including any wave scaling. The roll is capped at 1,024 dice. Most successes go first, followed by highest raw Initiative on a tie, then the player on an exact tie. **Turn Order** stays visible for the encounter. Player actions resolve at the player's place in the order. A lethal hit skips the defeated combatant's turn. If the monster goes first and the player survives a hit while choosing Run, the player escapes with the damage they took.
 
-A Warrior starts each encounter at zero Resources and gains one on each Strike and each hit that deals damage. **Momentum** requires an equipped Melee weapon and costs one Resource per existing stack before adding a new stack. Each stack adds one die to later Strike and Defense rolls, up to 1,024 dice per pool. **Execute** immediately defeats a target whose remaining Health is below the Warrior's Resources. Both Resources and Momentum clear when the encounter ends.
+A Warrior starts each encounter at zero Resources and gains one on each Strike and each hit that deals damage. **Momentum** requires an equipped Melee weapon and costs one Resource per existing stack. It attacks with one fewer die than Strike, then adds a stack even on a miss. The attack can trigger Parry and earns no Resource. Each stack adds one die to later Strike and Defense rolls, up to 1,024 dice per pool. **Execute** immediately defeats a target whose remaining Health is below the Warrior's Resources. Both Resources and Momentum clear when the encounter ends.
 
 Wizards start every encounter at **100% Concentration**, even when injured. Losing 2 Health out of 10 maximum costs 20 percentage points after Shield. Healing does not restore Concentration. **Nuke** spends one available Resource. Multiply Cunning + Arcana by half power (unprepared) or full power (prepared), then by Concentration. Round down once and subtract enemy Defense successes. Basic Magic is unaffected by Concentration.
 
-**Study** opens the preparation menu for free. Choose a slot, set the amount with the number field or −/+ buttons, then confirm to reserve or release Resources for one turn. Cancel or press Escape to go back without acting. The purple meter tracks current Concentration. The Nuke preview accounts for known start-of-turn effects before enemy Defense. An enemy acting first can still change that forecast. Other slots stay active. All reservations return at encounter end. Adventure refills Wizard Resources each fight. Expedition carries unspent Resources forward.
+**Study** opens the preparation menu for free. Choose a slot, set the amount with the number field or −/+ buttons, then confirm to reserve or release Resources for one turn. Cancel or press Escape to go back without acting. The purple meter tracks current Concentration. An arrow shows the next turn forecast when it differs. The Nuke preview accounts for known start-of-turn effects before enemy Defense. An enemy acting first can still change that forecast. Other slots stay active. All reservations return at encounter end. Adventure refills Wizard Resources each fight. Expedition carries unspent Resources forward.
 
 | Preparation | Effect |
 | --- | --- |
 | Shield | Block one damage per point on every hit. |
-| Nuke | Reserving at least one point unlocks full power. Keep a separate point available to cast. |
+| Nuke | Nuke reserves exactly one point for full power. Keep a separate point available to cast. |
 | Missile | If basic Magic rolls at least one success, roll one extra die per reserved point within the 1,024-dice pool limit. Subtract Defense successes from the combined total. |
 | Rest | Recover 10 percentage points of Concentration per point at the start of each subsequent turn after venom, up to 100%. |
 

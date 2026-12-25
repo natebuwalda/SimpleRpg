@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { drawMapMonster, type MapMonsterStyle } from './map-monster';
+import { heroArtId } from './hero-art';
+import { WARRIOR_PATHS } from '../game/specialization';
 import { CLASS_DEFINITIONS } from '../game/combat-actions';
 import { BIOME_IDS } from '../game/biomes';
 import { SHOP_LABELS, type ShopKind } from '../game/shops';
@@ -115,7 +117,7 @@ export class GameScene extends Phaser.Scene {
         frameHeight: MAP_FRAME_SIZE,
       });
     }
-    for (const classId of Object.keys(CLASS_DEFINITIONS)) {
+    for (const classId of [...Object.keys(CLASS_DEFINITIONS), ...Object.keys(WARRIOR_PATHS)]) {
       this.load.spritesheet(`walk-${classId}`, `${path}classes/${classId}.png`, {
         frameWidth: MAP_FRAME_SIZE,
         frameHeight: MAP_FRAME_SIZE,
@@ -288,14 +290,18 @@ export class GameScene extends Phaser.Scene {
       state.kind === GameStateKind.Victory;
     const layout = this.stageLayout(inBattle);
     if (canvas) canvas.dataset.stage = inBattle ? 'battle' : 'world';
-    this.resizeStage(layout.stage);
+    // A path battle texture has twice the native resolution of the original Warrior.
+    // Zoom the scene and shrink just the hero so both keep their original footprint.
+    const zoom = inBattle && state.checkpoint.character.specialization ? 2 : 1;
+    this.resizeStage(layout.stage, zoom);
+    this.heroSprite?.setScale(1 / zoom);
     if (inBattle) {
       for (const sprite of this.terrainTiles) sprite.setVisible(false);
       canvas?.setAttribute('aria-label', 'Battle stage');
       canvas?.setAttribute('aria-description', 'Battle scene.');
       this.drawBattleBackground(g, state, layout);
       this.drawBattleEnemy(g, state, layout.ground.enemy, canvas);
-      this.drawBattleHero(g, layout.ground.hero, state.checkpoint.character.classId);
+      this.drawBattleHero(g, layout.ground.hero, heroArtId(state.checkpoint.character));
       return;
     }
     this.drawOverworld(g, state, canvas);
@@ -351,9 +357,10 @@ export class GameScene extends Phaser.Scene {
     return { stage, ground, wideBattle };
   }
 
-  private resizeStage(stage: Stage) {
-    const width = stage.width * RENDER_SCALE;
-    const height = stage.height * RENDER_SCALE;
+  private resizeStage(stage: Stage, zoom: number) {
+    const width = stage.width * RENDER_SCALE * zoom;
+    const height = stage.height * RENDER_SCALE * zoom;
+    this.cameras.main.setOrigin(0, 0).setZoom(zoom);
     if (this.scale.gameSize.width !== width || this.scale.gameSize.height !== height) {
       this.scale.resize(width, height);
     }
@@ -536,7 +543,7 @@ export class GameScene extends Phaser.Scene {
     state: Extract<GameState, { kind: 'exploring' | 'title' }>,
   ) {
     const view = this.viewport;
-    const classId = state.kind === GameStateKind.Title ? 'warrior' : state.checkpoint.character.classId;
+    const classId = state.kind === GameStateKind.Title ? 'warrior' : heroArtId(state.checkpoint.character);
     const p = worldToScreen(hero, view);
     if (inView(p)) {
       const px = p.x * TILE_SIZE,

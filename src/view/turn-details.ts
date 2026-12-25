@@ -66,7 +66,8 @@ const descriptions: TurnVisitor = {
   exploit(entry, { health }) {
     return `Exploit: ${health('player-damage', entry.damage, `${entry.damage} direct damage`)}. Converted ${entry.stacks} stacks and gained ${entry.resourceGain} Resources. ${entry.currentResources} remaining.`;
   },
-  momentum(entry) {
+  momentum(entry, { compact }) {
+    if (compact) return 'Momentum: 1 stack gained.';
     return `Momentum: 1 stack gained (${entry.stacks} total). Spent ${entry.cost} Resources. ${entry.currentResources} remaining.`;
   },
   nuke(entry, { health, enemyName }) {
@@ -146,6 +147,15 @@ const descriptions: TurnVisitor = {
   execute() {
     return 'Execute: Target defeated.';
   },
+  rally(entry) {
+    return `Rally: Restored ${entry.amount} Health. Spent all Momentum.`;
+  },
+  secondWind(entry) {
+    return `Second Wind: Restored ${entry.amount} Health. Spent all Momentum.`;
+  },
+  momentumLost(entry) {
+    return `Lost ${entry.stacks} Momentum.`;
+  },
   openingPrepare(entry) {
     return `Opening Prepare: ${entry.successes} initiative successes for round one. Stealth active. Spent 1 Resource. ${entry.currentResources} remaining.`;
   },
@@ -214,7 +224,7 @@ const descriptions: TurnVisitor = {
 // Entries without a dedicated dice rendering use their description and the no-roll label.
 const rolls: Partial<TurnVisitor> = {
   momentum(entry, context) {
-    return '<p>Momentum gained. No roll.</p><p>' + context.describe(entry) + '</p>';
+    return '<p>' + context.describe(entry) + '</p>';
   },
   nuke(entry, context) {
     return (
@@ -258,7 +268,7 @@ export function rollDetails(turn: TurnRolls | null | undefined, enemyName: strin
   const noCounterattack = turn.length === 1 && turn[0]?.kind === 'attack' && turn[0].attacker === 'hero';
   return `<details class="game-details combat-inspection" name="combat-inspection" data-roll-details><summary>Roll details</summary><div class="detail-content" tabindex="0">
     <h2>Turn result</h2><p aria-label="Full turn result">${formattedTurnSummary(turn, enemyName)}</p>${exchanges}${noCounterattack ? '<p>No counterattack.</p>' : ''}
-    <p>8–10 succeeds. Each original 10 adds one bonus die. Bonus dice never add another. Ties favor the defender.</p>${turn.some((entry) => entry.kind === 'stealth') ? `<p>${enemyName} detects Stealth on a tie.</p>` : ''}</div></details>`;
+    <p>8–10 succeeds. Normally only original tens add a bonus die. Champion attack and Defense tens add two dice, even on bonus rolls. Ties favor the defender.</p>${turn.some((entry) => entry.kind === 'stealth') ? `<p>${enemyName} detects Stealth on a tie.</p>` : ''}</div></details>`;
 }
 export function turnSummary(turn: TurnRolls, enemyName: string): string {
   const format = new TurnFormat(enemyName, 'plain');

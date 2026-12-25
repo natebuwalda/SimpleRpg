@@ -2,7 +2,7 @@ import { preparationSummary } from './study-menu';
 import type { BattleViewModel } from '../presentation/battle-view-model';
 import { actionArtIcon, uiArtIcon } from './ui-art';
 import type { GameState } from '../game/types';
-import { CLASS_DEFINITIONS, OFFENSIVE_ACTIONS } from '../game/combat-actions';
+import { classLabel, momentumAttackDice, OFFENSIVE_ACTIONS } from '../game/combat-actions';
 import { gearActionsPanel } from './gear-actions';
 import { resourceText } from './class-action';
 import { enemyDetails } from './enemy-details';
@@ -31,15 +31,25 @@ function turnOrderDetails(model: BattleViewModel, enemyName: string, heroPortrai
   </ol>${opening}</section>`;
 }
 
+function wizardFocus(model: BattleViewModel): string {
+  const { classAction } = model.state;
+  if (classAction.kind !== 'nuke') return '';
+  const current = Math.round(classAction.concentration * 100);
+  const next = Math.round((model.projectedConcentration ?? classAction.concentration) * 100);
+  const forecast = next === current ? '' : ` → ${next}% next turn`;
+  return `<div class="wizard-focus"><span aria-label="Concentration">Concentration <b>${current}%${forecast}</b></span>
+    <meter aria-label="Concentration level" min="0" max="1" value="${classAction.concentration}"></meter></div>${preparationSummary(model.state)}`;
+}
+
 function classBattleDetails(model: BattleViewModel): string {
   const { classAction: action } = model.state;
   switch (action.kind) {
     case 'momentum': {
       const pools = model.pools;
       const attack = OFFENSIVE_ACTIONS[model.state.offense].label;
-      return `<div class="battle-class-values"><span aria-label="Momentum cost">Momentum cost · ${action.stacks}</span>
+      return `<div class="battle-class-values"><span aria-label="Momentum cost">Momentum${model.state.meleeWeapon ? ' ' + momentumAttackDice(pools.attack) + 'd10' : ''} · Cost ${action.stacks}</span>
         <span aria-label="Battle ${attack} and Defense">${attack} ${pools.attack}d10 · Defense ${pools.defense}d10</span>
-        <span aria-label="Execute threshold">Execute requires target Health below ${model.projectedResources}</span></div>`;
+        ${action.path === 'berserker' ? '<span>Attack or build Momentum to keep stacks.</span>' : `<span aria-label="Execute threshold">Execute requires target Health below ${model.projectedResources}</span>`}</div>`;
     }
     case 'exploit':
       return '';
@@ -94,12 +104,12 @@ export function battleScreen(
     <section class="combatant combat-hero" aria-labelledby="combat-hero-name" ${model.firstCombatant === 'hero' ? 'data-acts-first' : ''}>
       <img class="battle-hero-portrait" src="${heroPortrait}" width="128" height="128" alt="">
       <h2 id="combat-hero-name" class="combatant-name" data-hero-name></h2>
-      <p class="combatant-meta">${CLASS_DEFINITIONS[character.classId].label} · Level ${progression.level}</p>
+      <p class="combatant-meta">${classLabel(character)} · Level ${progression.level}</p>
       <div class="battle-vital">${uiArtIcon('health')}<strong class="combatant-health" aria-label="Hero health">${battle.heroHp} / ${battle.maxHeroHp} Health</strong>
       ${battleMeter(battle.heroHp, battle.maxHeroHp, 'health')}</div>
       <div class="battle-vital">${uiArtIcon('resources')}<p class="combatant-meta" aria-label="Resources">${resourceText(actionState.currentResources, actionState.maxResources)}</p>
       ${battleMeter(actionState.currentResources, actionState.maxResources, 'resources')}</div>
-      ${actionState.kind === 'nuke' ? `<div class="wizard-focus"><span aria-label="Concentration">Concentration <b>${Math.round(actionState.concentration * 100)}%</b></span><meter aria-label="Concentration level" min="0" max="1" value="${actionState.concentration}"></meter></div>${preparationSummary(battle)}` : ''}
+      ${wizardFocus(model)}
       ${heroStatus}
     </section>
     <section class="combatant combat-enemy" aria-labelledby="combat-enemy-name" ${model.firstCombatant === 'enemy' ? 'data-acts-first' : ''}>
