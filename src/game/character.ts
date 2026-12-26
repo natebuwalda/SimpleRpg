@@ -6,6 +6,7 @@ import {
   type OffensiveAction,
 } from './combat-actions';
 import { MAX_COMBAT_POOL } from './dice';
+import { isWarriorPath, type WarriorPath } from './specialization';
 import {
   SKILL_KEYS,
   emptySkills,
@@ -18,7 +19,11 @@ export type CharacterRatings = {
   attributes: { prowess: number; cunning: number; resistance: number };
   skills: SkillRatings;
 };
-export type CharacterData = CharacterRatings & { name: string; classId: ClassId };
+export type CharacterData = CharacterRatings & {
+  name: string;
+  classId: ClassId;
+  specialization?: WarriorPath;
+};
 
 export function createStarterCharacter(): CharacterData {
   return {
@@ -87,6 +92,8 @@ function hasValidIdentity(value: unknown): value is Omit<CharacterData, 'skills'
   if (typeof v.name !== 'string' || !v.name.length || v.name.length > 24 || v.name !== v.name.trim())
     return false;
   if (!isClassId(v.classId)) return false;
+  if (v.specialization !== undefined && (v.classId !== 'warrior' || !isWarriorPath(v.specialization)))
+    return false;
   if (!v.attributes || typeof v.attributes !== 'object' || Array.isArray(v.attributes)) return false;
   const { prowess, cunning, resistance } = v.attributes;
   return (

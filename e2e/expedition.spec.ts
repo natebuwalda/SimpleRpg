@@ -245,6 +245,9 @@ for (const ending of ['clear', 'defeat', 'bypass'] as const) {
     await page.getByText('Inspect Moss Hollow', { exact: true }).click();
     await expect(page.getByText('Map clear reward: Kit (Tier 2).')).toBeVisible();
     await clickWithSeed(page, page.getByRole('button', { name: 'Enter Moss Hollow' }), 0);
+    const mapCanvas = page.locator('#canvas[data-stage="world"] canvas');
+    await expect(mapCanvas).toHaveAttribute('width', '640');
+    await expect(mapCanvas).toHaveAttribute('height', '640');
     await expect(page.getByLabel('Position')).toHaveText('3, 3');
     if (ending === 'clear') {
       await nextFight(page);

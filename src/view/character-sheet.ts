@@ -5,7 +5,7 @@ import { advancementControls } from './advancement';
 import { uiArtIcon } from './ui-art';
 import type { Checkpoint, BattleState } from '../game/types';
 import { adventureCharacter, withElixir } from '../game/consumable-effects';
-import { CLASS_DEFINITIONS, OFFENSIVE_ACTIONS } from '../game/combat-actions';
+import { classLabel, OFFENSIVE_ACTIONS } from '../game/combat-actions';
 import { Equipment, type GearLoadout } from '../game/gear';
 import { EquipmentComparison, equipmentSummary, initiativeText } from './equipment';
 import { classActionDetails } from './class-action';
@@ -38,7 +38,7 @@ export function characterDetails(
     <p aria-label="Character attributes">Prowess ${attributes.prowess} · Cunning ${attributes.cunning} · Resistance ${attributes.resistance}</p>
     <p aria-label="Character skills">${SKILL_KEYS.map((key) => `${key[0].toUpperCase() + key.slice(1)} ${skills[key]}${SKILL_DESCRIPTIONS[key] === 'No gameplay check yet' ? ' (unused)' : ''}`).join(' · ')}</p>
     ${unusedSkillSummary()}<p aria-label="Derived stats">Health <strong>${stats.maxHp}</strong> · Initiative <strong>${initiativeText(pools)}</strong> · Resource capacity <strong>${stats.resourceCapacity}</strong></p>
-    <p aria-label="Character class">${CLASS_DEFINITIONS[character.classId].label}</p>
+    <p aria-label="Character class">${classLabel(character)}</p>
     <p aria-label="Combat pools">${OFFENSIVE_ACTIONS[offense].label} <strong>${pools.attack}d10</strong> · Defense <strong>${pools.defense}d10</strong></p>${classActionDetails(character)}${controls}
     ${equipmentSummary(equipment, checkpoint.gold)}${equipmentDraft ? new EquipmentComparison(checkpoint, equipmentDraft).pickerHtml(canSpend) : ''}</div></details>`;
 }

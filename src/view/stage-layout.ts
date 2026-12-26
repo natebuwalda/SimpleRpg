@@ -1,8 +1,10 @@
 import type { Position } from '../game/types';
 import { TILE_SIZE, VIEWPORT_TILES } from '../game/viewport';
 
-// The renderer keeps twice the logical pixel density without changing tile coordinates.
+// Source sheets use two pixels per logical unit. The map camera doubles that
+// resolution without changing tile coordinates or the base artwork.
 export const RENDER_SCALE = 2;
+export const MAP_ZOOM = 2;
 const worldSize = TILE_SIZE * VIEWPORT_TILES;
 export const WORLD_STAGE = { width: worldSize, height: worldSize } as const;
 export const BATTLE_STAGE = { width: 192, height: 112 } as const;

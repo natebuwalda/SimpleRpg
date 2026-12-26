@@ -122,18 +122,21 @@ export function previewOpeningPrepare(state: BattleState): TurnOrder | null {
 export function getBattlePools({
   heroPools,
   classAction,
+  offense,
   bossEffects,
-}: Pick<BattleState, 'heroPools' | 'classAction'> &
+}: Pick<BattleState, 'heroPools' | 'classAction' | 'offense'> &
   Partial<Pick<BattleState, 'bossEffects'>>): BattleState['heroPools'] {
   const ceiling = BigInt(MAX_COMBAT_POOL);
+  const berserker = classAction.kind === 'momentum' && classAction.path === 'berserker';
   const bonus =
     classAction.kind === 'momentum' ? Number(classAction.stacks < ceiling ? classAction.stacks : ceiling) : 0;
+  const attackBonus = berserker ? (offense === CombatCommand.Melee ? 2 * bonus : 0) : bonus;
   return {
     attack: Math.max(
       0,
-      Math.min(heroPools.attack + bonus, MAX_COMBAT_POOL) - (bossEffects?.fog ? MURK_PENALTY : 0),
+      Math.min(heroPools.attack + attackBonus, MAX_COMBAT_POOL) - (bossEffects?.fog ? MURK_PENALTY : 0),
     ),
-    defense: Math.min(heroPools.defense + bonus, MAX_COMBAT_POOL),
+    defense: Math.min(heroPools.defense + (berserker ? 0 : bonus), MAX_COMBAT_POOL),
   };
 }
 

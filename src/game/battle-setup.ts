@@ -37,6 +37,7 @@ function createClassAction(
     case 'warrior':
       return {
         kind: 'momentum',
+        ...(character.specialization && { path: character.specialization }),
         stacks: 0n,
         currentResources: Math.min(
           maxResources,

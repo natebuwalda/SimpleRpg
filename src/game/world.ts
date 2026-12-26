@@ -208,6 +208,50 @@ export function getLivingEncounterAt(
   );
 }
 
+// Advance the biome schedule without generating or rewarding skipped encounters.
+export function startAtTestWave(
+  initial: Checkpoint,
+  wave: number,
+  random: RandomSource = Math.random,
+): Checkpoint {
+  if (wave === FIRST_WAVE) return initial;
+  let step = nextBiome(FIRST_WAVE, initial.biomeRotation, random);
+  for (let from = FIRST_WAVE + 1; from < wave; from++) {
+    step = nextBiome(from, step.rotation, random);
+  }
+  return populateWave(initial, wave, step.tileset, step.rotation, initial.earlyBlackMarketWave, random);
+}
+
+function populateWave(
+  progress: Checkpoint,
+  wave: number,
+  tileset: BiomeId,
+  biomeRotation: Checkpoint['biomeRotation'],
+  earlyBlackMarketWave: Checkpoint['earlyBlackMarketWave'],
+  random: RandomSource,
+): Checkpoint {
+  const kinds = shopsForWave(wave, biomeRotation?.blockStartWave === wave, earlyBlackMarketWave, random);
+  const { world, shops } = worldForWave(
+    wave,
+    tileset,
+    random,
+    progress.world,
+    kinds,
+    isBiomeCapstone(wave, biomeRotation) ? BOSS_IDS_BY_BIOME[tileset] : undefined,
+  );
+  return initializeMapFeatures({
+    ...progress,
+    world,
+    shops,
+    earlyBlackMarketWave,
+    biomeRotation,
+    position: { ...world.spawn },
+    completedEncounterIds: [],
+    wave,
+    waveRules: 'rarity',
+  });
+}
+
 export class World {
   readonly bossRoom: BossRoomAccess;
   constructor(private readonly checkpoint: Readonly<Checkpoint>) {
@@ -293,26 +337,7 @@ export class World {
     };
     const earlyBlackMarketWave =
       checkpoint.earlyBlackMarketWave ?? chooseEarlyBlackMarketWave(checkpoint.wave, random);
-    const kinds = shopsForWave(wave, biomeRotation?.blockStartWave === wave, earlyBlackMarketWave, random);
-    const { world, shops } = worldForWave(
-      wave,
-      tileset,
-      random,
-      checkpoint.world,
-      kinds,
-      isBiomeCapstone(wave, biomeRotation) ? BOSS_IDS_BY_BIOME[tileset] : undefined,
-    );
-    return initializeMapFeatures({
-      ...progress,
-      world,
-      shops,
-      earlyBlackMarketWave,
-      biomeRotation,
-      position: { ...world.spawn },
-      completedEncounterIds: [],
-      wave,
-      waveRules: 'rarity',
-    });
+    return populateWave(progress, wave, tileset, biomeRotation, earlyBlackMarketWave, random);
   }
 
   get remainingMonsterCount(): number {

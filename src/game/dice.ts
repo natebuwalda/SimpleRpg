@@ -6,23 +6,43 @@ export type OpposedRoll = { attack: PoolRoll; extraAttack?: PoolRoll; defense: P
 export const MAX_COMBAT_POOL = 1024;
 
 export function rollPool(size: number, rng: RandomSource = Math.random): PoolRoll {
-  if (!Number.isInteger(size) || size < 0) throw new RangeError('Pool size must be a nonnegative integer');
-  const die = () => 1 + Math.floor(rng() * 10);
-  const original = Array.from({ length: size }, die);
-  const bonus = original.filter((face) => face === 10).map(die);
-  return { original, bonus, successes: [...original, ...bonus].filter((face) => face >= 8).length };
+  return rollDice(size, rng, false, MAX_COMBAT_POOL);
 }
+
+export function rollChampionPool(size: number, rng: RandomSource): PoolRoll {
+  return rollDice(size, rng, true, MAX_COMBAT_POOL);
+}
+
+function rollDice(size: number, rng: RandomSource, champion: boolean, limit: number): PoolRoll {
+  if (!Number.isInteger(size) || size < 0) throw new RangeError('Pool size must be a nonnegative integer');
+  const original: number[] = [];
+  const bonus: number[] = [];
+  let successes = 0;
+  let total = Math.min(size, limit);
+  for (let i = 0; i < total; i++) {
+    const face = 1 + Math.floor(rng() * 10);
+    (i < size ? original : bonus).push(face);
+    if (face >= 8) successes++;
+    if (face === 10 && (champion || i < size)) total = Math.min(limit, total + (champion ? 2 : 1));
+  }
+  return { original, bonus, successes };
+}
+
 export function rollOpposed(
   attackSize: number,
   defenseSize: number,
   rng: RandomSource = Math.random,
   diceOnSuccess = 0,
+  champion?: 'attack' | 'defense',
 ): OpposedRoll {
-  const attack = rollPool(attackSize, rng);
-  const extraSize = Math.min(diceOnSuccess, MAX_COMBAT_POOL - attackSize);
-  const extraAttack = attack.successes > 0 && extraSize > 0 ? rollPool(extraSize, rng) : undefined;
+  const attack = (champion === 'attack' ? rollChampionPool : rollPool)(attackSize, rng);
+  const remaining = MAX_COMBAT_POOL - attack.original.length - attack.bonus.length;
+  const extraAttack =
+    attack.successes > 0 && diceOnSuccess > 0 && remaining > 0
+      ? rollDice(diceOnSuccess, rng, false, remaining)
+      : undefined;
   const total = attack.successes + (extraAttack?.successes ?? 0);
-  const defense = rollPool(defenseSize, rng);
+  const defense = (champion === 'defense' ? rollChampionPool : rollPool)(defenseSize, rng);
   return {
     attack,
     ...(extraAttack && { extraAttack }),

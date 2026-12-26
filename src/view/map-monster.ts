@@ -1,3 +1,7 @@
+import type { MonsterRarity } from '../game/monster-rarity';
+
+export const GLOW_COLORS = { rare: 0x529bff, epic: 0x9a63d8 } as const;
+
 // Fit the painted silhouette, ignoring the transparent margins in the original map tile.
 function silhouette({ data, width, height }: ImageData) {
   let left = width,
@@ -60,7 +64,14 @@ function drawSilhouette(context: CanvasRenderingContext2D, source: HTMLImageElem
   context.drawImage(source, bounds.left, bounds.top, bounds.width, bounds.height, x, y, width, height);
 }
 
-export type MapMonsterStyle = 'boss' | 'outlined' | 'fitted';
+export type MapMonsterStyle = 'boss' | MonsterRarity;
+
+const MAP_RIMS = {
+  boss: '#ff8a30',
+  common: '#ffe6ac',
+  rare: '#' + GLOW_COLORS.rare.toString(16),
+  epic: '#' + GLOW_COLORS.epic.toString(16),
+};
 
 export function drawMapMonster(
   context: CanvasRenderingContext2D,
@@ -68,7 +79,6 @@ export function drawMapMonster(
   style: MapMonsterStyle,
 ) {
   drawSilhouette(context, source, style);
-  if (style === 'fitted') return;
 
   const size = context.canvas.width;
 
@@ -76,5 +86,5 @@ export function drawMapMonster(
   layer.width = layer.height = size;
   const snapshot = layer.getContext('2d')!;
   addOutline(context, snapshot, '#100c13');
-  addOutline(context, snapshot, style === 'boss' ? '#ff8a30' : '#ffe6ac');
+  addOutline(context, snapshot, MAP_RIMS[style]);
 }

@@ -989,7 +989,8 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
     line-height: 1.25;
   }
   .game-shell[data-mode='battle'] .turn-result li {
-    padding-block: 1px;
+    padding-block: 0;
+    margin-top: 1px;
   }
 }
 
@@ -1152,15 +1153,16 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
   }
 
   .game-shell[data-mode='battle'] .play-area:has(.combat-sidebar) {
+    grid-template-columns: minmax(0, 44fr) minmax(0, 17fr) minmax(0, 12fr) minmax(0, 27fr);
     grid-template-areas:
-      'hero hero order location' 'scene scene scene scene'
+      'hero order location enemy' 'scene scene scene scene'
       'context context context result' 'detail detail detail detail' 'save save save save';
   }
 
   .game-shell[data-mode='battle'] .play-area:has(.hero-region > .boss-notice) {
     grid-template-rows: auto auto auto auto auto auto;
     grid-template-areas:
-      'hero hero order location' 'cue cue cue cue' 'scene scene scene scene'
+      'hero order location enemy' 'cue cue cue cue' 'scene scene scene scene'
       'context context context result' 'detail detail detail detail' 'save save save save';
   }
 
@@ -1260,11 +1262,9 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
   .battle-vital .battle-meter {
     grid-column: 2;
   }
-  .combat-enemy .battle-vital {
-    display: contents;
-  }
-  .combat-enemy .battle-vital .ui-art-icon {
-    display: none;
+  .combat-enemy .battle-vital,
+  .combat-enemy > :is(.status-chits, .status-detail) {
+    grid-column: 1 / -1;
   }
   .battle-meter::before {
     content: '';
@@ -1280,6 +1280,7 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
   .game-shell[data-mode='battle'] .turn-order {
     grid-area: order;
     margin: 0;
+    padding-block: 6px;
     text-align: center;
     align-self: stretch;
   }
@@ -1345,18 +1346,12 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
     border-radius: 0;
   }
 
-  .game-shell[data-mode='battle'] .combat-enemy,
-  .game-shell[data-mode='battle'] .battle-nameplate {
-    grid-area: scene;
-    z-index: 1;
-  }
-
   .game-shell[data-mode='battle'] .combat-enemy {
-    justify-self: center;
-    align-self: start;
-    width: min(28%, 248px);
-    margin: 10px 0 0 46%;
-    text-align: center;
+    grid-area: enemy;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    align-content: center;
+    gap: 4px 8px;
   }
   .game-shell[data-mode='battle'] .hero-region > .boss-notice {
     grid-area: cue;
@@ -1364,6 +1359,8 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
     background: #2c2031;
   }
   .game-shell[data-mode='battle'] .battle-nameplate {
+    grid-area: scene;
+    z-index: 1;
     display: block;
     justify-self: center;
     align-self: end;
@@ -1379,7 +1376,7 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
     grid-template-columns: minmax(0, 1fr);
     align-content: start;
     align-self: stretch;
-    gap: 4px;
+    gap: 3px;
   }
   .game-shell[data-mode='battle'] .four-combat-actions button {
     text-align: start;
@@ -1485,5 +1482,21 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
     border-image: none;
     border-color: CanvasText;
     background: Canvas;
+  }
+}
+
+@media (max-width: 979px), (max-height: 600px) {
+  .game-shell[data-mode='battle'] .four-combat-actions:has(button:nth-child(5)) {
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+  }
+  .four-combat-actions:has(button:nth-child(5)) button {
+    grid-column: span 3;
+  }
+  .four-combat-actions:has(button:nth-child(5)) button:nth-child(n + 3) {
+    grid-column: span 2;
+    padding-inline: 2px;
+  }
+  .four-combat-actions:has(button:nth-child(5)) button:nth-child(n + 3) img {
+    display: none;
   }
 }

@@ -4,7 +4,7 @@ import { mountUi } from './view/ui';
 import { ROSTER_KEY } from './infrastructure/roster-storage';
 import { isAcceptanceBase } from './game/save-keys';
 import type { SaveLocks } from './infrastructure/save-coordinator';
-import { RENDER_SCALE, WORLD_STAGE } from './view/stage-layout';
+import { MAP_ZOOM, RENDER_SCALE, WORLD_STAGE } from './view/stage-layout';
 import { Direction } from './game/types';
 import { RosterService } from './application/roster-service';
 import { LocalRosterRepository } from './infrastructure/local-roster-repository';
@@ -19,8 +19,9 @@ import './view/expedition-summary.css';
 import './view/outcome-recovery.css';
 
 const lootRandom = Math.random;
-const allowEarlyBiome = isAcceptanceBase(import.meta.env.BASE_URL);
-const ui = mountUi(document.querySelector<HTMLElement>('#app')!, allowEarlyBiome);
+const acceptance = isAcceptanceBase(import.meta.env.BASE_URL);
+const testing = acceptance || (import.meta.env.DEV && import.meta.env.BASE_URL === '/SimpleRpg/');
+const ui = mountUi(document.querySelector<HTMLElement>('#app')!, acceptance, testing);
 const scene = new GameScene();
 let storage: Storage | null = null,
   locks: SaveLocks | undefined;
@@ -35,12 +36,12 @@ try {
   /* Browsers without locks can resume read-only. */
 }
 const repository = new LocalRosterRepository({ storage, locks, key: ROSTER_KEY });
-const store = new RosterService(repository, { allowEarlyBiome });
+const store = new RosterService(repository, { allowEarlyBiome: acceptance, allowPathTesting: testing });
 
 const service = new LocalGameService({
   store,
   canMutate: !!storage && !!locks,
-  allowEarlyBiome,
+  allowEarlyBiome: acceptance,
   lootRandom,
   random: () => Math.random(),
   newRunId: () => crypto.randomUUID(),
@@ -81,8 +82,8 @@ window.addEventListener('keydown', (event) => {
 new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'canvas',
-  width: WORLD_STAGE.width * RENDER_SCALE,
-  height: WORLD_STAGE.height * RENDER_SCALE,
+  width: WORLD_STAGE.width * RENDER_SCALE * MAP_ZOOM,
+  height: WORLD_STAGE.height * RENDER_SCALE * MAP_ZOOM,
   pixelArt: true,
   backgroundColor: '#223f35',
   banner: false,

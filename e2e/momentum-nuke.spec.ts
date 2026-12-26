@@ -39,14 +39,15 @@ test('a saved Warrior builds Momentum, keeps it through Strike, and starts fresh
   const pools = page.getByLabel('Battle Strike and Defense');
   await expect(momentum).toBeEnabled();
   await expect(stacks).toHaveCount(0);
+  await expect(page.getByLabel('Momentum cost')).toHaveText('Momentum 4d10 · Cost 0');
   await expect(pools).toHaveText('Strike 5d10 · Defense 4d10');
-  await setCombatFaces(page, [8, 1, 1, 1, 1, 1, 1, 8]);
+  await setCombatFaces(page, [8, ...Array(7).fill(1), 8, 1, 1, 1, 1, 1, 1, 8]);
   await momentum.tap();
   await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 Health');
   await expect(stacks).toHaveAccessibleName('Momentum ×1');
   await expect(pools).toHaveText('Strike 6d10 · Defense 5d10');
   await page.getByText('Roll details', { exact: true }).click();
-  await expect(page.getByText('Momentum gained. No roll.', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Your attack dice')).toContainText('8, 1, 1, 1');
   await expect(page.getByLabel('Your defense dice')).toContainText('1, 1, 1, 1, 8');
   await attack(page, Array(18).fill(1));
   await expect(stacks).toHaveAccessibleName('Momentum ×1');
@@ -68,7 +69,8 @@ test('a slime can defend against Nuke and the later Wizard victory persists', as
   await expect(page.getByLabel('Nuke damage', { exact: true })).toHaveText('2 before Defense');
   await page.getByRole('button', { name: 'Study', exact: true }).tap();
   await page.getByRole('radio', { name: 'Nuke', exact: true }).check();
-  await page.getByRole('spinbutton', { name: 'Resources to reserve' }).fill('1');
+  await expect(page.getByRole('spinbutton')).toBeHidden();
+  await expect(page.getByRole('dialog')).toContainText('Full Nuke power · 4 free');
   await setCombatFaces(page, Array(7).fill(1));
   await page.getByRole('button', { name: 'Prepare Nuke', exact: true }).tap();
   await expect(page.getByLabel('Nuke damage', { exact: true })).toHaveText('4 before Defense');
@@ -151,7 +153,7 @@ for (const viewport of [
       const now = new Date();
       await page.clock.install({ time: now });
       await page.clock.pauseAt(new Date(now.getTime() + 60_000));
-      await setCombatFaces(page, Array(name === 'Momentum' ? 7 : 12).fill(1));
+      await setCombatFaces(page, Array(name === 'Momentum' ? 24 : 12).fill(1));
       await action.focus();
       await page.keyboard.press('Enter');
       await page.keyboard.down(' ');

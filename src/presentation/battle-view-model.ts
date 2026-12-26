@@ -1,6 +1,6 @@
 import { Battle } from '../game/battle';
 import { bossCombatPools } from '../game/boss-combat';
-import { CLASS_ACTION_DEFINITIONS, CLASS_DEFINITIONS, nukePower } from '../game/combat-actions';
+import { CLASS_ACTION_DEFINITIONS, classActions, nukePower } from '../game/combat-actions';
 import type { GameState } from '../game/types';
 
 export function battleViewModel(state: Extract<GameState, { kind: 'battle' }>) {
@@ -8,7 +8,7 @@ export function battleViewModel(state: Extract<GameState, { kind: 'battle' }>) {
   const { battle } = state;
   const encounterRules = new Battle(battle);
   const actionState = battle.classAction;
-  const actions = CLASS_DEFINITIONS[character.classId].classActions;
+  const actions = classActions(character);
   const { currentResources: projectedResources, concentration } = encounterRules.heroStart;
   const availability = actions.map((action) => ({
     action,

@@ -1,8 +1,15 @@
 import { expect, test } from '@playwright/test';
+import type { EncounterPlacement } from '../src/game/types';
 import { attack, checkpoint, seed, steps } from './helpers';
-import { battleSpritePixelOrigin, mapSpriteOrigin, spritePixelMismatches, glowPixels } from './sprite-pixels';
+import {
+  expectOutlinedMapSprites,
+  battleSpritePixelOrigin,
+  mapSpriteOrigin,
+  spritePixelMismatches,
+  glowPixels,
+} from './sprite-pixels';
 
-test('six monsters fit a phone and show rarity in text and sprite glows', async ({ page }) => {
+test('six monsters fit a phone with distinct map outlines and battle glows', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 });
   const encounters = [
     { id: 'monster-1', species: 'slime', rarity: 'rare', affixes: ['guarded'], position: { x: 5, y: 4 } },
@@ -17,7 +24,7 @@ test('six monsters fit a phone and show rarity in text and sprite glows', async 
     { id: 'monster-4', species: 'warg', rarity: 'common', affixes: [], position: { x: 5, y: 6 } },
     { id: 'monster-5', species: 'zombie', rarity: 'common', affixes: [], position: { x: 6, y: 6 } },
     { id: 'monster-6', species: 'fly', rarity: 'common', affixes: [], position: { x: 7, y: 6 } },
-  ] as typeof checkpoint.world.encounters;
+  ] satisfies [EncounterPlacement, ...EncounterPlacement[]];
   await seed(page, {
     ...checkpoint,
     wave: 6,
@@ -25,15 +32,15 @@ test('six monsters fit a phone and show rarity in text and sprite glows', async 
     position: { x: 4, y: 4 },
     world: { ...checkpoint.world, encounters },
   });
-  const inTile = async (index: number, color: 'blue' | 'purple') =>
+  const inTile = async (index: 0 | 1 | 2, color: 'blue' | 'purple') =>
     glowPixels(page, await mapSpriteOrigin(page, encounters[index].position), 32, color);
   await expect(page.getByLabel('Monsters remaining')).toContainText('6 monsters');
   await page.getByText('Monsters', { exact: true }).click();
   const list = page.locator('[data-wave-monsters]');
   await expect(list).toContainText(/Slime.*Rare.*Guarded/);
   await expect(list).toContainText(/Thug.*Epic.*Swift.*Frenzied/);
-  expect(await inTile(0, 'blue')).toBeGreaterThan(4);
-  expect(await inTile(1, 'purple')).toBeGreaterThan(4);
+  await expectOutlinedMapSprites(page, [await mapSpriteOrigin(page, encounters[0].position)], 'rare');
+  await expectOutlinedMapSprites(page, [await mapSpriteOrigin(page, encounters[1].position)], 'epic');
   expect(await inTile(2, 'blue')).toBe(0);
   expect(await inTile(1, 'blue')).toBe(0);
   expect(await inTile(0, 'purple')).toBe(0);

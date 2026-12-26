@@ -12,7 +12,7 @@ const MAX_PLAYER_LEVEL = Number.MAX_SAFE_INTEGER - 10;
 const LEGACY_XP_PER_LEVEL = 5n;
 const LINEAR_XP_MULTIPLIER = 5n;
 
-function maxLevel(curve: XpCurve): number {
+export function maxLevel(curve: XpCurve): number {
   // The saved XP remainder must fit in a safe integer even at the last level.
   return curve === 'flat-v1'
     ? MAX_PLAYER_LEVEL
@@ -93,8 +93,7 @@ export class Progression {
     const { investments } = this.data;
     const { attributes, skills } = base;
     return {
-      name: base.name,
-      classId: base.classId,
+      ...base,
       attributes: {
         prowess: attributes.prowess + investments.attributes.prowess,
         cunning: attributes.cunning + investments.attributes.cunning,

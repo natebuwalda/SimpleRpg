@@ -1,4 +1,5 @@
 import type { RandomSource } from '../game/dice';
+import { canChooseWarriorPath, isWarriorPath, type WarriorPath } from '../game/specialization';
 import { clampSavedExpedition } from '../game/expedition-save';
 import { changeExpedition, type ExpeditionStoreAction } from '../game/expedition-transactions';
 import { bossStats } from '../game/bosses';
@@ -25,13 +26,13 @@ import {
   type RosterSlot,
   type SharedCharacterState,
 } from '../game/roster';
-import type { CharacterData, Checkpoint, WorldDefinition } from '../game/types';
+import type { CharacterData, Checkpoint, WorldDefinition, TestCharacterCommand } from '../game/types';
 import { Character, isValidCharacter } from '../game/character';
 import { startingResources } from '../game/combat-actions';
 import { isStartingAllocation, type SkillRatings } from '../game/skills';
-import { World, createCheckpoint, generateWorld, restartCheckpoint } from '../game/world';
-import { Progression, type Rating } from '../game/progression';
-import { Wave } from '../game/waves';
+import { World, createCheckpoint, generateWorld, restartCheckpoint, startAtTestWave } from '../game/world';
+import { createProgression, parseProgression, Progression, type Rating } from '../game/progression';
+import { isWave, Wave } from '../game/waves';
 import { monsterThreat } from '../game/monster-rarity';
 import { Equipment, equippedCharacter, type GearLoadout } from '../game/gear';
 import {
@@ -60,12 +61,14 @@ export function slotRevision({ id, revision }: Pick<RosterSlot, 'id' | 'revision
 }
 
 export type RosterCommand =
+  | TestCharacterCommand
   | { type: 'create'; character: CharacterData }
   | { type: 'createCharacter'; character: CharacterData }
   | { type: 'reset'; expectedRaw: string; source?: PreviousRosterVersion }
   | (SlotRevision & SlotCommand);
 
 type SlotCommand =
+  | { type: 'choosePath'; path: WarriorPath }
   | { type: 'newAdventure' }
   | { type: 'updateExpedition'; action: ExpeditionStoreAction }
   | {
@@ -88,7 +91,16 @@ type SlotCommand =
 
 type AdventureCommand = Exclude<
   RosterCommand,
-  { type: 'reset' | 'create' | 'createCharacter' | 'delete' | 'updateExpedition' }
+  {
+    type:
+      | 'reset'
+      | 'create'
+      | 'createCharacter'
+      | 'delete'
+      | 'updateExpedition'
+      | 'choosePath'
+      | 'createTestCharacter';
+  }
 >;
 type ActiveCommand = Exclude<AdventureCommand, { type: 'newAdventure' | 'respecSkills' | 'restart' }>;
 type AdventureChange = {
@@ -113,6 +125,7 @@ export interface RosterServiceOptions {
   readonly newWaveRandom?: RandomSource;
   readonly newAdventureRandom?: RandomSource;
   readonly allowEarlyBiome?: boolean;
+  readonly allowPathTesting?: boolean;
 }
 
 export class RosterService {
@@ -151,6 +164,13 @@ export class RosterService {
       const previous = roster.slots[index];
       if (!previous) return fail(SaveResultKind.Missing);
       if (previous.revision !== command.expectedRevision) return fail(SaveResultKind.Stale);
+      if (command.type === 'createTestCharacter') {
+        if (!this.options.allowPathTesting || previous.needsSkillRespec) return fail(SaveResultKind.Invalid);
+        if (roster.slots.length >= MAX_CHARACTERS) return fail(SaveResultKind.Full);
+        const slot = this.testCopy(previous, command);
+        if (!slot) return fail(SaveResultKind.Invalid);
+        return { kind: SaveResultKind.Saved, roster: { ...roster, slots: [...roster.slots, slot] }, slot };
+      }
       if (command.type === 'delete') {
         const slots = roster.slots.filter((slot) => slot.id !== command.id);
         return { kind: SaveResultKind.Saved, roster: { ...roster, slots }, slot: null };
@@ -166,6 +186,34 @@ export class RosterService {
         ...(update.featureOutcome ? { featureOutcome: update.featureOutcome } : {}),
       };
     });
+  }
+
+  private testCopy(source: RosterSlot, { level, wave }: TestCharacterCommand) {
+    if (!isWave(wave)) return null;
+    const progression = parseProgression({ ...createProgression(source.shared.progression.curve), level });
+    if (!progression) return null;
+    const { specialization: _path, ...base } = source.shared.character;
+    const name =
+      'Test ' +
+      base.name
+        .slice(0, 19)
+        .replace(/[\uD800-\uDBFF]$/, '')
+        .trimEnd();
+    const shared = { ...source.shared, character: { ...base, name }, progression };
+    const initial = this.startAdventure(shared);
+    const checkpoint = startAtTestWave(initial, wave, this.options.newWaveRandom);
+    return withAdventure(
+      {
+        id: this.options.newId?.() ?? crypto.randomUUID(),
+        revision: 1,
+        shared,
+        adventure: null,
+        expedition: null,
+        expeditionOffers: {},
+      },
+      checkpoint,
+      'active',
+    );
   }
 
   private startAdventure(shared: SharedCharacterState): Checkpoint {
@@ -249,7 +297,7 @@ export class RosterService {
   }
 
   private createSlot(command: Extract<RosterCommand, { type: 'create' | 'createCharacter' }>) {
-    if (!isValidCharacter(command.character)) return null;
+    if (!isValidCharacter(command.character) || command.character.specialization) return null;
     let slot: RosterSlot = {
       id: (this.options.newId ?? (() => crypto.randomUUID()))(),
       revision: 1,
@@ -265,8 +313,22 @@ export class RosterService {
 
   private updateSlot(
     previous: RosterSlot,
-    command: AdventureCommand | Extract<RosterCommand, { type: 'updateExpedition' }>,
+    command: AdventureCommand | Extract<RosterCommand, { type: 'updateExpedition' | 'choosePath' }>,
   ): { slot: RosterSlot; featureOutcome?: MapFeatureOutcome } | null {
+    if (command.type === 'choosePath') {
+      const { character, progression } = previous.shared;
+      if (
+        !this.options.allowPathTesting ||
+        previous.needsSkillRespec ||
+        previous.revision === Number.MAX_SAFE_INTEGER ||
+        !canChooseWarriorPath(character.classId, progression.level) ||
+        !isWarriorPath(command.path) ||
+        command.path === character.specialization
+      )
+        return null;
+      const shared = { ...previous.shared, character: { ...character, specialization: command.path } };
+      return { slot: { ...previous, revision: previous.revision + 1, shared } };
+    }
     if (command.type === 'updateExpedition') {
       const slot = updateExpedition(previous, command.action);
       return slot ? { slot } : null;

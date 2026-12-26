@@ -13,25 +13,27 @@ const moveRight = { type: 'move', direction: 'right' } as const;
 
 test('a Momentum stack boosts only defense rolls that happen after it is gained', () => {
   const first = new Battle(createBattle(5, starter, 1, miss)).resolveTurn('momentum', {
-    rng: scriptedFaces(8, 1, 1, 1, 1, 1, 1, 8),
+    rng: scriptedFaces(...Array(7).fill(1), 8, 1, 1, 1, 1, 1, 1, 8),
   });
   expect(first).toMatchObject({
     heroHp: 5,
     enemyHp: 3,
     classAction: { kind: 'momentum', stacks: 1n },
     lastTurn: [
+      { kind: 'attack', attacker: 'hero', resourceGain: 0, roll: { attack: { original: [1, 1, 1, 1] } } },
       { kind: 'momentum', stacks: 1n },
       { kind: 'attack', attacker: 'enemy', roll: { damage: 0, defense: { original: [1, 1, 1, 1, 8] } } },
     ],
   });
   const later = new Battle(createBattle(5, starter, 1, slimeFirst())).resolveTurn('momentum', {
-    rng: scriptedFaces(8, 1, 1, 1, 1, 1, 1),
+    rng: scriptedFaces(8, 1, 1, 1, 1, 1, 1, ...Array(7).fill(1)),
   });
   expect(later).toMatchObject({
     heroHp: 4,
     classAction: { stacks: 1n },
     lastTurn: [
       { kind: 'attack', attacker: 'enemy', roll: { damage: 1, defense: { original: [1, 1, 1, 1] } } },
+      { kind: 'attack', attacker: 'hero', resourceGain: 0 },
       { kind: 'momentum', stacks: 1n },
     ],
   });

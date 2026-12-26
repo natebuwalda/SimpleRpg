@@ -372,3 +372,33 @@ body:has(.submenu[open]) {
   justify-content: space-between;
   padding: 10px;
 }
+
+.test-console .test-settings {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0;
+}
+.test-settings label {
+  color: #ffdc9a;
+  font-weight: bold;
+  font-size: 14px;
+}
+.test-settings input {
+  display: block;
+  width: 100%;
+  height: 48px;
+  margin-top: 6px;
+  padding: 8px;
+  font: 18px var(--ui-heading-font);
+  color: white;
+  background: #091321;
+  border: 1px solid #748dae;
+  border-radius: 4px;
+}
+.test-console .submenu-body {
+  display: block;
+}
+.test-console .submenu-bottom {
+  grid-template-columns: 1fr 1.5fr;
+}

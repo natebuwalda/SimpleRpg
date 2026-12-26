@@ -76,12 +76,12 @@ test('Warrior gains and spends Resources, and Execute uses a strict Health thres
   await expect(button(page, 'Execute')).toBeDisabled();
   await attack(page, [...Array(11).fill(1), 8, ...Array(8).fill(1)]);
   await expect(resources(page)).toHaveText('2 / 7 Resources');
-  await commandWithDice(page, 'Momentum', Array(10).fill(1));
+  await commandWithDice(page, 'Momentum', Array(32).fill(1));
   await expect(resources(page)).toHaveText('2 / 7 Resources');
-  await commandWithDice(page, 'Momentum', Array(11).fill(1));
+  await commandWithDice(page, 'Momentum', Array(32).fill(1));
   await expect(resources(page)).toHaveText('1 / 7 Resources');
   await expect(page.getByRole('button', { name: 'Momentum ×2' })).toBeVisible();
-  await expect(page.getByLabel('Momentum cost')).toHaveText('Momentum cost · 2');
+  await expect(page.getByLabel('Momentum cost')).toHaveText(/Momentum \d+d10 · Cost 2/);
   await attack(page, [8, 8, ...Array(22).fill(1)]);
   await expect(page.getByLabel('Enemy health')).toHaveText('2 / 4 Health');
   await expect(resources(page)).toHaveText('2 / 7 Resources');
@@ -170,6 +170,14 @@ test('Wizard reserves a chosen amount, shields hits, and can release at zero ava
   await expect(page.getByLabel('Nuke preview')).toContainText('4 potential × ½ × 40% Concentration');
   await expect(page.getByLabel('Nuke damage', { exact: true })).toHaveText('0 before Defense');
   await expect(page.getByLabel('Active preparations')).toHaveCount(0);
+  await openStudy(page, 'Rest');
+  await page.getByRole('spinbutton').fill('2');
+  await commandWithDice(page, 'Prepare Rest', Array(20).fill(1));
+  await expect(page.getByLabel('Concentration', { exact: true })).toHaveText(
+    'Concentration 40% → 60% next turn',
+  );
+  await expect(page.getByLabel('Nuke preview')).toContainText('× 60% Concentration');
+  await expect(page.getByLabel('Concentration level')).toHaveAttribute('value', '0.4');
 });
 
 for (const viewport of [

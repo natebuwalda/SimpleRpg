@@ -15,6 +15,14 @@ export const nativeScreenshot = nativeScreenshotFor(320, 320);
 
 export async function captureStage(page: Page) {
   const canvas = page.locator('#canvas canvas');
+  // Compare map art at its native atlas scale. Verify the 2× render buffer
+  // separately so a regression to low resolution can't pass unnoticed.
+  if (await page.locator('#canvas[data-stage="world"]').count()) {
+    await expect(canvas).toHaveAttribute('width', '640');
+    await expect(canvas).toHaveAttribute('height', '640');
+    const screenshot = await canvas.screenshot(nativeScreenshot);
+    return { width: 320, height: 320, shot: screenshot.toString('base64') };
+  }
   const { width, height } = await canvas.evaluate((element: HTMLCanvasElement) => ({
     width: element.width,
     height: element.height,
@@ -160,10 +168,12 @@ export async function glowPixels(page: Page, origin: Position, size: number, col
 export async function expectOutlinedMapSprites(
   page: Page,
   origins: Position[],
-  kind: 'common' | 'boss' = 'common',
+  kind: 'common' | 'rare' | 'epic' | 'boss' = 'common',
 ) {
   const { shot, width, height } = await captureStage(page);
-  const rim = kind === 'boss' ? [255, 138, 48] : [255, 230, 172];
+  const rim = { boss: [255, 138, 48], common: [255, 230, 172], rare: [82, 155, 255], epic: [154, 99, 216] }[
+    kind
+  ];
   const markers = await page.evaluate(
     async ({ shot, width, height, origins, rim }) => {
       const image = new Image();

@@ -7,6 +7,15 @@ const miss = () => 0;
 const wizard = { ...makeCheckpoint().character, classId: 'wizard' as const };
 const encounter = (hp: number) => createSlimeBattle(hp, wizard, 1, miss);
 
+test('Nuke accepts exactly one reserved point and rejects excess before spending a turn', () => {
+  const state = encounter(5);
+  const battle = new Battle(state);
+  expect(battle.canUse('study', 1, 'nuke')).toBe(true);
+  expect(battle.canUse('study', 2, 'nuke')).toBe(false);
+  expect(battle.resolveTurn('study', { slot: 'nuke', amount: 2, rng: miss })).toBe(state);
+  expect(battle.canUse('study', 2, 'rest')).toBe(true);
+});
+
 test('Study reserves four independent slots and releases only the selected one', () => {
   let state = encounter(5);
   for (const slot of ['shield', 'nuke', 'missile', 'rest'] as const) {
@@ -107,4 +116,19 @@ test('venom reduces the spell before casting and leaves ordinary Magic intact', 
       }),
     }),
   );
+});
+
+test('Rest forecasts only available headroom and does not tick again on a pending turn', () => {
+  const state = encounter(5);
+  if (state.classAction.kind !== 'nuke') throw new Error('Expected Wizard');
+  const classAction = {
+    ...state.classAction,
+    currentResources: 3,
+    concentration: 0.86,
+    slots: { ...state.classAction.slots, rest: 2 },
+  };
+  expect(new Battle({ ...state, classAction }).heroStart.concentration).toBe(1);
+  expect(new Battle({ ...state, classAction, heroPending: true }).heroStart.concentration).toBe(0.86);
+  const bossEffects = { ...state.bossEffects, venomTicks: 1 };
+  expect(new Battle({ ...state, classAction, bossEffects }).heroStart.concentration).toBeCloseTo(0.86);
 });
