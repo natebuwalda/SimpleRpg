@@ -23,7 +23,7 @@ export function warriorMenu(
         text:
           value === 'champion'
             ? 'Rally spends all Momentum to restore 5% of max Health per stack.'
-            : 'Bloodlust spends all Resources to inflict Harm on hit. Second Wind trades all stacks for 10% Health each. Interruptions halve stacks.',
+            : 'Bloodlust spends all Resources to inflict Harm on any attack success, even if blocked. Second Wind trades all stacks for 10% Health each. Interruptions halve stacks.',
         reason: current === value ? 'You already follow this path.' : null,
       }),
     })),

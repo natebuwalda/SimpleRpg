@@ -81,7 +81,7 @@ export const CLASS_ACTION_DEFINITIONS = {
   bloodlust: {
     label: 'Bloodlust',
     description:
-      'Spend all Resources (minimum one) to Strike with at least one Momentum. One attack success, even if blocked, applies Harm at your current stack count for two enemy turns, then grants one Momentum.',
+      'Spend all Resources (minimum one) to Strike with at least one Momentum. On any attack success, even if blocked, apply Harm at your current stack count for two enemy turns, then gain one Momentum.',
   },
   secondWind: {
     label: 'Second Wind',
