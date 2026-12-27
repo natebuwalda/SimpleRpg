@@ -1,7 +1,13 @@
 import type { CharacterData } from '../game/character';
 
-export function heroArtId(character: CharacterData) {
-  return character.specialization ?? character.classId;
+// The Cleric family currently has battle sprites only.
+export function hasWalkingArt(id: string) {
+  return !['hierophant', 'paladin', 'priest', 'cultist'].includes(id);
+}
+
+export function heroArtId(character: CharacterData, stage: 'map' | 'battle' = 'map') {
+  const { specialization: path, classId } = character;
+  return path && (stage === 'battle' || hasWalkingArt(path)) ? path : classId;
 }
 
 export function heroPortraitUrl(character: CharacterData) {

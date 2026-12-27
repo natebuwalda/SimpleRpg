@@ -1,3 +1,4 @@
+import { devotionPool } from './devotion';
 import { reservedPoints, restConcentration, type StudySlot } from './preparation';
 import { classActionReason, validResourceAmount } from './class-combat';
 import { readConsumable, type ConsumableId } from './consumables';
@@ -136,7 +137,10 @@ export function getBattlePools({
       0,
       Math.min(heroPools.attack + attackBonus, MAX_COMBAT_POOL) - (bossEffects?.fog ? MURK_PENALTY : 0),
     ),
-    defense: Math.min(heroPools.defense + (berserker ? 0 : bonus), MAX_COMBAT_POOL),
+    defense:
+      classAction.kind === 'cleric'
+        ? devotionPool(classAction, heroPools.defense)
+        : Math.min(heroPools.defense + (berserker ? 0 : bonus), MAX_COMBAT_POOL),
   };
 }
 

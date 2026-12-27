@@ -14,7 +14,7 @@ A small browser RPG. Create a character, explore eight biomes, collect gear, and
 2. Tap the movement controls or use arrows/WASD. Step onto a monster to fight it. The first map is a Forest tutorial with three Slimes and an optional boss.
 3. Use **Character** to equip gear or spend Skill points. Check side paths for treasure and visit shops to buy supplies or sell spare gear.
 
-### Iteration 37 path playtest
+### Iteration 38 path playtest
 
 In local development (`npm run dev`) and Acceptance, open **Your adventures → View → Playtest console** on a saved character. Choose the level and Adventure wave independently. The defaults are level 10 and Wave 16. **Create test copy** uses a spare roster slot and opens the copy for path selection. The original character, Adventure and Exploration runs stay intact.
 
@@ -23,6 +23,8 @@ In local development (`npm run dev`) and Acceptance, open **Your adventures → 
 **Supplies** adds five Health Potions, three Resource Potions and one of each elixir at the selected wave’s base tier. Rare is the default. You can also choose Common or Epic. Select **Keep current only** to skip adding items.
 
 The copy keeps the starting build, inventory, gold and existing supplies. It begins a fresh Adventure at full Health, with no active expedition, no chosen path and all level-up points unspent. Skipped waves grant no loot. Use the character screen to spend points in the Adventure. Beta and Production do not enable the console.
+
+At level 10 or later, open **Your adventures → View → Choose Cleric path** to become a **Hierophant**. You can defer the choice. Clerics share a Devotion bar powered by their current Resources. Hierophants keep Heal and Smite. Balance spends a turn to reset Devotion to half capacity, rounded up. Equilibrium adds up to 25% more Heal, Smite and Defense dice at the midpoint and tapers to zero at empty or full Devotion. Both middle values qualify for odd capacities. Extra dice round down and respect the 1,024-dice limit. Combat shows the total pool with extra dice in parentheses. Spell rolls use Devotion before the action and Defense uses Devotion when attacked.
 
 At level 10 or later, open **Your adventures → View → Choose Wizard path**. Defer or switch between fights just as for Warriors. All paths keep Study, Rest and basic attacks. From level 1, total reservations across all slots, including Rest, cannot exceed Cunning + Arcana. Resources still depend on Cunning + Resistance. Each Wizard path has its own portrait, walking animation and combat sprite.
 

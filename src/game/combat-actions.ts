@@ -15,6 +15,7 @@ export type ClassAction =
   | 'nuke'
   | 'exploit'
   | 'heal'
+  | 'balance'
   | 'smite'
   | 'execute'
   | 'prepare'
@@ -31,6 +32,7 @@ export const CombatCommand = {
   Nuke: 'nuke',
   Exploit: 'exploit',
   Heal: 'heal',
+  Balance: 'balance',
   Smite: 'smite',
   Execute: 'execute',
   Rally: 'rally',
@@ -133,6 +135,7 @@ export const CLASS_ACTION_DEFINITIONS = {
     description: 'Spend one Resource to gain Stealth and add one initiative success starting next round.',
   },
   heal: { label: 'Heal', description: 'Restore Health up to current Resources, then spend one Resource.' },
+  balance: { label: 'Balance', description: 'Spend a turn to reset Devotion to half capacity, rounded up.' },
   smite: {
     label: 'Smite',
     description: 'Deal direct damage up to missing Resources, then gain one Resource.',
@@ -153,6 +156,7 @@ export function classActions({
   classId,
   specialization,
 }: CharacterData): readonly [ClassAction, ...ClassAction[]] {
+  if (specialization === 'hierophant') return ['heal', 'smite', 'balance'];
   if (specialization === 'archmage') return ['nuke', 'study', 'meditation'];
   if (specialization === 'evoker') return ['explosion', 'study'];
   if (specialization === 'abjurer') return ['study', 'discharge'];

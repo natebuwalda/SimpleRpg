@@ -69,6 +69,7 @@ function createClassAction(
     case 'cleric':
       return {
         kind: 'cleric',
+        ...(character.specialization === 'hierophant' && { path: character.specialization }),
         pool: getClericPool(character),
         smitePool: getClericPool(character, 'smite'),
         maxHp: stats.maxHp,

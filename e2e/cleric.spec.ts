@@ -19,6 +19,9 @@ test('a Cleric starts with half Resources and can spend or restore one on a turn
   await command(page, 'Begin adventure').click();
   await expect(balance(page)).toHaveText('5 / 10 Resources');
   await walkToEncounter(page);
+  await expect(page.getByRole('meter', { name: 'Devotion' })).toHaveAttribute('aria-valuenow', '5');
+  await expect(command(page, 'Balance')).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Equilibrium' })).toHaveCount(0);
   for (const action of ['Strike', 'Heal', 'Smite', 'Run']) await expect(command(page, action)).toBeEnabled();
   await setCombatFaces(page, Array(14).fill(1));
   await command(page, 'Heal').tap();

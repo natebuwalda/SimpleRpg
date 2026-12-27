@@ -143,6 +143,7 @@ export type TurnRolls = readonly (
   | { kind: 'prepare' | 'openingPrepare'; successes: number; currentResources: number }
   | { kind: 'stealth'; cunning: PoolRoll; detection: PoolRoll; detected: boolean }
   | { kind: 'study'; slot: StudySlot; reservedResources: number; released: number; currentResources: number }
+  | { kind: 'balance'; currentResources: number }
   | ({ kind: 'heal' } & ResourceActionRoll)
   | ({ kind: 'smite' } & ResourceActionRoll)
 )[];
@@ -163,7 +164,7 @@ export type BattleClassAction = { currentResources: number; maxResources: number
       stealthed: boolean;
       stealthPool: number;
     }
-  | { kind: 'cleric'; pool: number; smitePool: number; maxHp: number }
+  | { kind: 'cleric'; path?: 'hierophant'; pool: number; smitePool: number; maxHp: number }
 );
 export type BattleMonster = MonsterVariant & { kind?: 'monster'; stats: MonsterStats; affixTier: 1 | 2 | 3 };
 export type BattleBoss = { kind: 'boss'; bossId: BossId; stats: MonsterStats };

@@ -22,6 +22,9 @@ export function classActionDetails(character: CharacterData): string {
     (character.classId === 'wizard'
       ? `<p>Preparation · ${getNukeDamage(character)} total across all slots (Cunning + Arcana).</p>`
       : '') +
+    (character.specialization === 'hierophant'
+      ? '<p>Equilibrium · At half Devotion, add 25% to base Heal, Smite and Defense dice. Both middle values qualify. The bonus fades toward either end. Extra dice round down.</p>'
+      : '') +
     (character.specialization === 'champion'
       ? '<p>Attack and Defense tens grant two more dice, including bonus tens.</p>'
       : '') +

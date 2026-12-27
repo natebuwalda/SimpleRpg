@@ -93,6 +93,9 @@ const descriptions: TurnVisitor = {
           ' before Defense';
     return 'Discharged ' + SLOT_NAMES[entry.slot] + ': ' + result + '. Spent ' + entry.spent + ' Resources.';
   },
+  balance(entry) {
+    return 'Balance: Devotion reset to ' + entry.currentResources + '.';
+  },
   meditation(entry) {
     return `Meditation: Restored ${entry.amount} ${entry.amount === 1 ? 'Resource' : 'Resources'}. ${entry.currentResources} available.`;
   },

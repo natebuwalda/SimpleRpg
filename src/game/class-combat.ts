@@ -5,7 +5,15 @@ import {
   studySlots,
   type StudySlot,
 } from './preparation';
-import { classActions, CombatCommand, explosionPower, nukePower, auraDice } from './combat-actions';
+import { devotionPool } from './devotion';
+import {
+  startingResources,
+  classActions,
+  CombatCommand,
+  explosionPower,
+  nukePower,
+  auraDice,
+} from './combat-actions';
 import { rollPool, type RandomSource } from './dice';
 import type { BattleClassAction, BattleState, TurnRolls } from './types';
 
@@ -234,6 +242,12 @@ const wizard: ClassStrategy<'nuke'> = {
 const cleric: ClassStrategy<'cleric'> = {
   reason(action, { command, currentResources }) {
     const { maxResources } = action;
+    if (command === CombatCommand.Balance) {
+      if (action.path !== 'hierophant') return unavailable;
+      return currentResources === startingResources(maxResources)
+        ? 'Devotion is already at the Balance target.'
+        : null;
+    }
     if (command === CombatCommand.Heal)
       return currentResources > 0 ? null : 'Heal requires at least one Resource.';
     if (command === CombatCommand.Smite)
@@ -241,9 +255,13 @@ const cleric: ClassStrategy<'cleric'> = {
     return unavailable;
   },
   play(action, { command, heroHp, rng, hurtEnemy }) {
+    if (command === CombatCommand.Balance && action.path === 'hierophant') {
+      const currentResources = startingResources(action.maxResources);
+      return { action: { ...action, currentResources }, entry: { kind: 'balance', currentResources } };
+    }
     if (command !== CombatCommand.Heal && command !== CombatCommand.Smite) return;
     const healing = command === CombatCommand.Heal;
-    const roll = rollPool(healing ? action.pool : action.smitePool, rng);
+    const roll = rollPool(devotionPool(action, healing ? action.pool : action.smitePool), rng);
     const amount = healing
       ? Math.min(roll.successes, action.currentResources, action.maxHp - heroHp)
       : hurtEnemy(Math.min(roll.successes, action.maxResources - action.currentResources));

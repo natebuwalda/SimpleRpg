@@ -220,21 +220,27 @@ body:has(.submenu[open]) {
   color: #c5d5e9;
 }
 @media (min-width: 980px) and (min-height: 601px) {
-  .game-shell[data-mode='battle'] .context-region:has([data-action='meditation']) {
+  .game-shell[data-mode='battle']
+    .context-region:has(:is([data-action='meditation'], [data-action='balance'])) {
     grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr);
   }
-  .game-shell[data-mode='battle'] .four-combat-actions:has([data-action='meditation']) {
+  .game-shell[data-mode='battle']
+    .four-combat-actions:has(:is([data-action='meditation'], [data-action='balance'])) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .four-combat-actions:has([data-action='meditation']) .primary {
+  .four-combat-actions:has(:is([data-action='meditation'], [data-action='balance'])) .primary {
     grid-column: 1/-1;
   }
-  .game-shell[data-mode='battle'] .four-combat-actions:has([data-action='meditation']) button:not(.primary) {
+  .game-shell[data-mode='battle']
+    .four-combat-actions:has(:is([data-action='meditation'], [data-action='balance']))
+    button:not(.primary) {
     font-size: 16px;
     padding-inline: 4px;
     text-align: center;
   }
-  .four-combat-actions:has([data-action='meditation']) button:not(.primary) img {
+  .four-combat-actions:has(:is([data-action='meditation'], [data-action='balance']))
+    button:not(.primary)
+    img {
     display: none;
   }
   .combat-hero .wizard-focus {
@@ -465,4 +471,101 @@ body:has(.submenu[open]) {
   font: inherit;
   font-size: 16px;
   text-overflow: ellipsis;
+}
+
+.devotion {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: 1fr auto;
+  color: #ffdb85;
+  font-size: 12px;
+  gap: 3px;
+}
+.devotion-track {
+  position: relative;
+  grid-column: 1 / -1;
+  background: #3a3342;
+  height: 7px;
+  border-radius: 2px;
+}
+.devotion-track i {
+  display: block;
+  height: 100%;
+  background: #dbac50;
+  border-radius: inherit;
+}
+.devotion-track::after {
+  content: '';
+  position: absolute;
+  inset: -2px auto -2px calc(50% - 1px);
+  width: 2px;
+  background: #fff6d4;
+  box-shadow: 0 0 0 1px #45321b;
+}
+.equilibrium {
+  grid-column: 1 / -1;
+  padding: 5px 8px;
+  margin-bottom: 4px;
+  border-left: 3px solid var(--ui-gold);
+  background: #192b43;
+  font-size: 14px;
+}
+.equilibrium strong,
+.equilibrium em {
+  color: #ffdb85;
+  font-style: normal;
+}
+.equilibrium > div {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  overflow-wrap: anywhere;
+}
+@media (min-width: 980px) and (min-height: 601px) {
+  .combat-hero .devotion {
+    grid-column: 3;
+    grid-row: 3;
+  }
+}
+@media (max-width: 600px), (max-height: 500px) {
+  .equilibrium {
+    font-size: 12px;
+    padding: 2px 5px;
+  }
+  .equilibrium b::before {
+    content: '';
+    display: block;
+  }
+}
+@media (orientation: portrait) and (max-height: 660px) {
+  .game-shell[data-mode='battle'] .play-area:has(.equilibrium) .combatant {
+    gap: 1px;
+    padding-block: 3px;
+  }
+  .game-shell[data-mode='battle'] .context-region:has(.equilibrium) .four-combat-actions {
+    gap: 3px;
+  }
+  .game-shell[data-mode='battle'] .play-area:has(.equilibrium) .world-frame {
+    width: min(100%, 31svh);
+    justify-self: center;
+  }
+}
+@media (orientation: landscape) and (max-height: 440px) {
+  .game-shell[data-mode='battle'] .hero-region:has(.devotion) .turn-order {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    margin-block: 2px;
+    font-size: 13px;
+  }
+  .hero-region:has(.devotion) .combatant {
+    gap: 1px;
+  }
+  .hero-region:has(.devotion) .turn-order h2 {
+    font-size: 14px;
+  }
+  .equilibrium b::before {
+    display: none;
+  }
 }

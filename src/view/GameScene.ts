@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import { drawMapMonster, GLOW_COLORS, type MapMonsterStyle } from './map-monster';
-import { heroArtId } from './hero-art';
+import { heroArtId, hasWalkingArt } from './hero-art';
 import { PATH_NAMES } from '../game/specialization';
 import { CLASS_DEFINITIONS } from '../game/combat-actions';
 import { BIOME_IDS } from '../game/biomes';
@@ -118,11 +118,12 @@ export class GameScene extends Phaser.Scene {
       });
     }
     for (const classId of [...Object.keys(CLASS_DEFINITIONS), ...Object.keys(PATH_NAMES)]) {
+      this.load.image(`battle-${classId}`, `${path}classes/${classId}-battle.png`);
+      if (!hasWalkingArt(classId)) continue;
       this.load.spritesheet(`walk-${classId}`, `${path}classes/${classId}.png`, {
         frameWidth: MAP_FRAME_SIZE,
         frameHeight: MAP_FRAME_SIZE,
       });
-      this.load.image(`battle-${classId}`, `${path}classes/${classId}-battle.png`);
     }
     for (const kind of Object.keys(SHOP_LABELS)) this.load.image(`shop-${kind}`, `${path}shops/${kind}.png`);
     for (const boss of Object.keys(BOSSES)) {
@@ -294,7 +295,7 @@ export class GameScene extends Phaser.Scene {
       canvas?.setAttribute('aria-description', 'Battle scene.');
       this.drawBattleBackground(g, state, layout);
       this.drawBattleEnemy(g, state, layout.ground.enemy, canvas);
-      this.drawBattleHero(g, layout.ground.hero, heroArtId(state.checkpoint.character));
+      this.drawBattleHero(g, layout.ground.hero, heroArtId(state.checkpoint.character, 'battle'));
       return;
     }
     this.drawOverworld(g, state, canvas);

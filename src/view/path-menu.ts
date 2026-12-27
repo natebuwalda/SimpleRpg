@@ -14,6 +14,11 @@ const descriptions: Record<ClassPath, { detail: string; preview: string }> = {
     preview:
       'Bloodlust spends all Resources to inflict Harm on any attack success, even if blocked. Second Wind trades all stacks for 10% Health each. Interruptions halve stacks.',
   },
+  hierophant: {
+    detail:
+      'Keep Smite and Heal. Equilibrium adds up to 25% more dice to both spells and Defense near half Devotion.',
+    preview: 'Balance takes one turn to return Devotion to half capacity, rounded up.',
+  },
   archmage: {
     detail: 'Keep Nuke and all four preparations. Meditate to replenish spent Resources.',
     preview:
