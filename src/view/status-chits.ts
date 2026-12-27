@@ -70,6 +70,18 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
   const add = (group: StatusChit[], id: string, label: string, detail: string, tone: StatusChit['tone']) =>
     group.push({ id, label, detail, tone });
   const { classAction: action, effects, bossEffects: boss, monsterEffects: monster } = battle;
+  if (action.kind === 'cleric') {
+    if (action.intervention)
+      add(
+        hero,
+        'divine-intervention',
+        'Intervention',
+        'Survive the next lethal hit at 1 Health this fight.',
+        'positive',
+      );
+    if (action.ward)
+      add(hero, 'deliverance', 'Deliverance', 'Blocks the next damaging attack this fight.', 'positive');
+  }
   if (action.kind === 'momentum' && action.stacks > 0n)
     add(
       hero,

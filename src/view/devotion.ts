@@ -1,3 +1,4 @@
+import { priestPowers } from '../game/priest';
 import { presencePool, devotionShift } from '../game/paladin';
 import { devotionPool, equilibrium } from '../game/devotion';
 import type { BattleClassAction } from '../game/types';
@@ -19,6 +20,21 @@ export function devotionMeter(action: BattleClassAction) {
 export function devotionPreview({ state, projectedResources }: BattleViewModel) {
   const { classAction, heroPools } = state;
   if (classAction.kind !== 'cleric') return '';
+  if (classAction.path === 'priest') {
+    const now = priestPowers(classAction);
+    const next = priestPowers({ ...classAction, currentResources: projectedResources });
+    return (
+      '<div role="group" aria-label="Priest powers" class="equilibrium"><strong>Sanctuary · ' +
+      now.sanctuary +
+      'd10</strong> · Divine Light ' +
+      next.divineLight +
+      '<br>Prayer +' +
+      next.gain +
+      ' Devotion · +' +
+      next.prayer +
+      ' Health</div>'
+    );
+  }
   if (classAction.path === 'paladin') {
     const pool = presencePool(state);
     const pending = state.heroPending && state.lastTurn?.find((e) => e.kind === 'presence');

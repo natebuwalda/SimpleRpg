@@ -57,7 +57,7 @@ export function projectHeroStart({
     bossEffects?.venomTicks ? 1 : 0,
   );
   return {
-    hp: Math.max(0, hp - venom.damage),
+    hp: Math.max(classAction.kind === 'cleric' && classAction.intervention ? 1 : 0, hp - venom.damage),
     currentResources: resources + venom.resourceGain,
     concentration:
       classAction.kind === 'nuke'

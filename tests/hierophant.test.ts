@@ -106,3 +106,15 @@ test('fractional Equilibrium does not lose a die at an exact integer boundary', 
   };
   expect(new Battle(start(6, veteran)).pools.defense).toBe(125);
 });
+
+test('Equilibrium enhances the spell pool without multiplying Diplomacy dice', () => {
+  const favored = { ...hero, skills: { ...hero.skills, diplomacy: 4 } };
+  const s = new Battle(start(4, favored)).resolveTurn('smite', { rng: () => 0.75 });
+  expect(s.lastTurn?.[0]).toMatchObject({
+    kind: 'smite',
+    amount: 8,
+    roll: { successes: 15 },
+    favor: { successes: 4 },
+    currentResources: 5,
+  });
+});

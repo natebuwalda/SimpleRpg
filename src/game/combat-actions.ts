@@ -5,7 +5,11 @@ import { PATH_NAMES } from './specialization';
 
 export type OffensiveAction = 'melee' | 'magic' | 'ranged';
 export type PaladinStrike = 'consecrate' | 'desecrate' | 'judgment' | 'domination';
+export const MIRACLES = ['restoration', 'divineWrath', 'deliverance', 'divineIntervention'] as const;
+export type Miracle = (typeof MIRACLES)[number];
+export type PriestAction = 'prayer' | 'divineLight' | Miracle;
 export type ClassAction =
+  | PriestAction
   | PaladinStrike
   | 'rally'
   | 'secondWind'
@@ -34,6 +38,12 @@ export const CombatCommand = {
   Nuke: 'nuke',
   Exploit: 'exploit',
   Heal: 'heal',
+  Prayer: 'prayer',
+  DivineLight: 'divineLight',
+  Restoration: 'restoration',
+  DivineWrath: 'divineWrath',
+  Deliverance: 'deliverance',
+  DivineIntervention: 'divineIntervention',
   Consecrate: 'consecrate',
   Desecrate: 'desecrate',
   Judgment: 'judgment',
@@ -140,7 +150,29 @@ export const CLASS_ACTION_DEFINITIONS = {
     label: 'Prepare',
     description: 'Spend one Resource to gain Stealth and add one initiative success starting next round.',
   },
-  heal: { label: 'Heal', description: 'Restore Health up to current Resources, then spend one Resource.' },
+  prayer: { label: 'Prayer', description: 'Restore a quarter of Devotion capacity and a little Health.' },
+  divineLight: {
+    label: 'Divine Light',
+    description: 'Deal damage against Defense for free. Power rises with Resistance, Arcana and Devotion.',
+  },
+  restoration: {
+    label: 'Restoration',
+    description: 'Recover Health based on Resistance, Medicine and Devotion.',
+  },
+  divineWrath: { label: 'Divine Wrath', description: 'Deal double Divine Light damage before Defense.' },
+  deliverance: {
+    label: 'Deliverance',
+    description: 'Cleanse Venom, Murk and Gaze. Block the next damaging attack.',
+  },
+  divineIntervention: {
+    label: 'Divine Intervention',
+    description: 'Survive the next lethal hit at 1 Health this fight.',
+  },
+  heal: {
+    label: 'Heal',
+    description:
+      'Roll Resistance + Medicine. Current Devotion plus Divine Favor limits healing. Spend one Resource.',
+  },
   consecrate: {
     label: 'Consecrate',
     description: 'Strike and gain 15% of Devotion capacity, rounded up, even on a miss.',
@@ -161,7 +193,8 @@ export const CLASS_ACTION_DEFINITIONS = {
   balance: { label: 'Balance', description: 'Spend a turn to reset Devotion to half capacity, rounded up.' },
   smite: {
     label: 'Smite',
-    description: 'Deal direct damage up to missing Resources, then gain one Resource.',
+    description:
+      'Roll Resistance + Arcana. Missing Devotion plus Divine Favor limits direct damage. Gain one Resource.',
   },
 } as const satisfies Record<ClassAction, { label: string; description: string }>;
 
@@ -179,6 +212,7 @@ export function classActions({
   classId,
   specialization,
 }: CharacterData): readonly [ClassAction, ...ClassAction[]] {
+  if (specialization === 'priest') return ['prayer', 'divineLight', ...MIRACLES];
   if (specialization === 'paladin') return ['consecrate', 'desecrate', 'judgment', 'domination'];
   if (specialization === 'hierophant') return ['heal', 'smite', 'balance'];
   if (specialization === 'archmage') return ['nuke', 'study', 'meditation'];
@@ -246,6 +280,11 @@ export function getStealthPool({ attributes, skills }: CharacterRatings): number
   return Math.min(attributes.cunning + skills.stealth, MAX_COMBAT_POOL);
 }
 
+export function divineFavorPool({ classId, skills, specialization }: CharacterData) {
+  return classId !== 'cleric' || (specialization && specialization !== 'hierophant')
+    ? 0
+    : Math.min(skills.diplomacy, MAX_COMBAT_POOL);
+}
 export function getClericPool(
   { attributes, skills }: CharacterRatings,
   action: 'heal' | 'smite' = 'heal',

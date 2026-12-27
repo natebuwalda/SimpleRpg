@@ -5,7 +5,7 @@ import { checkpoint, wrapCheckpoint, steps, setCombatFaces } from './helpers';
 
 async function clericPath(
   page: Page,
-  path: 'Hierophant' | 'Paladin',
+  path: 'Hierophant' | 'Paladin' | 'Priest',
   run: (button: (name: string) => ReturnType<Page['getByRole']>) => Promise<void>,
 ) {
   const button = (name: string) => page.getByRole('button', { name, exact: true });
@@ -142,5 +142,51 @@ test('Paladin switches Presence with melee strikes and keeps all controls in vie
     await expect(presence).toContainText('Fear · 5d10');
     await button('Domination').click();
     await expect(presence).toContainText('Neutral');
+  });
+});
+
+test('Priest can build Devotion from empty, inspect costs and invoke a Miracle', async ({ page }) => {
+  await clericPath(page, 'Priest', async (button) => {
+    await steps(page, 'right');
+    await setCombatFaces(page, Array(300).fill(1));
+    const panel = page.getByRole('group', { name: 'Priest powers' });
+    await expect(panel).toContainText('Sanctuary · 0d10');
+    await expect(button('Heal')).toHaveCount(0);
+    await button('Miracles').tap();
+    await expect(button('Invoke')).toBeDisabled();
+    await button('Cancel').tap();
+    await expect(button('Miracles')).toBeFocused();
+    for (let i = 0; i < 3; i++) await button('Prayer').tap();
+    await expect(panel).toContainText('Sanctuary · 4d10');
+    for (const [width, height] of [
+      [320, 568],
+      [844, 390],
+      [1280, 800],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      for (const label of ['Strike', 'Prayer', 'Divine Light', 'Miracles', 'Run'])
+        await expect(button(label)).toBeInViewport({ ratio: 1, timeout: 2500 });
+      await button('Miracles').click();
+      const dialog = page.getByRole('dialog', { name: 'Miracles' });
+      await expect(dialog.getByRole('radio')).toHaveCount(4);
+      await dialog.getByRole('radio', { name: 'Divine Wrath' }).check();
+      await expect(dialog).toContainText('10 damage before Defense');
+      await expect(dialog.getByRole('status')).toContainText('2 Devotion left · Sanctuary 1d10');
+      await expect(button('Invoke')).toBeInViewport({ ratio: 1 });
+      await expect(dialog.getByRole('radio', { name: 'Divine Intervention' })).toBeInViewport({ ratio: 1 });
+      await button('Cancel').click();
+    }
+    await button('Miracles').click();
+    await page.getByRole('radio', { name: 'Divine Intervention' }).check();
+    await button('Invoke').click();
+    await expect(page.getByRole('meter', { name: 'Devotion' })).toHaveAttribute('aria-valuenow', '1');
+    await expect(page.locator('[data-status-id="divine-intervention"]')).toBeVisible();
+    await button('Run').click();
+    await expect(page.getByLabel('Position')).toHaveText('14, 15');
+    await expect(page.getByRole('status', { name: 'Save status' })).toContainText('Adventure saved');
+    await page.reload();
+    await button('View').click();
+    await expect(page.getByLabel('Resources', { exact: true })).toHaveText('1 / 5 Resources');
   });
 });

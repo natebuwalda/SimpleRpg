@@ -150,3 +150,27 @@ for (const viewport of [
     await expect(balance(page)).toHaveText(viewport.width === 390 ? '2 / 5 Resources' : '4 / 5 Resources');
   });
 }
+
+test('Divine Favor shows the separate Diplomacy roll and raises the Heal limit at level one', async ({
+  page,
+}) => {
+  const skills = { ...character.skills, detection: 0, diplomacy: 2 };
+  await seed(page, {
+    ...checkpoint,
+    position: adjacent,
+    hp: 1,
+    character: { ...character, skills },
+    currentResources: 1,
+  });
+  await steps(page, 'right');
+  await expect(page.getByLabel('Divine Favor', { exact: true })).toContainText('2d10');
+  await setCombatFaces(page, [8, 8, 8, 8, 8, ...Array(9).fill(1)]);
+  await command(page, 'Heal').click();
+  await expect(page.getByLabel('Hero health')).toHaveText('4 / 5 Health');
+  await expect(balance(page)).toHaveText('0 / 5 Resources');
+  await expect(page.getByRole('status', { name: 'Combat result' })).toContainText(
+    'Divine Favor +2 to the Heal limit',
+  );
+  await page.getByText('Roll details', { exact: true }).click();
+  await expect(page.getByLabel('Divine Favor dice')).toContainText('Successes: 2');
+});

@@ -32,6 +32,9 @@ export function actionArtIcon(action: ActionArt) {
   if (action === 'consecrate' || action === 'judgment') action = 'smite';
   if (action === 'desecrate') action = 'harm';
   if (action === 'domination') action = 'heal';
+  if (action === 'prayer' || action === 'restoration') action = 'heal';
+  if (action === 'divineLight' || action === 'divineWrath') action = 'smite';
+  if (action === 'deliverance' || action === 'divineIntervention') action = 'shield';
   if (action === 'meditation' || action === 'balance') action = 'study';
   if (action === 'explosion' || action === 'discharge') action = 'nuke';
   if (action === 'bloodlust') action = 'harm';

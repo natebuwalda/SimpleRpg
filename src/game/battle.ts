@@ -5,6 +5,7 @@ import {
   studySlots,
   type StudySlot,
 } from './preparation';
+import { priestProtection } from './priest';
 import { roundPresence, isPaladinStrike } from './paladin';
 import { prepareRogue, playClassAction } from './class-combat';
 import { Character } from './character';
@@ -212,7 +213,18 @@ function playRound(
     }
     return damage;
   };
-  const hurtHero = (incoming: number) => {
+  const hurtHero = (incoming: number, attack = true) => {
+    if (incoming > 0 && classAction.kind === 'cleric' && classAction.path === 'priest') {
+      const protection = priestProtection(classAction, heroHp, incoming, attack, rng, rolls);
+      classAction = protection.action;
+      heroHp = Math.max(0, heroHp - protection.damage);
+      return {
+        damage: protection.damage,
+        absorbed: incoming - protection.damage,
+        resourceGain: 0,
+        priestProtection: true,
+      };
+    }
     const hit = incomingDamage(classAction, incoming);
     if (classAction.kind === 'nuke' && hit.damage > 0)
       classAction = {
@@ -247,8 +259,8 @@ function playRound(
       0,
       state.baseCharacter.specialization === 'champion' ? 'defense' : undefined,
     );
-    const { damage, absorbed, resourceGain } = hurtHero(roll.damage);
-    rolls.push({ kind: 'attack', attacker: 'enemy', roll, absorbed, resourceGain });
+    const { damage, ...hit } = hurtHero(roll.damage);
+    rolls.push({ kind: 'attack', attacker: 'enemy', roll, ...hit });
     if (damage > 0 && classAction.kind === 'nuke' && classAction.slots.retribution) {
       const added = classAction.slots.retribution;
       const total = (classAction.bombs ?? 0) + added;
@@ -280,7 +292,7 @@ function playRound(
       heroHp = projected.hp;
       classAction = { ...classAction, currentResources: projected.currentResources };
       if (bossEffects.venomTicks) {
-        const hit = hurtHero(1);
+        const hit = hurtHero(1, false);
         bossEffects.venomTicks--;
         rolls.push({ kind: 'bossVenomTick', ...hit, remaining: bossEffects.venomTicks });
         if (heroHp === 0) return true;
@@ -358,6 +370,14 @@ function playRound(
     if (entry.kind === 'execute') enemyHp = 0;
     if (entry.kind === 'heal' || entry.kind === 'rally' || entry.kind === 'secondWind')
       heroHp += entry.amount;
+    if (entry.kind === 'priest') {
+      heroHp += entry.healing;
+      if (entry.command === 'deliverance') {
+        bossEffects.venomTicks = 0;
+        bossEffects.fog = false;
+        bossEffects.gazeQueued = false;
+      }
+    }
     if (entry.kind === 'paladinStrike') heroHp += entry.healing;
     if (entry.kind === 'prepare')
       initiative = { ...initiative, hero: { ...initiative.hero, successes: entry.successes } };
@@ -569,6 +589,8 @@ function playRound(
   return finishRound(result);
 
   function resetClassAction() {
+    if (classAction.kind === 'cleric' && classAction.path === 'priest')
+      classAction = { ...classAction, ward: false, intervention: false };
     if (classAction.kind === 'momentum')
       classAction = {
         ...classAction,

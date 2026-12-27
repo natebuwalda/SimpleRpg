@@ -6,6 +6,7 @@ import {
   type StudySlot,
 } from './preparation';
 import { devotionShift, isPaladinStrike } from './paladin';
+import { castPrayer, isPriestAction, priestReason } from './priest';
 import { devotionPool } from './devotion';
 import {
   startingResources,
@@ -243,6 +244,7 @@ const wizard: ClassStrategy<'nuke'> = {
 const cleric: ClassStrategy<'cleric'> = {
   reason(action, { command, currentResources, state }) {
     const { maxResources } = action;
+    if (action.path === 'priest') return priestReason(action, command, currentResources);
     if (action.path === 'paladin') {
       if (!isPaladinStrike(command)) return unavailable;
       if (!state.meleeWeapon || state.offense !== 'melee') return 'Paladin strikes require a Melee weapon.';
@@ -267,7 +269,9 @@ const cleric: ClassStrategy<'cleric'> = {
       return currentResources < maxResources ? null : 'Resources are full.';
     return unavailable;
   },
-  play(action, { command, heroHp, rng, hurtEnemy, heroAttack }) {
+  play(action, turn): Outcome | undefined {
+    const { command, heroHp, rng, hurtEnemy, heroAttack } = turn;
+    if (action.path === 'priest' && isPriestAction(command)) return castPrayer(action, command, turn);
     if (action.path === 'paladin' && isPaladinStrike(command)) {
       const shift = devotionShift(command, action.currentResources, action.maxResources);
       const { damage } = heroAttack(command === 'judgment' ? -2 * shift : 0);
@@ -285,13 +289,14 @@ const cleric: ClassStrategy<'cleric'> = {
     if (command !== CombatCommand.Heal && command !== CombatCommand.Smite) return;
     const healing = command === CombatCommand.Heal;
     const roll = rollPool(devotionPool(action, healing ? action.pool : action.smitePool), rng);
-    const amount = healing
-      ? Math.min(roll.successes, action.currentResources, action.maxHp - heroHp)
-      : hurtEnemy(Math.min(roll.successes, action.maxResources - action.currentResources));
+    const favor = action.favorPool ? rollPool(action.favorPool, rng) : undefined;
+    const limit = healing ? action.currentResources : action.maxResources - action.currentResources;
+    const power = Math.min(roll.successes, limit + (favor?.successes ?? 0));
+    const amount = healing ? Math.min(power, action.maxHp - heroHp) : hurtEnemy(power);
     const currentResources = action.currentResources + (healing ? -1 : 1);
     return {
       action: { ...action, currentResources },
-      entry: { kind: command, roll, amount, currentResources },
+      entry: { kind: command, roll, amount, currentResources, ...(favor && { favor }) },
     };
   },
 };

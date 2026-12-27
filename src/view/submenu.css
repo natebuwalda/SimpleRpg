@@ -221,24 +221,29 @@ body:has(.submenu[open]) {
 }
 @media (min-width: 980px) and (min-height: 601px) {
   .game-shell[data-mode='battle']
-    .context-region:has(:is([data-action='meditation'], [data-action='balance'])) {
+    .context-region:has(:is([data-action='meditation'], [data-action='balance'], [data-action='miracles'])) {
     grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr);
   }
   .game-shell[data-mode='battle']
-    .four-combat-actions:has(:is([data-action='meditation'], [data-action='balance'])) {
+    .four-combat-actions:has(
+      :is([data-action='meditation'], [data-action='balance'], [data-action='miracles'])
+    ) {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
-  .four-combat-actions:has(:is([data-action='meditation'], [data-action='balance'])) .primary {
+  .four-combat-actions:has(:is([data-action='meditation'], [data-action='balance'], [data-action='miracles']))
+    .primary {
     grid-column: 1/-1;
   }
   .game-shell[data-mode='battle']
-    .four-combat-actions:has(:is([data-action='meditation'], [data-action='balance']))
+    .four-combat-actions:has(
+      :is([data-action='meditation'], [data-action='balance'], [data-action='miracles'])
+    )
     button:not(.primary) {
     font-size: 16px;
     padding-inline: 4px;
     text-align: center;
   }
-  .four-combat-actions:has(:is([data-action='meditation'], [data-action='balance']))
+  .four-combat-actions:has(:is([data-action='meditation'], [data-action='balance'], [data-action='miracles']))
     button:not(.primary)
     img {
     display: none;
@@ -257,22 +262,22 @@ body:has(.submenu[open]) {
   }
 }
 @media (max-width: 500px) {
-  .submenu-options:has(label:nth-child(5)) {
+  .submenu-options:has(label:nth-child(4)) {
     grid-template-columns: minmax(0, 1fr);
     gap: 4px;
   }
-  .submenu-options:has(label:nth-child(5)) label {
+  .submenu-options:has(label:nth-child(4)) label {
     grid-template-columns: auto minmax(0, 1fr) auto;
     min-height: 42px;
     padding: 6px 8px;
   }
-  .submenu-options:has(label:nth-child(5)) span {
+  .submenu-options:has(label:nth-child(4)) span {
     grid-column: 3;
   }
-  .submenu-options:has(label:nth-child(5)) b {
+  .submenu-options:has(label:nth-child(4)) b {
     font-size: 15px;
   }
-  .submenu-options:has(label:nth-child(5)) label:not(:has(:checked)) small {
+  .submenu-options:has(label:nth-child(4)) label:not(:has(:checked)) small {
     display: none;
   }
   .submenu-bottom button {

@@ -1,3 +1,4 @@
+import { isMiracle } from '../game/priest';
 import { devotionMeter, devotionPreview } from './devotion';
 import { preparationSummary } from './study-menu';
 import type { BattleViewModel } from '../presentation/battle-view-model';
@@ -92,7 +93,11 @@ function classBattleDetails(model: BattleViewModel): string {
       </div>`;
     }
     case 'cleric':
-      return '';
+      return action.favorPool
+        ? '<p aria-label="Divine Favor">Divine Favor · ' +
+            action.favorPool +
+            'd10 · Each success raises the Heal or Smite limit by one.</p>'
+        : '';
   }
 }
 
@@ -114,7 +119,7 @@ export function battleScreen(
   const { character, progression } = state.checkpoint;
   const { battle } = state;
   const actionState = battle.classAction;
-  const { availability } = model;
+  const availability = model.availability.filter(({ action }) => !isMiracle(action));
   const actionButtons = availability
     .map(({ action, reason, label }) => {
       return `<button data-combat-command data-action="${action}" ${action === 'study' || action === 'discharge' ? 'aria-haspopup="dialog"' : ''} ${reason ? `disabled data-unavailable aria-describedby="${action}-reason"` : ''}>${actionArtIcon(action)}${label}</button>`;
@@ -156,7 +161,7 @@ export function battleScreen(
   <p class="battle-location"><strong>${state.checkpoint.world.tileset}</strong><span>${waveLabel}</span></p>
   <p class="battle-nameplate" data-hero-name aria-hidden="true"></p></div>
   <div class="context-region">${devotionPreview(model)}${actionState.kind === 'nuke' ? classBattleDetails(model) : ''}<div class="actions four-combat-actions"><button class="primary" data-combat-command data-action="${battle.offense}">${actionArtIcon(battle.offense)}${OFFENSIVE_ACTIONS[battle.offense].label}</button>
-    ${actionButtons}<button data-combat-command data-action="run">${actionArtIcon('run')}Run</button></div>
+    ${actionButtons}${character.specialization === 'priest' ? '<button data-combat-command data-action="miracles" aria-haspopup="dialog">' + actionArtIcon('shield') + 'Miracles</button>' : ''}<button data-combat-command data-action="run">${actionArtIcon('run')}Run</button></div>
   <div class="phone-combat-tools"><button type="button" data-open-phone-log aria-haspopup="dialog" aria-controls="phone-combat-log">Log &amp; rolls</button></div>
   <dialog id="phone-combat-log" class="phone-combat-log" aria-labelledby="phone-log-title">
     <div class="phone-log-header"><h2 id="phone-log-title">Combat log</h2><form method="dialog"><button autofocus>Close</button></form></div>

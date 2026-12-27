@@ -77,7 +77,7 @@ export type InitiativeResult = { combatant: Combatant; rawInitiative: number; su
 export type TurnOrder = readonly [InitiativeResult, InitiativeResult];
 export type TimedAffix = Exclude<GearAffix, 'bind'>;
 export type BattleEffects = Partial<Record<TimedAffix, { tier: number; remaining: number }>>;
-type ResourceActionRoll = { roll: PoolRoll; amount: number; currentResources: number };
+type ResourceActionRoll = { roll: PoolRoll; favor?: PoolRoll; amount: number; currentResources: number };
 export type TurnRolls = readonly (
   | {
       kind: 'attack';
@@ -86,6 +86,7 @@ export type TurnRolls = readonly (
       resourceGain?: number;
       stacksAdded?: number;
       absorbed?: number;
+      priestProtection?: boolean;
     }
   | { kind: 'exploit'; damage: number; stacks: bigint; resourceGain: number; currentResources: number }
   | { kind: 'momentum'; stacks: bigint; cost: number; currentResources: number }
@@ -129,7 +130,14 @@ export type TurnRolls = readonly (
         | 'bossStitchInterrupted'
         | 'bossBreakChains';
     }
-  | { kind: 'bossVenomTick'; damage: number; absorbed: number; remaining: number; resourceGain: number }
+  | {
+      kind: 'bossVenomTick';
+      priestProtection?: boolean;
+      damage: number;
+      absorbed: number;
+      remaining: number;
+      resourceGain: number;
+    }
   | { kind: 'bossStitchHeal'; healed: number }
   | { kind: 'bossPuffUp' | 'bossDeflate' | 'bossSlymokDefenseExpired' }
   | { kind: 'execute' }
@@ -145,6 +153,17 @@ export type TurnRolls = readonly (
   | { kind: 'study'; slot: StudySlot; reservedResources: number; released: number; currentResources: number }
   | { kind: 'presence'; effect: 'Inspiration' | 'Fear'; roll: PoolRoll }
   | { kind: 'paladinStrike'; command: PaladinStrike; currentResources: number; healing: number }
+  | {
+      kind: 'priest';
+      command: import('./combat-actions').PriestAction;
+      currentResources: number;
+      healing: number;
+      power: number;
+      damage: number;
+      defense?: PoolRoll;
+    }
+  | { kind: 'sanctuary'; roll: PoolRoll; blocked: number }
+  | { kind: 'miracleTriggered'; command: 'deliverance' | 'divineIntervention' }
   | { kind: 'balance'; currentResources: number }
   | ({ kind: 'heal' } & ResourceActionRoll)
   | ({ kind: 'smite' } & ResourceActionRoll)
@@ -166,7 +185,16 @@ export type BattleClassAction = { currentResources: number; maxResources: number
       stealthed: boolean;
       stealthPool: number;
     }
-  | { kind: 'cleric'; path?: 'hierophant' | 'paladin'; pool: number; smitePool: number; maxHp: number }
+  | {
+      kind: 'cleric';
+      path?: import('./specialization').ClericPath;
+      ward?: boolean;
+      intervention?: boolean;
+      pool: number;
+      smitePool: number;
+      favorPool: number;
+      maxHp: number;
+    }
 );
 export type BattleMonster = MonsterVariant & { kind?: 'monster'; stats: MonsterStats; affixTier: 1 | 2 | 3 };
 export type BattleBoss = { kind: 'boss'; bossId: BossId; stats: MonsterStats };

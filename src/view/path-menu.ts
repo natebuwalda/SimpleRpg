@@ -20,6 +20,11 @@ const descriptions: Record<ClassPath, { detail: string; preview: string }> = {
     preview:
       'Consecrate raises Devotion and Desecrate lowers it. Move back toward center with Judgment for damage or Domination for healing.',
   },
+  priest: {
+    detail:
+      'Trade Heal and Smite for Prayer, Divine Light and Miracles. High Devotion powers Sanctuary and your spells.',
+    preview: 'Pray to recover Devotion and Health. Spend Devotion on healing, protection or Divine Wrath.',
+  },
   hierophant: {
     detail:
       'Keep Smite and Heal. Equilibrium adds up to 25% more dice to both spells and Defense near half Devotion.',

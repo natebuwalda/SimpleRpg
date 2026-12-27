@@ -1,4 +1,4 @@
-import { isWarriorPath, isWizardPath } from './specialization';
+import { isClericPath, isWarriorPath, isWizardPath } from './specialization';
 import { emptyPreparations } from './preparation';
 import { Character } from './character';
 import { Consumables, withElixir, type ConsumableState } from './consumable-effects';
@@ -18,6 +18,7 @@ import { commonMonster } from './monster-rarity';
 import {
   CLASS_DEFINITIONS,
   getClericPool,
+  divineFavorPool,
   getNukeDamage,
   getStealthPool,
   startingResources,
@@ -69,11 +70,12 @@ function createClassAction(
     case 'cleric':
       return {
         kind: 'cleric',
-        ...((character.specialization === 'hierophant' || character.specialization === 'paladin') && {
+        ...(isClericPath(character.specialization) && {
           path: character.specialization,
         }),
         pool: getClericPool(character),
         smitePool: getClericPool(character, 'smite'),
+        favorPool: divineFavorPool(character),
         maxHp: stats.maxHp,
         maxResources,
         currentResources: currentResources ?? startingResources(maxResources),

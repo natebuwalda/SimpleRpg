@@ -27,9 +27,10 @@ export const SKILL_DESCRIPTIONS: Record<SkillKey, string> = {
   detection: 'Reveal traps',
   speed: 'Initiative',
   evasion: 'AoE defense and Exploration success',
-  medicine: 'Heal',
-  arcana: 'Preparation, Nuke, Explosion and Smite',
-  diplomacy: 'Paladin · Each point adds two dice to maximum Inspiration and Fear',
+  medicine: 'Heal, Sanctuary and restorative prayers',
+  arcana: 'Preparation, Nuke, Explosion, Smite and Divine Light',
+  diplomacy:
+    'Divine Favor raises Cleric spell limits. Each point adds two dice to maximum Paladin Inspiration and Fear.',
   willpower: 'Magic defense and Exploration fortitude',
   navigation: 'Exploration: helps discover higher-Wave expeditions.',
 };

@@ -1,3 +1,4 @@
+import { miracleMenu } from './miracle-menu';
 import { mountSubmenu } from './submenu';
 import { studyMenu, dischargeMenu } from './study-menu';
 import { pathMenu } from './path-menu';
@@ -388,6 +389,16 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
 
   const dispatchAction = (button: HTMLButtonElement) => {
     const { action } = button.dataset;
+    if (action === 'miracles' && currentState.kind === GameStateKind.Battle) {
+      if (!busy)
+        submenu.open(
+          button,
+          miracleMenu(currentState.battle, (type) => {
+            if (!busy && active) handler({ type });
+          }),
+        );
+      return;
+    }
     if (action === CombatCommand.Discharge && currentState.kind === GameStateKind.Battle) {
       if (!busy)
         submenu.open(
