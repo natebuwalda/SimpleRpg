@@ -1,6 +1,6 @@
 import { mountSubmenu } from './submenu';
-import { studyMenu } from './study-menu';
-import { warriorMenu } from './warrior-menu';
+import { studyMenu, dischargeMenu } from './study-menu';
+import { pathMenu } from './path-menu';
 import { battleViewModel } from '../presentation/battle-view-model';
 import { capturePanelState, restorePanelFocus } from './panel-focus';
 import { Battle } from '../game/battle';
@@ -38,6 +38,7 @@ import { resourceText } from './class-action';
 import { mountRoster } from './roster';
 import { mountConfirmation } from './confirmation';
 import type { CharacterId, RosterObservation, RosterSlot } from '../game/roster';
+import { skillPointIndicator } from './advancement';
 import { characterDetails } from './character-sheet';
 import { combatHistory, rollDetails, turnResult } from './turn-details';
 import { battleEnemyName, waveMonsters } from './enemy-details';
@@ -65,7 +66,7 @@ export interface Ui {
 export function mountUi(root: HTMLElement, acceptance = false, testing = acceptance): Ui {
   root.innerHTML = `
     <main class="game-shell" data-mode="title">
-      <header><span class="wordmark">SIMPLE RPG</span><span class="map-mode-title"></span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 36</span></header>
+      <header><span class="wordmark">SIMPLE RPG</span><span class="map-mode-title"></span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 37</span></header>
       <p id="combat-announcement" class="sr-only" role="status" aria-label="Combat result" aria-atomic="true"></p>
       <section class="play-area">
         <div class="world-frame scene-region"><p class="map-scene-caption" aria-hidden="true"></p><div id="canvas" role="img" aria-label="Forest overworld"></div></div>
@@ -339,6 +340,16 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
     if (creation || roster || discard) return;
     const button = (event.target as HTMLElement).closest<HTMLButtonElement>('button');
     if (!button || button.disabled || !claimClick(event)) return;
+    if (button.hasAttribute('data-open-skills')) {
+      const sheet = root.querySelector<HTMLDetailsElement>('[data-character-sheet]');
+      const skills = sheet?.querySelector<HTMLElement>('.advancement-controls');
+      if (sheet && skills) {
+        sheet.open = true;
+        skills.focus({ preventScroll: true });
+        skills.scrollIntoView({ block: 'start' });
+      }
+      return;
+    }
     const mapDetails = button.closest<HTMLDetailsElement>('[data-map-details]');
     if (mapDetails && button.hasAttribute('data-close-map-details')) {
       closeMapDetails(mapDetails);
@@ -377,6 +388,16 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
 
   const dispatchAction = (button: HTMLButtonElement) => {
     const { action } = button.dataset;
+    if (action === CombatCommand.Discharge && currentState.kind === GameStateKind.Battle) {
+      if (!busy)
+        submenu.open(
+          button,
+          dischargeMenu(currentState.battle, (slot) => {
+            if (!busy && active) handler({ type: 'discharge', slot });
+          }),
+        );
+      return;
+    }
     if (action === CombatCommand.Study && currentState.kind === GameStateKind.Battle) {
       if (!busy)
         submenu.open(
@@ -461,7 +482,7 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
     if (!roster)
       roster = mountRoster(root.querySelector<HTMLElement>('#screen')!, {
         onTestCharacter: testing
-          ? (slot, level, wave) => {
+          ? (slot, level, wave, equipment, supplies) => {
               if (!busy && active)
                 handler({
                   type: 'createTestCharacter',
@@ -469,6 +490,8 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
                   expectedRevision: slot.revision,
                   level,
                   wave,
+                  equipment,
+                  supplies,
                 });
             }
           : undefined,
@@ -476,7 +499,7 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
           ? (button, slot) => {
               submenu.open(
                 button,
-                warriorMenu(slot.shared.character.specialization, (path) => {
+                pathMenu(slot.shared.character, (path) => {
                   if (!busy && active)
                     handler({ type: 'choosePath', id: slot.id, expectedRevision: slot.revision, path });
                 }),
@@ -787,7 +810,7 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
           root.querySelector('.map-scene-caption')!.textContent =
             `${biome[0].toUpperCase() + biome.slice(1)} · ${expedition ? 'Effective Wave' : 'Wave'} ${state.checkpoint.wave}`;
           root.querySelector('#screen')!.innerHTML = `
-        <div class="hero-region"><div class="eyebrow">${expedition?.routeName ?? state.checkpoint.world.tileset}</div><h1>${expedition?.node ?? 'Find your way.'}</h1>${heroIdentity}
+        <div class="hero-region"><div class="eyebrow">${expedition?.routeName ?? state.checkpoint.world.tileset}</div><div class="map-heading"><h1>${expedition?.node ?? 'Find your way.'}</h1>${canChange ? skillPointIndicator(state.checkpoint.progression, true) : ''}</div>${heroIdentity}
         <div class="stats"><div>${uiArtIcon('health')}HERO <strong aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} Health</strong>${chitsFor('hero')}</div><span>POSITION <strong aria-label="Position">${state.checkpoint.position.x}, ${state.checkpoint.position.y}</strong></span></div>
         ${checkpointResources}${expedition ? `<p aria-label="Fortitude">${uiArtIcon('fortitude')}${expedition.fortitude} / ${expedition.maximumFortitude} Fortitude</p>` : ''}</div><div class="context-region"><p class="description"><span aria-label="Monsters remaining">${remainingText}</span><br>${remaining === 0 ? (roomStatus === 'open' ? 'Ordinary monsters defeated.' : canFind ? 'The clearing is peaceful.' : 'There are no higher waves.') : expedition ? 'Clear the encounter to claim its rewards.' : 'Explore the clearing.'}</p>
         <nav class="dpad" aria-label="Movement"><button data-direction="up" aria-label="Move up" ${movementDisabled}>↑</button><button data-direction="left" aria-label="Move left" ${movementDisabled}>←</button><button data-direction="down" aria-label="Move down" ${movementDisabled}>↓</button><button data-direction="right" aria-label="Move right" ${movementDisabled}>→</button></nav>${bossNotice}${chitDetail('hero')}${expedition ? `<button data-action="retreatExpedition" ${canChange ? '' : 'disabled'}>Retreat</button>` : ''}</div>

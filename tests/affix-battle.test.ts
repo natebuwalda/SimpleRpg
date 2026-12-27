@@ -37,7 +37,14 @@ test('Aid spends its tier and heals twice on later turns, capped at maximum', ()
 });
 
 test('Growth funds a later spend, refreshes and honors Wizard reservations and full Devotion', () => {
-  const wizard = start('wizard', { growth: 3, harm: 1 });
+  const character = makeCheckpoint().character;
+  const wizard = createBattle({
+    heroHp: 1,
+    enemy,
+    rng: miss,
+    gearActions: { growth: 3, harm: 1 },
+    baseCharacter: { ...character, classId: 'wizard', skills: { ...character.skills, arcana: 2 } },
+  });
   const shield = new Battle(wizard).resolveTurn('study', { rng: miss, amount: 5 });
   const growth = new Battle(shield).resolveTurn('growth', { rng: miss });
   expect(new Battle(growth).heroStart.currentResources).toBe(0);

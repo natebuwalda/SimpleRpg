@@ -10,7 +10,7 @@ import { isBiomeCapstone, parseBiomeRotation } from './biome-rotation';
 import type { Checkpoint } from './types';
 import { decodeRecord, parsePlacedProgress, parseInitialWorld } from './save-validation';
 import { Character, createStarterCharacter, isValidCharacter, isValidLegacyCharacter } from './character';
-import { canChooseWarriorPath } from './specialization';
+import { canChoosePath } from './specialization';
 import { migrateEquipment } from './legacy-equipment';
 import { Equipment, parseGearInventory, parseGearLoadout } from './gear';
 import { CURRENT_ROSTER_VERSION, type PreviousRosterVersion } from './save-keys';
@@ -259,7 +259,7 @@ function parseHeroState(v: RawSave, version: SaveVersion) {
   const { wave, waveRules } = v;
   if (
     !savedProgression ||
-    (character.specialization && !canChooseWarriorPath(classId, savedProgression.level)) ||
+    (character.specialization && !canChoosePath(classId, savedProgression.level)) ||
     !isWave(wave) ||
     (waveRules !== 'bestiary' && !(version >= 25 && waveRules === 'rarity'))
   )
@@ -372,7 +372,7 @@ function parseShared(value: unknown, legacyMaterials: boolean): SharedCharacterS
   const materials = legacyMaterials ? {} : parseMaterialInventory(value.materials);
   if (
     !progression ||
-    (character.specialization && !canChooseWarriorPath(character.classId, progression.level)) ||
+    (character.specialization && !canChoosePath(character.classId, progression.level)) ||
     Object.values(progression.investments.attributes).some(Boolean) ||
     !new Character(new Progression(progression).applyTo(character)).hasSupportedCombatPools ||
     !equipment ||

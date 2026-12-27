@@ -1,7 +1,7 @@
 import type { GearAffix } from './affixes';
 import type { CharacterData, CharacterRatings } from './character';
 import { MAX_COMBAT_POOL } from './dice';
-import { WARRIOR_PATHS } from './specialization';
+import { PATH_NAMES } from './specialization';
 
 export type OffensiveAction = 'melee' | 'magic' | 'ranged';
 export type ClassAction =
@@ -9,6 +9,9 @@ export type ClassAction =
   | 'secondWind'
   | 'bloodlust'
   | 'momentum'
+  | 'discharge'
+  | 'meditation'
+  | 'explosion'
   | 'nuke'
   | 'exploit'
   | 'heal'
@@ -22,6 +25,9 @@ export const CombatCommand = {
   Magic: 'magic',
   Ranged: 'ranged',
   Momentum: 'momentum',
+  Discharge: 'discharge',
+  Meditation: 'meditation',
+  Explosion: 'explosion',
   Nuke: 'nuke',
   Exploit: 'exploit',
   Heal: 'heal',
@@ -93,6 +99,20 @@ export const CLASS_ACTION_DEFINITIONS = {
       'Attack with one fewer die than Strike, then gain a stack even on a miss. Pay one Resource per existing stack and earn none from this attack. Each stack adds one die to Strike and Defense.',
   },
   execute: { label: 'Execute', description: 'Defeat a target with less Health than your current Resources.' },
+  discharge: {
+    label: 'Discharge',
+    description: 'Spend a prepared aura for a burst of power. Study releases it for a refund instead.',
+  },
+  meditation: {
+    label: 'Meditation',
+    description:
+      'Spend a turn restoring 25% of maximum Resources, rounded up, within unreserved capacity. Keep all preparations active.',
+  },
+  explosion: {
+    label: 'Explosion',
+    description:
+      'Spend one Resource. Start at half of (Cunning + Arcana). Each point reserved for Explosion adds 1 damage. Concentration scales damage before Defense.',
+  },
   nuke: {
     label: 'Nuke',
     description:
@@ -101,7 +121,7 @@ export const CLASS_ACTION_DEFINITIONS = {
   study: {
     label: 'Study',
     description:
-      'Reserve or release one slot per turn. Shield blocks damage, Nuke unlocks full power, Missile boosts Magic and Rest restores Concentration.',
+      'Reserve or release one slot per turn. All slots share a limit of Cunning + Arcana. Shield blocks damage, Nuke unlocks full power, Missile boosts Magic and Rest restores Concentration.',
   },
   exploit: {
     label: 'Exploit',
@@ -126,13 +146,16 @@ export const OFFENSIVE_ACTIONS = {
 } as const satisfies Record<OffensiveAction, { label: string; skill: keyof CharacterRatings['skills'] }>;
 
 export function classLabel({ classId, specialization }: CharacterData) {
-  return specialization ? WARRIOR_PATHS[specialization] : CLASS_DEFINITIONS[classId].label;
+  return specialization ? PATH_NAMES[specialization] : CLASS_DEFINITIONS[classId].label;
 }
 
 export function classActions({
   classId,
   specialization,
 }: CharacterData): readonly [ClassAction, ...ClassAction[]] {
+  if (specialization === 'archmage') return ['nuke', 'study', 'meditation'];
+  if (specialization === 'evoker') return ['explosion', 'study'];
+  if (specialization === 'abjurer') return ['study', 'discharge'];
   if (specialization === 'champion') return ['momentum', 'execute', 'rally'];
   if (specialization === 'berserker') return ['momentum', 'bloodlust', 'secondWind'];
   return CLASS_DEFINITIONS[classId].classActions;
@@ -172,7 +195,16 @@ export function getNukeDamage({ attributes, skills }: CharacterRatings): number 
 }
 
 export function nukePower(damage: number, prepared: boolean, concentration: number): number {
-  const power = damage * (prepared ? 1 : 0.5) * concentration;
+  return scaledPower(damage * (prepared ? 1 : 0.5), concentration);
+}
+export function explosionPower(damage: number, points: number, concentration: number) {
+  return scaledPower(damage / 2 + points, concentration);
+}
+export function auraDice(points: number, concentration: number, existingDice = 0) {
+  return Math.min(Math.max(0, MAX_COMBAT_POOL - existingDice), scaledPower(points, concentration));
+}
+function scaledPower(base: number, concentration: number) {
+  const power = base * concentration;
   // Avoid losing a whole point when repeated fractional hits leave a near-integer.
   const nearest = Math.round(power);
   return Math.abs(power - nearest) < Math.min(1e-9, Number.EPSILON * power * 4) ? nearest : Math.floor(power);

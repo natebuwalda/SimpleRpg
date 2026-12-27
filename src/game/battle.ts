@@ -1,4 +1,10 @@
-import { emptyPreparations, reservedPoints, restConcentration, type StudySlot } from './preparation';
+import {
+  emptyPreparations,
+  reservedPoints,
+  restConcentration,
+  studySlots,
+  type StudySlot,
+} from './preparation';
 import { prepareRogue, playClassAction } from './class-combat';
 import { Character } from './character';
 import { readConsumable, type ConsumableId } from './consumables';
@@ -26,6 +32,7 @@ import {
   getClericPool,
   getNukeDamage,
   momentumAttackDice,
+  auraDice,
   getStealthPool,
   CombatCommand,
   type OffensiveAction,
@@ -65,15 +72,19 @@ function updateElixirStats(
   let classAction: BattleClassAction = limited;
   if (limited.kind === 'nuke') {
     const slots = { ...limited.slots };
-    // If an elixir expires or is replaced, preserve Shield first.
-    for (const slot of ['rest', 'missile', 'nuke', 'shield'] as const) {
-      slots[slot] -= Math.min(slots[slot], Math.max(0, reservedPoints(slots) - maxResources));
+    const damage = getNukeDamage(hero);
+    const limit = Math.min(maxResources, damage);
+    const total = limited.currentResources + reservedPoints(slots);
+    // If an elixir expires or is replaced, preserve earlier slots first.
+    for (const slot of [...studySlots(limited.path)].reverse()) {
+      slots[slot] -= Math.min(slots[slot], Math.max(0, reservedPoints(slots) - limit));
     }
     classAction = {
       ...limited,
       slots,
-      damage: getNukeDamage(hero),
-      currentResources: Math.min(limited.currentResources, maxResources - reservedPoints(slots)),
+      ...(!slots.retribution && limited.bombs && { bombs: 0 }),
+      damage,
+      currentResources: Math.min(total, maxResources) - reservedPoints(slots),
     };
   } else if (limited.kind === 'cleric') {
     classAction = {
@@ -219,8 +230,14 @@ function playRound(
       MAX_COMBAT_POOL,
       pools.attack + bonus + (monsterEffects.frenzied ? affixTier + 1 : 0),
     );
+    let reduction = 0;
+    if (classAction.kind === 'nuke' && classAction.slots.enfeeblement) {
+      const roll = rollPool(auraDice(classAction.slots.enfeeblement, classAction.concentration), rng);
+      reduction = Math.min(attack, roll.successes);
+      rolls.push({ kind: 'aura', slot: 'enfeeblement', amount: reduction, roll });
+    }
     const roll = rollOpposed(
-      attack,
+      attack - reduction,
       getBattlePools({ heroPools, classAction, offense: state.offense }).defense,
       rng,
       0,
@@ -228,12 +245,19 @@ function playRound(
     );
     const { damage, absorbed, resourceGain } = hurtHero(roll.damage);
     rolls.push({ kind: 'attack', attacker: 'enemy', roll, absorbed, resourceGain });
+    if (damage > 0 && classAction.kind === 'nuke' && classAction.slots.retribution) {
+      const added = classAction.slots.retribution;
+      const total = (classAction.bombs ?? 0) + added;
+      classAction = { ...classAction, bombs: total };
+      rolls.push({ kind: 'arcaneBomb', added, total });
+    }
     if (bossId === 'toxic-scorpion' && damage > 0 && heroHp > 0 && !bossEffects.venomApplied) {
       bossEffects.venomApplied = true;
       bossEffects.venomTicks = 2;
       rolls.push({ kind: 'bossVenomApplied' });
     }
   };
+  let priority = false;
   let nextBind = 0;
   const tick = (affix: TimedAffix, amount: number) => {
     const effect = effects[affix]!;
@@ -247,7 +271,7 @@ function playRound(
   function startHeroTurn() {
     if (!state.heroPending) {
       const projected = projectHeroStart({ heroHp, maxHeroHp, classAction, effects });
-      if (effects.aid) tick('aid', projected.hp - heroHp);
+      if (effects.aid) tick('aid', Math.min(effects.aid.tier, maxHeroHp - heroHp));
       if (effects.growth) tick('growth', projected.currentResources - classAction.currentResources);
       heroHp = projected.hp;
       classAction = { ...classAction, currentResources: projected.currentResources };
@@ -323,6 +347,7 @@ function playRound(
     if (entry.kind === 'bloodlust' && entry.tier)
       effects.harm = { tier: entry.tier, remaining: aidAndHarmDuration };
     classAction = action;
+    if (entry.kind === 'discharge' && entry.slot === 'celerity') priority = true;
     if (entry.kind === 'execute') enemyHp = 0;
     if (entry.kind === 'heal' || entry.kind === 'rally' || entry.kind === 'secondWind')
       heroHp += entry.amount;
@@ -431,6 +456,13 @@ function playRound(
       monsterEffects.regeneration = remaining === 2 ? 1 : 0;
       rolls.push({ kind: 'monsterRegenerating', healed, remaining: monsterEffects.regeneration });
     }
+    if (classAction.kind === 'nuke' && classAction.slots.immolation) {
+      const before = enemyHp;
+      const roll = rollPool(auraDice(classAction.slots.immolation, classAction.concentration), rng);
+      if (roll.successes) hurtEnemy(1);
+      rolls.push({ kind: 'aura', slot: 'immolation', roll, amount: before - enemyHp });
+      if (!enemyHp) return 'victory';
+    }
     if (effects.harm) {
       const before = enemyHp;
       hurtEnemy(effects.harm.tier);
@@ -538,7 +570,23 @@ function playRound(
         ...classAction,
         currentResources: classAction.currentResources + reservedPoints(classAction.slots),
         slots: emptyPreparations(),
+        ...(classAction.path === 'abjurer' && { bombs: 0 }),
       };
+  }
+  function nextOrder(active: boolean, orderChanged: boolean): BattleState['turnOrder'] {
+    let nextInitiative = initiative;
+    const abjurer = classAction.kind === 'nuke' && classAction.path === 'abjurer';
+    if (active && classAction.kind === 'nuke' && classAction.slots.celerity) {
+      const hero = initiative.hero;
+      const dice = auraDice(classAction.slots.celerity, classAction.concentration, hero.rawInitiative);
+      const roll = rollPool(dice, rng);
+      nextInitiative = { ...initiative, hero: { ...hero, successes: hero.successes + roll.successes } };
+      rolls.push({ kind: 'aura', slot: 'celerity', amount: roll.successes, roll });
+    }
+    if (active && priority) return [initiative.hero, initiative.enemy];
+    return orderChanged || abjurer
+      ? rankRound(nextInitiative, active ? nextBind : 0, bossEffects.gazeActive)
+      : state.turnOrder;
   }
   function finishRound(result: BattleState['result']): BattleState {
     if (result !== 'active') resetClassAction();
@@ -553,9 +601,7 @@ function playRound(
       bossEffects.gazeQueued;
     bossEffects.gazeActive = active && bossEffects.gazeQueued;
     bossEffects.gazeQueued = false;
-    const turnOrder = orderChanged
-      ? rankRound(initiative, active ? nextBind : 0, bossEffects.gazeActive)
-      : state.turnOrder;
+    const turnOrder = nextOrder(active, orderChanged);
     return {
       ...state,
       heroHp,

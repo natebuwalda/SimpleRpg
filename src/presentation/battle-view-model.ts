@@ -13,7 +13,7 @@ export function battleViewModel(state: Extract<GameState, { kind: 'battle' }>) {
   const availability = actions.map((action) => ({
     action,
     label: CLASS_ACTION_DEFINITIONS[action].label,
-    reason: action === 'study' ? null : encounterRules.unavailableReason(action),
+    reason: action === 'study' || action === 'discharge' ? null : encounterRules.unavailableReason(action),
   }));
   return {
     state: battle,
@@ -21,7 +21,7 @@ export function battleViewModel(state: Extract<GameState, { kind: 'battle' }>) {
     projectedConcentration: concentration,
     projectedResources,
     nukeDamage:
-      actionState.kind === 'nuke'
+      actionState.kind === 'nuke' && actionState.path !== 'abjurer' && actionState.path !== 'evoker'
         ? nukePower(
             actionState.damage,
             actionState.slots.nuke > 0,

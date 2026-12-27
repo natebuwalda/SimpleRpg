@@ -57,6 +57,8 @@ export function buttonCommand(data: Readonly<DOMStringMap>, selection: Selection
       return selection.item ? { type, item: selection.item } : null;
     case 'equip':
       return selection.loadout ? { type, loadout: selection.loadout } : null;
+    case CombatCommand.Discharge:
+      return selection.slot ? { type, slot: selection.slot } : null;
     case CombatCommand.Study:
       return { type, amount: selection.amount, slot: selection.slot };
     case CombatCommand.Bind:

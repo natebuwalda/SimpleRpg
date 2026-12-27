@@ -1,4 +1,5 @@
-import { openTestConsole } from './test-console';
+import { skillPointIndicator } from './advancement';
+import { openTestConsole, type CreateTestCopy } from './test-console';
 import { aboutDialog, playStudioLogo } from './about';
 import { modeCardArt, uiArtIcon, uiArtPath } from './ui-art';
 import { CHARACTER_SECTIONS, characterManagement, type CharacterSection } from './character-management';
@@ -9,11 +10,11 @@ import { mountConfirmation } from './confirmation';
 import { restartNote } from './save-recovery';
 import { heroPortraitUrl } from './hero-art';
 import type { CharacterData } from '../game/character';
-import { classLabel } from '../game/combat-actions';
+import { classLabel, CLASS_DEFINITIONS } from '../game/combat-actions';
 import { rosterSlotViewModel } from '../presentation/roster-view-model';
-import { canChooseWarriorPath } from '../game/specialization';
+import { canChoosePath } from '../game/specialization';
 type Callbacks = {
-  onTestCharacter?: (slot: RosterSlot, level: number, wave: number) => void;
+  onTestCharacter?: CreateTestCopy;
   onChoosePath?: (button: HTMLButtonElement, slot: RosterSlot) => void;
   onCreate(): void;
   onExplore(id: CharacterId): void;
@@ -60,13 +61,13 @@ export function mountRoster(root: HTMLElement, callbacks: Callbacks) {
     const eligible =
       callbacks.onChoosePath &&
       !slot.needsSkillRespec &&
-      canChooseWarriorPath(c.classId, slot.shared.progression.level);
+      canChoosePath(c.classId, slot.shared.progression.level);
     const testButton =
       callbacks.onTestCharacter && !slot.needsSkillRespec
         ? `<button data-roster="test" data-focus="test" class="roster-wide" aria-haspopup="dialog" ${canMutate ? '' : 'disabled'}>Playtest console</button>`
         : '';
     const pathButton = eligible
-      ? `<button data-roster="path" data-focus="path" class="roster-wide" aria-haspopup="dialog" ${canMutate ? '' : 'disabled'}>${c.specialization ? 'Switch' : 'Choose'} Warrior path</button>`
+      ? `<button data-roster="path" data-focus="path" class="roster-wide" aria-haspopup="dialog" ${canMutate ? '' : 'disabled'}>${c.specialization ? 'Switch' : 'Choose'} ${CLASS_DEFINITIONS[c.classId].label} path</button>`
       : '';
     root.innerHTML = choosing
       ? `<div class="roster-identity">${classSprite(c)}<div><h1 tabindex="-1" data-name></h1><p class="roster-class">${classLabel(c)}</p></div></div>
@@ -98,7 +99,7 @@ export function mountRoster(root: HTMLElement, callbacks: Callbacks) {
         article.setAttribute('aria-label', s.shared.character.name);
         const { character, progression } = s.shared;
         const { checkpoint, location, maxHp, progress, shortLabel, defeated } = rosterSlotViewModel(s);
-        article.innerHTML = `<div class="roster-identity">${classSprite(character)}<div><h2></h2><p class="roster-class">${classLabel(character)} · Level ${progression.level}</p></div></div>
+        article.innerHTML = `<div class="roster-identity">${classSprite(character)}<div><h2></h2><p class="roster-class">${classLabel(character)} · Level ${progression.level}</p>${s.needsSkillRespec ? '' : skillPointIndicator(progression)}</div></div>
      <p>${checkpoint ? `${defeated ? '<strong class="roster-defeated">Defeated</strong>' : `${location} · ${checkpoint.hp} / ${maxHp} Health`} · ${progress}` : 'Adventure ready to start'}</p>
      ${defeated ? '<p class="defeat-next">Restart from Wave 1 with your character and gear.</p>' : ''}
      <div class="actions"><button class="primary" data-roster="slot-play">${shortLabel}</button><button data-roster="view">View</button></div>`;

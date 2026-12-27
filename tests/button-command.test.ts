@@ -6,8 +6,8 @@ import { buttonCommand } from '../src/view/button-command';
 test('every combat button produces the matching command and only Study and Bind carry an amount', () => {
   for (const action of Object.values(CombatCommand)) {
     const expected = action === 'study' || action === 'bind' ? { type: action, amount: 2 } : { type: action };
-    expect(buttonCommand({ action }, { amount: 2, slot: 'rest' })).toStrictEqual(
-      action === 'study' ? { ...expected, slot: 'rest' } : expected,
+    expect(buttonCommand({ action }, { amount: 2, slot: 'immolation' })).toStrictEqual(
+      action === 'study' || action === 'discharge' ? { ...expected, slot: 'immolation' } : expected,
     );
   }
 });

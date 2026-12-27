@@ -1,8 +1,9 @@
 import { localRoster } from './local-roster';
 import { Progression } from '../src/game/progression';
-import { it, expect, vi } from 'vitest';
+import { assert, it, expect, vi } from 'vitest';
 import type { SaveLocks } from '../src/infrastructure/save-coordinator';
 import { characterId, currentRosterFixture, makeCheckpoint, makeWorld } from './fixtures';
+import { playtestGearOptions } from '../src/game/playtest-gear';
 import { projectAdventure, type RosterSave } from '../src/game/roster';
 
 function setup(count = 0, checkpoint = makeCheckpoint()) {
@@ -74,6 +75,27 @@ it('path testing requires an enabled build and a Warrior at level 10 or above', 
   );
   expect(f.store(true).read().roster!.slots[0]!.shared.character.specialization).toBe('berserker');
   expect((await setup(1, atXp(500)).store(true).transact(command)).kind).toBe('saved');
+});
+it('Wizard paths require level 10, match their parent class and survive switching', async () => {
+  const checkpoint = makeCheckpoint();
+  const wizardAt = (xp: number) =>
+    setup(1, {
+      ...checkpoint,
+      character: { ...checkpoint.character, classId: 'wizard' },
+      progression: new Progression(checkpoint.progression).awardXp(xp),
+    });
+  const command = { type: 'choosePath', id: characterId(0), expectedRevision: 1, path: 'archmage' } as const;
+  expect((await wizardAt(224).store(true).transact(command)).kind).toBe('invalid');
+  const f = wizardAt(225);
+  expect((await f.store().transact(command)).kind).toBe('invalid');
+  expect((await f.store(true).transact(command)).kind).toBe('saved');
+  expect((await f.store(true).transact({ ...command, expectedRevision: 2, path: 'champion' })).kind).toBe(
+    'invalid',
+  );
+  expect((await f.store(true).transact({ ...command, expectedRevision: 2, path: 'abjurer' })).kind).toBe(
+    'saved',
+  );
+  expect(projectAdventure(f.store(true).read().roster!.slots[0]!)?.character.specialization).toBe('abjurer');
 });
 it('creates one independent slot durably at full Health', async () => {
   const f = setup();
@@ -285,6 +307,93 @@ it.each([1, 2, 10, 16, 20, 1022])(
     if (wave === 16) expect(map.world.bossRoom).toBeDefined();
   },
 );
+
+it('scales the copy to wave tier, retaining affixes, higher gear and the original inventory', async () => {
+  const checkpoint = makeCheckpoint();
+  const weapon = 'weapon:magic:cunning:1:epic:aid,harm';
+  const armor = 'armor:resistance:6:rare:bind';
+  checkpoint.equipment = { weapon, armor };
+  checkpoint.inventory = { [weapon]: 2, 'weapon:magic:cunning:4:epic:aid,harm': 1 };
+  const store = setup(1, checkpoint).store(true);
+  const original = store.read().roster!.slots[0]!;
+  const equipment = {
+    weapon: playtestGearOptions(original.shared, 'weapon', 16).scaled,
+    armor: playtestGearOptions(original.shared, 'armor', 16).scaled,
+  };
+  expect(equipment).toEqual({ weapon: 'weapon:magic:cunning:4:epic:aid,harm', armor });
+  expect((await store.transact({ ...testCommand, equipment })).kind).toBe('saved');
+  const [source, copy] = store.read().roster!.slots;
+  assert.isDefined(copy);
+  expect(source).toEqual(original);
+  expect(copy.shared.equipment).toEqual(equipment);
+  expect(copy.shared.inventory).toEqual({ ...checkpoint.inventory, [weapon]: 3 });
+  expect(projectAdventure(copy)!.hp).toBe(17);
+});
+
+it('fills empty Wizard slots at wave tier and allows a different test build', async () => {
+  const checkpoint = makeCheckpoint();
+  checkpoint.character.classId = 'wizard';
+  const store = setup(1, checkpoint).store(true);
+  const source = store.read().roster!.slots[0]!;
+  expect(playtestGearOptions(source.shared, 'weapon', 16).scaled).toBe('weapon:magic:prowess-resistance:4');
+  expect(playtestGearOptions(source.shared, 'armor', 16).scaled).toBe('armor:prowess-resistance:4');
+  const equipment = { weapon: 'weapon:ranged:cunning:4', armor: 'armor:resistance:4' } as const;
+  expect((await store.transact({ ...testCommand, equipment })).kind).toBe('saved');
+  const copy = store.read().roster!.slots[1]!;
+  expect(copy.shared.equipment).toEqual(equipment);
+  expect(projectAdventure(copy)!.hp).toBe(13);
+});
+
+it.each(['common', 'rare', 'epic'] as const)(
+  'adds %s wave supplies to the copy and merges existing stacks',
+  async (supplies) => {
+    const checkpoint = makeCheckpoint();
+    const potion = `health-potion:${supplies}:4` as const;
+    checkpoint.consumables = { [potion]: 2, 'health-potion:common:1': 1 };
+    const store = setup(1, checkpoint).store(true);
+    const before = store.read().roster!.slots[0];
+    expect((await store.transact({ ...testCommand, supplies })).kind).toBe('saved');
+    const [source, copy] = store.read().roster!.slots;
+    assert.isDefined(copy);
+    expect(source).toEqual(before);
+    const stocked = {
+      [potion]: 7,
+      'health-potion:common:1': 1,
+      [`resource-potion:${supplies}:4`]: 3,
+      [`prowess-elixir:${supplies}:4`]: 1,
+      [`cunning-elixir:${supplies}:4`]: 1,
+      [`resistance-elixir:${supplies}:4`]: 1,
+    };
+    expect(copy.shared.consumables).toEqual(stocked);
+    expect(projectAdventure(copy)!.consumables).toEqual(stocked);
+  },
+);
+
+it('keeps the original bag on request and rejects overflowing item counts', async () => {
+  const checkpoint = makeCheckpoint();
+  checkpoint.consumables = { 'health-potion:rare:4': Number.MAX_SAFE_INTEGER };
+  const f = setup(1, checkpoint);
+  const store = f.store(true);
+  expect((await store.transact({ ...testCommand, supplies: 'rare' })).kind).toBe('invalid');
+  expect(f.storage.setItem).not.toHaveBeenCalled();
+  expect((await store.transact({ ...testCommand, supplies: 'keep' })).kind).toBe('saved');
+  expect(store.read().roster!.slots[1]!.shared.consumables).toEqual(checkpoint.consumables);
+});
+
+it('rejects gear outside the console choices without changing the roster', async () => {
+  const f = setup(1);
+  const store = f.store(true);
+  for (const weapon of [
+    'weapon:magic:cunning:5',
+    'weapon:melee:cunning:4:rare:harm',
+    'armor:resistance:4',
+  ] as const) {
+    expect((await store.transact({ ...testCommand, equipment: { weapon, armor: null } })).kind).toBe(
+      'invalid',
+    );
+  }
+  expect(f.storage.setItem).not.toHaveBeenCalled();
+});
 
 it('rejects disabled, stale, invalid and over-capacity playtest requests without writing', async () => {
   const f = setup(1);

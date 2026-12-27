@@ -8,7 +8,7 @@ import type { MonsterAffix } from '../src/game/monster-rarity';
 const hero = createStarterCharacter();
 const miss = () => 0;
 const enemy = { species: 'slime' as const, stats: { maxHp: 6, attack: 3, defense: 3, initiative: 3, xp: 4 } };
-const start = (affixes: MonsterAffix[], initiative = 3, classId = hero.classId) =>
+const start = (affixes: MonsterAffix[], initiative = 3, classId = hero.classId, rng = miss) =>
   createBattle({
     heroHp: 5,
     baseCharacter: { ...hero, classId },
@@ -19,7 +19,7 @@ const start = (affixes: MonsterAffix[], initiative = 3, classId = hero.classId) 
       affixTier: 1,
       stats: { ...enemy.stats, initiative },
     },
-    rng: miss,
+    rng,
   });
 
 function melee(state: ReturnType<typeof start>, successes: number) {
@@ -27,8 +27,11 @@ function melee(state: ReturnType<typeof start>, successes: number) {
   return new Battle(state).resolveTurn('melee', { rng: () => (draw++ < successes ? 0.8 : 0) });
 }
 
-test('Swift adds two opening dice without changing the raw tie breaker', () => {
-  const draws: number[] = [];
+test.each([
+  [6, 12],
+  [600, 1024],
+])('Swift rolls %i Initiative with %i dice and preserves the raw tiebreaker', (initiative, dice) => {
+  let draws = 0;
   const battle = createBattle({
     heroHp: 5,
     baseCharacter: hero,
@@ -37,16 +40,23 @@ test('Swift adds two opening dice without changing the raw tie breaker', () => {
       rarity: 'rare',
       affixes: ['swift'],
       affixTier: 1,
-      stats: { ...enemy.stats, initiative: 6 },
+      stats: { ...enemy.stats, initiative },
     },
     rng: () => {
-      draws.push(1);
+      draws++;
       return 0;
     },
   });
-  expect(draws).toHaveLength(14);
-  expect(battle.initiative.enemy.rawInitiative).toBe(6);
-  expect(battle.turnOrder[0].combatant).toBe('hero');
+  expect(draws - battle.initiative.hero.rawInitiative).toBe(dice);
+  expect(battle.initiative.enemy.rawInitiative).toBe(initiative);
+  expect(battle.turnOrder[0].combatant).toBe(initiative === 6 ? 'hero' : 'enemy');
+});
+
+test('Swift uses normal Initiative to detect a prepared Rogue', () => {
+  const battle = start(['swift'], 14, 'rogue', () => 0.8);
+  const prepared = new Battle(battle).resolveTurn('openingPrepare');
+  const turn = new Battle(prepared).resolveTurn('melee', { rng: miss });
+  expect(turn.lastTurn?.[0]).toMatchObject({ kind: 'stealth', detection: { original: Array(14).fill(1) } });
 });
 
 test('Guarded absorbs a real hit before a surviving injury arms Regenerating', () => {

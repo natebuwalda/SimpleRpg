@@ -1,5 +1,5 @@
 import type { RandomSource } from '../game/dice';
-import { canChooseWarriorPath, isWarriorPath, type WarriorPath } from '../game/specialization';
+import { canChoosePath, isPathFor, type ClassPath } from '../game/specialization';
 import { clampSavedExpedition } from '../game/expedition-save';
 import { changeExpedition, type ExpeditionStoreAction } from '../game/expedition-transactions';
 import { bossStats } from '../game/bosses';
@@ -32,6 +32,7 @@ import { startingResources } from '../game/combat-actions';
 import { isStartingAllocation, type SkillRatings } from '../game/skills';
 import { World, createCheckpoint, generateWorld, restartCheckpoint, startAtTestWave } from '../game/world';
 import { createProgression, parseProgression, Progression, type Rating } from '../game/progression';
+import { equipPlaytestCopy, stockPlaytestCopy } from '../game/playtest-gear';
 import { isWave, Wave } from '../game/waves';
 import { monsterThreat } from '../game/monster-rarity';
 import { Equipment, equippedCharacter, type GearLoadout } from '../game/gear';
@@ -68,7 +69,7 @@ export type RosterCommand =
   | (SlotRevision & SlotCommand);
 
 type SlotCommand =
-  | { type: 'choosePath'; path: WarriorPath }
+  | { type: 'choosePath'; path: ClassPath }
   | { type: 'newAdventure' }
   | { type: 'updateExpedition'; action: ExpeditionStoreAction }
   | {
@@ -188,7 +189,7 @@ export class RosterService {
     });
   }
 
-  private testCopy(source: RosterSlot, { level, wave }: TestCharacterCommand) {
+  private testCopy(source: RosterSlot, { level, wave, equipment, supplies = 'keep' }: TestCharacterCommand) {
     if (!isWave(wave)) return null;
     const progression = parseProgression({ ...createProgression(source.shared.progression.curve), level });
     if (!progression) return null;
@@ -199,7 +200,10 @@ export class RosterService {
         .slice(0, 19)
         .replace(/[\uD800-\uDBFF]$/, '')
         .trimEnd();
-    const shared = { ...source.shared, character: { ...base, name }, progression };
+    const gear = equipment === undefined ? {} : equipPlaytestCopy(source.shared, wave, equipment);
+    const consumables = stockPlaytestCopy(source.shared.consumables, wave, supplies);
+    if (!gear || !consumables) return null;
+    const shared = { ...source.shared, ...gear, consumables, character: { ...base, name }, progression };
     const initial = this.startAdventure(shared);
     const checkpoint = startAtTestWave(initial, wave, this.options.newWaveRandom);
     return withAdventure(
@@ -321,8 +325,8 @@ export class RosterService {
         !this.options.allowPathTesting ||
         previous.needsSkillRespec ||
         previous.revision === Number.MAX_SAFE_INTEGER ||
-        !canChooseWarriorPath(character.classId, progression.level) ||
-        !isWarriorPath(command.path) ||
+        !canChoosePath(character.classId, progression.level) ||
+        !isPathFor(character.classId, command.path) ||
         command.path === character.specialization
       )
         return null;
