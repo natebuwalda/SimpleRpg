@@ -1,3 +1,4 @@
+import type { StatusChit } from './status-chits';
 import { DESKTOP_BATTLE_QUERY, PORTRAIT_BATTLE_QUERY } from './stage-layout';
 
 export function mountBattleLayout(root: HTMLElement, inBattle: () => boolean) {
@@ -44,6 +45,21 @@ export function mountBattleLayout(root: HTMLElement, inBattle: () => boolean) {
     if (focused instanceof HTMLElement && screen.contains(focused)) focused.focus({ preventScroll: true });
   }
 
+  function revealNewHeroStatus(previous: StatusChit[]) {
+    if (!inBattle() || !portraitCombat.matches) return;
+    const added = Array.from(root.querySelectorAll<HTMLElement>('[data-status-side="hero"]')).find(
+      (button) => !previous.some((status) => status.id === button.dataset.statusId),
+    );
+    if (!added) return;
+    const top = Math.floor(added.getBoundingClientRect().top);
+    const controls = root.querySelector('.phone-combat-tools')?.getBoundingClientRect();
+    if (!controls) return;
+    // Keep both the new badge and the commands visible with the smallest possible scroll.
+    const bottom = Math.ceil(controls.bottom) - window.innerHeight;
+    if (bottom > top) return;
+    if (top < 0 || bottom > 0) window.scrollBy(0, top < 0 ? top : bottom);
+  }
+
   function fitTurnAboveInspection(inspection: HTMLDetailsElement) {
     if (!inBattle() || desktopCombat.matches || !inspection.open) return;
     const result = root.querySelector('.result-region')?.getBoundingClientRect();
@@ -75,5 +91,5 @@ export function mountBattleLayout(root: HTMLElement, inBattle: () => boolean) {
     const inspection = root.querySelector<HTMLDetailsElement>('.combat-inspection[open]');
     if (inspection) fitTurnAboveInspection(inspection);
   });
-  return { arrangeBattleDetails, portraitCombat };
+  return { arrangeBattleDetails, portraitCombat, revealNewHeroStatus };
 }

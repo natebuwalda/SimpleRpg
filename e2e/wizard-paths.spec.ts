@@ -97,11 +97,13 @@ test('Wizard playtest saves each path and offers only its spells on phone and de
         await button('Prepare Retribution').click();
         await expect(page.getByLabel('Active preparations')).toContainText('Retribution 1');
         await expect(bomb).toHaveCount(0);
+        await button('Study').evaluate((button) => button.scrollIntoView({ block: 'center' }));
         await button('Study').click();
         await page.getByRole('radio', { name: 'Rest' }).check();
         await setCombatFaces(page, [8, ...Array(59).fill(1)]);
         await button('Prepare Rest').click();
         await expect(bomb).toBeInViewport({ ratio: 1 });
+        await expect(button('Discharge')).toBeInViewport({ ratio: 1 });
         await bomb.tap();
         await expect(page.locator('#hero-effect-detail')).toContainText('1 damage before Defense');
         await bomb.tap();
@@ -109,6 +111,16 @@ test('Wizard playtest saves each path and offers only its spells on phone and de
         await setCombatFaces(page, Array(60).fill(1));
         await button('Discharge Retribution').click();
         await expect(bomb).toHaveCount(0);
+
+        // Wider fallback fonts can push the second command row below the fold.
+        await page.addStyleTag({ content: '.combat-hero { font-family: monospace; font-size: 18px; }' });
+        await button('Study').click();
+        await page.getByRole('radio', { name: 'Retribution' }).check();
+        await page.evaluate(() => window.scrollTo(0, 0));
+        await setCombatFaces(page, [8, ...Array(59).fill(1)]);
+        await button('Prepare Retribution').click();
+        await expect(bomb).toBeInViewport({ ratio: 1 });
+        await expect(button('Discharge')).toBeInViewport({ ratio: 1 });
         await setCombatFaces(page, Array(60).fill(1));
       }
       await button(path === 'Archmage' ? 'Nuke' : path === 'Evoker' ? 'Explosion' : 'Magic').click();
