@@ -141,7 +141,7 @@ function battleTransition(
   const command = action.type === 'useItem' ? action : action.type;
   const battle = new Battle(state.battle).resolveTurn(command, {
     rng,
-    slot: action.type === 'study' ? action.slot : undefined,
+    slot: action.type === 'study' || action.type === 'discharge' ? action.slot : undefined,
     amount: action.type === 'study' || action.type === 'bind' ? action.amount : undefined,
     mode,
   });

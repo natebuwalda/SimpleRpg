@@ -84,7 +84,7 @@ test('six monsters fit a phone with distinct map outlines and battle glows', asy
   await expect(swift).toBeInViewport({ ratio: 1 });
   await expect(frenzied).toBeInViewport({ ratio: 1 });
   await swift.click();
-  await expect(enemy.locator('#enemy-effect-detail')).toContainText('opening initiative dice');
+  await expect(enemy.locator('#enemy-effect-detail')).toContainText('Doubles opening initiative dice');
   await frenzied.click();
   await expect(enemy.locator('#enemy-effect-detail')).toContainText('at half Health or lower');
   await frenzied.click();

@@ -13,7 +13,7 @@ import { equippedCharacter } from '../game/gear';
 import type { KitTier, RosterSlot } from '../game/roster';
 import type { ExpeditionUiAction } from '../game/types';
 import { unusedSkillSummary } from './unused-skills';
-import { advancementControls } from './advancement';
+import { advancementControls, skillPointIndicator } from './advancement';
 import { gearDetail } from './equipment';
 import { saveRecovery } from './save-recovery';
 
@@ -87,6 +87,7 @@ function routeMarkup(save: ExpeditionProgress, slot: RosterSlot, canChange: bool
     return { final, earlyFinaleNotice, roll, warning, canEnter, reward };
   };
   const { final, earlyFinaleNotice, roll, warning, canEnter, reward } = describeCurrentStop();
+  const canManageCharacter = canChange && !warning;
   return `<div class="expedition-stage">
     <section class="expedition-panel" aria-label="Route"><h2>Route</h2><ol class="expedition-list">${route.nodes
       .map((node, index) => {
@@ -137,10 +138,10 @@ function routeMarkup(save: ExpeditionProgress, slot: RosterSlot, canChange: bool
       }
       ${button('retreat', 'Retreat', !canChange)}
     </section>
-    <aside class="expedition-panel" aria-label="Expedition supplies">${kits(slot, canChange && !warning)}
-      <details class="game-details" data-expedition-detail="character"><summary>${uiArtIcon('character')}Character</summary>
+    <aside class="expedition-panel" aria-label="Expedition supplies">${kits(slot, canManageCharacter)}
+      <details class="game-details" data-expedition-detail="character"><summary>${uiArtIcon('character')}<span>Character</span>${canManageCharacter ? skillPointIndicator(slot.shared.progression) : ''}</summary>
         <div class="detail-content"><p aria-label="Character progression">${new Progression(slot.shared.progression).summary}</p>
-        ${advancementControls(slot.shared, canChange && !warning)}${unusedSkillSummary()}</div></details></aside></div>`;
+        ${advancementControls(slot.shared, canManageCharacter)}${unusedSkillSummary()}</div></details></aside></div>`;
 }
 
 function summaryMarkup({ run: { route }, rewards, defeatedAt }: ExpeditionProgress) {

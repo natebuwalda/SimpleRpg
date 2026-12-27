@@ -263,8 +263,11 @@ for (const ending of ['clear', 'defeat', 'bypass'] as const) {
     await page.getByRole('button', { name: 'Equip Kit (Tier 2)' }).click();
     await expect(page.getByLabel('Fortitude')).toHaveText(`${fortitude} / 4 Fortitude`);
     if (ending === 'clear') {
+      const summary = page.locator('[data-expedition-detail="character"] summary');
+      await expect(summary).toContainText('2 skill points available');
       await page.getByText('Character', { exact: true }).click();
       await page.getByRole('button', { name: 'Raise Navigation' }).click();
+      await expect(summary).toContainText('1 skill point available');
       await expect(page.getByLabel('Character progression')).toContainText('1 point available');
       expect((await runSave(page)).shared.progression.investments.skills.navigation).toBe(1);
     }

@@ -14,11 +14,22 @@ A small browser RPG. Create a character, explore eight biomes, collect gear, and
 2. Tap the movement controls or use arrows/WASD. Step onto a monster to fight it. The first map is a Forest tutorial with three Slimes and an optional boss.
 3. Use **Character** to equip gear or spend Skill points. Check side paths for treasure and visit shops to buy supplies or sell spare gear.
 
-### Iteration 36 Warrior playtest
+### Iteration 37 path playtest
 
 In local development (`npm run dev`) and Acceptance, open **Your adventures → View → Playtest console** on a saved character. Choose the level and Adventure wave independently. The defaults are level 10 and Wave 16. **Create test copy** uses a spare roster slot and opens the copy for path selection. The original character, Adventure and Exploration runs stay intact.
 
-The copy keeps the starting build, equipment, inventory, gold and supplies. It begins a fresh Adventure at full Health, with no active expedition, no chosen path and all level-up points unspent. Skipped waves grant no loot. Use the character screen to spend points in the Adventure. Beta and Production do not enable the console.
+**Match wave** raises each equipped item to at least the wave’s base tier (Tier 4 at Wave 16), preserving its type, bonuses and affixes. Empty slots use the class starter item at that tier. Choose **Keep current** for either slot or select a common weapon or armor with different bonuses at the wave tier. Replaced items go to the copy’s inventory.
+
+**Supplies** adds five Health Potions, three Resource Potions and one of each elixir at the selected wave’s base tier. Rare is the default. You can also choose Common or Epic. Select **Keep current only** to skip adding items.
+
+The copy keeps the starting build, inventory, gold and existing supplies. It begins a fresh Adventure at full Health, with no active expedition, no chosen path and all level-up points unspent. Skipped waves grant no loot. Use the character screen to spend points in the Adventure. Beta and Production do not enable the console.
+
+At level 10 or later, open **Your adventures → View → Choose Wizard path**. Defer or switch between fights just as for Warriors. All paths keep Study, Rest and basic attacks. From level 1, total reservations across all slots, including Rest, cannot exceed Cunning + Arcana. Resources still depend on Cunning + Resistance. Each Wizard path has its own portrait, walking animation and combat sprite.
+
+- **Archmage** keeps all four preparations and Nuke. Meditation takes a turn to restore 25% of maximum Resources, rounded up, within unreserved capacity. Rest handles Concentration.
+- **Evoker** studies Explosion and Rest. Explosion costs one free Resource per cast. Add one damage per point reserved for Explosion to half of (Cunning + Arcana), multiply by Concentration and round down before Defense. Casting keeps the reservation.
+- **Abjurer** keeps Rest and basic Magic. Study up to four auras together. Enfeeblement removes one enemy attack die per success before each attack. Immolation deals one damage on any success at the start of an enemy turn. Celerity rolls bonus initiative for the next round. These pools use reserved points times current Concentration, rounded down. Retribution adds one Arcane Bomb stack per reserved point whenever an attack costs Health.
+- **Discharge** spends the selected reservation. Retribution deals all stored stacks as damage against Defense. Immolation rolls its pool against Defense without the one-damage limit. Celerity guarantees first action next round. Releasing through Study instead refunds the reservation and clears any stacks tied to it.
 
 Open **Your adventures → View → Choose Warrior path** at level 10 or later. Cancel to keep playing as a Warrior. Use **Switch Warrior path** from the same screen to compare builds between fights. The choice applies to Adventure and Explore. Look for the new portrait, walking frames and battle stance after choosing or switching paths. Existing characters start undecided. The test uses an optional field in the shared character record and keeps the v29 save key.
 
@@ -104,7 +115,7 @@ After clearing the required encounters, select **Find more monsters** for a new 
 
 Easy, Medium, and Hard have base threat of 1, 2, and 3. Common monsters have no affixes or extra threat. Rare monsters add 1 threat and one affix starting at Wave 2. Epics add 2 threat and two distinct affixes starting at Wave 4. The Wave 1–12 budgets are 3, 4, 5, 7, 8, 10, 11, 13, 14, 16, 18, and 19. From Wave 13 onward, four distinct Hard Epics spend 20 threat per wave. Each wave past 13 adds one point to all four of their combat stats.
 
-Rare monsters have blue outlines and Epics have purple outlines on the map. In battle they glow in those same colors. **Swift** adds opening initiative dice. **Guarded** absorbs damage from the first damaging hit. **Regenerating** heals on two turns after the monster survives its first wound. **Frenzied** increases attack dice when the monster reaches half Health and stays active through healing. Affixes use the base wave gear tier up to Tier 3.
+Rare monsters have blue outlines and Epics have purple outlines on the map. In battle they glow in those same colors. **Swift** doubles opening Initiative dice up to the 1,024-dice cap. Tiebreakers and Stealth detection still use the original Initiative. The other affixes scale with the base wave gear tier up to Tier 3. **Guarded** absorbs damage from the first damaging hit. **Regenerating** heals on two turns after the monster survives its first wound. **Frenzied** increases attack dice when the monster reaches half Health and stays active through healing.
 
 Reload restores the saved layout, position, remaining monsters, defeats, and biome rotation. Restart restores the original Wave 1 map and full Health while preserving XP, levels, and gear. Use **Retry save** after an autosave failure. Acceptance also offers **Skip to next biome** for eligible maps and **Find and Spawn Boss** for quick boss tests.
 

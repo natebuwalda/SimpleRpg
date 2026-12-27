@@ -1,5 +1,11 @@
-import { isStudySlot, type StudySlot } from './preparation';
-import { classActions, CombatCommand, nukePower } from './combat-actions';
+import {
+  isStudySlot,
+  meditationRecovery,
+  remainingPreparation,
+  studySlots,
+  type StudySlot,
+} from './preparation';
+import { classActions, CombatCommand, explosionPower, nukePower, auraDice } from './combat-actions';
 import { rollPool, type RandomSource } from './dice';
 import type { BattleClassAction, BattleState, TurnRolls } from './types';
 
@@ -126,39 +132,102 @@ const rogue: ClassStrategy<'exploit'> = {
     };
   },
 };
+type WizardAction = Extract<BattleClassAction, { kind: 'nuke' }>;
+function discharge(action: WizardAction, { slot, defense, rng, hurtEnemy }: Turn): Outcome {
+  if (slot !== 'immolation' && slot !== 'retribution' && slot !== 'celerity') throw Error('Invalid aura');
+  const spent = action.slots[slot];
+  const power = slot === 'retribution' ? (action.bombs ?? 0) : auraDice(spent, action.concentration);
+  const attack = slot === 'immolation' ? rollPool(power, rng) : undefined;
+  const block = slot === 'celerity' ? undefined : rollPool(defense(), rng);
+  const damage = block ? hurtEnemy(Math.max(0, (attack?.successes ?? power) - block.successes)) : 0;
+  return {
+    action: { ...action, slots: { ...action.slots, [slot]: 0 }, ...(slot === 'retribution' && { bombs: 0 }) },
+    entry: { kind: 'discharge', slot, spent, power, damage, attack, defense: block },
+  };
+}
+function dischargeReason(action: WizardAction, slot: StudySlot) {
+  if (action.path !== 'abjurer' || (slot !== 'immolation' && slot !== 'celerity' && slot !== 'retribution'))
+    return unavailable;
+  if (!action.slots[slot]) return 'Prepare this aura first.';
+  return slot === 'retribution' && !action.bombs ? 'Take a damaging hit to charge Arcane Bomb.' : null;
+}
+function studyReason(action: WizardAction, slot: StudySlot, currentResources: number, amount?: number) {
+  if (!isStudySlot(slot) || !studySlots(action.path).includes(slot)) return unavailable;
+  if (action.slots[slot] > 0) return null;
+  if (currentResources === 0) return 'Study requires an available Resource.';
+  const remaining = remainingPreparation(action.damage, action.slots);
+  if (!remaining) return 'Preparation full. Release a slot to make room.';
+  if (amount !== undefined && amount > remaining && remaining < currentResources)
+    return 'Only ' + remaining + ' Preparation remaining.';
+  if (slot === 'nuke' && amount !== 1) return 'Nuke reserves exactly one Resource.';
+  return validResourceAmount(amount, currentResources)
+    ? null
+    : 'Enter a whole number within your available Resources.';
+}
 const wizard: ClassStrategy<'nuke'> = {
   reason(action, { command, currentResources, amount, slot = 'shield' }) {
-    if (command === CombatCommand.Nuke)
-      return currentResources > 0 ? null : 'Nuke requires one available Resource.';
-    if (command === CombatCommand.Study) {
-      if (!isStudySlot(slot)) return unavailable;
-      if (action.slots[slot] > 0) return null;
-      if (currentResources === 0) return 'Study requires an available Resource.';
-      if (slot === 'nuke' && amount !== 1) return 'Nuke reserves exactly one Resource.';
-      return validResourceAmount(amount, currentResources)
+    if (command === 'discharge') return dischargeReason(action, slot);
+    if (command === 'meditation') {
+      if (action.path !== 'archmage') return unavailable;
+      return meditationRecovery(action.maxResources, currentResources, action.slots) > 0
         ? null
-        : 'Enter a whole number within your available Resources.';
+        : 'No unreserved Resources to restore.';
     }
+    if (command === 'explosion')
+      return action.path !== 'evoker'
+        ? unavailable
+        : currentResources > 0
+          ? null
+          : 'Explosion requires one available Resource.';
+    if (command === CombatCommand.Nuke) {
+      if (action.path === 'evoker' || action.path === 'abjurer') return unavailable;
+      return currentResources > 0 ? null : 'Nuke requires one available Resource.';
+    }
+    if (command === CombatCommand.Study) return studyReason(action, slot, currentResources, amount);
     return unavailable;
   },
-  play(action, { command, amount, slot = 'shield', defense: enemyDefense, rng, hurtEnemy }) {
+  play(action, turn) {
+    if (turn.command === 'discharge') return discharge(action, turn);
+    const { command, amount, slot = 'shield', defense: enemyDefense, rng, hurtEnemy } = turn;
     if (command === CombatCommand.Study) {
       const released = action.slots[slot];
       const reservedResources = released > 0 ? 0 : amount!;
       const currentResources = action.currentResources + released - reservedResources;
       return {
-        action: { ...action, slots: { ...action.slots, [slot]: reservedResources }, currentResources },
+        action: {
+          ...action,
+          slots: { ...action.slots, [slot]: reservedResources },
+          ...(slot === 'retribution' && { bombs: 0 }),
+          currentResources,
+        },
         entry: { kind: 'study', slot, reservedResources, released, currentResources },
       };
     }
-    if (command !== CombatCommand.Nuke) return;
-    const baseDamage = nukePower(action.damage, action.slots.nuke > 0, action.concentration);
+    if (command === 'meditation') {
+      const amount = meditationRecovery(action.maxResources, action.currentResources, action.slots);
+      const currentResources = action.currentResources + amount;
+      return {
+        action: { ...action, currentResources },
+        entry: { kind: 'meditation', amount, currentResources },
+      };
+    }
+    if (command !== CombatCommand.Nuke && command !== 'explosion') return;
+    const baseDamage =
+      command === 'explosion'
+        ? explosionPower(action.damage, action.slots.explosion, action.concentration)
+        : nukePower(action.damage, action.slots.nuke > 0, action.concentration);
     const defense = rollPool(enemyDefense(), rng);
     const damage = hurtEnemy(Math.max(0, baseDamage - defense.successes));
     const currentResources = action.currentResources - 1;
     return {
       action: { ...action, currentResources },
-      entry: { kind: 'nuke', baseDamage, defense, damage, currentResources },
+      entry: {
+        kind: command,
+        baseDamage,
+        defense,
+        damage,
+        currentResources,
+      },
     };
   },
 };

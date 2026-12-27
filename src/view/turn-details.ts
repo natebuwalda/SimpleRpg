@@ -62,6 +62,14 @@ class TurnFormat {
   }
 }
 
+function describeSpell(entry: Entries['nuke'], { health, enemyName }: TurnFormat) {
+  return `${CLASS_ACTION_DEFINITIONS[entry.kind].label}: ${health('player-damage', entry.damage, `${entry.damage} damage`)}. ${enemyName} blocked ${Math.min(entry.baseDamage, entry.defense.successes)} of ${entry.baseDamage} with Defense. Spent 1 Resource. ${entry.currentResources} remaining.`;
+}
+function spellRoll(entry: Entries['nuke'], context: TurnFormat) {
+  return (
+    diceText(context.enemyName + ' defense dice', entry.defense) + '<p>' + context.describe(entry) + '</p>'
+  );
+}
 const descriptions: TurnVisitor = {
   exploit(entry, { health }) {
     return `Exploit: ${health('player-damage', entry.damage, `${entry.damage} direct damage`)}. Converted ${entry.stacks} stacks and gained ${entry.resourceGain} Resources. ${entry.currentResources} remaining.`;
@@ -70,8 +78,28 @@ const descriptions: TurnVisitor = {
     if (compact) return 'Momentum: 1 stack gained.';
     return `Momentum: 1 stack gained (${entry.stacks} total). Spent ${entry.cost} Resources. ${entry.currentResources} remaining.`;
   },
-  nuke(entry, { health, enemyName }) {
-    return `Nuke: ${health('player-damage', entry.damage, `${entry.damage} damage`)}. ${enemyName} blocked ${Math.min(entry.baseDamage, entry.defense.successes)} of ${entry.baseDamage} with Defense. Spent 1 Resource. ${entry.currentResources} remaining.`;
+  nuke: describeSpell,
+  explosion: describeSpell,
+  arcaneBomb(entry) {
+    return 'Arcane Bomb: +' + entry.added + ' stacks (' + entry.total + ' total).';
+  },
+  discharge(entry, { health }) {
+    const result =
+      entry.slot === 'celerity'
+        ? 'First next round'
+        : health('player-damage', entry.damage, entry.damage + ' damage') +
+          ' from ' +
+          (entry.attack?.successes ?? entry.power) +
+          ' before Defense';
+    return 'Discharged ' + SLOT_NAMES[entry.slot] + ': ' + result + '. Spent ' + entry.spent + ' Resources.';
+  },
+  meditation(entry) {
+    return `Meditation: Restored ${entry.amount} ${entry.amount === 1 ? 'Resource' : 'Resources'}. ${entry.currentResources} available.`;
+  },
+  aura(entry, { health }) {
+    if (entry.slot === 'enfeeblement') return `Enfeeblement: −${entry.amount} attack dice.`;
+    if (entry.slot === 'celerity') return 'Celerity: +' + entry.amount + ' initiative successes next round.';
+    return 'Immolation: ' + health('player-damage', entry.amount, entry.amount + ' damage') + '.';
   },
   monsterGuarded(entry, { enemyName }) {
     return `${enemyName} used Guarded to absorb ${entry.absorbed} damage.`;
@@ -233,9 +261,18 @@ const rolls: Partial<TurnVisitor> = {
   momentum(entry, context) {
     return '<p>' + context.describe(entry) + '</p>';
   },
-  nuke(entry, context) {
+  nuke: spellRoll,
+  explosion: spellRoll,
+  aura(entry, context) {
+    return diceText(SLOT_NAMES[entry.slot] + ' dice', entry.roll) + '<p>' + context.describe(entry) + '</p>';
+  },
+  discharge(entry, context) {
     return (
-      diceText(context.enemyName + ' defense dice', entry.defense) + '<p>' + context.describe(entry) + '</p>'
+      (entry.attack ? diceText('Immolation dice', entry.attack) : '') +
+      (entry.defense ? diceText(context.enemyName + ' defense dice', entry.defense) : '') +
+      '<p>' +
+      context.describe(entry) +
+      '</p>'
     );
   },
   stealth(entry, context) {

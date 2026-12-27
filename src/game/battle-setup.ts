@@ -1,3 +1,4 @@
+import { isWarriorPath, isWizardPath } from './specialization';
 import { emptyPreparations } from './preparation';
 import { Character } from './character';
 import { Consumables, withElixir, type ConsumableState } from './consumable-effects';
@@ -37,7 +38,7 @@ function createClassAction(
     case 'warrior':
       return {
         kind: 'momentum',
-        ...(character.specialization && { path: character.specialization }),
+        ...(isWarriorPath(character.specialization) && { path: character.specialization }),
         stacks: 0n,
         currentResources: Math.min(
           maxResources,
@@ -48,6 +49,7 @@ function createClassAction(
     case 'wizard':
       return {
         kind: 'nuke',
+        ...(isWizardPath(character.specialization) && { path: character.specialization }),
         damage: getNukeDamage(character),
         concentration: 1,
         slots: emptyPreparations(),
@@ -124,7 +126,7 @@ class BattleFactory {
     const battleEnemy = this.enemy(inputEnemy);
     const enemy = battleEnemy.stats;
     const affixes = battleEnemy.kind === 'boss' ? [] : battleEnemy.affixes;
-    const swift = battleEnemy.kind !== 'boss' && affixes.includes('swift') ? battleEnemy.affixTier + 1 : 0;
+    const enemyInitiativeDice = affixes.includes('swift') ? enemy.initiative * 2 : enemy.initiative;
 
     const heroStats = new Character(character);
     const stats = heroStats.stats;
@@ -133,7 +135,7 @@ class BattleFactory {
     const enemyOrder = this.initiative(
       'enemy',
       enemy.initiative,
-      Math.min(enemy.initiative + swift, MAX_COMBAT_POOL),
+      Math.min(enemyInitiativeDice, MAX_COMBAT_POOL),
     );
     return {
       baseCharacter,

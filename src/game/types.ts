@@ -89,7 +89,25 @@ export type TurnRolls = readonly (
     }
   | { kind: 'exploit'; damage: number; stacks: bigint; resourceGain: number; currentResources: number }
   | { kind: 'momentum'; stacks: bigint; cost: number; currentResources: number }
-  | { kind: 'nuke'; baseDamage: number; defense: PoolRoll; damage: number; currentResources: number }
+  | { kind: 'meditation'; amount: number; currentResources: number }
+  | { kind: 'aura'; slot: 'immolation' | 'celerity' | 'enfeeblement'; amount: number; roll: PoolRoll }
+  | { kind: 'arcaneBomb'; added: number; total: number }
+  | {
+      kind: 'discharge';
+      slot: 'retribution' | 'celerity' | 'immolation';
+      spent: number;
+      power: number;
+      damage: number;
+      attack?: PoolRoll;
+      defense?: PoolRoll;
+    }
+  | {
+      kind: 'nuke' | 'explosion';
+      baseDamage: number;
+      defense: PoolRoll;
+      damage: number;
+      currentResources: number;
+    }
   | { kind: 'monsterGuarded'; absorbed: number }
   | { kind: 'monsterRegenerating'; healed: number; remaining: number }
   | { kind: 'monsterFrenzied'; bonus: number }
@@ -130,7 +148,14 @@ export type TurnRolls = readonly (
 )[];
 export type BattleClassAction = { currentResources: number; maxResources: number } & (
   | { kind: 'momentum'; stacks: bigint; path?: import('./specialization').WarriorPath }
-  | { kind: 'nuke'; damage: number; slots: Preparations; concentration: number }
+  | {
+      kind: 'nuke';
+      path?: import('./specialization').WizardPath;
+      damage: number;
+      slots: Preparations;
+      concentration: number;
+      bombs?: number;
+    }
   | {
       kind: 'exploit';
       stacks: bigint;
@@ -226,7 +251,8 @@ export type GameState =
       lastTurn?: TurnRolls | null;
     };
 export type BattleCommand =
-  | { type: Exclude<CombatCommand, 'study' | 'bind'> }
+  | { type: Exclude<CombatCommand, 'study' | 'bind' | 'discharge'> }
+  | { type: 'discharge'; slot?: StudySlot }
   | { type: 'study'; slot?: StudySlot; amount?: number }
   | { type: 'bind'; amount?: number }
   | { type: 'useItem'; item: ConsumableId };
@@ -251,6 +277,8 @@ export type ExpeditionUiAction =
 
 export type TestCharacterCommand = {
   type: 'createTestCharacter';
+  supplies?: import('./playtest-gear').PlaytestSupplies;
+  equipment?: GearLoadout;
   id: CharacterId;
   expectedRevision: number;
   wave: number;
@@ -263,7 +291,7 @@ export type UiAction =
       type: 'choosePath';
       id: CharacterId;
       expectedRevision: number;
-      path: import('./specialization').WarriorPath;
+      path: import('./specialization').ClassPath;
     }
   | ExpeditionUiAction
   | { type: 'exploreSlot'; id: CharacterId }

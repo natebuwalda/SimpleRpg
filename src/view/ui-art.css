@@ -1486,6 +1486,9 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
 }
 
 @media (max-width: 979px), (max-height: 600px) {
+  .four-combat-actions:has(button:last-child:nth-child(3)) button:last-child {
+    grid-column: 1/-1;
+  }
   .game-shell[data-mode='battle'] .four-combat-actions:has(button:nth-child(5)) {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }

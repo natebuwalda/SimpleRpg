@@ -9,6 +9,22 @@ declare global {
   }
 }
 
+test('the map shortcut reveals skills without spending and tracks remaining points', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 });
+  await seed(page, { ...checkpoint, progression: { ...checkpoint.progression, level: 2 } });
+  const shortcut = page.getByRole('button', { name: 'Spend 2 skill points', exact: true });
+  await expect(shortcut).toBeInViewport({ ratio: 1 });
+  await shortcut.click();
+  await expect(page.getByRole('group', { name: 'Spend skill points' })).toBeFocused();
+  await expect(shortcut).toBeVisible();
+  const raise = page.getByRole('button', { name: 'Raise Melee' });
+  await expect(raise).toBeInViewport({ ratio: 1 });
+  await raise.click();
+  await expect(page.getByRole('button', { name: 'Spend 1 skill point', exact: true })).toBeVisible();
+  await raise.click();
+  await expect(page.locator('[data-open-skills]')).toHaveCount(0);
+});
+
 test('five wins across two waves unlock a spend and save the effective build', async ({ page }) => {
   const world = {
     ...checkpoint.world,

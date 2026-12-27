@@ -1,7 +1,7 @@
 import Phaser from 'phaser';
 import { drawMapMonster, GLOW_COLORS, type MapMonsterStyle } from './map-monster';
 import { heroArtId } from './hero-art';
-import { WARRIOR_PATHS } from '../game/specialization';
+import { PATH_NAMES } from '../game/specialization';
 import { CLASS_DEFINITIONS } from '../game/combat-actions';
 import { BIOME_IDS } from '../game/biomes';
 import { SHOP_LABELS, type ShopKind } from '../game/shops';
@@ -117,7 +117,7 @@ export class GameScene extends Phaser.Scene {
         frameHeight: MAP_FRAME_SIZE,
       });
     }
-    for (const classId of [...Object.keys(CLASS_DEFINITIONS), ...Object.keys(WARRIOR_PATHS)]) {
+    for (const classId of [...Object.keys(CLASS_DEFINITIONS), ...Object.keys(PATH_NAMES)]) {
       this.load.spritesheet(`walk-${classId}`, `${path}classes/${classId}.png`, {
         frameWidth: MAP_FRAME_SIZE,
         frameHeight: MAP_FRAME_SIZE,

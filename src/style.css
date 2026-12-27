@@ -574,7 +574,31 @@ button.primary:hover:not(:disabled) {
 .return-roster {
   margin-top: 20px;
 }
+.map-heading {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  justify-content: space-between;
+}
+.skill-point-badge,
+.map-heading .skill-point-shortcut {
+  color: var(--ui-gold);
+  font-size: 0.875rem;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.skill-point-badge {
+  display: inline-block;
+  margin-inline: 0.4em;
+}
+.map-heading .skill-point-shortcut {
+  padding: 6px 10px;
+  border-color: var(--ui-gold);
+  min-height: 44px;
+}
 .advancement-controls {
+  scroll-margin-top: 12px;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 8px;
@@ -1208,6 +1232,14 @@ footer {
 }
 
 @media (min-width: 570px) and (max-height: 600px) {
+  .game-shell[data-mode='exploring'] .map-heading h1 {
+    flex: 1;
+    min-width: 0;
+    font-size: 20px;
+  }
+  .game-shell[data-mode='exploring'] .map-heading:has(.skill-point-shortcut) h1 {
+    font-size: 16px;
+  }
   .game-shell[data-mode='exploring'] {
     width: min(100%, 900px);
   }

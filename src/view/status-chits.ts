@@ -50,7 +50,7 @@ export function monsterAffixDescription(affix: MonsterAffix, tier: number): stri
   const bonus = tier + 1;
   switch (affix) {
     case 'swift':
-      return `+${bonus} opening initiative dice`;
+      return 'Doubles opening initiative dice';
     case 'guarded':
       return `Absorbs up to ${bonus} damage from the first damaging hit`;
     case 'regenerating':
@@ -78,6 +78,14 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
       action.path === 'berserker'
         ? 'Each stack adds two Strike dice. Attack or use Momentum to keep stacks.'
         : 'Each stack adds one die to Strike and Defense. Momentum clears when the fight ends.',
+      'positive',
+    );
+  if (action.kind === 'nuke' && action.path === 'abjurer' && action.bombs)
+    add(
+      hero,
+      'arcane-bomb',
+      `Arcane Bomb ×${action.bombs}`,
+      `Discharge Retribution to spend all stacks for ${action.bombs} damage before Defense. Releasing Retribution clears the stacks.`,
       'positive',
     );
   if (action.kind === 'exploit') {
@@ -233,7 +241,7 @@ export function statusChitMarkup(side: StatusSide, chits: StatusChit[], selected
   return `<div class="status-chits" role="group" aria-label="${side === 'hero' ? 'Hero' : 'Enemy'} effects">
     ${chits
       .map(({ id, label, tone }) => {
-        const art = illustrated.find((action) => action === id);
+        const art = id === 'arcane-bomb' ? 'discharge' : illustrated.find((action) => action === id);
         return `<button type="button" class="status-chit status-${tone}" data-status-side="${side}" data-status-id="${id}" aria-expanded="${selected === id}" aria-controls="${side}-effect-detail"><span aria-hidden="true">${art ? actionArtIcon(art) : symbol[tone]}</span> ${label}</button>`;
       })
       .join('')}

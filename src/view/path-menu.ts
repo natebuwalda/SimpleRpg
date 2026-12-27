@@ -1,0 +1,53 @@
+import type { CharacterData } from '../game/character';
+import { CLASS_DEFINITIONS } from '../game/combat-actions';
+import { PATH_NAMES, pathsFor, type ClassPath } from '../game/specialization';
+import type { Submenu } from './submenu';
+
+const descriptions: Record<ClassPath, { detail: string; preview: string }> = {
+  champion: {
+    detail:
+      'Keep Execute and balanced Momentum. Every 10 on attack or Defense rolls two more dice, even on bonus rolls.',
+    preview: 'Rally spends all Momentum to restore 5% of max Health per stack.',
+  },
+  berserker: {
+    detail: 'Trade Execute for Bloodlust and Second Wind. Each stack adds two Strike dice and no Defense.',
+    preview:
+      'Bloodlust spends all Resources to inflict Harm on any attack success, even if blocked. Second Wind trades all stacks for 10% Health each. Interruptions halve stacks.',
+  },
+  archmage: {
+    detail: 'Keep Nuke and all four preparations. Meditate to replenish spent Resources.',
+    preview:
+      'Meditation restores 25% of capacity, rounded up. Reservations stay active. Rest restores Concentration.',
+  },
+  evoker: {
+    detail: 'Trade Nuke for Explosion. Study only Explosion and Rest.',
+    preview: 'Start at half power. Each point in Explosion adds 1 damage. Leave one Resource to cast.',
+  },
+  abjurer: {
+    detail: 'Keep Rest and trade Shield, Missile and Nuke for four auras.',
+    preview:
+      'Weaken attacks, burn enemies or gain initiative. Charge Arcane Bomb by taking hits, then Discharge Retribution.',
+  },
+};
+export function pathMenu(
+  { classId, specialization }: CharacterData,
+  onConfirm: (path: ClassPath) => void,
+): Submenu<ClassPath> {
+  return {
+    title: CLASS_DEFINITIONS[classId].label + ' path',
+    summary: 'Playtest',
+    hint: 'Cancel to decide later. Switch here between fights.',
+    choices: pathsFor(classId).map((value) => ({
+      value,
+      label: PATH_NAMES[value],
+      status: specialization === value ? 'Current' : undefined,
+      detail: descriptions[value].detail,
+      confirm: 'Choose ' + PATH_NAMES[value],
+      preview: () => ({
+        text: descriptions[value].preview,
+        reason: specialization === value ? 'You already follow this path.' : null,
+      }),
+    })),
+    onConfirm,
+  };
+}

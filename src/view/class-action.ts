@@ -19,12 +19,19 @@ export function classActionDetails(character: CharacterData): string {
         : '';
   return (
     values +
+    (character.classId === 'wizard'
+      ? `<p>Preparation · ${getNukeDamage(character)} total across all slots (Cunning + Arcana).</p>`
+      : '') +
     (character.specialization === 'champion'
       ? '<p>Attack and Defense tens grant two more dice, including bonus tens.</p>'
       : '') +
     actions
       .map((action) => {
         const { label, description: standard } = CLASS_ACTION_DEFINITIONS[action];
+        if (action === 'study' && character.specialization === 'evoker')
+          return '<p class="class-action-description"><strong>Study</strong> · Reserve Resources for Explosion or Rest. Rest restores 10% Concentration per point each turn.</p>';
+        if (action === 'study' && character.specialization === 'abjurer')
+          return '<p class="class-action-description"><strong>Study</strong> · Sustain Enfeeblement, Retribution, Immolation and Celerity. Rest restores Concentration. Release an aura to recover its points.</p>';
         const description =
           action === 'momentum' && character.specialization === 'berserker'
             ? 'Attack with one fewer die than Strike, then gain a stack even on a miss. Pay one Resource per existing stack and earn none from this attack. Each stack adds two Strike dice and no Defense. Attack or use Momentum to avoid losing half your stacks, rounded up.'

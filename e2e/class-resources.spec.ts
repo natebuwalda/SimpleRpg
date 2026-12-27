@@ -47,6 +47,21 @@ test('Study can hold all preparations and release Missile without dropping the o
   await expect(page.getByLabel('Active preparations')).not.toContainText('Missile');
 });
 
+test('Full Preparation blocks new slots while leaving a Resource for casting', async ({ page }) => {
+  await seed(page, { ...checkpoint, character: wizard, position: adjacent });
+  await steps(page, 'right');
+  await openStudy(page, 'Shield');
+  await page.getByRole('spinbutton').fill('4');
+  await commandWithDice(page, 'Prepare Shield', Array(7).fill(1));
+  await expect(button(page, 'Nuke')).toBeEnabled();
+  await openStudy(page, 'Rest');
+  await expect(page.getByRole('dialog')).toContainText('1 / 5 Resources free · Preparation 4 / 4');
+  await expect(page.getByRole('dialog')).toContainText('Preparation full');
+  await expect(button(page, 'Prepare Rest')).toBeDisabled();
+  await page.getByRole('radio', { name: 'Shield', exact: true }).check();
+  await expect(button(page, 'Release Shield')).toBeEnabled();
+});
+
 test('Missile shows its own dice and combines successes against Defense', async ({ page }) => {
   await seed(page, {
     ...checkpoint,
@@ -135,6 +150,10 @@ test('Wizard reserves a chosen amount, shields hits, and can release at zero ava
   await steps(page, 'right', 1, [8, 1, 1, 1, 1, 1, ...Array(7).fill(1)]);
   await openStudy(page, 'Shield');
   const amount = page.getByRole('spinbutton', { name: 'Resources to reserve' });
+  await expect(amount).toHaveAttribute('max', '4');
+  await expect(page.getByRole('dialog')).toContainText('Preparation 0 / 4');
+  await amount.fill('5');
+  await expect(button(page, 'Prepare Shield')).toBeDisabled();
   const incoming = [8, 8, 8, ...Array(10).fill(1)];
   await expect(resources(page)).toHaveText('5 / 5 Resources');
   await amount.fill('1.5');

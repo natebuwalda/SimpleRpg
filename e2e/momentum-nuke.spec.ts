@@ -18,7 +18,7 @@ test('creation explains the class choices and previews Nuke damage', async ({ pa
   await page.getByRole('button', { name: 'New Character', exact: true }).click();
   const classPicker = page.getByRole('combobox', { name: 'Class', exact: true });
   await expect(classPicker).toHaveAccessibleDescription(
-    /Warriors start with Strike.*Arcana for Nuke.*any weapon attack/,
+    /Warriors start with Strike.*Cunning \+ Arcana sets Nuke power and total Preparation.*any weapon attack/,
   );
   await createCharacter(page, wizard);
   await expect(page.getByLabel('Creation Nuke damage')).toHaveText('4 base damage');

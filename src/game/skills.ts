@@ -28,7 +28,7 @@ export const SKILL_DESCRIPTIONS: Record<SkillKey, string> = {
   speed: 'Initiative',
   evasion: 'AoE defense and Exploration success',
   medicine: 'Heal',
-  arcana: 'Nuke and Smite',
+  arcana: 'Preparation, Nuke, Explosion and Smite',
   diplomacy: 'No gameplay check yet',
   willpower: 'Magic defense and Exploration fortitude',
   navigation: 'Exploration: helps discover higher-Wave expeditions.',
