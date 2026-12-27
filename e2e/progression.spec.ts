@@ -21,8 +21,15 @@ test('the map shortcut reveals skills without spending and tracks remaining poin
   await expect(raise).toBeInViewport({ ratio: 1 });
   await raise.click();
   await expect(page.getByRole('button', { name: 'Spend 1 skill point', exact: true })).toBeVisible();
-  await raise.click();
+  await page.getByRole('button', { name: 'Raise Diplomacy' }).click();
+  await expect
+    .poll(async () => (await readCheckpoint(page)).progression.investments.skills.diplomacy)
+    .toBe(1);
+
   await expect(page.locator('[data-open-skills]')).toHaveCount(0);
+  await page.reload();
+  await page.getByRole('button', { name: 'Resume', exact: true }).click();
+  await expect(page.getByLabel('Character skills')).toContainText('Diplomacy 1');
 });
 
 test('five wins across two waves unlock a spend and save the effective build', async ({ page }) => {

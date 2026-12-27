@@ -1,3 +1,4 @@
+import { presencePool, devotionShift } from '../game/paladin';
 import { devotionPool, equilibrium } from '../game/devotion';
 import type { BattleClassAction } from '../game/types';
 import type { BattleViewModel } from '../presentation/battle-view-model';
@@ -15,9 +16,34 @@ export function devotionMeter(action: BattleClassAction) {
  <i style="width:${fill * 100}%"></i></div></div>`;
 }
 
-export function equilibriumPreview({ state, projectedResources }: BattleViewModel) {
+export function devotionPreview({ state, projectedResources }: BattleViewModel) {
   const { classAction, heroPools } = state;
-  if (classAction.kind !== 'cleric' || classAction.path !== 'hierophant') return '';
+  if (classAction.kind !== 'cleric') return '';
+  if (classAction.path === 'paladin') {
+    const pool = presencePool(state);
+    const pending = state.heroPending && state.lastTurn?.find((e) => e.kind === 'presence');
+    const title = pending
+      ? pending.effect + ' · ' + pending.roll.successes + ' successes'
+      : pool
+        ? pool.effect + ' · ' + pool.dice + 'd10'
+        : 'Presence · Neutral';
+    const cost = -devotionShift('judgment', projectedResources, classAction.maxResources);
+    const gain = devotionShift('domination', projectedResources, classAction.maxResources);
+    const detail = cost
+      ? 'Judgment +' + 2 * cost + ' dice · −' + cost
+      : gain
+        ? 'Domination heals up to ' + gain + ' · +' + gain
+        : 'Consecrate / Desecrate ±' +
+          devotionShift('consecrate', projectedResources, classAction.maxResources);
+    return (
+      '<div role="group" aria-label="Divine Presence" class="equilibrium"><strong>' +
+      title +
+      '</strong><br>' +
+      detail +
+      ' Devotion</div>'
+    );
+  }
+  if (classAction.path !== 'hierophant') return '';
   const next = { ...classAction, currentResources: projectedResources };
   const pool = (name: string, base: number) => {
     const total = devotionPool(next, base);

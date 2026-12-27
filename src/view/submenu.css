@@ -569,3 +569,24 @@ body:has(.submenu[open]) {
     display: none;
   }
 }
+
+.game-shell[data-mode='battle'] .four-combat-actions:has([data-action='consecrate']) {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+.game-shell[data-mode='battle'] .four-combat-actions:has([data-action='consecrate']) button {
+  grid-column: span 1;
+  padding-inline: 1px;
+  font-size: clamp(13px, 3.9vw, 16px);
+  text-align: center;
+}
+.four-combat-actions:has([data-action='consecrate']) button img {
+  display: none;
+}
+@media (min-width: 980px) and (min-height: 601px) {
+  .game-shell[data-mode='battle'] .context-region:has([data-action='consecrate']) {
+    grid-template-columns: minmax(240px, 1fr) minmax(0, 2fr);
+  }
+  .game-shell[data-mode='battle'] .four-combat-actions:has([data-action='consecrate']) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

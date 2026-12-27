@@ -50,6 +50,12 @@ export function buttonCommand(data: Readonly<DOMStringMap>, selection: Selection
   if (key) return { type: 'spendPoint', rating: { group: 'skills', key } };
   if (isDirection(data.direction)) return { type: 'move', direction: data.direction };
   const type = data.action;
+  if (isCombatCommand(type)) {
+    if (type === CombatCommand.Discharge) return selection.slot ? { type, slot: selection.slot } : null;
+    if (type === CombatCommand.Study) return { type, amount: selection.amount, slot: selection.slot };
+    if (type === CombatCommand.Bind) return { type, amount: selection.amount };
+    return { type };
+  }
   switch (type) {
     case 'openShop':
       return isShopKind(data.shop) ? { type, shop: data.shop } : null;
@@ -57,12 +63,6 @@ export function buttonCommand(data: Readonly<DOMStringMap>, selection: Selection
       return selection.item ? { type, item: selection.item } : null;
     case 'equip':
       return selection.loadout ? { type, loadout: selection.loadout } : null;
-    case CombatCommand.Discharge:
-      return selection.slot ? { type, slot: selection.slot } : null;
-    case CombatCommand.Study:
-      return { type, amount: selection.amount, slot: selection.slot };
-    case CombatCommand.Bind:
-      return { type, amount: selection.amount };
     case 'openChest':
     case 'retreatExpedition':
     case 'findMoreMonsters':
@@ -74,6 +74,6 @@ export function buttonCommand(data: Readonly<DOMStringMap>, selection: Selection
     case 'retrySave':
       return { type };
     default:
-      return isCombatCommand(type) ? { type } : null;
+      return null;
   }
 }

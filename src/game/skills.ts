@@ -29,7 +29,7 @@ export const SKILL_DESCRIPTIONS: Record<SkillKey, string> = {
   evasion: 'AoE defense and Exploration success',
   medicine: 'Heal',
   arcana: 'Preparation, Nuke, Explosion and Smite',
-  diplomacy: 'No gameplay check yet',
+  diplomacy: 'Paladin · Each point adds two dice to maximum Inspiration and Fear',
   willpower: 'Magic defense and Exploration fortitude',
   navigation: 'Exploration: helps discover higher-Wave expeditions.',
 };

@@ -29,6 +29,9 @@ export function itemArtIcon(kind: ItemArtKind) {
 type ActionArt = CombatCommand | 'shield' | 'stealth' | 'releaseShield';
 
 export function actionArtIcon(action: ActionArt) {
+  if (action === 'consecrate' || action === 'judgment') action = 'smite';
+  if (action === 'desecrate') action = 'harm';
+  if (action === 'domination') action = 'heal';
   if (action === 'meditation' || action === 'balance') action = 'study';
   if (action === 'explosion' || action === 'discharge') action = 'nuke';
   if (action === 'bloodlust') action = 'harm';

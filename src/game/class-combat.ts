@@ -5,6 +5,7 @@ import {
   studySlots,
   type StudySlot,
 } from './preparation';
+import { devotionShift, isPaladinStrike } from './paladin';
 import { devotionPool } from './devotion';
 import {
   startingResources,
@@ -46,7 +47,7 @@ interface Turn {
   initiative: number;
   defense: () => number;
   rng: RandomSource;
-  heroAttack: () => number;
+  heroAttack: (extraDice?: number) => { successes: number; damage: number };
   hurtEnemy: (damage: number) => number;
 }
 interface Outcome {
@@ -84,7 +85,7 @@ const warrior: ClassStrategy<'momentum'> = {
   },
   play(action, { command, heroHp, maxHeroHp, heroAttack }) {
     if (command === CombatCommand.Bloodlust) {
-      const hit = heroAttack() > 0;
+      const hit = heroAttack().successes > 0;
       return {
         action: { ...action, stacks: hit ? action.stacks + 1n : action.stacks, currentResources: 0 },
         entry: { kind: 'bloodlust', cost: action.currentResources, tier: hit ? Number(action.stacks) : 0 },
@@ -240,8 +241,20 @@ const wizard: ClassStrategy<'nuke'> = {
   },
 };
 const cleric: ClassStrategy<'cleric'> = {
-  reason(action, { command, currentResources }) {
+  reason(action, { command, currentResources, state }) {
     const { maxResources } = action;
+    if (action.path === 'paladin') {
+      if (!isPaladinStrike(command)) return unavailable;
+      if (!state.meleeWeapon || state.offense !== 'melee') return 'Paladin strikes require a Melee weapon.';
+      if (
+        (command === 'judgment' || command === 'domination') &&
+        !devotionShift(command, currentResources, maxResources)
+      )
+        return command === 'judgment'
+          ? 'Judgment requires Devotion above midpoint.'
+          : 'Domination requires Devotion below midpoint.';
+      return null;
+    }
     if (command === CombatCommand.Balance) {
       if (action.path !== 'hierophant') return unavailable;
       return currentResources === startingResources(maxResources)
@@ -254,7 +267,17 @@ const cleric: ClassStrategy<'cleric'> = {
       return currentResources < maxResources ? null : 'Resources are full.';
     return unavailable;
   },
-  play(action, { command, heroHp, rng, hurtEnemy }) {
+  play(action, { command, heroHp, rng, hurtEnemy, heroAttack }) {
+    if (action.path === 'paladin' && isPaladinStrike(command)) {
+      const shift = devotionShift(command, action.currentResources, action.maxResources);
+      const { damage } = heroAttack(command === 'judgment' ? -2 * shift : 0);
+      const healing = command === 'domination' ? Math.min(shift, damage, action.maxHp - heroHp) : 0;
+      const currentResources = action.currentResources + shift;
+      return {
+        action: { ...action, currentResources },
+        entry: { kind: 'paladinStrike', command, currentResources, healing },
+      };
+    }
     if (command === CombatCommand.Balance && action.path === 'hierophant') {
       const currentResources = startingResources(action.maxResources);
       return { action: { ...action, currentResources }, entry: { kind: 'balance', currentResources } };

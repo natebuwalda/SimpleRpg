@@ -1,4 +1,4 @@
-import { devotionMeter, equilibriumPreview } from './devotion';
+import { devotionMeter, devotionPreview } from './devotion';
 import { preparationSummary } from './study-menu';
 import type { BattleViewModel } from '../presentation/battle-view-model';
 import { actionArtIcon, uiArtIcon } from './ui-art';
@@ -155,7 +155,7 @@ export function battleScreen(
   </div>${encounter.cue ?? ''}${turnOrderDetails(model, enemyName, heroPortrait)}
   <p class="battle-location"><strong>${state.checkpoint.world.tileset}</strong><span>${waveLabel}</span></p>
   <p class="battle-nameplate" data-hero-name aria-hidden="true"></p></div>
-  <div class="context-region">${equilibriumPreview(model)}${actionState.kind === 'nuke' ? classBattleDetails(model) : ''}<div class="actions four-combat-actions"><button class="primary" data-combat-command data-action="${battle.offense}">${actionArtIcon(battle.offense)}${OFFENSIVE_ACTIONS[battle.offense].label}</button>
+  <div class="context-region">${devotionPreview(model)}${actionState.kind === 'nuke' ? classBattleDetails(model) : ''}<div class="actions four-combat-actions"><button class="primary" data-combat-command data-action="${battle.offense}">${actionArtIcon(battle.offense)}${OFFENSIVE_ACTIONS[battle.offense].label}</button>
     ${actionButtons}<button data-combat-command data-action="run">${actionArtIcon('run')}Run</button></div>
   <div class="phone-combat-tools"><button type="button" data-open-phone-log aria-haspopup="dialog" aria-controls="phone-combat-log">Log &amp; rolls</button></div>
   <dialog id="phone-combat-log" class="phone-combat-log" aria-labelledby="phone-log-title">

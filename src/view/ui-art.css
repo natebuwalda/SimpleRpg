@@ -1489,17 +1489,17 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
   .four-combat-actions:has(button:last-child:nth-child(3)) button:last-child {
     grid-column: 1/-1;
   }
-  .game-shell[data-mode='battle'] .four-combat-actions:has(button:nth-child(5)) {
+  .game-shell[data-mode='battle'] .four-combat-actions:has(button:last-child:nth-child(5)) {
     grid-template-columns: repeat(6, minmax(0, 1fr));
   }
-  .four-combat-actions:has(button:nth-child(5)) button {
+  .four-combat-actions:has(button:last-child:nth-child(5)) button {
     grid-column: span 3;
   }
-  .four-combat-actions:has(button:nth-child(5)) button:nth-child(n + 3) {
+  .four-combat-actions:has(button:last-child:nth-child(5)) button:nth-child(n + 3) {
     grid-column: span 2;
     padding-inline: 2px;
   }
-  .four-combat-actions:has(button:nth-child(5)) button:nth-child(n + 3) img {
+  .four-combat-actions:has(button:last-child:nth-child(5)) button:nth-child(n + 3) img {
     display: none;
   }
 }

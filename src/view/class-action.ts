@@ -22,6 +22,9 @@ export function classActionDetails(character: CharacterData): string {
     (character.classId === 'wizard'
       ? `<p>Preparation · ${getNukeDamage(character)} total across all slots (Cunning + Arcana).</p>`
       : '') +
+    (character.specialization === 'paladin'
+      ? '<p>Divine Presence · Roll once each round. Inspiration adds attack and Defense dice per success. Fear removes enemy attack and Defense dice instead. At full or empty Devotion roll half Resistance or Prowess respectively, plus twice Diplomacy. The pool fades to zero at midpoint.</p>'
+      : '') +
     (character.specialization === 'hierophant'
       ? '<p>Equilibrium · At half Devotion, add 25% to base Heal, Smite and Defense dice. Both middle values qualify. The bonus fades toward either end. Extra dice round down.</p>'
       : '') +

@@ -93,6 +93,22 @@ const descriptions: TurnVisitor = {
           ' before Defense';
     return 'Discharged ' + SLOT_NAMES[entry.slot] + ': ' + result + '. Spent ' + entry.spent + ' Resources.';
   },
+  presence({ effect, roll }) {
+    return effect === 'Inspiration'
+      ? 'Inspiration: +' + roll.successes + ' attack and Defense dice.'
+      : 'Fear: −' + roll.successes + ' enemy attack and Defense dice (minimum zero).';
+  },
+  paladinStrike({ command, currentResources, healing }, { health }) {
+    return (
+      CLASS_ACTION_DEFINITIONS[command].label +
+      ': ' +
+      currentResources +
+      ' Devotion.' +
+      (command === 'domination'
+        ? ' ' + health('player-healing', healing, 'Healed ' + healing + ' Health.')
+        : '')
+    );
+  },
   balance(entry) {
     return 'Balance: Devotion reset to ' + entry.currentResources + '.';
   },
@@ -258,6 +274,12 @@ const descriptions: TurnVisitor = {
 
 // Entries without a dedicated dice rendering use their description and the no-roll label.
 const rolls: Partial<TurnVisitor> = {
+  presence(entry, context) {
+    return diceText(entry.effect, entry.roll) + '<p>' + context.describe(entry) + '</p>';
+  },
+  paladinStrike(entry, context) {
+    return '<p>' + context.describe(entry) + '</p>';
+  },
   bloodlust(entry, context) {
     return '<p>' + context.describe(entry) + '</p>';
   },

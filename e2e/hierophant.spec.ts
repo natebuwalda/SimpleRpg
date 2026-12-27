@@ -1,29 +1,38 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { createServer } from 'vite';
 import { mapSpriteOrigin, spritePixelMismatches } from './sprite-pixels';
 import { checkpoint, wrapCheckpoint, steps, setCombatFaces } from './helpers';
 
-test('Hierophant keeps Devotion after escape and previews the same bonus dice on phone and desktop', async ({
-  page,
-}) => {
+async function clericPath(
+  page: Page,
+  path: 'Hierophant' | 'Paladin',
+  run: (button: (name: string) => ReturnType<Page['getByRole']>) => Promise<void>,
+) {
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const save = wrapCheckpoint({
     ...checkpoint,
+    equipment: path === 'Paladin' ? { weapon: 'weapon:melee:prowess:1', armor: null } : checkpoint.equipment,
     character: { ...checkpoint.character, classId: 'cleric' },
     progression: {
       ...checkpoint.progression,
       level: 10,
       investments: {
         ...checkpoint.progression.investments,
-        skills: { ...checkpoint.progression.investments.skills, arcana: 7, medicine: 5, defense: 6 },
+        skills: {
+          ...checkpoint.progression.investments.skills,
+          arcana: path === 'Paladin' ? 0 : 7,
+          diplomacy: path === 'Paladin' ? 7 : 0,
+          medicine: 5,
+          defense: 6,
+        },
       },
     },
-    currentResources: 0,
+    currentResources: path === 'Paladin' ? 3 : 0,
     position: { x: 14, y: 15 },
   });
   const server = await createServer({
     configFile: false,
-    cacheDir: 'node_modules/.vite-hierophant',
+    cacheDir: 'node_modules/.vite-' + path,
     base: '/SimpleRpg/acceptance/',
     server: { host: '127.0.0.1', port: 0, watch: null, hmr: false },
   });
@@ -38,11 +47,21 @@ test('Hierophant keeps Devotion after escape and previews the same bonus dice on
     await page.reload();
     await button('View').click();
     await button('Choose Cleric path').click({ timeout: 5000 });
-    await page.getByRole('radio', { name: 'Hierophant' }).check();
-    await button('Choose Hierophant').click();
-    await expect(page.getByLabel('Character class')).toHaveText('Hierophant');
+    await page.getByRole('radio', { name: path }).check();
+    await button('Choose ' + path).click();
+    await expect(page.getByLabel('Character class')).toHaveText(path);
     await page.reload();
     await button('Resume').click();
+    await run(button);
+  } finally {
+    await page.close();
+    await server.close();
+  }
+}
+test('Hierophant keeps Devotion after escape and previews the same bonus dice on phone and desktop', async ({
+  page,
+}) => {
+  await clericPath(page, 'Hierophant', async (button) => {
     const origin = await mapSpriteOrigin(page, { x: 14, y: 15 });
     expect(await spritePixelMismatches(page, './sprites/classes/cleric.png', origin, 0)).toBeLessThanOrEqual(
       1,
@@ -85,8 +104,43 @@ test('Hierophant keeps Devotion after escape and previews the same bonus dice on
     await button('View').click();
     await expect(page.getByLabel('Resources', { exact: true })).toHaveText('4 / 5 Resources');
     await expect(page.getByLabel('Character class')).toHaveText('Hierophant');
-  } finally {
-    await page.close();
-    await server.close();
-  }
+  });
+});
+test('Paladin switches Presence with melee strikes and keeps all controls in view', async ({ page }) => {
+  await clericPath(page, 'Paladin', async (button) => {
+    await steps(page, 'right');
+    const presence = page.getByRole('group', { name: 'Divine Presence' });
+    await expect(presence).toContainText('Neutral');
+    await expect(button('Smite')).toHaveCount(0);
+    await setCombatFaces(page, Array(150).fill(1));
+    await button('Consecrate').tap();
+    await expect(button('Judgment')).toBeEnabled();
+    await expect(presence).toContainText('Inspiration · 7d10');
+    for (const [width, height] of [
+      [320, 568],
+      [844, 390],
+      [1280, 800],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      for (const label of ['Strike', 'Consecrate', 'Desecrate', 'Judgment', 'Domination', 'Run']) {
+        await expect(button(label)).toBeInViewport({ ratio: 1, timeout: 2500 });
+        expect(
+          await button(label).evaluate((b) => {
+            const range = document.createRange();
+            range.selectNodeContents(b);
+            return (
+              range.getBoundingClientRect().width <= b.clientWidth && range.getClientRects().length === 1
+            );
+          }),
+          label + ' at ' + width,
+        ).toBe(true);
+      }
+    }
+    await button('Judgment').click();
+    await button('Desecrate').click();
+    await expect(presence).toContainText('Fear · 5d10');
+    await button('Domination').click();
+    await expect(presence).toContainText('Neutral');
+  });
 });

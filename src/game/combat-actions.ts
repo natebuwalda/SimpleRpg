@@ -4,7 +4,9 @@ import { MAX_COMBAT_POOL } from './dice';
 import { PATH_NAMES } from './specialization';
 
 export type OffensiveAction = 'melee' | 'magic' | 'ranged';
+export type PaladinStrike = 'consecrate' | 'desecrate' | 'judgment' | 'domination';
 export type ClassAction =
+  | PaladinStrike
   | 'rally'
   | 'secondWind'
   | 'bloodlust'
@@ -32,6 +34,10 @@ export const CombatCommand = {
   Nuke: 'nuke',
   Exploit: 'exploit',
   Heal: 'heal',
+  Consecrate: 'consecrate',
+  Desecrate: 'desecrate',
+  Judgment: 'judgment',
+  Domination: 'domination',
   Balance: 'balance',
   Smite: 'smite',
   Execute: 'execute',
@@ -135,6 +141,23 @@ export const CLASS_ACTION_DEFINITIONS = {
     description: 'Spend one Resource to gain Stealth and add one initiative success starting next round.',
   },
   heal: { label: 'Heal', description: 'Restore Health up to current Resources, then spend one Resource.' },
+  consecrate: {
+    label: 'Consecrate',
+    description: 'Strike and gain 15% of Devotion capacity, rounded up, even on a miss.',
+  },
+  desecrate: {
+    label: 'Desecrate',
+    description: 'Strike and lose 15% of Devotion capacity, rounded up, even on a miss.',
+  },
+  judgment: {
+    label: 'Judgment',
+    description: 'Above midpoint, spend one step toward center for two extra Strike dice per Devotion spent.',
+  },
+  domination: {
+    label: 'Domination',
+    description:
+      'Below midpoint, restore one step toward center. Heal Health taken by your Strike, up to Devotion restored.',
+  },
   balance: { label: 'Balance', description: 'Spend a turn to reset Devotion to half capacity, rounded up.' },
   smite: {
     label: 'Smite',
@@ -156,6 +179,7 @@ export function classActions({
   classId,
   specialization,
 }: CharacterData): readonly [ClassAction, ...ClassAction[]] {
+  if (specialization === 'paladin') return ['consecrate', 'desecrate', 'judgment', 'domination'];
   if (specialization === 'hierophant') return ['heal', 'smite', 'balance'];
   if (specialization === 'archmage') return ['nuke', 'study', 'meditation'];
   if (specialization === 'evoker') return ['explosion', 'study'];

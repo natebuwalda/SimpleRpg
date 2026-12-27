@@ -14,6 +14,12 @@ const descriptions: Record<ClassPath, { detail: string; preview: string }> = {
     preview:
       'Bloodlust spends all Resources to inflict Harm on any attack success, even if blocked. Second Wind trades all stacks for 10% Health each. Interruptions halve stacks.',
   },
+  paladin: {
+    detail:
+      'Trade Heal and Smite for four melee strikes. Diplomacy strengthens Inspiration above half Devotion and Fear below it.',
+    preview:
+      'Consecrate raises Devotion and Desecrate lowers it. Move back toward center with Judgment for damage or Domination for healing.',
+  },
   hierophant: {
     detail:
       'Keep Smite and Heal. Equilibrium adds up to 25% more dice to both spells and Defense near half Devotion.',

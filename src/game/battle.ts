@@ -5,6 +5,7 @@ import {
   studySlots,
   type StudySlot,
 } from './preparation';
+import { roundPresence, isPaladinStrike } from './paladin';
 import { prepareRogue, playClassAction } from './class-combat';
 import { Character } from './character';
 import { readConsumable, type ConsumableId } from './consumables';
@@ -182,6 +183,9 @@ function playRound(
   const bossId = state.enemy.kind === 'boss' ? state.enemy.bossId : null;
   const monsterEffects = { ...state.monsterEffects };
   const rolls: TurnRolls[number][] = state.heroPending ? [...(state.lastTurn ?? [])] : [];
+  const presence = roundPresence(state, rolls, rng);
+  const inspiration = Math.max(0, presence),
+    fear = Math.max(0, -presence);
   let { heroPools, maxHeroHp, items, consumed, heroHp, enemyHp, classAction, initiative } = state;
   const effects: BattleEffects = { ...state.effects };
   const hurtEnemy = (incoming: number) => {
@@ -237,8 +241,8 @@ function playRound(
       rolls.push({ kind: 'aura', slot: 'enfeeblement', amount: reduction, roll });
     }
     const roll = rollOpposed(
-      attack - reduction,
-      getBattlePools({ heroPools, classAction, offense: state.offense }).defense,
+      Math.max(0, attack - reduction - fear),
+      getBattlePools({ heroPools, classAction, offense: state.offense }).defense + inspiration,
       rng,
       0,
       state.baseCharacter.specialization === 'champion' ? 'defense' : undefined,
@@ -292,13 +296,15 @@ function playRound(
 
   const aidAndHarmDuration = 2;
 
-  function heroAttack() {
+  function heroAttack(extraDice = 0) {
     const pools = getBattlePools({ heroPools, classAction, offense: state.offense, bossEffects });
     const missileDice =
       classAction.kind === 'nuke' && command === CombatCommand.Magic ? classAction.slots.missile : 0;
     const roll = rollOpposed(
-      command === CombatCommand.Momentum ? momentumAttackDice(pools.attack) : pools.attack,
-      bossCombatPools({ enemy: state.enemy, bossEffects }).defense,
+      command === CombatCommand.Momentum
+        ? momentumAttackDice(pools.attack)
+        : pools.attack + inspiration + extraDice,
+      Math.max(0, bossCombatPools({ enemy: state.enemy, bossEffects }).defense - fear),
       rng,
       missileDice,
       state.baseCharacter.specialization === 'champion' ? 'attack' : undefined,
@@ -314,6 +320,7 @@ function playRound(
       classAction = { ...classAction, currentResources: classAction.currentResources + resourceGain };
     if (classAction.kind === 'exploit')
       classAction = { ...classAction, stacks: classAction.stacks + 1n, stealthed: false };
+    const before = enemyHp;
     const absorbed = roll.damage - hurtEnemy(roll.damage);
     rolls.push({
       kind: 'attack',
@@ -323,7 +330,7 @@ function playRound(
       stacksAdded,
       ...(absorbed ? { absorbed } : {}),
     });
-    return roll.attack.successes;
+    return { successes: roll.attack.successes, damage: before - enemyHp };
   }
 
   function performClassAction() {
@@ -351,6 +358,7 @@ function playRound(
     if (entry.kind === 'execute') enemyHp = 0;
     if (entry.kind === 'heal' || entry.kind === 'rally' || entry.kind === 'secondWind')
       heroHp += entry.amount;
+    if (entry.kind === 'paladinStrike') heroHp += entry.healing;
     if (entry.kind === 'prepare')
       initiative = { ...initiative, hero: { ...initiative.hero, successes: entry.successes } };
     rolls.push(entry);
@@ -417,7 +425,10 @@ function playRound(
 
   function finishHeroTurn() {
     const attacked =
-      command === state.offense || command === CombatCommand.Momentum || command === CombatCommand.Bloodlust;
+      isPaladinStrike(command) ||
+      command === state.offense ||
+      command === CombatCommand.Momentum ||
+      command === CombatCommand.Bloodlust;
     if (
       classAction.kind === 'momentum' &&
       classAction.path === 'berserker' &&
