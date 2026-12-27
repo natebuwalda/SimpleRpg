@@ -239,7 +239,7 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
     },
     true,
   );
-  const { arrangeBattleDetails, portraitCombat } = mountBattleLayout(
+  const { arrangeBattleDetails, portraitCombat, revealNewHeroStatus } = mountBattleLayout(
     root,
     () => currentState.kind === GameStateKind.Battle,
   );
@@ -1021,6 +1021,7 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
           });
       };
       restoreTransitionFocus();
+      revealNewHeroStatus(previousChits.hero);
       if (newMapNotice) {
         const result = root.querySelector<HTMLElement>('.map-result');
         result?.focus({ preventScroll: true });
