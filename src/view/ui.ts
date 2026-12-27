@@ -1,3 +1,4 @@
+import { pactMenu } from './pact-menu';
 import { miracleMenu } from './miracle-menu';
 import { mountSubmenu } from './submenu';
 import { studyMenu, dischargeMenu } from './study-menu';
@@ -389,35 +390,44 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
 
   const dispatchAction = (button: HTMLButtonElement) => {
     const { action } = button.dataset;
-    if (action === 'miracles' && currentState.kind === GameStateKind.Battle) {
-      if (!busy)
+    if (currentState.kind === GameStateKind.Battle) {
+      if (busy) return;
+      if (action === 'pacts') {
+        submenu.open(
+          button,
+          pactMenu(currentState.battle, (type, amount) => {
+            if (!busy && active) handler({ type, amount });
+          }),
+        );
+        return;
+      }
+      if (action === 'miracles') {
         submenu.open(
           button,
           miracleMenu(currentState.battle, (type) => {
             if (!busy && active) handler({ type });
           }),
         );
-      return;
-    }
-    if (action === CombatCommand.Discharge && currentState.kind === GameStateKind.Battle) {
-      if (!busy)
+        return;
+      }
+      if (action === CombatCommand.Discharge) {
         submenu.open(
           button,
           dischargeMenu(currentState.battle, (slot) => {
             if (!busy && active) handler({ type: 'discharge', slot });
           }),
         );
-      return;
-    }
-    if (action === CombatCommand.Study && currentState.kind === GameStateKind.Battle) {
-      if (!busy)
+        return;
+      }
+      if (action === CombatCommand.Study) {
         submenu.open(
           button,
           studyMenu(currentState.battle, (slot, amount) => {
             if (!busy && active) handler({ type: 'study', slot, amount });
           }),
         );
-      return;
+        return;
+      }
     }
     const amount =
       action === CombatCommand.Bind

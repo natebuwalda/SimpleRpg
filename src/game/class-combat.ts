@@ -7,6 +7,7 @@ import {
 } from './preparation';
 import { devotionShift, isPaladinStrike } from './paladin';
 import { castPrayer, isPriestAction, priestReason } from './priest';
+import { cultistReason } from './cultist';
 import { devotionPool } from './devotion';
 import {
   startingResources,
@@ -242,8 +243,10 @@ const wizard: ClassStrategy<'nuke'> = {
   },
 };
 const cleric: ClassStrategy<'cleric'> = {
-  reason(action, { command, currentResources, state }) {
+  reason(action, { command, currentResources, state, amount }) {
     const { maxResources } = action;
+    if (action.pacts)
+      return cultistReason(action.pacts, command, amount, currentResources, maxResources, state.offense);
     if (action.path === 'priest') return priestReason(action, command, currentResources);
     if (action.path === 'paladin') {
       if (!isPaladinStrike(command)) return unavailable;

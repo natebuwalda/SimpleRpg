@@ -28,19 +28,36 @@ export function itemArtIcon(kind: ItemArtKind) {
 
 type ActionArt = CombatCommand | 'shield' | 'stealth' | 'releaseShield';
 
+const actionIcons: Partial<Record<ActionArt, string>> = {
+  consecrate: 'smite',
+  judgment: 'smite',
+  desecrate: 'harm',
+  domination: 'heal',
+  absolution: 'heal',
+  bloodOffering: 'harm',
+  hunger: 'harm',
+  ruin: 'harm',
+  torment: 'harm',
+  corruption: 'harm',
+  dread: 'harm',
+  prayer: 'heal',
+  restoration: 'heal',
+  divineLight: 'smite',
+  divineWrath: 'smite',
+  deliverance: 'shield',
+  divineIntervention: 'shield',
+  meditation: 'study',
+  balance: 'study',
+  explosion: 'nuke',
+  discharge: 'nuke',
+  bloodlust: 'harm',
+  rally: 'heal',
+  secondWind: 'heal',
+  openingPrepare: 'opening-prepare',
+  releaseShield: 'release-shield',
+};
 export function actionArtIcon(action: ActionArt) {
-  if (action === 'consecrate' || action === 'judgment') action = 'smite';
-  if (action === 'desecrate') action = 'harm';
-  if (action === 'domination') action = 'heal';
-  if (action === 'prayer' || action === 'restoration') action = 'heal';
-  if (action === 'divineLight' || action === 'divineWrath') action = 'smite';
-  if (action === 'deliverance' || action === 'divineIntervention') action = 'shield';
-  if (action === 'meditation' || action === 'balance') action = 'study';
-  if (action === 'explosion' || action === 'discharge') action = 'nuke';
-  if (action === 'bloodlust') action = 'harm';
-  if (action === 'rally' || action === 'secondWind') action = 'heal';
-  const file =
-    action === 'openingPrepare' ? 'opening-prepare' : action === 'releaseShield' ? 'release-shield' : action;
+  const file = actionIcons[action] ?? action;
   return `<img class="ui-art-icon action-art-icon" src="${import.meta.env.BASE_URL}sprites/actions/${file}.png" width="24" height="24" alt="">`;
 }
 

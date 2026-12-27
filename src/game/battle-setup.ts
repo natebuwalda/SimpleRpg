@@ -73,6 +73,13 @@ function createClassAction(
         ...(isClericPath(character.specialization) && {
           path: character.specialization,
         }),
+        ...(character.specialization === 'cultist' && {
+          pacts: {
+            ranks: {},
+            capacity: 1 + character.skills.willpower,
+            diplomacy: character.skills.diplomacy,
+          },
+        }),
         pool: getClericPool(character),
         smitePool: getClericPool(character, 'smite'),
         favorPool: divineFavorPool(character),

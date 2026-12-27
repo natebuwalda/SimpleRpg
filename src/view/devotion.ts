@@ -1,3 +1,4 @@
+import { pactPreview } from './pact-menu';
 import { priestPowers } from '../game/priest';
 import { presencePool, devotionShift } from '../game/paladin';
 import { devotionPool, equilibrium } from '../game/devotion';
@@ -20,6 +21,7 @@ export function devotionMeter(action: BattleClassAction) {
 export function devotionPreview({ state, projectedResources }: BattleViewModel) {
   const { classAction, heroPools } = state;
   if (classAction.kind !== 'cleric') return '';
+  if (classAction.path === 'cultist') return pactPreview(state);
   if (classAction.path === 'priest') {
     const now = priestPowers(classAction);
     const next = priestPowers({ ...classAction, currentResources: projectedResources });

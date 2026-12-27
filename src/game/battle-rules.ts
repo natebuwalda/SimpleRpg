@@ -1,3 +1,4 @@
+import { pactPower, upkeep } from './cultist';
 import { devotionPool } from './devotion';
 import { reservedPoints, restConcentration, type StudySlot } from './preparation';
 import { classActionReason, validResourceAmount } from './class-combat';
@@ -131,7 +132,11 @@ export function getBattlePools({
   const berserker = classAction.kind === 'momentum' && classAction.path === 'berserker';
   const bonus =
     classAction.kind === 'momentum' ? Number(classAction.stacks < ceiling ? classAction.stacks : ceiling) : 0;
-  const attackBonus = berserker ? (offense === CombatCommand.Melee ? 2 * bonus : 0) : bonus;
+  const attackBonus = berserker
+    ? offense === CombatCommand.Melee
+      ? 2 * bonus
+      : 0
+    : bonus + (offense === 'magic' ? pactPower(classAction, 'ruin') : 0);
   return {
     attack: Math.max(
       0,
@@ -150,8 +155,11 @@ export function availableCapacity(action: BattleClassAction): number {
 
 export function itemUnavailableReason(state: BattleState, id: ConsumableId): string | null {
   if (state.result !== 'active') return 'The encounter has ended.';
+  const projected = projectHeroStart(state);
+  const book = state.classAction.kind === 'cleric' && state.classAction.pacts;
   return new Consumables(state.items).unavailableReason(readConsumable(id), {
-    ...projectHeroStart(state),
+    ...projected,
+    hp: Math.max(0, projected.hp - (book ? upkeep(book) : 0)),
     maxHp: state.maxHeroHp,
     availableCapacity: availableCapacity(state.classAction),
   });

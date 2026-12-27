@@ -5,6 +5,7 @@ import {
   studySlots,
   type StudySlot,
 } from './preparation';
+import { isPact, pactPower, settlePacts } from './cultist';
 import { priestProtection } from './priest';
 import { roundPresence, isPaladinStrike } from './paladin';
 import { prepareRogue, playClassAction } from './class-combat';
@@ -246,7 +247,7 @@ function playRound(
       MAX_COMBAT_POOL,
       pools.attack + bonus + (monsterEffects.frenzied ? affixTier + 1 : 0),
     );
-    let reduction = 0;
+    let reduction = pactPower(classAction, 'dread');
     if (classAction.kind === 'nuke' && classAction.slots.enfeeblement) {
       const roll = rollPool(auraDice(classAction.slots.enfeeblement, classAction.concentration), rng);
       reduction = Math.min(attack, roll.successes);
@@ -308,6 +309,14 @@ function playRound(
 
   const aidAndHarmDuration = 2;
 
+  function targetDefense() {
+    return Math.max(
+      0,
+      bossCombatPools({ enemy: state.enemy, bossEffects }).defense -
+        fear -
+        pactPower(classAction, 'corruption'),
+    );
+  }
   function heroAttack(extraDice = 0) {
     const pools = getBattlePools({ heroPools, classAction, offense: state.offense, bossEffects });
     const missileDice =
@@ -316,7 +325,7 @@ function playRound(
       command === CombatCommand.Momentum
         ? momentumAttackDice(pools.attack)
         : pools.attack + inspiration + extraDice,
-      Math.max(0, bossCombatPools({ enemy: state.enemy, bossEffects }).defense - fear),
+      targetDefense(),
       rng,
       missileDice,
       state.baseCharacter.specialization === 'champion' ? 'attack' : undefined,
@@ -342,6 +351,11 @@ function playRound(
       stacksAdded,
       ...(absorbed ? { absorbed } : {}),
     });
+    const healing = Math.min(pactPower(classAction, 'hunger'), before - enemyHp, maxHeroHp - heroHp);
+    if (healing > 0) {
+      heroHp += healing;
+      rolls.push({ kind: 'hunger', healing });
+    }
     return { successes: roll.attack.successes, damage: before - enemyHp };
   }
 
@@ -437,6 +451,7 @@ function playRound(
     rolls.push({ kind: 'affixCast', affix: command, cost, duration });
   }
   function performHeroAction(): BattleState | undefined {
+    if (isPact(command) || command === 'bloodOffering' || command === 'absolution') return;
     if (command === 'useItem' && item) return useItem(item);
     if (isGearAffix(command)) castAffix(command);
     else performClassAction();
@@ -572,9 +587,20 @@ function playRound(
 
   function heroTurn(): BattleState['result'] | BattleState {
     if (startHeroTurn()) return 'defeat';
+    if (classAction.kind === 'cleric' && classAction.pacts) {
+      const payment = settlePacts(classAction, classAction.pacts, command, amount, heroHp, rolls);
+      classAction = payment.action;
+      heroHp = payment.hp;
+      if (!heroHp) return 'defeat';
+    }
     if (command === CombatCommand.Run) return 'escaped';
     const pending = performHeroAction();
     if (pending) return pending;
+    const torment = pactPower(classAction, 'torment');
+    if (torment && enemyHp > 0) {
+      const roll = rollOpposed(torment, targetDefense(), rng);
+      rolls.push({ kind: 'torment', roll, damage: hurtEnemy(roll.damage) });
+    }
     if (finishHeroTurn()) return 'defeat';
     return enemyHp === 0 ? 'victory' : 'active';
   }
@@ -589,6 +615,8 @@ function playRound(
   return finishRound(result);
 
   function resetClassAction() {
+    if (classAction.kind === 'cleric' && classAction.pacts)
+      classAction = { ...classAction, pacts: { ...classAction.pacts, ranks: {} } };
     if (classAction.kind === 'cleric' && classAction.path === 'priest')
       classAction = { ...classAction, ward: false, intervention: false };
     if (classAction.kind === 'momentum')

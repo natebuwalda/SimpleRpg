@@ -54,7 +54,9 @@ test('three steps enforce budgets and show live custom stats through the named s
   await page.getByRole('button', { name: 'Increase diplomacy' }).click();
   await expect(page.getByLabel('Diplomacy rating')).toHaveText('1');
   await page.getByRole('button', { name: 'Decrease diplomacy' }).click();
-  await expect(page.getByText('Magic defense and Exploration fortitude', { exact: true })).toBeVisible();
+  await expect(
+    page.getByText('Magic defense, Exploration fortitude and Cultist Pact capacity', { exact: true }),
+  ).toBeVisible();
   await expect(page.getByRole('button', { name: 'Review character' })).toBeDisabled();
   for (const [skill, rating] of Object.entries(scholar.skills)) {
     for (let i = 0; i < rating; i++)

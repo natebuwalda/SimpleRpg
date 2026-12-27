@@ -8,7 +8,12 @@ export type PaladinStrike = 'consecrate' | 'desecrate' | 'judgment' | 'dominatio
 export const MIRACLES = ['restoration', 'divineWrath', 'deliverance', 'divineIntervention'] as const;
 export type Miracle = (typeof MIRACLES)[number];
 export type PriestAction = 'prayer' | 'divineLight' | Miracle;
+export const PACTS = ['ruin', 'hunger', 'torment', 'dread', 'corruption'] as const;
+export type Pact = (typeof PACTS)[number];
 export type ClassAction =
+  | Pact
+  | 'bloodOffering'
+  | 'absolution'
   | PriestAction
   | PaladinStrike
   | 'rally'
@@ -39,6 +44,13 @@ export const CombatCommand = {
   Exploit: 'exploit',
   Heal: 'heal',
   Prayer: 'prayer',
+  BloodOffering: 'bloodOffering',
+  Absolution: 'absolution',
+  Ruin: 'ruin',
+  Hunger: 'hunger',
+  Torment: 'torment',
+  Dread: 'dread',
+  Corruption: 'corruption',
   DivineLight: 'divineLight',
   Restoration: 'restoration',
   DivineWrath: 'divineWrath',
@@ -150,6 +162,19 @@ export const CLASS_ACTION_DEFINITIONS = {
     label: 'Prepare',
     description: 'Spend one Resource to gain Stealth and add one initiative success starting next round.',
   },
+  bloodOffering: {
+    label: 'Blood Offering',
+    description: 'Sacrifice 1 Health to lower Devotion by a quarter of capacity. Can be fatal.',
+  },
+  absolution: {
+    label: 'Absolution',
+    description: 'Break all Pacts before payment. Restore full Devotion and up to 25% of maximum Health.',
+  },
+  ruin: { label: 'Ruin', description: 'Add dice to basic Magic attacks.' },
+  hunger: { label: 'Hunger', description: 'Steal Health on basic attacks, up to actual damage.' },
+  torment: { label: 'Torment', description: 'Roll a free attack against Defense each paid turn.' },
+  dread: { label: 'Dread', description: 'Remove enemy attack dice.' },
+  corruption: { label: 'Corruption', description: 'Remove enemy Defense dice.' },
   prayer: { label: 'Prayer', description: 'Restore a quarter of Devotion capacity and a little Health.' },
   divineLight: {
     label: 'Divine Light',
@@ -212,6 +237,7 @@ export function classActions({
   classId,
   specialization,
 }: CharacterData): readonly [ClassAction, ...ClassAction[]] {
+  if (specialization === 'cultist') return ['bloodOffering', 'absolution', ...PACTS];
   if (specialization === 'priest') return ['prayer', 'divineLight', ...MIRACLES];
   if (specialization === 'paladin') return ['consecrate', 'desecrate', 'judgment', 'domination'];
   if (specialization === 'hierophant') return ['heal', 'smite', 'balance'];

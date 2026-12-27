@@ -1,3 +1,4 @@
+import { pactPower } from '../game/cultist';
 import { Battle } from '../game/battle';
 import { bossCombatPools } from '../game/boss-combat';
 import { CLASS_ACTION_DEFINITIONS, classActions, nukePower } from '../game/combat-actions';
@@ -32,7 +33,7 @@ export function battleViewModel(state: Extract<GameState, { kind: 'battle' }>) {
     firstCombatant: encounterRules.firstCombatant,
     openingOrder: encounterRules.openingOrder,
     pools: encounterRules.pools,
-    enemyDefense: bossCombatPools(battle).defense,
+    enemyDefense: Math.max(0, bossCombatPools(battle).defense - pactPower(actionState, 'corruption')),
   };
 }
 export type BattleViewModel = ReturnType<typeof battleViewModel>;

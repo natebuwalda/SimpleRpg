@@ -81,6 +81,30 @@ function favorText(entry: Entries['heal'] | Entries['smite']) {
     : '';
 }
 const descriptions: TurnVisitor = {
+  sacrifice({ upkeep, offering, fatal }) {
+    return (
+      'Pact upkeep ' +
+      upkeep +
+      (offering ? ' + 1 offering' : '') +
+      ' Health.' +
+      (fatal ? ' Your debts have been collected.' : '')
+    );
+  },
+  pact({ pact, rank }) {
+    return CLASS_ACTION_DEFINITIONS[pact].label + (rank ? ' · rank ' + rank + '.' : ' dismissed.');
+  },
+  bloodOffering({ currentResources }) {
+    return 'Blood Offering · ' + currentResources + ' Devotion.';
+  },
+  absolution({ healing }) {
+    return 'Absolution broke all Pacts, restored ' + healing + ' Health and filled Devotion.';
+  },
+  hunger({ healing }) {
+    return 'Hunger stole ' + healing + ' Health.';
+  },
+  torment({ damage }, { health }) {
+    return 'Torment dealt ' + health('player-damage', damage, damage + ' damage') + '.';
+  },
   exploit(entry, { health }) {
     return `Exploit: ${health('player-damage', entry.damage, `${entry.damage} direct damage`)}. Converted ${entry.stacks} stacks and gained ${entry.resourceGain} Resources. ${entry.currentResources} remaining.`;
   },
@@ -312,6 +336,15 @@ const descriptions: TurnVisitor = {
 
 // Entries without a dedicated dice rendering use their description and the no-roll label.
 const rolls: Partial<TurnVisitor> = {
+  torment(entry, context) {
+    return (
+      diceText('Torment dice', entry.roll.attack) +
+      diceText(context.enemyName + ' defense dice', entry.roll.defense) +
+      '<p>' +
+      context.describe(entry) +
+      '</p>'
+    );
+  },
   priest(entry, context) {
     return (
       (entry.defense ? diceText(context.enemyName + ' defense dice', entry.defense) : '') +

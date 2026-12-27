@@ -1,4 +1,6 @@
 import Phaser from 'phaser';
+import { debtCollected } from '../game/cultist';
+import { CHOMP_DURATION, drawDebtCollector } from './debt-collector';
 import { drawMapMonster, GLOW_COLORS, type MapMonsterStyle } from './map-monster';
 import { heroArtId, hasWalkingArt } from './hero-art';
 import { PATH_NAMES } from '../game/specialization';
@@ -85,6 +87,8 @@ export class GameScene extends Phaser.Scene {
   private terrainTiles: Phaser.GameObjects.Image[] = [];
   private battleBackground?: Phaser.GameObjects.Image;
   private drawing?: Phaser.GameObjects.Graphics;
+  private collector?: Graphics;
+  private collection?: { elapsed: number; stage: Stage; ground: Position };
   private heroSprite?: Phaser.GameObjects.Image;
   private bossSprite?: Phaser.GameObjects.Image;
   private gatePending = false;
@@ -158,6 +162,7 @@ export class GameScene extends Phaser.Scene {
       this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false),
     );
     this.bossSprite = this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false);
+    this.collector = this.add.graphics().setScale(RENDER_SCALE);
     const resizeBattle = () => {
       if (
         this.current.kind === GameStateKind.Battle ||
@@ -269,6 +274,17 @@ export class GameScene extends Phaser.Scene {
     this.walkFrame = facing + (sameFacing && this.walkFrame < FACING_COUNT ? FACING_COUNT : 0);
   }
 
+  update(_time: number, delta: number) {
+    const effect = this.collection;
+    if (!effect || effect.elapsed >= CHOMP_DURATION || !this.collector || !this.heroSprite) return;
+    effect.elapsed += delta;
+    this.paintCollection();
+  }
+  private paintCollection() {
+    const effect = this.collection;
+    if (effect && this.collector && this.heroSprite)
+      drawDebtCollector(this.collector, this.heroSprite, effect.ground, effect.stage, effect.elapsed);
+  }
   renderState(state: GameState, gatePending = false): void {
     this.current = state;
     this.gatePending = gatePending;
@@ -277,6 +293,8 @@ export class GameScene extends Phaser.Scene {
     const g = this.drawing;
     if (!g) return;
     g.clear();
+    this.collector?.clear();
+    if (state.kind !== GameStateKind.Defeat) this.collection = undefined;
     this.battleBackground?.setVisible(false);
     this.heroSprite?.setVisible(false);
     this.bossSprite?.setVisible(false);
@@ -296,11 +314,27 @@ export class GameScene extends Phaser.Scene {
       this.drawBattleBackground(g, state, layout);
       this.drawBattleEnemy(g, state, layout.ground.enemy, canvas);
       this.drawBattleHero(g, layout.ground.hero, heroArtId(state.checkpoint.character, 'battle'));
+      this.renderCollection(state, layout.ground.hero, layout.stage, canvas);
       return;
     }
     this.drawOverworld(g, state, canvas);
   }
 
+  private renderCollection(
+    state: BattleSceneState,
+    ground: Position,
+    stage: Stage,
+    canvas: HTMLElement | null,
+  ) {
+    if (state.kind === GameStateKind.Defeat && debtCollected(state.lastTurn)) {
+      const elapsed =
+        this.collection?.elapsed ??
+        (window.matchMedia('(prefers-reduced-motion: reduce)').matches ? CHOMP_DURATION : 0);
+      this.collection = { elapsed, ground, stage };
+      this.paintCollection();
+      canvas?.setAttribute('aria-description', 'A demon collects your debt. Only a boot remains.');
+    }
+  }
   private drawOverworld(g: Graphics, state: MapSceneState, canvas: HTMLElement | null) {
     const world = state.kind === GameStateKind.Title ? PREVIEW_WORLD : state.checkpoint.world;
     const hero = state.kind === GameStateKind.Title ? world.spawn : state.checkpoint.position;

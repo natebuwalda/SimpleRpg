@@ -30,8 +30,8 @@ export const SKILL_DESCRIPTIONS: Record<SkillKey, string> = {
   medicine: 'Heal, Sanctuary and restorative prayers',
   arcana: 'Preparation, Nuke, Explosion, Smite and Divine Light',
   diplomacy:
-    'Divine Favor raises Cleric spell limits. Each point adds two dice to maximum Paladin Inspiration and Fear.',
-  willpower: 'Magic defense and Exploration fortitude',
+    'Divine Favor raises Cleric spell limits. Each point adds two dice to maximum Paladin Inspiration and Fear. Strengthens Cultist Pacts.',
+  willpower: 'Magic defense, Exploration fortitude and Cultist Pact capacity',
   navigation: 'Exploration: helps discover higher-Wave expeditions.',
 };
 

@@ -1,4 +1,5 @@
 import type { StudySlot } from '../game/preparation';
+import { isPact } from '../game/cultist';
 import { CombatCommand, isCombatCommand } from '../game/combat-actions';
 import type { ConsumableId } from '../game/consumables';
 import { isExpeditionDifficulty } from '../game/expedition-routes';
@@ -53,7 +54,7 @@ export function buttonCommand(data: Readonly<DOMStringMap>, selection: Selection
   if (isCombatCommand(type)) {
     if (type === CombatCommand.Discharge) return selection.slot ? { type, slot: selection.slot } : null;
     if (type === CombatCommand.Study) return { type, amount: selection.amount, slot: selection.slot };
-    if (type === CombatCommand.Bind) return { type, amount: selection.amount };
+    if (type === CombatCommand.Bind || isPact(type)) return { type, amount: selection.amount };
     return { type };
   }
   switch (type) {

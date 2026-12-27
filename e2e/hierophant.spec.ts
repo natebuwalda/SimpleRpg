@@ -5,13 +5,18 @@ import { checkpoint, wrapCheckpoint, steps, setCombatFaces } from './helpers';
 
 async function clericPath(
   page: Page,
-  path: 'Hierophant' | 'Paladin' | 'Priest',
+  path: 'Hierophant' | 'Paladin' | 'Priest' | 'Cultist',
   run: (button: (name: string) => ReturnType<Page['getByRole']>) => Promise<void>,
 ) {
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const save = wrapCheckpoint({
     ...checkpoint,
-    equipment: path === 'Paladin' ? { weapon: 'weapon:melee:prowess:1', armor: null } : checkpoint.equipment,
+    equipment:
+      path === 'Cultist'
+        ? { weapon: 'weapon:magic:cunning:1', armor: null }
+        : path === 'Paladin'
+          ? { weapon: 'weapon:melee:prowess:1', armor: null }
+          : checkpoint.equipment,
     character: { ...checkpoint.character, classId: 'cleric' },
     progression: {
       ...checkpoint.progression,
@@ -22,12 +27,13 @@ async function clericPath(
           ...checkpoint.progression.investments.skills,
           arcana: path === 'Paladin' ? 0 : 7,
           diplomacy: path === 'Paladin' ? 7 : 0,
-          medicine: 5,
+          medicine: path === 'Cultist' ? 0 : 5,
+          willpower: path === 'Cultist' ? 5 : 0,
           defense: 6,
         },
       },
     },
-    currentResources: path === 'Paladin' ? 3 : 0,
+    currentResources: path === 'Paladin' ? 3 : path === 'Cultist' ? 2 : 0,
     position: { x: 14, y: 15 },
   });
   const server = await createServer({
@@ -188,5 +194,54 @@ test('Priest can build Devotion from empty, inspect costs and invoke a Miracle',
     await page.reload();
     await button('View').click();
     await expect(page.getByLabel('Resources', { exact: true })).toHaveText('1 / 5 Resources');
+  });
+});
+test('Cultist sees a lethal price, escapes through Absolution or lets the demon collect', async ({
+  page,
+}) => {
+  await clericPath(page, 'Cultist', async (button) => {
+    await steps(page, 'right');
+    await setCombatFaces(page, Array(400).fill(1));
+    const forecast = page.getByRole('group', { name: 'Pact forecast' });
+    const input = page.getByRole('spinbutton', { name: 'Rank · 0 dismisses' });
+    await expect(button('Smite')).toHaveCount(0);
+    for (const [width, height] of [
+      [320, 568],
+      [844, 390],
+      [1280, 800],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(() => window.scrollTo(0, 0));
+      for (const label of ['Magic', 'Blood Offering', 'Absolution', 'Pacts', 'Run'])
+        await expect(button(label)).toBeInViewport({ ratio: 1, timeout: 2500 });
+      await button('Pacts').tap();
+      await expect(page.getByRole('radio')).toHaveCount(5);
+      await input.fill('5');
+      await expect(page.locator('#submenu-preview')).toContainText('FATAL');
+      await expect(button('Sign Pact')).toBeEnabled();
+      await expect(page.locator('#submenu-preview')).toBeInViewport({ ratio: 1 });
+      await button('Cancel').click();
+    }
+    await button('Pacts').click();
+    await input.fill('3');
+    await button('Sign Pact').click();
+    await expect(forecast).toContainText('FATAL');
+    await button('Absolution').click();
+    await expect(forecast).toContainText('No Pacts');
+    await expect(page.getByLabel('Hero health')).toHaveText('4 / 5 Health');
+    await button('Pacts').click();
+    await input.fill('1');
+    await button('Sign Pact').click();
+    await button('Pacts').click();
+    await button('Decrease amount').click();
+    await button('Change Pact').click();
+    await expect(forecast).toContainText('No Pacts');
+    await button('Pacts').click();
+    await input.fill('3');
+    await button('Sign Pact').click();
+    await expect(page.getByText('Your debts have been collected.', { exact: true })).toBeVisible();
+    await expect(page.locator('#canvas')).toHaveAttribute('aria-description', /demon/);
+    await button('Restart adventure').click();
+    await expect(page.getByLabel('Position')).toBeVisible();
   });
 });

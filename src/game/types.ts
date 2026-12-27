@@ -7,7 +7,7 @@ import type { ConsumableState, EncounterSettlement } from './consumable-effects'
 import type { ShopTrade } from './shop-transactions';
 import type { Shop, ShopKind } from './shops';
 import type { GearActionTiers, GearAffix } from './affixes';
-import type { CombatCommand, OffensiveAction, PaladinStrike } from './combat-actions';
+import type { CombatCommand, OffensiveAction, PaladinStrike, Pact } from './combat-actions';
 import type { CharacterData } from './character';
 import type { OpposedRoll, PoolRoll } from './dice';
 import type { ProgressionData, Rating } from './progression';
@@ -164,6 +164,12 @@ export type TurnRolls = readonly (
     }
   | { kind: 'sanctuary'; roll: PoolRoll; blocked: number }
   | { kind: 'miracleTriggered'; command: 'deliverance' | 'divineIntervention' }
+  | { kind: 'sacrifice'; upkeep: number; offering: number; fatal: boolean }
+  | { kind: 'pact'; pact: Pact; rank: number }
+  | { kind: 'bloodOffering'; currentResources: number }
+  | { kind: 'absolution'; healing: number }
+  | { kind: 'hunger'; healing: number }
+  | { kind: 'torment'; roll: OpposedRoll; damage: number }
   | { kind: 'balance'; currentResources: number }
   | ({ kind: 'heal' } & ResourceActionRoll)
   | ({ kind: 'smite' } & ResourceActionRoll)
@@ -188,6 +194,7 @@ export type BattleClassAction = { currentResources: number; maxResources: number
   | {
       kind: 'cleric';
       path?: import('./specialization').ClericPath;
+      pacts?: import('./cultist').PactBook;
       ward?: boolean;
       intervention?: boolean;
       pool: number;
@@ -282,10 +289,10 @@ export type GameState =
       lastTurn?: TurnRolls | null;
     };
 export type BattleCommand =
-  | { type: Exclude<CombatCommand, 'study' | 'bind' | 'discharge'> }
+  | { type: Exclude<CombatCommand, Pact | 'study' | 'bind' | 'discharge'> }
   | { type: 'discharge'; slot?: StudySlot }
   | { type: 'study'; slot?: StudySlot; amount?: number }
-  | { type: 'bind'; amount?: number }
+  | { type: Pact | 'bind'; amount?: number }
   | { type: 'useItem'; item: ConsumableId };
 
 export type GameCommand =

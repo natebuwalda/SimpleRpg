@@ -142,7 +142,7 @@ function battleTransition(
   const battle = new Battle(state.battle).resolveTurn(command, {
     rng,
     slot: action.type === 'study' || action.type === 'discharge' ? action.slot : undefined,
-    amount: action.type === 'study' || action.type === 'bind' ? action.amount : undefined,
+    amount: 'amount' in action ? action.amount : undefined,
     mode,
   });
   if (battle === state.battle) return state;
@@ -194,6 +194,7 @@ function finishBattleTurn(
       enemy.kind === 'boss' ||
       battle.lastTurn?.some(
         (entry) =>
+          entry.kind === 'sacrifice' ||
           entry.kind === 'stealth' ||
           entry.kind === 'affixTick' ||
           entry.kind === 'monsterRegenerating' ||

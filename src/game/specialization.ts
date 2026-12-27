@@ -3,7 +3,12 @@ import type { ClassId } from './combat-actions';
 const SPECIALIZATION_LEVEL = 10;
 const WARRIOR_PATHS = { champion: 'Champion', berserker: 'Berserker' } as const;
 const wizardPaths = { archmage: 'Archmage', evoker: 'Evoker', abjurer: 'Abjurer' } as const;
-const clericPaths = { hierophant: 'Hierophant', paladin: 'Paladin', priest: 'Priest' } as const;
+const clericPaths = {
+  hierophant: 'Hierophant',
+  paladin: 'Paladin',
+  priest: 'Priest',
+  cultist: 'Cultist',
+} as const;
 export type ClericPath = keyof typeof clericPaths;
 export function isClericPath(value: unknown): value is ClericPath {
   return typeof value === 'string' && Object.hasOwn(clericPaths, value);
@@ -21,7 +26,7 @@ export function isWizardPath(value: unknown): value is WizardPath {
 }
 export function pathsFor(classId: ClassId): ClassPath[] {
   if (classId === 'warrior') return ['champion', 'berserker'];
-  if (classId === 'cleric') return ['hierophant', 'paladin', 'priest'];
+  if (classId === 'cleric') return ['hierophant', 'paladin', 'priest', 'cultist'];
   if (classId === 'wizard') return ['archmage', 'evoker', 'abjurer'];
   return [];
 }

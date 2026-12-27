@@ -33,6 +33,11 @@ export function classActionDetails(character: CharacterData): string {
     (character.classId === 'wizard'
       ? `<p>Preparation · ${getNukeDamage(character)} total across all slots (Cunning + Arcana).</p>`
       : '') +
+    (character.specialization === 'cultist'
+      ? '<p>Pacts · ' +
+        (1 + character.skills.willpower) +
+        ' total ranks (1 + Willpower). Pay 1 Health per rank each turn, including the turn you sign. Diplomacy increases power. Empty Devotion doubles it. Aid heals before upkeep. Set rank 0 to dismiss.</p>'
+      : '') +
     (character.specialization === 'priest'
       ? '<p>Sanctuary · After Defense, each success blocks one damage. At full Devotion roll half of Resistance + Medicine, rounded down. Spending Devotion weakens this shield.</p>'
       : '') +
