@@ -53,10 +53,11 @@ export function mountBattleLayout(root: HTMLElement, inBattle: () => boolean) {
     if (!added) return;
     const top = Math.floor(added.getBoundingClientRect().top);
     const controls = root.querySelector('.phone-combat-tools')?.getBoundingClientRect();
-    // A submenu can leave the page centered on the command that opened it.
-    if (top < 0 && controls && controls.bottom - top <= window.innerHeight) {
-      window.scrollBy(0, top);
-    }
+    if (!controls) return;
+    // Keep both the new badge and the commands visible with the smallest possible scroll.
+    const bottom = Math.ceil(controls.bottom) - window.innerHeight;
+    if (bottom > top) return;
+    if (top < 0 || bottom > 0) window.scrollBy(0, top < 0 ? top : bottom);
   }
 
   function fitTurnAboveInspection(inspection: HTMLDetailsElement) {
