@@ -278,7 +278,8 @@ const cleric: ClassStrategy<'cleric'> = {
     if (action.path === 'paladin' && isPaladinStrike(command)) {
       const shift = devotionShift(command, action.currentResources, action.maxResources);
       const { damage } = heroAttack(command === 'judgment' ? -2 * shift : 0);
-      const healing = command === 'domination' ? Math.min(shift, damage, action.maxHp - heroHp) : 0;
+      const healing =
+        command === 'domination' ? Math.min(shift, damage, Math.max(0, action.maxHp - heroHp)) : 0;
       const currentResources = action.currentResources + shift;
       return {
         action: { ...action, currentResources },
@@ -294,7 +295,7 @@ const cleric: ClassStrategy<'cleric'> = {
     const roll = rollPool(devotionPool(action, healing ? action.pool : action.smitePool), rng);
     const limit = healing ? action.currentResources : action.maxResources - action.currentResources;
     const power = Math.min(roll.successes, limit);
-    const amount = healing ? Math.min(power, action.maxHp - heroHp) : hurtEnemy(power);
+    const amount = healing ? Math.min(power, Math.max(0, action.maxHp - heroHp)) : hurtEnemy(power);
     const currentResources = action.currentResources + (healing ? -1 : 1);
     return {
       action: { ...action, currentResources },

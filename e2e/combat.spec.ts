@@ -8,7 +8,22 @@ test('fixed character and exact bonus dice are understandable through victory', 
   await expect(page.getByLabel('Character attributes')).toContainText('Prowess 3');
   await expect(page.getByLabel('Character attributes')).toContainText('Cunning 3');
   await expect(page.getByLabel('Character attributes')).toContainText('Resistance 2');
-  await expect(page.getByLabel('Character skills')).toContainText('Melee 2 · Magic 1 · Ranged 0 · Defense 2');
+  const view = page.getByRole('button', { name: 'View Character' });
+  await view.click();
+  const dialog = page.getByRole('dialog', { name: 'Character' });
+  await expect(dialog.getByRole('tab', { name: 'Overview' })).toBeFocused();
+  await page.keyboard.press('End');
+  for (const [skill, value] of Object.entries({ Melee: 2, Magic: 1, Ranged: 0, Defense: 2 })) {
+    await expect(
+      dialog
+        .locator('dt')
+        .filter({ has: page.getByText(skill, { exact: true }) })
+        .locator('..')
+        .locator('dd'),
+    ).toHaveText(String(value));
+  }
+  await page.keyboard.press('Escape');
+  await expect(view).toBeFocused();
   await expect(page.getByLabel('Derived stats')).toHaveText('Health 5 · Initiative 6 · Resource capacity 5');
   await expect(page.getByLabel('Combat pools')).toHaveText('Strike 5d10 · Defense 4d10');
   await steps(page, 'down');
@@ -17,6 +32,10 @@ test('fixed character and exact bonus dice are understandable through victory', 
   await expect(page.getByLabel('Enemy health')).toHaveText('3 / 4 Health');
   await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 Health');
   await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('You: 2 vs 1 → 1 damage.');
+  await view.click();
+  await expect(dialog.getByLabel('Health', { exact: true })).toHaveAttribute('value', '5');
+  await expect(dialog.getByLabel('Resources', { exact: true })).toContainText('1 / 5');
+  await page.keyboard.press('Escape');
   await page.getByText('Roll details', { exact: true }).click();
   await expect(page.getByLabel('Your attack dice')).toContainText(
     'Original: 10, 1, 1, 1, 1. Bonus: 10. Successes: 2.',

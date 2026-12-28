@@ -1,4 +1,5 @@
 import type { BossId } from './bosses';
+import { chooseRoomSite } from './room-sites';
 import { carveBossRoom } from './boss-room';
 import type { BiomeId } from './biomes';
 import type { RandomSource } from './dice';
@@ -88,12 +89,13 @@ export function generateTerrainWithFeatures(
   tileset: BiomeId,
   rng: RandomSource,
   kinds: readonly ShopKind[],
-  request: { floorTrap: boolean; boss?: BossId },
+  request: { floorTrap: boolean; boss?: BossId; sanctuaryChance?: number },
   previous?: WorldGeometry,
 ) {
   const result = generateMapTerrain(tileset, rng, kinds, previous, request);
+  if (!result.secretRoom) throw new Error('Missing secret room');
   if (!result.chest) throw new Error('No terminal for the required chest.');
-  return { ...result, chest: result.chest };
+  return { ...result, chest: result.chest, secretRoom: result.secretRoom };
 }
 
 function generateMapTerrain(
@@ -101,11 +103,12 @@ function generateMapTerrain(
   rng: RandomSource,
   kinds: readonly ShopKind[],
   previous?: WorldGeometry,
-  request?: { floorTrap: boolean; boss?: BossId },
+  request?: { floorTrap: boolean; boss?: BossId; sanctuaryChance?: number },
 ) {
   const width = 20 + Math.floor(rng() * 21);
   const height = 20 + Math.floor(rng() * 21);
   const minimum = Number(kinds.includes('black-market')) + Number(!!request);
+  const includeSanctuary = request?.sanctuaryChance && rng() < request.sanctuaryChance;
   function accept(candidate: ReturnType<typeof carveTerrain>, useSidePaths: boolean) {
     const { world, startingRoom, junctions, mainTrail } = candidate;
     if (!hasInteriorThroughTrail(world) || !isValidLayout(world, [])) return null;
@@ -120,16 +123,22 @@ function generateMapTerrain(
     if (!features) return null;
     const { occupied, chest, floorTrap } = features;
     if (!isReachableLayout(expanded.world, occupied)) return null;
-    const room = request?.boss && carveBossRoom(expanded.world, request.boss, occupied, rng);
-    if (request?.boss && !room) return null;
+    const rooms = placeRooms(expanded.world, occupied);
+    return rooms && { ...rooms, shops, chest, floorTrap };
+  }
+
+  function placeRooms(terrain: WorldGeometry, occupied: Position[]) {
+    if (!request) return { world: terrain };
+    const room = request.boss && carveBossRoom(terrain, request.boss, occupied, rng);
+    if (request.boss && !room) return null;
     if (room && repeatsLayout(room.world, previous)) return null;
-    return {
-      world: room ? room.world : expanded.world,
-      shops,
-      chest,
-      floorTrap,
-      bossRoom: room ? room.bossRoom : undefined,
-    };
+    const world = room?.world ?? terrain;
+    const reserved = room ? [...occupied, room.bossRoom.entrance] : occupied;
+    const secretRoom = chooseRoomSite(world, reserved, rng);
+    if (!secretRoom) return null;
+    const sanctuary = includeSanctuary ? chooseRoomSite(world, reserved, rng, secretRoom) : undefined;
+    if (sanctuary === null) return null;
+    return { world, secretRoom, sanctuary, bossRoom: room?.bossRoom };
   }
   function placeFeatures(
     spawn: Position,
@@ -162,7 +171,7 @@ function generateMapTerrain(
     );
     if (result) return result;
   }
-  if (request?.boss) {
+  if (request) {
     // A small map can have no isolated chamber after the other features reserve their tiles.
     // Try roomier layouts with distinct dimensions so one cannot repeat the previous map.
     for (const [fallbackWidth, fallbackHeight] of [

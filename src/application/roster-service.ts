@@ -3,6 +3,7 @@ import { canChoosePath, isPathFor, type ClassPath } from '../game/specialization
 import { clampSavedExpedition } from '../game/expedition-save';
 import { changeExpedition, type ExpeditionStoreAction } from '../game/expedition-transactions';
 import { bossStats } from '../game/bosses';
+import { isSearchApproach } from '../game/secret-room';
 import { BossRoomAccess } from '../game/boss-room';
 import { validateSettlements } from '../game/consumable-save';
 import { ExplorationItems, clampConsumableCaps, type EncounterSettlement } from '../game/consumable-effects';
@@ -258,6 +259,8 @@ export class RosterService {
         const next = this.advanceWorld(saved, command);
         return next && next !== saved ? { checkpoint: next, status: 'active' } : null;
       }
+      case 'useSanctuary':
+      case 'searchPassage':
       case 'stepOnTrap':
       case 'openChest': {
         const outcome = resolveMapFeature(saved, command);
@@ -389,6 +392,14 @@ function validateCheckpointUpdate(
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 function validMovement(previous: Checkpoint, next: Checkpoint): boolean {
+  if (
+    (next.blessing ?? 0) > (previous.blessing ?? 0) ||
+    isSearchApproach(previous, next.position) ||
+    !(['sanctuarySearch', 'initialSanctuarySearch', 'secretSearch', 'initialSecretSearch'] as const).every(
+      (key) => same(previous[key], next[key]),
+    )
+  )
+    return false;
   if (
     previous.wave !== next.wave ||
     previous.waveRules !== next.waveRules ||

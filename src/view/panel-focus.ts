@@ -4,12 +4,7 @@ export function capturePanelState(root: HTMLElement) {
   const active = document.activeElement;
   const keepMonstersOpen = !!root.querySelector('[data-wave-monsters][open]');
   const keepMapDetailsOpen = !!root.querySelector('[data-map-details][open]');
-  const focusedMapDetail =
-    active instanceof Element && active.closest('[data-map-details]')
-      ? active.matches('summary')
-        ? 'summary'
-        : '[data-close-map-details]'
-      : null;
+  const focusedMapDetail = active === root.querySelector('[data-map-details] summary');
   const keepItemsOpen = !!root.querySelector('[data-items-panel][open]');
   const focusedItem = active === root.querySelector('[data-item-choice]');
   const keepSheetOpen = !!root.querySelector('[data-character-sheet][open]');
@@ -57,7 +52,7 @@ export function restorePanelFocus(root: HTMLElement, context: FocusContext) {
   if (focusedItem) {
     root.querySelector<HTMLElement>('[data-item-choice]:not(:disabled)')?.focus({ preventScroll: true });
   } else if (focusedMapDetail && exploring) {
-    root.querySelector<HTMLElement>(`[data-map-details] ${focusedMapDetail}`)?.focus({ preventScroll: true });
+    root.querySelector<HTMLElement>('[data-map-details] summary')?.focus({ preventScroll: true });
   } else if (focusedEquipment) {
     const target = root.querySelector<HTMLSelectElement>(`[data-equipment-slot="${focusedEquipment}"]`);
     const fallback = root.querySelector<HTMLElement>('[data-character-sheet] summary');
@@ -102,7 +97,7 @@ function restoreActionFocus(root: HTMLElement, focused: FocusedButton, featurePe
       ? select
       : root.querySelector<HTMLElement>('[data-character-sheet] summary')
     )?.focus({ preventScroll: true });
-  } else if (focused.action === 'openChest' && featurePending)
+  } else if (['openChest', 'useSanctuary'].includes(String(focused.action)) && featurePending)
     root.querySelector<HTMLButtonElement>('[data-action="retrySave"]')?.focus();
   else if (focused.rating) root.querySelector<HTMLElement>('[data-character-sheet] summary')?.focus();
   else if (

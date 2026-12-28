@@ -392,7 +392,8 @@ button.primary:hover:not(:disabled) {
   outline: 3px solid #f0d69a;
   outline-offset: 2px;
 }
-:is([data-items-panel], [data-character-sheet], [data-wave-monsters], .combat-inspection) > summary {
+:is([data-map-details], [data-items-panel], [data-character-sheet], [data-wave-monsters], .combat-inspection)
+  > summary {
   font: 700 16px/1.125 var(--ui-heading-font);
   color: var(--ui-text);
 }
@@ -959,15 +960,8 @@ footer {
   padding: 2px 5px;
   overflow-wrap: anywhere;
 }
-.item-frame .ui-icon {
-  margin-inline-end: 4px;
-  color: var(--ui-accent);
-}
 .item-frame-rare {
   border-color: var(--ui-rare);
-}
-.item-frame-rare .ui-icon {
-  color: var(--ui-rare);
 }
 .item-frame-epic {
   position: relative;
@@ -983,9 +977,6 @@ footer {
   content: '';
   border-top: 1px solid var(--ui-epic);
   border-right: 1px solid var(--ui-epic);
-}
-.item-frame-epic .ui-icon {
-  color: var(--ui-epic-text);
 }
 .equipment-stats summary {
   display: flex;
@@ -1065,29 +1056,6 @@ footer {
 .hero-region .eyebrow {
   text-transform: capitalize;
 }
-.map-details summary {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  list-style: none;
-}
-.map-details summary::-webkit-details-marker {
-  display: none;
-}
-.ui-icon {
-  flex: none;
-  vertical-align: middle;
-}
-.map-details .ui-icon-map {
-  color: var(--ui-text);
-}
-.map-details .ui-icon-chevron {
-  margin-inline-start: auto;
-}
-.map-details[open] .ui-icon-chevron {
-  transform: rotate(180deg);
-}
-
 .game-shell:is([data-mode='battle'], [data-mode='victory'], [data-mode='defeat'])
   .play-area:has(.result-region) {
   display: grid;

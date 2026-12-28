@@ -34,7 +34,7 @@ export const SKILL_DESCRIPTIONS: Record<SkillKey, string> = {
     'Preparation, Nuke, Explosion, Smite and Divine Light. Each point adds two dice to maximum Paladin Inspiration and Fear. Strengthens Cultist Pacts.',
   diplomacy: 'Unused',
   willpower: 'Magic defense, Exploration fortitude and Cultist Pact capacity',
-  navigation: 'Exploration: helps discover higher-Wave expeditions.',
+  navigation: 'Find secret rooms and class sanctuaries in Adventure and discover higher-Wave expeditions.',
 };
 
 export function emptySkills(): SkillRatings {

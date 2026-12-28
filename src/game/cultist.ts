@@ -54,7 +54,7 @@ export function settlePacts(
   rolls: TurnRolls[number][],
 ) {
   if (command === 'absolution') {
-    const healing = Math.min(action.maxHp - hp, Math.ceil(action.maxHp / 4));
+    const healing = Math.min(Math.max(0, action.maxHp - hp), Math.ceil(action.maxHp / 4));
     rolls.push({ kind: 'absolution', healing });
     return {
       action: { ...action, currentResources: action.maxResources, pacts: { ...book, ranks: {} } },

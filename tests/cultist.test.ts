@@ -1,3 +1,4 @@
+import { pactPreview } from '../src/view/pact-menu';
 import { test, expect } from 'vitest';
 import { Battle, createBattle } from '../src/game/battle';
 import { createStarterCharacter } from '../src/game/character';
@@ -46,6 +47,17 @@ test('adjusting and dismissing one pact charges only the new total, preserving t
   expect(v.heroHp).toBe(8);
   expect(new Battle(v).pools.attack).toBe(15);
   expect(new Battle(v).resolveTurn('magic', { rng: miss }).heroHp).toBe(7);
+});
+test('Aid and pact upkeep preserve excess shrine Health until it is spent', () => {
+  const state = sign(2, 24);
+  const battle = new Battle({ ...state, effects: { aid: { tier: 3, remaining: 1 } } });
+  expect(battle.heroStart).toMatchObject({ hp: 22, aid: 0 });
+  expect(pactPreview(battle.state)).toContain('22 HP −2 upkeep → 20 HP');
+  const next = battle.resolveTurn('magic', { rng: miss });
+  expect(next.heroHp).toBe(20);
+  expect(next.lastTurn).toContainEqual(
+    expect.objectContaining({ kind: 'affixTick', affix: 'aid', amount: 0 }),
+  );
 });
 test('Aid resolves before lethal upkeep, including exact zero', () => {
   const s = sign(4, 6);

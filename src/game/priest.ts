@@ -43,7 +43,7 @@ export function castPrayer(
   const currentResources = action.currentResources - cost + (command === 'prayer' ? power.gain : 0);
   const healing =
     command === 'prayer' || command === 'restoration'
-      ? Math.min(action.maxHp - turn.heroHp, power[command])
+      ? Math.min(Math.max(0, action.maxHp - turn.heroHp), power[command])
       : 0;
   const attack = command === 'divineLight' || command === 'divineWrath' ? power[command] : 0;
   const defense = attack ? rollPool(turn.defense(), turn.rng) : undefined;

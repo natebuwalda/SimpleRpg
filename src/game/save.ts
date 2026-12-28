@@ -26,7 +26,7 @@ import {
 import { Progression, parseProgression } from './progression';
 import { Wave, isWave } from './waves';
 import { SKILL_KEYS, type SkillRatings } from './skills';
-import { readFeatureLayout, readFeatureProgress } from './map-feature-save';
+import { readSecretSearch, readFeatureLayout, readFeatureProgress } from './map-feature-save';
 export function parseCheckpoint(raw: string | null): Checkpoint | null {
   return parseVersionedCheckpoint(raw, CURRENT_ROSTER_VERSION);
 }
@@ -230,6 +230,9 @@ function parseMapState(
   const { bossRoom } = progress.world;
   const mapFeatures = layout ? readFeatureProgress(v.mapFeatures, layout, !expandedSkills) : undefined;
   if (mapFeatures === null || (!layout && hasFeatures && v.mapFeatures !== undefined)) return null;
+  const initialSecretSearch = readSecretSearch(v.initialSecretSearch, initialWorld, 1);
+  const initialSanctuarySearch = readSecretSearch(v.initialSanctuarySearch, initialWorld, 1, 'sanctuary');
+  if (initialSanctuarySearch === null || initialSecretSearch === null) return null;
   const initialChestOpened = initialLayout ? v.initialChestOpened : undefined;
   if (
     initialLayout
@@ -239,14 +242,28 @@ function parseMapState(
     return null;
   if (
     wave === 1 &&
-    (JSON.stringify(bossRoom) !== JSON.stringify(initialWorld.bossRoom) ||
-      JSON.stringify(layout) !== JSON.stringify(initialLayout) ||
+    (JSON.stringify([
+      progress.world.sanctuary,
+      progress.sanctuarySearch,
+      progress.world.secretRoom,
+      progress.secretSearch,
+      bossRoom,
+      layout,
+    ]) !==
+      JSON.stringify([
+        initialWorld.sanctuary,
+        initialSanctuarySearch,
+        initialWorld.secretRoom,
+        initialSecretSearch,
+        initialWorld.bossRoom,
+        initialLayout,
+      ]) ||
       mapFeatures?.chestOpened !== initialChestOpened)
   )
     return null;
   if (layout) progress.world.features = layout;
   if (initialLayout) initialWorld.features = initialLayout;
-  return { mapFeatures, initialChestOpened };
+  return { mapFeatures, initialChestOpened, initialSecretSearch, initialSanctuarySearch };
 }
 
 function parseHeroState(v: RawSave, version: SaveVersion) {
@@ -288,6 +305,21 @@ function parseHeroState(v: RawSave, version: SaveVersion) {
   } as const;
 }
 
+function parseBlessing(v: RawSave, classId: string, maxHp: number) {
+  const { blessing } = v;
+  if (blessing === undefined) return 0;
+  if (
+    classId !== 'cleric' ||
+    typeof blessing !== 'number' ||
+    !Number.isSafeInteger(blessing) ||
+    blessing < 1 ||
+    v.hp !== maxHp + blessing ||
+    !Number.isSafeInteger(v.hp)
+  )
+    return null;
+  return blessing;
+}
+
 function parseVersionedCheckpoint(
   raw: string | null,
   version: typeof CURRENT_ROSTER_VERSION | PreviousRosterVersion,
@@ -311,7 +343,9 @@ function parseVersionedCheckpoint(
     gold,
     items,
   } = hero;
-  const location = parseLocation(v, version, wave, waveRules, maxHp);
+  const blessing = parseBlessing(v, character.classId, maxHp);
+  if (blessing === null) return null;
+  const location = parseLocation(v, version, wave, waveRules, maxHp + blessing);
   if (!location) return null;
   const { progress, initialWorld, biomeRotation, shortcut } = location;
   const stores = parseStores(v, version, wave, character.classId, location);
@@ -321,7 +355,7 @@ function parseVersionedCheckpoint(
   if (!layouts) return null;
   const features = parseMapState(v, version, wave, location, layouts);
   if (!features) return null;
-  const { mapFeatures, initialChestOpened } = features;
+  const { mapFeatures, initialChestOpened, initialSecretSearch, initialSanctuarySearch } = features;
   const progression = legacy ? new Progression(savedProgression).refundAttributePoints() : savedProgression;
   const limits = legacy
     ? new Character(new Equipment(equipment).applyTo(new Progression(progression).applyTo(character))).stats
@@ -343,8 +377,11 @@ function parseVersionedCheckpoint(
     biomeRotation,
     ...(shortcut === undefined ? {} : { bossShortcutFromWave: shortcut }),
     ...(mapFeatures ? { mapFeatures } : {}),
+    ...(initialSanctuarySearch && { initialSanctuarySearch }),
+    ...(initialSecretSearch && { initialSecretSearch }),
     ...(typeof initialChestOpened === 'boolean' ? { initialChestOpened } : {}),
-    hp: Math.min(progress.hp, limits.maxHp),
+    ...(blessing && { blessing }),
+    hp: Math.min(progress.hp, limits.maxHp + blessing),
     ...(resources.currentResources === undefined
       ? {}
       : { currentResources: Math.min(resources.currentResources, limits.resourceCapacity) }),

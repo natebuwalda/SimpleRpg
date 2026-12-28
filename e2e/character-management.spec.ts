@@ -18,6 +18,33 @@ for (const viewport of [
       gold: '12',
     });
     const before = await readRoster(page);
+    await page.locator('[data-character-sheet] > summary').click();
+    const opener = page.getByRole('button', { name: 'View Character' });
+    await opener.click();
+    const dialog = page.getByRole('dialog', { name: 'Character' });
+    const equipmentTab = dialog.getByRole('tab', { name: 'Equipment' });
+    await expect(equipmentTab).toHaveCSS('font-family', /^Georgia/);
+    expect(
+      await equipmentTab.evaluate((el) => {
+        const text = document.createRange();
+        text.selectNodeContents(el);
+        return text.getClientRects().length;
+      }),
+    ).toBe(1);
+    await expect(dialog.getByLabel('Gold balance')).toHaveText('Gold 12');
+    await expect(dialog.locator('.class-action-description').first()).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect(dialog.getByRole('tabpanel', { name: 'Inventory' })).toContainText('Kit (Tier 1)');
+    await dialog.getByRole('tab', { name: 'Equipment' }).click();
+    await expect(dialog.getByRole('tabpanel')).toContainText('Tier 2 Armor');
+    const content = dialog.locator('.character-management');
+    expect(await content.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+    await content.evaluate((el) => (el.scrollTop = el.scrollHeight));
+    await expect(dialog.getByRole('button', { name: 'Close' })).toBeInViewport({ ratio: 1 });
+    await dialog.getByRole('button', { name: 'Close' }).click();
+    await expect(opener).toBeFocused();
+    await expect(page.getByLabel('Position')).toHaveText('14, 15');
+    expect(await readRoster(page)).toEqual(before);
     await page.getByRole('button', { name: 'Return to characters', exact: true }).click();
     const view = page.getByRole('button', { name: 'View', exact: true });
     await view.click();

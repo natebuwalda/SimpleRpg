@@ -7,6 +7,7 @@ import { EXPEDITION_ROUTES, type ExpeditionDifficulty } from '../game/expedition
 
 export interface GameViewModel {
   readonly state: GameState;
+  readonly selected: RosterSlot | null;
   readonly saveStatus: string;
   readonly unsavedProgress: boolean;
   readonly canSave: boolean;
@@ -96,6 +97,7 @@ export function screenViewModel(snapshot: GameSnapshot): ScreenViewModel {
     kind: 'game',
     game: {
       state,
+      selected,
       saveStatus: saveStatus(saveNotice),
       unsavedProgress,
       canRetrySave,

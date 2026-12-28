@@ -7,18 +7,21 @@ export function resourceText(current: number, maximum: number): string {
   return `${current} / ${maximum} Resources`;
 }
 
-export function classActionDetails(character: CharacterData): string {
+export function classActionValues(character: CharacterData): string {
   const actions = classActions(character);
   const action = actions[0];
   const { label } = CLASS_ACTION_DEFINITIONS[action];
-  const values =
-    action === 'nuke'
-      ? `<p aria-label="Character Nuke damage">${label} · ${healthOutcome('player-damage', `${getNukeDamage(character)} base damage`)}</p>`
-      : action === 'heal'
-        ? `<p aria-label="Heal and Smite pool">Heal · ${healthOutcome('player-healing', `${getClericPool(character)}d10`)} · Smite · ${healthOutcome('player-damage', `${getClericPool(character, 'smite')}d10`)}</p>`
-        : '';
+  return action === 'nuke'
+    ? `<p aria-label="Character Nuke damage">${label} · ${healthOutcome('player-damage', `${getNukeDamage(character)} base damage`)}</p>`
+    : action === 'heal'
+      ? `<p aria-label="Heal and Smite pool">Heal · ${healthOutcome('player-healing', `${getClericPool(character)}d10`)} · Smite · ${healthOutcome('player-damage', `${getClericPool(character, 'smite')}d10`)}</p>`
+      : '';
+}
+
+export function classActionDetails(character: CharacterData): string {
+  const actions = classActions(character);
   return (
-    values +
+    classActionValues(character) +
     (character.classId === 'wizard'
       ? `<p>Preparation · ${getNukeDamage(character)} total across all slots (Cunning + Arcana).</p>`
       : '') +

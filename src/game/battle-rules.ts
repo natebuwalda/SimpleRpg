@@ -48,8 +48,9 @@ export function projectHeroStart({
   Partial<Pick<BattleState, 'heroPending' | 'bossEffects'>>) {
   const { currentResources } = classAction;
   const concentration = classAction.kind === 'nuke' ? classAction.concentration : undefined;
-  if (heroPending) return { hp: heroHp, currentResources, concentration };
-  const hp = effects.aid ? Math.min(maxHeroHp, heroHp + effects.aid.tier) : heroHp;
+  if (heroPending) return { hp: heroHp, aid: 0, currentResources, concentration };
+  const aid = effects.aid ? Math.min(Math.max(0, maxHeroHp - heroHp), effects.aid.tier) : 0;
+  const hp = heroHp + aid;
   const resources = effects.growth
     ? Math.min(availableCapacity(classAction), currentResources + 1)
     : currentResources;
@@ -58,6 +59,7 @@ export function projectHeroStart({
     bossEffects?.venomTicks ? 1 : 0,
   );
   return {
+    aid,
     hp: Math.max(classAction.kind === 'cleric' && classAction.intervention ? 1 : 0, hp - venom.damage),
     currentResources: resources + venom.resourceGain,
     concentration:

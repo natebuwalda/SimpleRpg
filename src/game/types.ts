@@ -1,3 +1,5 @@
+import type { SecretSearch } from './secret-room';
+import type { RoomSite } from './room-sites';
 import type { StudySlot, Preparations } from './preparation';
 import type { CharacterId } from './roster';
 import type { ExpeditionDifficulty } from './expedition-routes';
@@ -12,7 +14,7 @@ import type { CharacterData } from './character';
 import type { OpposedRoll, PoolRoll } from './dice';
 import type { ProgressionData, Rating } from './progression';
 import type { GearInventory, GearLoadout } from './gear';
-import type { VictoryAward, ChestReward } from './loot';
+import type { VictoryAward, ChestReward, SecretTreasure } from './loot';
 import type { MonsterId, MonsterStats } from './monsters';
 import type { MonsterVariant } from './monster-rarity';
 import type { PreviousRosterVersion } from './save-keys';
@@ -49,6 +51,8 @@ export type WorldDefinition = WorldGeometry & {
   encounters: EncounterPlacement[];
   features?: MapFeatureLayout;
   bossRoom?: BossRoom;
+  sanctuary?: RoomSite & { seed: number };
+  secretRoom?: RoomSite & { seed: number };
 };
 export type Checkpoint = ConsumableState & {
   version: 24;
@@ -70,6 +74,11 @@ export type Checkpoint = ConsumableState & {
   waveRules: WaveRules;
   mapFeatures?: MapFeatureProgress;
   initialChestOpened?: boolean;
+  blessing?: number;
+  sanctuarySearch?: SecretSearch;
+  initialSanctuarySearch?: SecretSearch;
+  secretSearch?: SecretSearch;
+  initialSecretSearch?: SecretSearch;
   bossShortcutFromWave?: number;
 };
 export type Combatant = 'hero' | 'enemy';
@@ -234,7 +243,12 @@ export type BattleState = {
   lastTurn: TurnRolls | null;
   result: 'active' | 'victory' | 'defeat' | 'escaped';
 };
-type MapNotice = { trap?: string; reward?: ChestReward };
+type MapNotice = {
+  service?: string;
+  discovery?: boolean;
+  trap?: string;
+  reward?: ChestReward | SecretTreasure;
+};
 export const GameStateKind = {
   Title: 'title',
   Exploring: 'exploring',
@@ -335,6 +349,7 @@ export type UiAction =
   | { type: 'saveCharacter'; character: CharacterData }
   | Exclude<GameCommand, { type: 'newGame' }>
   | { type: 'newGame'; character: CharacterData }
+  | import('./sanctuary').SanctuaryAction
   | { type: 'openChest' | 'retreatExpedition' }
   | { type: 'respecSkills'; id: CharacterId; expectedRevision: number; skills: SkillRatings }
   | { type: 'resumeSlot'; id: CharacterId }

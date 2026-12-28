@@ -160,3 +160,24 @@ export function characterManagement(slot: RosterSlot, section: CharacterSection,
     ${footer}
   </div>`;
 }
+
+export function navigateCharacterTabs(event: KeyboardEvent) {
+  if (
+    !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) ||
+    !(event.target instanceof HTMLButtonElement) ||
+    event.target.getAttribute('role') !== 'tab'
+  )
+    return;
+  const tabs = Array.from(
+    event.target.closest('[role=tablist]')!.querySelectorAll<HTMLButtonElement>('[role="tab"]'),
+  );
+  const current = tabs.indexOf(event.target);
+  const next =
+    event.key === 'Home'
+      ? 0
+      : event.key === 'End'
+        ? tabs.length - 1
+        : (current + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+  event.preventDefault();
+  tabs[next]?.click();
+}

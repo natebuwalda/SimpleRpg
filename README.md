@@ -14,7 +14,7 @@ A small browser RPG. Create a character, explore eight biomes, collect gear, and
 2. Tap the movement controls or use arrows/WASD. Step onto a monster to fight it. The first map is a Forest tutorial with three Slimes and an optional boss.
 3. Use **Character** to equip gear or spend Skill points. Check side paths for treasure and visit shops to buy supplies or sell spare gear.
 
-### Iteration 38 path playtest
+### Iteration 39 path playtest
 
 In local development (`npm run dev`) and Acceptance, open **Your adventures → View → Playtest console** on a saved character. Choose the level and Adventure wave independently. The defaults are level 10 and Wave 16. **Create test copy** uses a spare roster slot and opens the copy for path selection. The original character, Adventure and Exploration runs stay intact.
 
@@ -159,6 +159,21 @@ Use **Buy** or **Sell** to preview a piece, its bonuses, and any affix actions. 
 ## Consumables
 
 New adventures start with two Health Potions. Shops sell Health Potions, Resource Potions, and Attribute Elixirs. Use **Items** on the map or during your turn in combat. Health carries through victory and Run, and Restart restores it to full. Overextended blocks Resource Potions while its victory counter is active. One elixir can be active at a time.
+
+## Class sanctuaries
+
+Each new Adventure map has a 15% chance of a second hidden room. Its entrance automatically checks Cunning + Navigation once, requiring one more success than the ordinary secret room. Look for the turquoise entrance after a success. Move next to the gold symbol inside to use the service once. All specializations share their base class’s sanctuary.
+
+- **Warrior — Weapon Master.** Hone the equipped weapon by one tier, retaining its type, attributes, rarity and affixes.
+- **Wizard — Ancient Library.** Forbidden Knowledge grants one Epic piece of equipment at the wave’s base tier.
+- **Cleric — Holy Shrine.** Blessing restores half of maximum Health, rounded up. Excess Health carries forward until lost. Ordinary healing cannot replenish it.
+- **Rogue — Thieves’ Guild.** The Alchemist sells a choice of one Rare Health or Resource potion one tier above the wave’s base tier at standard shop prices.
+
+## Secret rooms
+
+Every newly generated Adventure map has one hidden room, including tutorial and boss maps. When you first pass its entrance, the game rolls Cunning + Navigation automatically. You need at least the wave’s base gear tier in successes (one on Waves 1–4, two on Waves 5–8, and so on). Changing gear or reloading does not grant another attempt. Returning to the original tutorial map after defeat preserves its search and treasure.
+
+On success, follow the gold star into the passage. Stand next to the purple chest and choose **Open secret chest**. It contains a gold roll of 1–5 times the wave number, three consumables at the wave’s base tier, and a piece of gear one tier higher (25% chance of two tiers higher instead). Each item rolls its usual rarity. The regular chest and traps are separate. Existing maps keep their layout until the next wave.
 
 ## Chests and traps
 

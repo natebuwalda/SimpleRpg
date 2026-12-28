@@ -1,6 +1,7 @@
+import { chooseRoomSite, roomTiles } from './room-sites';
 import { isBossId, type BossId } from './bosses';
 import type { RandomSource } from './dice';
-import { isReachableLayout, isWalkable, MAP_BORDER, STEP_OFFSETS } from './terrain';
+import { isReachableLayout, isWalkable, STEP_OFFSETS } from './terrain';
 import type { Checkpoint, Position, WorldGeometry } from './types';
 
 export type BossRoom = { entrance: Position; footprint: Position[]; bossId: BossId; bossPosition: Position };
@@ -9,8 +10,6 @@ const offsets = Object.values(STEP_OFFSETS);
 const key = ({ x, y }: Position) => `${x},${y}`;
 const add = (a: Position, b: Position) => ({ x: a.x + b.x, y: a.y + b.y });
 const adjacent = (tile: Position) => offsets.map((offset) => add(tile, offset));
-const roomTiles = ({ x, y }: Position) =>
-  Array.from({ length: 9 }, (_, i) => ({ x: x + (i % 3) - 1, y: y + Math.floor(i / 3) - 1 }));
 
 export class BossRoomAccess {
   constructor(private readonly progress: RoomProgress) {}
@@ -55,29 +54,14 @@ export function carveBossRoom(
   reserved: readonly Position[],
   rng: RandomSource,
 ) {
-  const inside = ({ x, y }: Position) =>
-    x >= MAP_BORDER && x < world.width - MAP_BORDER && y >= MAP_BORDER && y < world.height - MAP_BORDER;
-  const candidates: BossRoom[] = [];
-  const occupied = new Set(reserved.map(key));
-  for (let y = MAP_BORDER; y < world.height - MAP_BORDER; y++)
-    for (let x = MAP_BORDER; x < world.width - MAP_BORDER; x++) {
-      // Permit branches from trail tiles. Leave the existing open terrain and features in place.
-      if (!/^[23]$/.test(world.tiles[y][x]) || occupied.has(key({ x, y }))) continue;
-      for (const offset of offsets) {
-        const entrance = add({ x, y }, offset);
-        const bossPosition = { x: x + offset.x * 3, y: y + offset.y * 3 };
-        const footprint = roomTiles(bossPosition);
-        if (
-          ![entrance, ...footprint].every((tile) => inside(tile) && !isWalkable(world, tile)) ||
-          adjacent(entrance).filter((tile) => isWalkable(world, tile)).length !== 1 ||
-          footprint.some((tile) => adjacent(tile).some((neighbor) => isWalkable(world, neighbor)))
-        )
-          continue;
-        candidates.push({ entrance, footprint, bossPosition, bossId });
-      }
-    }
-  if (!candidates.length) return null;
-  const bossRoom = candidates[Math.floor(rng() * candidates.length)];
+  const site = chooseRoomSite(world, reserved, rng);
+  if (!site) return null;
+  const bossRoom = {
+    entrance: site.entrance,
+    footprint: roomTiles(site.center),
+    bossId,
+    bossPosition: site.center,
+  };
   return {
     bossRoom,
     world: withTiles(world, [bossRoom.entrance, ...bossRoom.footprint], (tile) =>

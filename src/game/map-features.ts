@@ -1,8 +1,10 @@
-import { MAX_COMBAT_POOL, rollOpposed, rollPool, type RandomSource } from './dice';
-import { LootRoller, type ChestReward } from './loot';
+import { useSanctuary, type SanctuaryAction } from './sanctuary';
+import { featureRandom, MAX_COMBAT_POOL, rollOpposed, rollPool, type RandomSource } from './dice';
+import { canOpenSecret, recordSearch, searchOnApproach } from './secret-room';
+import { applyVictoryLoot, LootRoller, type ChestReward, type SecretTreasure } from './loot';
 import { getDefensePool } from './combat-actions';
 import { Wave } from './waves';
-import { adventureCharacter } from './consumable-effects';
+import { adventureCharacter, clampConsumableCaps } from './consumable-effects';
 import { isWalkable, STEP_OFFSETS } from './terrain';
 import type { CharacterData, Checkpoint, Direction, Position } from './types';
 
@@ -19,12 +21,17 @@ export type MapFeatureProgress = {
   checkedPairs: DetectionPair[];
 };
 
-export type MapFeatureAction = { type: 'stepOnTrap'; direction: Direction } | { type: 'openChest' };
+export type MapFeatureAction =
+  | SanctuaryAction
+  | { type: 'searchPassage'; direction: Direction }
+  | { type: 'stepOnTrap'; direction: Direction }
+  | { type: 'openChest' };
 export type MapFeatureOutcome = {
+  service?: string;
   checkpoint: Checkpoint;
   status: 'active' | 'defeated';
   trapRoll: ReturnType<typeof rollOpposed> | null;
-  reward: ChestReward | null;
+  reward: ChestReward | SecretTreasure | null;
 };
 
 export function isUnspentFloorTrapAt(checkpoint: Checkpoint, position: Position): boolean {
@@ -39,6 +46,7 @@ export function isUnspentFloorTrapAt(checkpoint: Checkpoint, position: Position)
 }
 
 export function canOpenChest(checkpoint: Checkpoint): boolean {
+  if (canOpenSecret(checkpoint)) return true;
   const chest = checkpoint.world.features?.chest;
   if (!chest || !checkpoint.mapFeatures || checkpoint.mapFeatures.chestOpened) return false;
   return (
@@ -58,9 +66,58 @@ function featureDestination(checkpoint: Checkpoint, action: MapFeatureAction) {
   } else if (!canOpenChest(checkpoint)) return null;
   return destination;
 }
+function openSecretChest(checkpoint: Checkpoint): MapFeatureOutcome | null {
+  const room = checkpoint.world.secretRoom!;
+  // Keep the loot stream independent of how many Navigation dice were rolled.
+  const reward = new LootRoller(checkpoint.wave, featureRandom(room.seed ^ 0x9e3779b9)).secretChest();
+  const next = applyVictoryLoot(checkpoint, reward);
+  if (!Number.isSafeInteger(next.inventory[reward.gear])) return null;
+  next.consumables = { ...next.consumables };
+  for (const item of reward.items) {
+    const count = (next.consumables[item] ?? 0) + 1;
+    if (!Number.isSafeInteger(count)) return null;
+    next.consumables[item] = count;
+  }
+  return {
+    checkpoint: recordSearch(next, { ...checkpoint.secretSearch!, opened: true }),
+    status: 'active',
+    trapRoll: null,
+    reward,
+  };
+}
+
 export function resolveMapFeature(
   checkpoint: Checkpoint,
   action: MapFeatureAction,
+): MapFeatureOutcome | null {
+  if (action.type === 'useSanctuary') {
+    const result = useSanctuary(checkpoint, action);
+    return (
+      result && {
+        ...result,
+        checkpoint: discoverMapTrap(result.checkpoint),
+        status: 'active',
+        trapRoll: null,
+      }
+    );
+  }
+  if (action.type === 'searchPassage') {
+    const step = STEP_OFFSETS[action.direction];
+    if (!step) return null;
+    const position = { x: checkpoint.position.x + step.x, y: checkpoint.position.y + step.y };
+    const moved = { ...checkpoint, position };
+    const searched = searchOnApproach(moved);
+    return moved === searched
+      ? null
+      : { checkpoint: searched, status: 'active', trapRoll: null, reward: null };
+  }
+  if (action.type === 'openChest' && canOpenSecret(checkpoint)) return openSecretChest(checkpoint);
+  return resolveChestOrTrap(checkpoint, action);
+}
+
+function resolveChestOrTrap(
+  checkpoint: Checkpoint,
+  action: Exclude<MapFeatureAction, SanctuaryAction | { type: 'searchPassage' }>,
 ): MapFeatureOutcome | null {
   const layout = checkpoint.world.features;
   const progress = checkpoint.mapFeatures;
@@ -74,7 +131,10 @@ export function resolveMapFeature(
     ? resolveTrapAttack(trap, checkpoint.wave, adventureCharacter(checkpoint))
     : null;
   const hp = checkpoint.hp - (trapRoll?.damage ?? 0);
-  const next = { ...checkpoint, mapFeatures: { ...progress, trapSpent: progress.trapSpent || !!triggered } };
+  let next: Checkpoint = {
+    ...checkpoint,
+    mapFeatures: { ...progress, trapSpent: progress.trapSpent || !!triggered },
+  };
   if (hp <= 0) {
     return {
       checkpoint: { ...next, overextended: 0, warriorCharge: 0 },
@@ -85,6 +145,7 @@ export function resolveMapFeature(
   }
   next.hp = hp;
   next.position = destination;
+  if (next.blessing) next = clampConsumableCaps(next);
   if (action.type === 'stepOnTrap') return { checkpoint: next, status: 'active', trapRoll, reward: null };
 
   const reward = new LootRoller(checkpoint.wave, featureRandom(layout.chest.seed)).chest();
@@ -97,12 +158,22 @@ export function resolveMapFeature(
     if (!Number.isSafeInteger(count)) return null;
     next.consumables = { ...next.consumables, [reward.item]: count };
   }
-  next.mapFeatures.chestOpened = true;
+  next.mapFeatures!.chestOpened = true;
   if (checkpoint.wave === 1) next.initialChestOpened = true;
   return { checkpoint: next, status: 'active', trapRoll, reward };
 }
 
-export function initializeMapFeatures(checkpoint: Checkpoint): Checkpoint {
+export function initializeMapFeatures({
+  secretSearch: _search,
+  sanctuarySearch: _sanctuary,
+  ...saved
+}: Checkpoint): Checkpoint {
+  const checkpoint = {
+    ...saved,
+    ...(saved.wave === 1 && saved.initialSecretSearch && { secretSearch: saved.initialSecretSearch }),
+    ...(saved.wave === 1 &&
+      saved.initialSanctuarySearch && { sanctuarySearch: saved.initialSanctuarySearch }),
+  };
   if (!checkpoint.world.features) {
     const { mapFeatures, ...rest } = checkpoint;
     return rest;
@@ -129,16 +200,7 @@ export function discoverMapTrap(checkpoint: Checkpoint, hero = adventureCharacte
   return next === progress ? checkpoint : { ...checkpoint, mapFeatures: next };
 }
 
-export function featureRandom(seed: number): RandomSource {
-  // Mulberry32 gives each stored seed a reproducible sequence of dice.
-  let state = seed;
-  return () => {
-    state = (state + 0x6d2b79f5) >>> 0;
-    let mix = Math.imul(state ^ (state >>> 15), state | 1);
-    mix ^= mix + Math.imul(mix ^ (mix >>> 7), mix | 61);
-    return ((mix ^ (mix >>> 14)) >>> 0) / 0x100000000;
-  };
-}
+export { featureRandom } from './dice';
 
 export function checkTrapDetection(
   layout: MapFeatureLayout,

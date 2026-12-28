@@ -2,7 +2,12 @@ import { skillPointIndicator } from './advancement';
 import { openTestConsole, type CreateTestCopy } from './test-console';
 import { aboutDialog, playStudioLogo } from './about';
 import { modeCardArt, uiArtIcon, uiArtPath } from './ui-art';
-import { CHARACTER_SECTIONS, characterManagement, type CharacterSection } from './character-management';
+import {
+  navigateCharacterTabs,
+  CHARACTER_SECTIONS,
+  characterManagement,
+  type CharacterSection,
+} from './character-management';
 import { CURRENT_ROSTER_VERSION } from '../game/save-keys';
 import { MAX_CHARACTERS, type RosterObservation } from '../game/roster';
 import type { CharacterId, RosterSlot } from '../game/roster';
@@ -295,28 +300,7 @@ export function mountRoster(root: HTMLElement, callbacks: Callbacks) {
     },
     { signal: controller.signal },
   );
-  root.addEventListener(
-    'keydown',
-    (event) => {
-      if (
-        !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key) ||
-        !(event.target instanceof HTMLButtonElement) ||
-        event.target.getAttribute('role') !== 'tab'
-      )
-        return;
-      const tabs = Array.from(root.querySelectorAll<HTMLButtonElement>('[role="tab"]'));
-      const current = tabs.indexOf(event.target);
-      const next =
-        event.key === 'Home'
-          ? 0
-          : event.key === 'End'
-            ? tabs.length - 1
-            : (current + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
-      event.preventDefault();
-      tabs[next]?.click();
-    },
-    { signal: controller.signal },
-  );
+  root.addEventListener('keydown', navigateCharacterTabs, { signal: controller.signal });
   return {
     select(id: CharacterId) {
       selected = id;

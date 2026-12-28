@@ -21,6 +21,7 @@ const RARITY_BANDS = [
   { wave: 1, common: 0.7, epic: 0.95 },
 ] as const;
 
+export type SecretTreasure = { kind: 'secret'; gold: number; gear: GearId; items: ConsumableId[] };
 export type ChestReward = { kind: 'gear'; item: GearId } | { kind: 'consumable'; item: ConsumableId };
 export class LootRoller {
   constructor(
@@ -94,9 +95,29 @@ export class LootRoller {
 
   chest(): ChestReward {
     if (this.rng() >= 0.8) return { kind: 'gear', item: this.monsterGear() };
+    return { kind: 'consumable', item: this.consumable() };
+  }
+
+  forbiddenKnowledge(): GearId {
+    const { slot, variant } = this.profile();
+    return this.gear(slot, variant, baseGearTier(this.wave), 'epic');
+  }
+
+  secretChest(): SecretTreasure {
+    const tier = baseGearTier(this.wave) + (this.rng() < 0.25 ? 2 : 1);
+    const { slot, variant } = this.profile();
+    return {
+      kind: 'secret',
+      gold: this.wave * (1 + Math.floor(this.rng() * 5)),
+      gear: this.gear(slot, variant, tier, this.rarity()),
+      items: Array.from({ length: 3 }, () => this.consumable()),
+    };
+  }
+
+  private consumable(): ConsumableId {
     const type = this.pick([...POTION_KINDS, 'elixir'] as const);
     const kind = type === 'elixir' ? this.pick(ELIXIR_KINDS) : type;
-    return { kind: 'consumable', item: `${kind}:${this.rarity()}:${baseGearTier(this.wave)}` };
+    return `${kind}:${this.rarity()}:${baseGearTier(this.wave)}`;
   }
 }
 

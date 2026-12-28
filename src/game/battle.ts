@@ -288,7 +288,7 @@ function playRound(
   function startHeroTurn() {
     if (!state.heroPending) {
       const projected = projectHeroStart({ heroHp, maxHeroHp, classAction, effects });
-      if (effects.aid) tick('aid', Math.min(effects.aid.tier, maxHeroHp - heroHp));
+      if (effects.aid) tick('aid', projected.aid);
       if (effects.growth) tick('growth', projected.currentResources - classAction.currentResources);
       heroHp = projected.hp;
       classAction = { ...classAction, currentResources: projected.currentResources };
@@ -351,7 +351,11 @@ function playRound(
       stacksAdded,
       ...(absorbed ? { absorbed } : {}),
     });
-    const healing = Math.min(pactPower(classAction, 'hunger'), before - enemyHp, maxHeroHp - heroHp);
+    const healing = Math.min(
+      pactPower(classAction, 'hunger'),
+      before - enemyHp,
+      Math.max(0, maxHeroHp - heroHp),
+    );
     if (healing > 0) {
       heroHp += healing;
       rolls.push({ kind: 'hunger', healing });
@@ -427,8 +431,9 @@ function playRound(
       classAction = { ...classAction, currentResources: classAction.currentResources + use.amount };
     else {
       const updated = updateElixirStats(state.baseCharacter, items, classAction, state.offense);
+      const excess = Math.max(0, heroHp - maxHeroHp);
       maxHeroHp = updated.stats.maxHp;
-      heroHp = Math.min(heroHp, maxHeroHp);
+      heroHp = Math.min(heroHp, maxHeroHp + excess);
       heroPools = { attack: updated.pools.attack, defense: updated.pools.defense };
       classAction = updated.classAction;
       initiative = {

@@ -1,3 +1,4 @@
+import { isSearchApproach } from '../game/secret-room';
 import { SaveRecovery, type PendingAction, type PendingFeature } from './save-recovery';
 import { ExpeditionCommands } from './expedition-commands';
 import { AdventureCommands, type RosterAction } from './adventure-commands';
@@ -248,7 +249,12 @@ export class LocalGameService implements GameService {
       this.state = {
         kind: result.slot.adventure?.status === 'defeated' ? 'defeat' : 'exploring',
         checkpoint,
-        mapNotice: { trap, reward: reward ?? undefined },
+        mapNotice: {
+          service: result.featureOutcome.service,
+          discovery: command.type === 'searchPassage',
+          trap,
+          reward: reward ?? undefined,
+        },
       };
       this.saveNotice = { kind: 'adventureSaved' };
     } else if (result.kind !== SaveResultKind.Saved) {
@@ -453,6 +459,9 @@ export class LocalGameService implements GameService {
     const world = new World(this.state.checkpoint);
     const destination = action.type === 'move' ? world.move(action.direction) : null;
     if (destination && world.bossRoom.contains(destination) && this.bossUnlockPending()) return 'blocked';
+    if (action.type === 'move' && destination && isSearchApproach(this.state.checkpoint, destination))
+      return { type: 'searchPassage', direction: action.direction };
+    if (action.type === 'useSanctuary') return action;
     const floor = destination && isUnspentFloorTrapAt(this.state.checkpoint, destination);
     if (floor || action.type === 'openChest') {
       return action.type === 'move'

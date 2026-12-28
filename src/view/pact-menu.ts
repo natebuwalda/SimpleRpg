@@ -6,10 +6,7 @@ import type { Submenu } from './submenu';
 
 function paymentText(battle: Battle, cost: number) {
   const { state, heroStart } = battle;
-  const aid =
-    !state.heroPending && state.effects.aid
-      ? Math.min(state.effects.aid.tier, state.maxHeroHp - state.heroHp)
-      : 0;
+  const { aid } = heroStart;
   const venom = state.heroHp + aid - heroStart.hp;
   const left = Math.max(0, heroStart.hp - cost);
   return {

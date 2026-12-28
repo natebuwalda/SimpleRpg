@@ -50,3 +50,14 @@ export function rollOpposed(
     damage: Math.max(0, total - defense.successes),
   };
 }
+
+export function featureRandom(seed: number): RandomSource {
+  // Mulberry32 gives each stored seed a reproducible sequence of dice.
+  let state = seed;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let mix = Math.imul(state ^ (state >>> 15), state | 1);
+    mix ^= mix + Math.imul(mix ^ (mix >>> 7), mix | 61);
+    return ((mix ^ (mix >>> 14)) >>> 0) / 0x100000000;
+  };
+}

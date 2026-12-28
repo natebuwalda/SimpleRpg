@@ -1,3 +1,7 @@
+import { fitsRoom, separated } from './room-sites';
+import { MAX_COMBAT_POOL } from './dice';
+import { rollSearch } from './secret-room';
+import { baseGearTier } from './gear';
 import { Consumables, type EncounterSettlement, type ConsumableState } from './consumable-effects';
 import {
   discoverMapTrap,
@@ -21,6 +25,55 @@ const point = (value: unknown): Position | null => {
   if (!tile || typeof tile.x !== 'number' || typeof tile.y !== 'number') return null;
   return { x: tile.x, y: tile.y };
 };
+export function withSecretRoom(
+  world: WorldDefinition,
+  raw: unknown,
+  key: 'secretRoom' | 'sanctuary' = 'secretRoom',
+): WorldDefinition | null {
+  if (raw === undefined) return world;
+  const room = record(raw);
+  const approach = point(room?.approach),
+    entrance = point(room?.entrance),
+    center = point(room?.center);
+  if (!approach || !entrance || !center || !seedValue(room?.seed)) return null;
+  const site = { approach, entrance, center, seed: room.seed };
+  if (
+    ![approach, entrance, center].every(({ x, y }) => Number.isInteger(x) && Number.isInteger(y)) ||
+    !fitsRoom(world, site)
+  )
+    return null;
+  if (key === 'sanctuary' && (!world.secretRoom || !separated(site, world.secretRoom))) return null;
+  const reserved = [world.spawn, ...world.encounters.map((e) => e.position)];
+  if (world.bossRoom) reserved.push(world.bossRoom.entrance, ...world.bossRoom.footprint);
+  return reserved.some((tile) => pairKey(tile) === pairKey(approach)) ? null : { ...world, [key]: site };
+}
+
+export function readSecretSearch(
+  raw: unknown,
+  world: WorldDefinition,
+  wave: number,
+  key: 'secretRoom' | 'sanctuary' = 'secretRoom',
+) {
+  if (raw === undefined) return undefined;
+  const search = record(raw);
+  if (
+    !world[key] ||
+    !search ||
+    typeof search.opened !== 'boolean' ||
+    typeof search.dice !== 'number' ||
+    !Number.isInteger(search.dice) ||
+    search.dice < 1 ||
+    search.dice > MAX_COMBAT_POOL
+  )
+    return null;
+  const roll = rollSearch(world[key], search.dice);
+  if (
+    search.successes !== roll.successes ||
+    (search.opened && roll.successes < baseGearTier(wave) + (key === 'sanctuary' ? 1 : 0))
+  )
+    return null;
+  return { ...roll, opened: search.opened };
+}
 function readTrap(
   trap: Record<string, unknown> | null,
   tier: TrapTier,
@@ -49,6 +102,9 @@ export function readFeatureLayout(
   wave: number,
   shops: Shop[],
 ): MapFeatureLayout | undefined | null {
+  const approaches = [world.secretRoom, world.sanctuary].flatMap((room) => (room ? [room.approach] : []));
+  if (approaches.some((entry) => shops.some(({ position }) => pairKey(entry) === pairKey(position))))
+    return null;
   const raw = record(rawWorld)?.features;
   if (raw === undefined) return undefined;
   const layout = record(raw);
@@ -56,6 +112,7 @@ export function readFeatureLayout(
   const reserved = new Set(
     [
       world.spawn,
+      ...approaches,
       ...world.encounters.map((enemy) => enemy.position),
       ...shops.map((shop) => shop.position),
     ].map(pairKey),

@@ -5,10 +5,6 @@
   image-rendering: pixelated;
 }
 
-.map-details .ui-art-icon {
-  margin-inline-end: 0;
-}
-
 body:has(
   .game-shell:is(
     [data-mode='title'],
@@ -214,7 +210,7 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
       .confirmation button
     ),
   .game-shell:is([data-mode='exploring'], [data-mode='battle'], [data-mode='victory'], [data-mode='defeat'])
-    :is(.context-region, .detail-region, .confirmation)
+    :is(.context-region, .detail-region, .confirmation, .character-dialog)
     button
 ) {
   position: relative;
@@ -238,7 +234,7 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
       .confirmation button
     ),
   .game-shell:is([data-mode='exploring'], [data-mode='battle'], [data-mode='victory'], [data-mode='defeat'])
-    :is(.context-region, .detail-region, .confirmation)
+    :is(.context-region, .detail-region, .confirmation, .character-dialog)
     button
 )::before {
   content: '';
@@ -260,7 +256,7 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
         .confirmation button
       ),
     .game-shell:is([data-mode='exploring'], [data-mode='battle'], [data-mode='victory'], [data-mode='defeat'])
-      :is(.context-region, .detail-region, .confirmation)
+      :is(.context-region, .detail-region, .confirmation, .character-dialog)
       button
   ).primary::before {
   filter: brightness(1.24);
@@ -383,7 +379,7 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
         .confirmation button
       ),
     .game-shell:is([data-mode='exploring'], [data-mode='battle'], [data-mode='victory'], [data-mode='defeat'])
-      :is(.context-region, .detail-region, .confirmation)
+      :is(.context-region, .detail-region, .confirmation, .character-dialog)
       button
   ) {
     background: ButtonFace;
@@ -556,8 +552,7 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
 
 /* The world canvas and its surrounding controls stay in the existing responsive grid. */
 .game-shell[data-mode='exploring'] > header,
-.game-shell[data-mode='exploring']
-  :where(.hero-region, .context-region, .world-frame, .detail-region .game-details > summary) {
+.game-shell[data-mode='exploring'] :where(.hero-region, .context-region, .world-frame) {
   border: 1px solid transparent;
   border-image: var(--inner-panel-art) 16 fill stretch;
   border-image-width: 8px;
@@ -582,19 +577,6 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
 }
 .game-shell[data-mode='exploring'] .hero-region h1 {
   margin-block: 3px 5px;
-}
-
-.game-shell[data-mode='exploring'] .detail-region .game-details {
-  border-block-start: 0;
-  background: #101b30;
-}
-
-.game-shell[data-mode='exploring'] .detail-region .game-details > summary {
-  padding-inline: 10px;
-}
-
-.game-shell[data-mode='exploring'] .detail-region .detail-content {
-  padding: 8px 10px;
 }
 
 .game-shell[data-mode='exploring'] .boss-notice {
@@ -627,8 +609,7 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
 
 @media (forced-colors: active) {
   .game-shell[data-mode='exploring'] > header,
-  .game-shell[data-mode='exploring']
-    :where(.hero-region, .context-region, .world-frame, .detail-region .game-details > summary) {
+  .game-shell[data-mode='exploring'] :where(.hero-region, .context-region, .world-frame) {
     border-image: none;
     border-color: CanvasText;
     background: Canvas;

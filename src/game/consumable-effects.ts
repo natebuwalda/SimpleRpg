@@ -37,9 +37,12 @@ export function adventureCharacter(
 export function clampConsumableCaps(checkpoint: Checkpoint): Checkpoint {
   const { maxHp, resourceCapacity } = new Character(adventureCharacter(checkpoint)).stats;
   const { currentResources } = checkpoint;
+  const { blessing = 0, ...ordinary } = checkpoint;
+  const excess = Math.min(blessing, Math.max(0, checkpoint.hp - maxHp));
   return {
-    ...checkpoint,
-    hp: Math.min(checkpoint.hp, maxHp),
+    ...ordinary,
+    ...(excess && { blessing: excess }),
+    hp: Math.min(checkpoint.hp, maxHp + excess),
     warriorCharge: Math.min(checkpoint.warriorCharge, resourceCapacity),
     ...(currentResources === undefined
       ? {}
