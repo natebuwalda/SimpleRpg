@@ -11,6 +11,7 @@ async function clericPath(
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const save = wrapCheckpoint({
     ...checkpoint,
+    ...(path === 'Priest' && { activeElixir: { item: 'prowess-elixir:rare:1' as const, remaining: 2 } }),
     equipment:
       path === 'Cultist'
         ? { weapon: 'weapon:magic:cunning:1', armor: null }
@@ -187,6 +188,10 @@ test('Priest can build Devotion from empty, inspect costs and invoke a Miracle',
     await button('Invoke').click();
     await expect(page.getByRole('meter', { name: 'Devotion' })).toHaveAttribute('aria-valuenow', '1');
     await expect(page.locator('[data-status-id="divine-intervention"]')).toBeVisible();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(page.locator('.combat-hero .status-chit')).toHaveCount(2);
+    await expect(button('Run')).toBeInViewport({ ratio: 1, timeout: 2000 });
     await button('Run').click();
     await expect(page.getByLabel('Position')).toHaveText('14, 15');
     await expect(page.getByRole('status', { name: 'Save status' })).toContainText('Adventure saved');
