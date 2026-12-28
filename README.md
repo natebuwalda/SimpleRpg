@@ -14,7 +14,7 @@ A small browser RPG. Create a character, explore eight biomes, collect gear, and
 2. Tap the movement controls or use arrows/WASD. Step onto a monster to fight it. The first map is a Forest tutorial with three Slimes and an optional boss.
 3. Use **Character** to equip gear or spend Skill points. Check side paths for treasure and visit shops to buy supplies or sell spare gear.
 
-### Iteration 37 path playtest
+### Iteration 38 path playtest
 
 In local development (`npm run dev`) and Acceptance, open **Your adventures → View → Playtest console** on a saved character. Choose the level and Adventure wave independently. The defaults are level 10 and Wave 16. **Create test copy** uses a spare roster slot and opens the copy for path selection. The original character, Adventure and Exploration runs stay intact.
 
@@ -23,6 +23,24 @@ In local development (`npm run dev`) and Acceptance, open **Your adventures → 
 **Supplies** adds five Health Potions, three Resource Potions and one of each elixir at the selected wave’s base tier. Rare is the default. You can also choose Common or Epic. Select **Keep current only** to skip adding items.
 
 The copy keeps the starting build, inventory, gold and existing supplies. It begins a fresh Adventure at full Health, with no active expedition, no chosen path and all level-up points unspent. Skipped waves grant no loot. Use the character screen to spend points in the Adventure. Beta and Production do not enable the console.
+
+At level 10 or later, open **Your adventures → View → Choose Cleric path** to choose **Hierophant**, **Paladin**, **Priest** or **Cultist**. You can defer the choice. Clerics share a Devotion bar powered by their current Resources. Heal rolls Resistance + Medicine, restores at most the current Devotion and spends one Devotion. Smite rolls Resistance + Arcana, deals direct damage up to the missing Devotion and gains one Devotion. Both limits use the value before casting.
+
+Hierophants keep Heal and Smite. Balance spends a turn to reset Devotion to half capacity, rounded up. Equilibrium adds up to 25% more Heal, Smite and Defense dice at the midpoint and tapers to zero at empty or full Devotion. Both middle values qualify for odd capacities. Extra dice round down and respect the 1,024-dice limit. Combat shows the total pool with extra dice in parentheses. Spell rolls use Devotion before the action and Defense uses Devotion when attacked.
+
+**Paladins** trade Heal and Smite for four melee strikes. Consecrate and Desecrate raise or lower Devotion by 15% of capacity (rounded up), even on misses. Judgment spends one step toward the midpoint for two extra attack dice per point. Domination restores one step toward the midpoint and heals up to that amount of Health actually taken from the target.
+
+Divine Presence rolls once before either combatant acts. Above midpoint, Inspiration adds each success to both attack and Defense dice. Below midpoint, Fear removes that many enemy attack and Defense dice, down to zero. The pool scales linearly from zero at the rounded-up midpoint to half Resistance (Inspiration) or half Prowess (Fear) plus twice Arcana at the extreme. Round the final pool down and apply the 1,024-dice limit.
+
+**Priests** replace Heal and Smite with Prayer, Divine Light and four Miracles. Prayer regains 25% of capacity and heals 10% of Resistance + Medicine, both rounded up. Divine Light costs nothing and deals 25% to 50% of Resistance + Arcana before Defense as Devotion fills (round down, minimum one). Sanctuary rolls after Defense against damaging attacks. Each success blocks one damage. The pool scales from zero at empty to half of Resistance + Medicine at full Devotion, rounded down.
+
+Miracles use Devotion before payment. Costs round up. Restoration spends 50% of capacity to heal the current Devotion fraction of Resistance + Medicine, rounded up. Divine Wrath spends 50% to double Divine Light before Defense. Deliverance spends 25% to cleanse remaining Venom, Murk and pending Gaze and block the next damaging attack. Divine Intervention spends 75% to survive the next lethal hit at 1 Health, including Venom. Both protections expire when used or when combat ends.
+
+**Cultists** trade Heal and Smite for five Pacts. Share 1 + Willpower ranks between them. Change one rank allocation per turn and set it to zero to dismiss. Each rank costs 1 Health every turn, including the signing turn and escape. Aid heals first, then Venom ticks, then the new total comes due. A faster enemy can reduce your Health before payment. Reaching zero is fatal, even if Hunger or a potion would have healed you afterward.
+
+**Blood Offering** spends 1 additional Health to lower Devotion by a quarter of capacity, rounded up. **Absolution** breaks every Pact before payment, restores full Devotion and heals up to a quarter of maximum Health, rounded up. Pacts end when combat ends.
+
+Each rank starts at 2 + Arcana ÷ 4 power at full Devotion and scales linearly to double power at empty. Ruin adds that many Magic dice. Torment rolls that many dice against Defense after your action. Dread removes enemy attack dice and Corruption removes enemy Defense dice at half power. Hunger heals up to half power from actual Health taken by basic attacks. Round down after scaling.
 
 At level 10 or later, open **Your adventures → View → Choose Wizard path**. Defer or switch between fights just as for Warriors. All paths keep Study, Rest and basic attacks. From level 1, total reservations across all slots, including Rest, cannot exceed Cunning + Arcana. Resources still depend on Cunning + Resistance. Each Wizard path has its own portrait, walking animation and combat sprite.
 
@@ -66,7 +84,7 @@ Playwright traces use the OS temporary directory to avoid OneDrive locks. `PLAYW
 
 ## Characters and playthroughs
 
-The roster lists up to ten characters in creation order. **New Character** opens Attributes, Skills and Review. Choose Warrior, Wizard, Rogue, or Cleric on the Attributes step. The class is permanent once the adventure begins. A name must be nonblank, trimmed, and at most 24 UTF-16 code units. Attributes Prowess/Cunning/Resistance start at 1 with five additional points; the twelve Skills start at 0 with a separate 12 points. Each rating caps at five and each budget must be spent completely. Evasion, Diplomacy, and Willpower are available to allocate and have no gameplay checks yet. Back preserves the draft; Cancel or refresh discards it without taking a slot. Begin adventure saves a new character and fresh world together before entering play.
+The roster lists up to ten characters in creation order. **New Character** opens Attributes, Skills and Review. Choose Warrior, Wizard, Rogue, or Cleric on the Attributes step. The class is permanent once the adventure begins. A name must be nonblank, trimmed, and at most 24 UTF-16 code units. Attributes Prowess/Cunning/Resistance start at 1 with five additional points; the twelve Skills start at 0 with a separate 12 points. Each rating caps at five and each budget must be spent completely. Craft, Technique and Diplomacy are unused and cannot receive points. Back preserves the draft; Cancel or refresh discards it without taking a slot. Begin adventure saves a new character and fresh world together before entering play.
 
 At ten slots, you can still resume or restart existing playthroughs. **View** opens the adventure summary and **Character details** contains the build and **Delete character** action. Deletion requires confirmation and permanently deletes both character and adventure. Duplicate names are allowed. The starting build preview includes your class's starter gear as you allocate points.
 

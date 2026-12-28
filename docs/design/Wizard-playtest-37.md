@@ -20,6 +20,12 @@ Each cell gives victories out of 1,000 and mean rounds across all attempts.
 | Abjurer reserves one third for Enfeeblement, the balance less five for Retribution and five for Immolation, discharging as soon as charged | 999 / 5.13 | 964 / 9.46 | 864 / 11.88 | 898 / 14.12 |
 | Abjurer reserves everything for Retribution and discharges as soon as charged | 1000 / 3.99 | 972 / 8.29 | 920 / 8.35 | 944 / 8.57 |
 
+## Acceptance results
+
+Dot passed revision `9262875` with six wins, one defeat and no confirmed bugs. Matched level 10 Wizards faced Wave 23 Hard Epics with Tier 6 gear and 31 Resources. Shield preserved Archmage spell power. An Evoker hit for 35 through Guarded in one fight and dealt zero after Concentration fell to 31% in another. An Abjurer reserved 25 for Retribution and lost five Health across two hits, then discharged 50 stacks for 40 damage.
+
+Keep the current tuning for now. During the broader balance pass, compare concentrated Retribution with mixed auras against both light and heavy hitters. Measure Immolation damage per turn and turns to victory as enemy Defense rises. Repeat the comparison against late-wave bosses and start Exploration encounters with depleted Resources to test recovery options for all three paths.
+
 ## Questions for testing
 
 - The Archmage never needed Meditation in these encounters. Try Explore with depleted Resources and a heavily reserved Shield. Check whether the turn spent recovering is worthwhile.

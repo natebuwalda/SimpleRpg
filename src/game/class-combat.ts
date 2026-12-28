@@ -5,7 +5,18 @@ import {
   studySlots,
   type StudySlot,
 } from './preparation';
-import { classActions, CombatCommand, explosionPower, nukePower, auraDice } from './combat-actions';
+import { devotionShift, isPaladinStrike } from './paladin';
+import { castPrayer, isPriestAction, priestReason } from './priest';
+import { cultistReason } from './cultist';
+import { devotionPool } from './devotion';
+import {
+  startingResources,
+  classActions,
+  CombatCommand,
+  explosionPower,
+  nukePower,
+  auraDice,
+} from './combat-actions';
 import { rollPool, type RandomSource } from './dice';
 import type { BattleClassAction, BattleState, TurnRolls } from './types';
 
@@ -38,7 +49,7 @@ interface Turn {
   initiative: number;
   defense: () => number;
   rng: RandomSource;
-  heroAttack: () => number;
+  heroAttack: (extraDice?: number) => { successes: number; damage: number };
   hurtEnemy: (damage: number) => number;
 }
 interface Outcome {
@@ -76,7 +87,7 @@ const warrior: ClassStrategy<'momentum'> = {
   },
   play(action, { command, heroHp, maxHeroHp, heroAttack }) {
     if (command === CombatCommand.Bloodlust) {
-      const hit = heroAttack() > 0;
+      const hit = heroAttack().successes > 0;
       return {
         action: { ...action, stacks: hit ? action.stacks + 1n : action.stacks, currentResources: 0 },
         entry: { kind: 'bloodlust', cost: action.currentResources, tier: hit ? Number(action.stacks) : 0 },
@@ -232,21 +243,58 @@ const wizard: ClassStrategy<'nuke'> = {
   },
 };
 const cleric: ClassStrategy<'cleric'> = {
-  reason(action, { command, currentResources }) {
+  reason(action, { command, currentResources, state, amount }) {
     const { maxResources } = action;
+    if (action.pacts)
+      return cultistReason(action.pacts, command, amount, currentResources, maxResources, state.offense);
+    if (action.path === 'priest') return priestReason(action, command, currentResources);
+    if (action.path === 'paladin') {
+      if (!isPaladinStrike(command)) return unavailable;
+      if (!state.meleeWeapon || state.offense !== 'melee') return 'Paladin strikes require a Melee weapon.';
+      if (
+        (command === 'judgment' || command === 'domination') &&
+        !devotionShift(command, currentResources, maxResources)
+      )
+        return command === 'judgment'
+          ? 'Judgment requires Devotion above midpoint.'
+          : 'Domination requires Devotion below midpoint.';
+      return null;
+    }
+    if (command === CombatCommand.Balance) {
+      if (action.path !== 'hierophant') return unavailable;
+      return currentResources === startingResources(maxResources)
+        ? 'Devotion is already at the Balance target.'
+        : null;
+    }
     if (command === CombatCommand.Heal)
       return currentResources > 0 ? null : 'Heal requires at least one Resource.';
     if (command === CombatCommand.Smite)
       return currentResources < maxResources ? null : 'Resources are full.';
     return unavailable;
   },
-  play(action, { command, heroHp, rng, hurtEnemy }) {
+  play(action, turn): Outcome | undefined {
+    const { command, heroHp, rng, hurtEnemy, heroAttack } = turn;
+    if (action.path === 'priest' && isPriestAction(command)) return castPrayer(action, command, turn);
+    if (action.path === 'paladin' && isPaladinStrike(command)) {
+      const shift = devotionShift(command, action.currentResources, action.maxResources);
+      const { damage } = heroAttack(command === 'judgment' ? -2 * shift : 0);
+      const healing = command === 'domination' ? Math.min(shift, damage, action.maxHp - heroHp) : 0;
+      const currentResources = action.currentResources + shift;
+      return {
+        action: { ...action, currentResources },
+        entry: { kind: 'paladinStrike', command, currentResources, healing },
+      };
+    }
+    if (command === CombatCommand.Balance && action.path === 'hierophant') {
+      const currentResources = startingResources(action.maxResources);
+      return { action: { ...action, currentResources }, entry: { kind: 'balance', currentResources } };
+    }
     if (command !== CombatCommand.Heal && command !== CombatCommand.Smite) return;
     const healing = command === CombatCommand.Heal;
-    const roll = rollPool(healing ? action.pool : action.smitePool, rng);
-    const amount = healing
-      ? Math.min(roll.successes, action.currentResources, action.maxHp - heroHp)
-      : hurtEnemy(Math.min(roll.successes, action.maxResources - action.currentResources));
+    const roll = rollPool(devotionPool(action, healing ? action.pool : action.smitePool), rng);
+    const limit = healing ? action.currentResources : action.maxResources - action.currentResources;
+    const power = Math.min(roll.successes, limit);
+    const amount = healing ? Math.min(power, action.maxHp - heroHp) : hurtEnemy(power);
     const currentResources = action.currentResources + (healing ? -1 : 1);
     return {
       action: { ...action, currentResources },

@@ -9,7 +9,7 @@ import { classLabel, OFFENSIVE_ACTIONS } from '../game/combat-actions';
 import { Equipment, type GearLoadout } from '../game/gear';
 import { EquipmentComparison, equipmentSummary, initiativeText } from './equipment';
 import { classActionDetails } from './class-action';
-import { SKILL_KEYS, SKILL_DESCRIPTIONS } from '../game/skills';
+import { ACTIVE_SKILLS } from '../game/skills';
 
 interface SheetOptions {
   canSpend: boolean;
@@ -36,7 +36,7 @@ export function characterDetails(
     <h2 aria-label="Character name"></h2>
     <p aria-label="Character progression">${new Progression(progression).summary}</p>
     <p aria-label="Character attributes">Prowess ${attributes.prowess} · Cunning ${attributes.cunning} · Resistance ${attributes.resistance}</p>
-    <p aria-label="Character skills">${SKILL_KEYS.map((key) => `${key[0].toUpperCase() + key.slice(1)} ${skills[key]}${SKILL_DESCRIPTIONS[key] === 'No gameplay check yet' ? ' (unused)' : ''}`).join(' · ')}</p>
+    <p aria-label="Character skills">${ACTIVE_SKILLS.map((key) => `${key[0].toUpperCase() + key.slice(1)} ${skills[key]}`).join(' · ')}</p>
     ${unusedSkillSummary()}<p aria-label="Derived stats">Health <strong>${stats.maxHp}</strong> · Initiative <strong>${initiativeText(pools)}</strong> · Resource capacity <strong>${stats.resourceCapacity}</strong></p>
     <p aria-label="Character class">${classLabel(character)}</p>
     <p aria-label="Combat pools">${OFFENSIVE_ACTIONS[offense].label} <strong>${pools.attack}d10</strong> · Defense <strong>${pools.defense}d10</strong></p>${classActionDetails(character)}${controls}

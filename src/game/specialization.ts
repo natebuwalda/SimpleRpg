@@ -3,7 +3,17 @@ import type { ClassId } from './combat-actions';
 const SPECIALIZATION_LEVEL = 10;
 const WARRIOR_PATHS = { champion: 'Champion', berserker: 'Berserker' } as const;
 const wizardPaths = { archmage: 'Archmage', evoker: 'Evoker', abjurer: 'Abjurer' } as const;
-export const PATH_NAMES = { ...WARRIOR_PATHS, ...wizardPaths };
+const clericPaths = {
+  hierophant: 'Hierophant',
+  paladin: 'Paladin',
+  priest: 'Priest',
+  cultist: 'Cultist',
+} as const;
+export type ClericPath = keyof typeof clericPaths;
+export function isClericPath(value: unknown): value is ClericPath {
+  return typeof value === 'string' && Object.hasOwn(clericPaths, value);
+}
+export const PATH_NAMES = { ...WARRIOR_PATHS, ...wizardPaths, ...clericPaths };
 export type WarriorPath = keyof typeof WARRIOR_PATHS;
 export type WizardPath = keyof typeof wizardPaths;
 export type ClassPath = keyof typeof PATH_NAMES;
@@ -16,11 +26,16 @@ export function isWizardPath(value: unknown): value is WizardPath {
 }
 export function pathsFor(classId: ClassId): ClassPath[] {
   if (classId === 'warrior') return ['champion', 'berserker'];
+  if (classId === 'cleric') return ['hierophant', 'paladin', 'priest', 'cultist'];
   if (classId === 'wizard') return ['archmage', 'evoker', 'abjurer'];
   return [];
 }
 export function isPathFor(classId: ClassId, value: unknown): value is ClassPath {
-  return (classId === 'warrior' && isWarriorPath(value)) || (classId === 'wizard' && isWizardPath(value));
+  return (
+    (classId === 'cleric' && isClericPath(value)) ||
+    (classId === 'warrior' && isWarriorPath(value)) ||
+    (classId === 'wizard' && isWizardPath(value))
+  );
 }
 export function canChoosePath(classId: ClassId, level: number) {
   return level >= SPECIALIZATION_LEVEL && pathsFor(classId).length > 0;

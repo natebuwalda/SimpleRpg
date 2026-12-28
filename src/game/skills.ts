@@ -1,18 +1,20 @@
 export const SKILL_GROUPS = {
   Combat: ['melee', 'magic', 'ranged', 'defense'],
   Subterfuge: ['stealth', 'detection', 'speed', 'evasion'],
-  Lore: ['medicine', 'arcana', 'diplomacy', 'willpower', 'navigation'],
+  Lore: ['medicine', 'arcana', 'willpower', 'navigation'],
 } as const;
 
 export const UNUSED_SKILLS: Record<keyof typeof SKILL_GROUPS, readonly string[]> = {
   Combat: ['Craft'],
   Subterfuge: ['Technique'],
-  Lore: [],
+  Lore: ['Diplomacy'],
 };
 
-export type SkillKey = (typeof SKILL_GROUPS)[keyof typeof SKILL_GROUPS][number];
+export const ACTIVE_SKILLS = Object.values(SKILL_GROUPS).flat();
+// Keep the dormant Diplomacy rating in existing characters and progress records.
+export type SkillKey = (typeof ACTIVE_SKILLS)[number] | 'diplomacy';
 export type SkillRatings = Record<SkillKey, number>;
-export const SKILL_KEYS = Object.values(SKILL_GROUPS).flat();
+export const SKILL_KEYS: SkillKey[] = [...ACTIVE_SKILLS, 'diplomacy'];
 export const STARTING_SKILL_POINTS = 12;
 export const SKILL_POINTS_PER_LEVEL = 2;
 const MAX_STARTING_SKILL = 5;
@@ -27,10 +29,11 @@ export const SKILL_DESCRIPTIONS: Record<SkillKey, string> = {
   detection: 'Reveal traps',
   speed: 'Initiative',
   evasion: 'AoE defense and Exploration success',
-  medicine: 'Heal',
-  arcana: 'Preparation, Nuke, Explosion and Smite',
-  diplomacy: 'No gameplay check yet',
-  willpower: 'Magic defense and Exploration fortitude',
+  medicine: 'Heal, Sanctuary and restorative prayers',
+  arcana:
+    'Preparation, Nuke, Explosion, Smite and Divine Light. Each point adds two dice to maximum Paladin Inspiration and Fear. Strengthens Cultist Pacts.',
+  diplomacy: 'Unused',
+  willpower: 'Magic defense, Exploration fortitude and Cultist Pact capacity',
   navigation: 'Exploration: helps discover higher-Wave expeditions.',
 };
 

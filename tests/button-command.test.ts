@@ -3,9 +3,11 @@ import { CombatCommand } from '../src/game/combat-actions';
 import { Direction } from '../src/game/types';
 import { buttonCommand } from '../src/view/button-command';
 
-test('every combat button produces the matching command and only Study and Bind carry an amount', () => {
+test('every combat button produces the matching command and only Study, Pacts and Bind carry an amount', () => {
   for (const action of Object.values(CombatCommand)) {
-    const expected = action === 'study' || action === 'bind' ? { type: action, amount: 2 } : { type: action };
+    const expected = ['study', 'bind', 'ruin', 'hunger', 'torment', 'dread', 'corruption'].includes(action)
+      ? { type: action, amount: 2 }
+      : { type: action };
     expect(buttonCommand({ action }, { amount: 2, slot: 'immolation' })).toStrictEqual(
       action === 'study' || action === 'discharge' ? { ...expected, slot: 'immolation' } : expected,
     );

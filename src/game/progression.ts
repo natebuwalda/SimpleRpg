@@ -1,6 +1,13 @@
 import type { CharacterData, CharacterRatings, LegacyCharacter } from './character';
 import { MAX_COMBAT_POOL } from './dice';
-import { emptySkills, LEGACY_SKILL_KEYS, SKILL_KEYS, SKILL_POINTS_PER_LEVEL, type SkillKey } from './skills';
+import {
+  ACTIVE_SKILLS,
+  emptySkills,
+  LEGACY_SKILL_KEYS,
+  SKILL_KEYS,
+  SKILL_POINTS_PER_LEVEL,
+  type SkillKey,
+} from './skills';
 
 const attributeKeys = ['prowess', 'cunning', 'resistance'] as const;
 export type Rating =
@@ -110,7 +117,7 @@ export class Progression {
     const { skills } = this.data.investments;
     if (
       rating.group === 'skills' &&
-      SKILL_KEYS.includes(rating.key) &&
+      ACTIVE_SKILLS.some((key) => key === rating.key) &&
       skills[rating.key] < Number.MAX_SAFE_INTEGER
     ) {
       return {

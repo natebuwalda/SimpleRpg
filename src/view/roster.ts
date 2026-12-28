@@ -12,7 +12,7 @@ import { heroPortraitUrl } from './hero-art';
 import type { CharacterData } from '../game/character';
 import { classLabel, CLASS_DEFINITIONS } from '../game/combat-actions';
 import { rosterSlotViewModel } from '../presentation/roster-view-model';
-import { canChoosePath } from '../game/specialization';
+import { canChoosePath, pathsFor } from '../game/specialization';
 type Callbacks = {
   onTestCharacter?: CreateTestCopy;
   onChoosePath?: (button: HTMLButtonElement, slot: RosterSlot) => void;
@@ -61,7 +61,8 @@ export function mountRoster(root: HTMLElement, callbacks: Callbacks) {
     const eligible =
       callbacks.onChoosePath &&
       !slot.needsSkillRespec &&
-      canChoosePath(c.classId, slot.shared.progression.level);
+      canChoosePath(c.classId, slot.shared.progression.level) &&
+      pathsFor(c.classId).some((path) => path !== c.specialization);
     const testButton =
       callbacks.onTestCharacter && !slot.needsSkillRespec
         ? `<button data-roster="test" data-focus="test" class="roster-wide" aria-haspopup="dialog" ${canMutate ? '' : 'disabled'}>Playtest console</button>`

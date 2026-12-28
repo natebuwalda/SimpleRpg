@@ -1,3 +1,5 @@
+import { pactPower, upkeep } from './cultist';
+import { devotionPool } from './devotion';
 import { reservedPoints, restConcentration, type StudySlot } from './preparation';
 import { classActionReason, validResourceAmount } from './class-combat';
 import { readConsumable, type ConsumableId } from './consumables';
@@ -56,7 +58,7 @@ export function projectHeroStart({
     bossEffects?.venomTicks ? 1 : 0,
   );
   return {
-    hp: Math.max(0, hp - venom.damage),
+    hp: Math.max(classAction.kind === 'cleric' && classAction.intervention ? 1 : 0, hp - venom.damage),
     currentResources: resources + venom.resourceGain,
     concentration:
       classAction.kind === 'nuke'
@@ -130,13 +132,20 @@ export function getBattlePools({
   const berserker = classAction.kind === 'momentum' && classAction.path === 'berserker';
   const bonus =
     classAction.kind === 'momentum' ? Number(classAction.stacks < ceiling ? classAction.stacks : ceiling) : 0;
-  const attackBonus = berserker ? (offense === CombatCommand.Melee ? 2 * bonus : 0) : bonus;
+  const attackBonus = berserker
+    ? offense === CombatCommand.Melee
+      ? 2 * bonus
+      : 0
+    : bonus + (offense === 'magic' ? pactPower(classAction, 'ruin') : 0);
   return {
     attack: Math.max(
       0,
       Math.min(heroPools.attack + attackBonus, MAX_COMBAT_POOL) - (bossEffects?.fog ? MURK_PENALTY : 0),
     ),
-    defense: Math.min(heroPools.defense + (berserker ? 0 : bonus), MAX_COMBAT_POOL),
+    defense:
+      classAction.kind === 'cleric'
+        ? devotionPool(classAction, heroPools.defense)
+        : Math.min(heroPools.defense + (berserker ? 0 : bonus), MAX_COMBAT_POOL),
   };
 }
 
@@ -146,8 +155,11 @@ export function availableCapacity(action: BattleClassAction): number {
 
 export function itemUnavailableReason(state: BattleState, id: ConsumableId): string | null {
   if (state.result !== 'active') return 'The encounter has ended.';
+  const projected = projectHeroStart(state);
+  const book = state.classAction.kind === 'cleric' && state.classAction.pacts;
   return new Consumables(state.items).unavailableReason(readConsumable(id), {
-    ...projectHeroStart(state),
+    ...projected,
+    hp: Math.max(0, projected.hp - (book ? upkeep(book) : 0)),
     maxHp: state.maxHeroHp,
     availableCapacity: availableCapacity(state.classAction),
   });

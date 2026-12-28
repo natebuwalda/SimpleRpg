@@ -140,3 +140,18 @@ test('earned Resistance, Medicine, and Arcana contribute, and both actions cap t
     expect(rng).toHaveBeenCalledTimes(1031);
   }
 });
+
+test.each([
+  ['heal', 1, 0],
+  ['smite', 4, 5],
+] as const)('%s respects the pre-action Devotion limit regardless of Diplomacy', (cmd, start, end) => {
+  const hero = { ...cleric, skills: { ...cleric.skills, diplomacy: 2 } };
+  const battle = new Battle(createBattle(1, hero, 1, miss, start));
+  const s = battle.resolveTurn(cmd, { rng: scriptedFaces(8, 8, 8, ...attackMisses) });
+  expect(s.lastTurn?.[0]).toMatchObject({
+    kind: cmd,
+    amount: 1,
+    currentResources: end,
+    roll: { original: [8, 8, 8] },
+  });
+});

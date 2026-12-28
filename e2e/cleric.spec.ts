@@ -19,6 +19,9 @@ test('a Cleric starts with half Resources and can spend or restore one on a turn
   await command(page, 'Begin adventure').click();
   await expect(balance(page)).toHaveText('5 / 10 Resources');
   await walkToEncounter(page);
+  await expect(page.getByRole('meter', { name: 'Devotion' })).toHaveAttribute('aria-valuenow', '5');
+  await expect(command(page, 'Balance')).toHaveCount(0);
+  await expect(page.getByRole('group', { name: 'Equilibrium' })).toHaveCount(0);
   for (const action of ['Strike', 'Heal', 'Smite', 'Run']) await expect(command(page, action)).toBeEnabled();
   await setCombatFaces(page, Array(14).fill(1));
   await command(page, 'Heal').tap();
@@ -147,3 +150,21 @@ for (const viewport of [
     await expect(balance(page)).toHaveText(viewport.width === 390 ? '2 / 5 Resources' : '4 / 5 Resources');
   });
 }
+
+test('Heal is capped by Devotion even with Diplomacy at level one', async ({ page }) => {
+  const skills = { ...character.skills, detection: 0, diplomacy: 2 };
+  await seed(page, {
+    ...checkpoint,
+    position: adjacent,
+    hp: 1,
+    character: { ...character, skills },
+    currentResources: 1,
+  });
+  await steps(page, 'right');
+  await setCombatFaces(page, [8, 8, 8, ...Array(9).fill(1)]);
+  await command(page, 'Heal').click();
+  await expect(page.getByLabel('Hero health')).toHaveText('2 / 5 Health');
+  await expect(balance(page)).toHaveText('0 / 5 Resources');
+  await page.getByText('Roll details', { exact: true }).click();
+  await expect(page.getByLabel('Heal dice')).toContainText('Successes: 3');
+});

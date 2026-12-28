@@ -11,6 +11,12 @@ test('starting skills require all thirteen keys, exactly twelve points, and a fi
   expect(isStartingAllocation({ ...valid, stealth: undefined })).toBe(false);
 });
 
+test('Diplomacy remains readable but cannot receive new points', () => {
+  expect(isStartingAllocation({ ...emptySkills(), melee: 5, defense: 4, diplomacy: 3 })).toBe(true);
+  const second = new Progression(createProgression()).awardXp(5);
+  expect(new Progression(second).spendPoint({ group: 'skills', key: 'diplomacy' })).toBe(second);
+});
+
 test('level gains yield two points and preserve exact legacy budgets', () => {
   const third = new Progression(createProgression()).awardXp(15);
   expect(new Progression(third).availablePoints).toBe(4n);

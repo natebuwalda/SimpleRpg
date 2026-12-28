@@ -4,8 +4,8 @@ type Choice<T> = {
   detail: string;
   status?: string;
   confirm: string;
-  amount?: { label: string; max: number };
-  preview(amount: number): { text: string; reason?: string | null };
+  amount?: { label: string; max: number; min?: number; initial?: number };
+  preview(amount: number): { text: string; reason?: string | null; danger?: boolean };
 };
 
 export interface Submenu<T> {
@@ -72,12 +72,12 @@ export function mountSubmenu(root: HTMLElement) {
 
     function refresh() {
       const value = amount.valueAsNumber;
-      const { text, reason } = selected.preview(value);
+      const { text, reason, danger } = selected.preview(value);
       confirm.disabled = !!reason;
       preview.textContent = reason || text;
-      preview.classList.toggle('invalid', !!reason);
+      preview.classList.toggle('invalid', !!reason || !!danger);
       amount.setAttribute('aria-invalid', String(!!reason));
-      less.disabled = value <= 1;
+      less.disabled = value <= Number(amount.min);
       more.disabled = value >= Number(amount.max);
     }
     function select(choice: Choice<T>) {
@@ -86,7 +86,8 @@ export function mountSubmenu(root: HTMLElement) {
       quantity.hidden = !choice.amount;
       quantity.querySelector('label')!.textContent = choice.amount?.label ?? '';
       amount.max = String(choice.amount?.max ?? 1);
-      amount.value = '1';
+      amount.min = String(choice.amount?.min ?? 1);
+      amount.value = String(choice.amount?.initial ?? 1);
       refresh();
     }
     for (const [index, choice] of menu.choices.entries()) {

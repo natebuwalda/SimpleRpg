@@ -5,6 +5,9 @@ import {
   studySlots,
   type StudySlot,
 } from './preparation';
+import { isPact, pactPower, settlePacts } from './cultist';
+import { priestProtection } from './priest';
+import { roundPresence, isPaladinStrike } from './paladin';
 import { prepareRogue, playClassAction } from './class-combat';
 import { Character } from './character';
 import { readConsumable, type ConsumableId } from './consumables';
@@ -182,6 +185,9 @@ function playRound(
   const bossId = state.enemy.kind === 'boss' ? state.enemy.bossId : null;
   const monsterEffects = { ...state.monsterEffects };
   const rolls: TurnRolls[number][] = state.heroPending ? [...(state.lastTurn ?? [])] : [];
+  const presence = roundPresence(state, rolls, rng);
+  const inspiration = Math.max(0, presence),
+    fear = Math.max(0, -presence);
   let { heroPools, maxHeroHp, items, consumed, heroHp, enemyHp, classAction, initiative } = state;
   const effects: BattleEffects = { ...state.effects };
   const hurtEnemy = (incoming: number) => {
@@ -208,7 +214,18 @@ function playRound(
     }
     return damage;
   };
-  const hurtHero = (incoming: number) => {
+  const hurtHero = (incoming: number, attack = true) => {
+    if (incoming > 0 && classAction.kind === 'cleric' && classAction.path === 'priest') {
+      const protection = priestProtection(classAction, heroHp, incoming, attack, rng, rolls);
+      classAction = protection.action;
+      heroHp = Math.max(0, heroHp - protection.damage);
+      return {
+        damage: protection.damage,
+        absorbed: incoming - protection.damage,
+        resourceGain: 0,
+        priestProtection: true,
+      };
+    }
     const hit = incomingDamage(classAction, incoming);
     if (classAction.kind === 'nuke' && hit.damage > 0)
       classAction = {
@@ -230,21 +247,21 @@ function playRound(
       MAX_COMBAT_POOL,
       pools.attack + bonus + (monsterEffects.frenzied ? affixTier + 1 : 0),
     );
-    let reduction = 0;
+    let reduction = pactPower(classAction, 'dread');
     if (classAction.kind === 'nuke' && classAction.slots.enfeeblement) {
       const roll = rollPool(auraDice(classAction.slots.enfeeblement, classAction.concentration), rng);
       reduction = Math.min(attack, roll.successes);
       rolls.push({ kind: 'aura', slot: 'enfeeblement', amount: reduction, roll });
     }
     const roll = rollOpposed(
-      attack - reduction,
-      getBattlePools({ heroPools, classAction, offense: state.offense }).defense,
+      Math.max(0, attack - reduction - fear),
+      getBattlePools({ heroPools, classAction, offense: state.offense }).defense + inspiration,
       rng,
       0,
       state.baseCharacter.specialization === 'champion' ? 'defense' : undefined,
     );
-    const { damage, absorbed, resourceGain } = hurtHero(roll.damage);
-    rolls.push({ kind: 'attack', attacker: 'enemy', roll, absorbed, resourceGain });
+    const { damage, ...hit } = hurtHero(roll.damage);
+    rolls.push({ kind: 'attack', attacker: 'enemy', roll, ...hit });
     if (damage > 0 && classAction.kind === 'nuke' && classAction.slots.retribution) {
       const added = classAction.slots.retribution;
       const total = (classAction.bombs ?? 0) + added;
@@ -276,7 +293,7 @@ function playRound(
       heroHp = projected.hp;
       classAction = { ...classAction, currentResources: projected.currentResources };
       if (bossEffects.venomTicks) {
-        const hit = hurtHero(1);
+        const hit = hurtHero(1, false);
         bossEffects.venomTicks--;
         rolls.push({ kind: 'bossVenomTick', ...hit, remaining: bossEffects.venomTicks });
         if (heroHp === 0) return true;
@@ -292,13 +309,23 @@ function playRound(
 
   const aidAndHarmDuration = 2;
 
-  function heroAttack() {
+  function targetDefense() {
+    return Math.max(
+      0,
+      bossCombatPools({ enemy: state.enemy, bossEffects }).defense -
+        fear -
+        pactPower(classAction, 'corruption'),
+    );
+  }
+  function heroAttack(extraDice = 0) {
     const pools = getBattlePools({ heroPools, classAction, offense: state.offense, bossEffects });
     const missileDice =
       classAction.kind === 'nuke' && command === CombatCommand.Magic ? classAction.slots.missile : 0;
     const roll = rollOpposed(
-      command === CombatCommand.Momentum ? momentumAttackDice(pools.attack) : pools.attack,
-      bossCombatPools({ enemy: state.enemy, bossEffects }).defense,
+      command === CombatCommand.Momentum
+        ? momentumAttackDice(pools.attack)
+        : pools.attack + inspiration + extraDice,
+      targetDefense(),
       rng,
       missileDice,
       state.baseCharacter.specialization === 'champion' ? 'attack' : undefined,
@@ -314,6 +341,7 @@ function playRound(
       classAction = { ...classAction, currentResources: classAction.currentResources + resourceGain };
     if (classAction.kind === 'exploit')
       classAction = { ...classAction, stacks: classAction.stacks + 1n, stealthed: false };
+    const before = enemyHp;
     const absorbed = roll.damage - hurtEnemy(roll.damage);
     rolls.push({
       kind: 'attack',
@@ -323,7 +351,12 @@ function playRound(
       stacksAdded,
       ...(absorbed ? { absorbed } : {}),
     });
-    return roll.attack.successes;
+    const healing = Math.min(pactPower(classAction, 'hunger'), before - enemyHp, maxHeroHp - heroHp);
+    if (healing > 0) {
+      heroHp += healing;
+      rolls.push({ kind: 'hunger', healing });
+    }
+    return { successes: roll.attack.successes, damage: before - enemyHp };
   }
 
   function performClassAction() {
@@ -351,6 +384,15 @@ function playRound(
     if (entry.kind === 'execute') enemyHp = 0;
     if (entry.kind === 'heal' || entry.kind === 'rally' || entry.kind === 'secondWind')
       heroHp += entry.amount;
+    if (entry.kind === 'priest') {
+      heroHp += entry.healing;
+      if (entry.command === 'deliverance') {
+        bossEffects.venomTicks = 0;
+        bossEffects.fog = false;
+        bossEffects.gazeQueued = false;
+      }
+    }
+    if (entry.kind === 'paladinStrike') heroHp += entry.healing;
     if (entry.kind === 'prepare')
       initiative = { ...initiative, hero: { ...initiative.hero, successes: entry.successes } };
     rolls.push(entry);
@@ -409,6 +451,7 @@ function playRound(
     rolls.push({ kind: 'affixCast', affix: command, cost, duration });
   }
   function performHeroAction(): BattleState | undefined {
+    if (isPact(command) || command === 'bloodOffering' || command === 'absolution') return;
     if (command === 'useItem' && item) return useItem(item);
     if (isGearAffix(command)) castAffix(command);
     else performClassAction();
@@ -417,7 +460,10 @@ function playRound(
 
   function finishHeroTurn() {
     const attacked =
-      command === state.offense || command === CombatCommand.Momentum || command === CombatCommand.Bloodlust;
+      isPaladinStrike(command) ||
+      command === state.offense ||
+      command === CombatCommand.Momentum ||
+      command === CombatCommand.Bloodlust;
     if (
       classAction.kind === 'momentum' &&
       classAction.path === 'berserker' &&
@@ -541,9 +587,20 @@ function playRound(
 
   function heroTurn(): BattleState['result'] | BattleState {
     if (startHeroTurn()) return 'defeat';
+    if (classAction.kind === 'cleric' && classAction.pacts) {
+      const payment = settlePacts(classAction, classAction.pacts, command, amount, heroHp, rolls);
+      classAction = payment.action;
+      heroHp = payment.hp;
+      if (!heroHp) return 'defeat';
+    }
     if (command === CombatCommand.Run) return 'escaped';
     const pending = performHeroAction();
     if (pending) return pending;
+    const torment = pactPower(classAction, 'torment');
+    if (torment && enemyHp > 0) {
+      const roll = rollOpposed(torment, targetDefense(), rng);
+      rolls.push({ kind: 'torment', roll, damage: hurtEnemy(roll.damage) });
+    }
     if (finishHeroTurn()) return 'defeat';
     return enemyHp === 0 ? 'victory' : 'active';
   }
@@ -558,6 +615,10 @@ function playRound(
   return finishRound(result);
 
   function resetClassAction() {
+    if (classAction.kind === 'cleric' && classAction.pacts)
+      classAction = { ...classAction, pacts: { ...classAction.pacts, ranks: {} } };
+    if (classAction.kind === 'cleric' && classAction.path === 'priest')
+      classAction = { ...classAction, ward: false, intervention: false };
     if (classAction.kind === 'momentum')
       classAction = {
         ...classAction,

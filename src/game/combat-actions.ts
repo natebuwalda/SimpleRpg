@@ -4,7 +4,18 @@ import { MAX_COMBAT_POOL } from './dice';
 import { PATH_NAMES } from './specialization';
 
 export type OffensiveAction = 'melee' | 'magic' | 'ranged';
+export type PaladinStrike = 'consecrate' | 'desecrate' | 'judgment' | 'domination';
+export const MIRACLES = ['restoration', 'divineWrath', 'deliverance', 'divineIntervention'] as const;
+export type Miracle = (typeof MIRACLES)[number];
+export type PriestAction = 'prayer' | 'divineLight' | Miracle;
+export const PACTS = ['ruin', 'hunger', 'torment', 'dread', 'corruption'] as const;
+export type Pact = (typeof PACTS)[number];
 export type ClassAction =
+  | Pact
+  | 'bloodOffering'
+  | 'absolution'
+  | PriestAction
+  | PaladinStrike
   | 'rally'
   | 'secondWind'
   | 'bloodlust'
@@ -15,6 +26,7 @@ export type ClassAction =
   | 'nuke'
   | 'exploit'
   | 'heal'
+  | 'balance'
   | 'smite'
   | 'execute'
   | 'prepare'
@@ -31,6 +43,24 @@ export const CombatCommand = {
   Nuke: 'nuke',
   Exploit: 'exploit',
   Heal: 'heal',
+  Prayer: 'prayer',
+  BloodOffering: 'bloodOffering',
+  Absolution: 'absolution',
+  Ruin: 'ruin',
+  Hunger: 'hunger',
+  Torment: 'torment',
+  Dread: 'dread',
+  Corruption: 'corruption',
+  DivineLight: 'divineLight',
+  Restoration: 'restoration',
+  DivineWrath: 'divineWrath',
+  Deliverance: 'deliverance',
+  DivineIntervention: 'divineIntervention',
+  Consecrate: 'consecrate',
+  Desecrate: 'desecrate',
+  Judgment: 'judgment',
+  Domination: 'domination',
+  Balance: 'balance',
   Smite: 'smite',
   Execute: 'execute',
   Rally: 'rally',
@@ -132,10 +162,62 @@ export const CLASS_ACTION_DEFINITIONS = {
     label: 'Prepare',
     description: 'Spend one Resource to gain Stealth and add one initiative success starting next round.',
   },
-  heal: { label: 'Heal', description: 'Restore Health up to current Resources, then spend one Resource.' },
+  bloodOffering: {
+    label: 'Blood Offering',
+    description: 'Sacrifice 1 Health to lower Devotion by a quarter of capacity. Can be fatal.',
+  },
+  absolution: {
+    label: 'Absolution',
+    description: 'Break all Pacts before payment. Restore full Devotion and up to 25% of maximum Health.',
+  },
+  ruin: { label: 'Ruin', description: 'Add dice to basic Magic attacks.' },
+  hunger: { label: 'Hunger', description: 'Steal Health on basic attacks, up to actual damage.' },
+  torment: { label: 'Torment', description: 'Roll a free attack against Defense each paid turn.' },
+  dread: { label: 'Dread', description: 'Remove enemy attack dice.' },
+  corruption: { label: 'Corruption', description: 'Remove enemy Defense dice.' },
+  prayer: { label: 'Prayer', description: 'Restore a quarter of Devotion capacity and a little Health.' },
+  divineLight: {
+    label: 'Divine Light',
+    description: 'Deal damage against Defense for free. Power rises with Resistance, Arcana and Devotion.',
+  },
+  restoration: {
+    label: 'Restoration',
+    description: 'Recover Health based on Resistance, Medicine and Devotion.',
+  },
+  divineWrath: { label: 'Divine Wrath', description: 'Deal double Divine Light damage before Defense.' },
+  deliverance: {
+    label: 'Deliverance',
+    description: 'Cleanse Venom, Murk and Gaze. Block the next damaging attack.',
+  },
+  divineIntervention: {
+    label: 'Divine Intervention',
+    description: 'Survive the next lethal hit at 1 Health this fight.',
+  },
+  heal: {
+    label: 'Heal',
+    description: 'Roll Resistance + Medicine. Current Devotion limits healing. Spend one Resource.',
+  },
+  consecrate: {
+    label: 'Consecrate',
+    description: 'Strike and gain 15% of Devotion capacity, rounded up, even on a miss.',
+  },
+  desecrate: {
+    label: 'Desecrate',
+    description: 'Strike and lose 15% of Devotion capacity, rounded up, even on a miss.',
+  },
+  judgment: {
+    label: 'Judgment',
+    description: 'Above midpoint, spend one step toward center for two extra Strike dice per Devotion spent.',
+  },
+  domination: {
+    label: 'Domination',
+    description:
+      'Below midpoint, restore one step toward center. Heal Health taken by your Strike, up to Devotion restored.',
+  },
+  balance: { label: 'Balance', description: 'Spend a turn to reset Devotion to half capacity, rounded up.' },
   smite: {
     label: 'Smite',
-    description: 'Deal direct damage up to missing Resources, then gain one Resource.',
+    description: 'Roll Resistance + Arcana. Missing Devotion limits direct damage. Gain one Resource.',
   },
 } as const satisfies Record<ClassAction, { label: string; description: string }>;
 
@@ -153,6 +235,10 @@ export function classActions({
   classId,
   specialization,
 }: CharacterData): readonly [ClassAction, ...ClassAction[]] {
+  if (specialization === 'cultist') return ['bloodOffering', 'absolution', ...PACTS];
+  if (specialization === 'priest') return ['prayer', 'divineLight', ...MIRACLES];
+  if (specialization === 'paladin') return ['consecrate', 'desecrate', 'judgment', 'domination'];
+  if (specialization === 'hierophant') return ['heal', 'smite', 'balance'];
   if (specialization === 'archmage') return ['nuke', 'study', 'meditation'];
   if (specialization === 'evoker') return ['explosion', 'study'];
   if (specialization === 'abjurer') return ['study', 'discharge'];

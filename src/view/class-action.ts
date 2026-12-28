@@ -22,6 +22,20 @@ export function classActionDetails(character: CharacterData): string {
     (character.classId === 'wizard'
       ? `<p>Preparation · ${getNukeDamage(character)} total across all slots (Cunning + Arcana).</p>`
       : '') +
+    (character.specialization === 'cultist'
+      ? '<p>Pacts · ' +
+        (1 + character.skills.willpower) +
+        ' total ranks (1 + Willpower). Pay 1 Health per rank each turn, including the turn you sign. Arcana increases power. Empty Devotion doubles it. Aid heals before upkeep. Set rank 0 to dismiss.</p>'
+      : '') +
+    (character.specialization === 'priest'
+      ? '<p>Sanctuary · After Defense, each success blocks one damage. At full Devotion roll half of Resistance + Medicine, rounded down. Spending Devotion weakens this shield.</p>'
+      : '') +
+    (character.specialization === 'paladin'
+      ? '<p>Divine Presence · Roll once each round. Inspiration adds attack and Defense dice per success. Fear removes enemy attack and Defense dice instead. At full or empty Devotion roll half Resistance or Prowess respectively, plus twice Arcana. The pool fades to zero at midpoint.</p>'
+      : '') +
+    (character.specialization === 'hierophant'
+      ? '<p>Equilibrium · At half Devotion, add 25% to base Heal, Smite and Defense dice. Both middle values qualify. The bonus fades toward either end. Extra dice round down.</p>'
+      : '') +
     (character.specialization === 'champion'
       ? '<p>Attack and Defense tens grant two more dice, including bonus tens.</p>'
       : '') +

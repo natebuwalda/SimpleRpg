@@ -1,6 +1,6 @@
 import { isValidCharacter, type CharacterData } from './character';
 import type { ClassId } from './combat-actions';
-import { emptySkills, STARTING_SKILL_POINTS } from './skills';
+import { ACTIVE_SKILLS, emptySkills, STARTING_SKILL_POINTS } from './skills';
 
 export type CharacterDraft = Omit<CharacterData, 'classId'> & { classId: ClassId | null };
 
@@ -33,6 +33,7 @@ export function allocatePoint(draft: CharacterDraft, change: AllocationChange): 
     value = (group as Record<string, number>)[change.key];
   const floor = allocationRules[change.group].minimum;
   if (
+    (change.group === 'skills' && !ACTIVE_SKILLS.some((key) => key === change.key)) ||
     !Number.isInteger(value) ||
     ![-1, 1].includes(change.delta) ||
     value + change.delta < floor ||

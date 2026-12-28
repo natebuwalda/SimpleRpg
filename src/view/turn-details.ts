@@ -26,6 +26,7 @@ function attackEffects({
   stacksAdded,
   roll,
   absorbed,
+  priestProtection,
 }: Extract<TurnRolls[number], { kind: 'attack' }>): string {
   return [
     roll.extraAttack
@@ -33,7 +34,7 @@ function attackEffects({
       : '',
     resourceGain ? `Gained ${resourceGain} Resource.` : '',
     stacksAdded ? `Added ${stacksAdded} Exploit stack.` : '',
-    attacker === 'enemy' && absorbed ? `Shield absorbed ${absorbed} damage.` : '',
+    attacker === 'enemy' && absorbed && !priestProtection ? `Shield absorbed ${absorbed} damage.` : '',
   ]
     .filter(Boolean)
     .join(' ');
@@ -71,6 +72,30 @@ function spellRoll(entry: Entries['nuke'], context: TurnFormat) {
   );
 }
 const descriptions: TurnVisitor = {
+  sacrifice({ upkeep, offering, fatal }) {
+    return (
+      'Pact upkeep ' +
+      upkeep +
+      (offering ? ' + 1 offering' : '') +
+      ' Health.' +
+      (fatal ? ' Your debts have been collected.' : '')
+    );
+  },
+  pact({ pact, rank }) {
+    return CLASS_ACTION_DEFINITIONS[pact].label + (rank ? ' · rank ' + rank + '.' : ' dismissed.');
+  },
+  bloodOffering({ currentResources }) {
+    return 'Blood Offering · ' + currentResources + ' Devotion.';
+  },
+  absolution({ healing }) {
+    return 'Absolution broke all Pacts, restored ' + healing + ' Health and filled Devotion.';
+  },
+  hunger({ healing }) {
+    return 'Hunger stole ' + healing + ' Health.';
+  },
+  torment({ damage }, { health }) {
+    return 'Torment dealt ' + health('player-damage', damage, damage + ' damage') + '.';
+  },
   exploit(entry, { health }) {
     return `Exploit: ${health('player-damage', entry.damage, `${entry.damage} direct damage`)}. Converted ${entry.stacks} stacks and gained ${entry.resourceGain} Resources. ${entry.currentResources} remaining.`;
   },
@@ -92,6 +117,47 @@ const descriptions: TurnVisitor = {
           (entry.attack?.successes ?? entry.power) +
           ' before Defense';
     return 'Discharged ' + SLOT_NAMES[entry.slot] + ': ' + result + '. Spent ' + entry.spent + ' Resources.';
+  },
+  presence({ effect, roll }) {
+    return effect === 'Inspiration'
+      ? 'Inspiration: +' + roll.successes + ' attack and Defense dice.'
+      : 'Fear: −' + roll.successes + ' enemy attack and Defense dice (minimum zero).';
+  },
+  paladinStrike({ command, currentResources, healing }, { health }) {
+    return (
+      CLASS_ACTION_DEFINITIONS[command].label +
+      ': ' +
+      currentResources +
+      ' Devotion.' +
+      (command === 'domination'
+        ? ' ' + health('player-healing', healing, 'Healed ' + healing + ' Health.')
+        : '')
+    );
+  },
+  priest(entry, { health, enemyName }) {
+    const label = CLASS_ACTION_DEFINITIONS[entry.command].label;
+    const effect = entry.defense
+      ? health('player-damage', entry.damage, entry.damage + ' damage') +
+        ' (' +
+        entry.power +
+        ' before ' +
+        enemyName +
+        ' Defense)'
+      : entry.command === 'restoration' || entry.command === 'prayer'
+        ? health('player-healing', entry.healing, 'Healed ' + entry.healing + ' Health')
+        : 'Active';
+    return label + ': ' + effect + '. ' + entry.currentResources + ' Devotion.';
+  },
+  sanctuary(entry) {
+    return 'Sanctuary blocked ' + entry.blocked + ' damage.';
+  },
+  miracleTriggered({ command }) {
+    return command === 'deliverance'
+      ? 'Deliverance blocked the attack.'
+      : 'Divine Intervention saved you at 1 Health.';
+  },
+  balance(entry) {
+    return 'Balance: Devotion reset to ' + entry.currentResources + '.';
   },
   meditation(entry) {
     return `Meditation: Restored ${entry.amount} ${entry.amount === 1 ? 'Resource' : 'Resources'}. ${entry.currentResources} available.`;
@@ -138,7 +204,7 @@ const descriptions: TurnVisitor = {
     return `${enemyName} applies Venom for your next two turns.`;
   },
   bossVenomTick(entry, { health }) {
-    return `Venom: ${health('monster-damage', entry.damage, `${entry.damage} damage`)}. ${entry.remaining} ticks left.${entry.absorbed ? ' Shield absorbed the tick.' : ''}${entry.resourceGain ? ' Gained 1 Resource.' : ''}`;
+    return `Venom: ${health('monster-damage', entry.damage, `${entry.damage} damage`)}. ${entry.remaining} ticks left.${entry.absorbed && !entry.priestProtection ? ' Shield absorbed the tick.' : ''}${entry.resourceGain ? ' Gained 1 Resource.' : ''}`;
   },
   bossGazeWarning(_entry, { enemyName }) {
     return `${enemyName} fixes its gaze on you. Petrifying Gaze is next.`;
@@ -255,6 +321,32 @@ const descriptions: TurnVisitor = {
 
 // Entries without a dedicated dice rendering use their description and the no-roll label.
 const rolls: Partial<TurnVisitor> = {
+  torment(entry, context) {
+    return (
+      diceText('Torment dice', entry.roll.attack) +
+      diceText(context.enemyName + ' defense dice', entry.roll.defense) +
+      '<p>' +
+      context.describe(entry) +
+      '</p>'
+    );
+  },
+  priest(entry, context) {
+    return (
+      (entry.defense ? diceText(context.enemyName + ' defense dice', entry.defense) : '') +
+      '<p>' +
+      context.describe(entry) +
+      '</p>'
+    );
+  },
+  sanctuary(entry, context) {
+    return diceText('Sanctuary', entry.roll) + '<p>' + context.describe(entry) + '</p>';
+  },
+  presence(entry, context) {
+    return diceText(entry.effect, entry.roll) + '<p>' + context.describe(entry) + '</p>';
+  },
+  paladinStrike(entry, context) {
+    return '<p>' + context.describe(entry) + '</p>';
+  },
   bloodlust(entry, context) {
     return '<p>' + context.describe(entry) + '</p>';
   },

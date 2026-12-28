@@ -1,3 +1,5 @@
+import { pactMenu } from './pact-menu';
+import { miracleMenu } from './miracle-menu';
 import { mountSubmenu } from './submenu';
 import { studyMenu, dischargeMenu } from './study-menu';
 import { pathMenu } from './path-menu';
@@ -66,7 +68,7 @@ export interface Ui {
 export function mountUi(root: HTMLElement, acceptance = false, testing = acceptance): Ui {
   root.innerHTML = `
     <main class="game-shell" data-mode="title">
-      <header><span class="wordmark">SIMPLE RPG</span><span class="map-mode-title"></span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 37</span></header>
+      <header><span class="wordmark">SIMPLE RPG</span><span class="map-mode-title"></span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 38</span></header>
       <p id="combat-announcement" class="sr-only" role="status" aria-label="Combat result" aria-atomic="true"></p>
       <section class="play-area">
         <div class="world-frame scene-region"><p class="map-scene-caption" aria-hidden="true"></p><div id="canvas" role="img" aria-label="Forest overworld"></div></div>
@@ -388,25 +390,44 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
 
   const dispatchAction = (button: HTMLButtonElement) => {
     const { action } = button.dataset;
-    if (action === CombatCommand.Discharge && currentState.kind === GameStateKind.Battle) {
-      if (!busy)
+    if (currentState.kind === GameStateKind.Battle) {
+      if (busy) return;
+      if (action === 'pacts') {
+        submenu.open(
+          button,
+          pactMenu(currentState.battle, (type, amount) => {
+            if (!busy && active) handler({ type, amount });
+          }),
+        );
+        return;
+      }
+      if (action === 'miracles') {
+        submenu.open(
+          button,
+          miracleMenu(currentState.battle, (type) => {
+            if (!busy && active) handler({ type });
+          }),
+        );
+        return;
+      }
+      if (action === CombatCommand.Discharge) {
         submenu.open(
           button,
           dischargeMenu(currentState.battle, (slot) => {
             if (!busy && active) handler({ type: 'discharge', slot });
           }),
         );
-      return;
-    }
-    if (action === CombatCommand.Study && currentState.kind === GameStateKind.Battle) {
-      if (!busy)
+        return;
+      }
+      if (action === CombatCommand.Study) {
         submenu.open(
           button,
           studyMenu(currentState.battle, (slot, amount) => {
             if (!busy && active) handler({ type: 'study', slot, amount });
           }),
         );
-      return;
+        return;
+      }
     }
     const amount =
       action === CombatCommand.Bind

@@ -14,6 +14,28 @@ const descriptions: Record<ClassPath, { detail: string; preview: string }> = {
     preview:
       'Bloodlust spends all Resources to inflict Harm on any attack success, even if blocked. Second Wind trades all stacks for 10% Health each. Interruptions halve stacks.',
   },
+  paladin: {
+    detail:
+      'Trade Heal and Smite for four melee strikes. Arcana strengthens Inspiration above half Devotion and Fear below it.',
+    preview:
+      'Consecrate raises Devotion and Desecrate lowers it. Move back toward center with Judgment for damage or Domination for healing.',
+  },
+  cultist: {
+    detail:
+      'Trade Heal and Smite for Pacts paid in Health. Low Devotion and Arcana strengthen them. Willpower adds ranks.',
+    preview:
+      'Pact upkeep can kill you. Absolution breaks all Pacts before payment and restores Health and Devotion.',
+  },
+  priest: {
+    detail:
+      'Trade Heal and Smite for Prayer, Divine Light and Miracles. High Devotion powers Sanctuary and your spells.',
+    preview: 'Pray to recover Devotion and Health. Spend Devotion on healing, protection or Divine Wrath.',
+  },
+  hierophant: {
+    detail:
+      'Keep Smite and Heal. Equilibrium adds up to 25% more dice to both spells and Defense near half Devotion.',
+    preview: 'Balance takes one turn to return Devotion to half capacity, rounded up.',
+  },
   archmage: {
     detail: 'Keep Nuke and all four preparations. Meditate to replenish spent Resources.',
     preview:

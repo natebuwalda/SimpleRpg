@@ -1,11 +1,12 @@
 import type { StudySlot } from '../game/preparation';
+import { isPact } from '../game/cultist';
 import { CombatCommand, isCombatCommand } from '../game/combat-actions';
 import type { ConsumableId } from '../game/consumables';
 import { isExpeditionDifficulty } from '../game/expedition-routes';
 import type { GearLoadout } from '../game/gear';
 import { isKitTier } from '../game/roster';
 import { isShopKind } from '../game/shops';
-import { SKILL_KEYS } from '../game/skills';
+import { ACTIVE_SKILLS } from '../game/skills';
 import { isDirection } from '../game/terrain';
 import type { ExpeditionUiAction, UiAction } from '../game/types';
 
@@ -46,10 +47,16 @@ function expeditionCommand(command: string, value?: string): ExpeditionUiAction 
 
 export function buttonCommand(data: Readonly<DOMStringMap>, selection: Selection = {}): UiAction | null {
   if (data.expedition) return expeditionCommand(data.expedition, data.value);
-  const key = SKILL_KEYS.find((key) => key === data.rating);
+  const key = ACTIVE_SKILLS.find((key) => key === data.rating);
   if (key) return { type: 'spendPoint', rating: { group: 'skills', key } };
   if (isDirection(data.direction)) return { type: 'move', direction: data.direction };
   const type = data.action;
+  if (isCombatCommand(type)) {
+    if (type === CombatCommand.Discharge) return selection.slot ? { type, slot: selection.slot } : null;
+    if (type === CombatCommand.Study) return { type, amount: selection.amount, slot: selection.slot };
+    if (type === CombatCommand.Bind || isPact(type)) return { type, amount: selection.amount };
+    return { type };
+  }
   switch (type) {
     case 'openShop':
       return isShopKind(data.shop) ? { type, shop: data.shop } : null;
@@ -57,12 +64,6 @@ export function buttonCommand(data: Readonly<DOMStringMap>, selection: Selection
       return selection.item ? { type, item: selection.item } : null;
     case 'equip':
       return selection.loadout ? { type, loadout: selection.loadout } : null;
-    case CombatCommand.Discharge:
-      return selection.slot ? { type, slot: selection.slot } : null;
-    case CombatCommand.Study:
-      return { type, amount: selection.amount, slot: selection.slot };
-    case CombatCommand.Bind:
-      return { type, amount: selection.amount };
     case 'openChest':
     case 'retreatExpedition':
     case 'findMoreMonsters':
@@ -74,6 +75,6 @@ export function buttonCommand(data: Readonly<DOMStringMap>, selection: Selection
     case 'retrySave':
       return { type };
     default:
-      return isCombatCommand(type) ? { type } : null;
+      return null;
   }
 }

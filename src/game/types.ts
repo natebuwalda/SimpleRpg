@@ -7,7 +7,7 @@ import type { ConsumableState, EncounterSettlement } from './consumable-effects'
 import type { ShopTrade } from './shop-transactions';
 import type { Shop, ShopKind } from './shops';
 import type { GearActionTiers, GearAffix } from './affixes';
-import type { CombatCommand, OffensiveAction } from './combat-actions';
+import type { CombatCommand, OffensiveAction, PaladinStrike, Pact } from './combat-actions';
 import type { CharacterData } from './character';
 import type { OpposedRoll, PoolRoll } from './dice';
 import type { ProgressionData, Rating } from './progression';
@@ -86,6 +86,7 @@ export type TurnRolls = readonly (
       resourceGain?: number;
       stacksAdded?: number;
       absorbed?: number;
+      priestProtection?: boolean;
     }
   | { kind: 'exploit'; damage: number; stacks: bigint; resourceGain: number; currentResources: number }
   | { kind: 'momentum'; stacks: bigint; cost: number; currentResources: number }
@@ -129,7 +130,14 @@ export type TurnRolls = readonly (
         | 'bossStitchInterrupted'
         | 'bossBreakChains';
     }
-  | { kind: 'bossVenomTick'; damage: number; absorbed: number; remaining: number; resourceGain: number }
+  | {
+      kind: 'bossVenomTick';
+      priestProtection?: boolean;
+      damage: number;
+      absorbed: number;
+      remaining: number;
+      resourceGain: number;
+    }
   | { kind: 'bossStitchHeal'; healed: number }
   | { kind: 'bossPuffUp' | 'bossDeflate' | 'bossSlymokDefenseExpired' }
   | { kind: 'execute' }
@@ -143,6 +151,26 @@ export type TurnRolls = readonly (
   | { kind: 'prepare' | 'openingPrepare'; successes: number; currentResources: number }
   | { kind: 'stealth'; cunning: PoolRoll; detection: PoolRoll; detected: boolean }
   | { kind: 'study'; slot: StudySlot; reservedResources: number; released: number; currentResources: number }
+  | { kind: 'presence'; effect: 'Inspiration' | 'Fear'; roll: PoolRoll }
+  | { kind: 'paladinStrike'; command: PaladinStrike; currentResources: number; healing: number }
+  | {
+      kind: 'priest';
+      command: import('./combat-actions').PriestAction;
+      currentResources: number;
+      healing: number;
+      power: number;
+      damage: number;
+      defense?: PoolRoll;
+    }
+  | { kind: 'sanctuary'; roll: PoolRoll; blocked: number }
+  | { kind: 'miracleTriggered'; command: 'deliverance' | 'divineIntervention' }
+  | { kind: 'sacrifice'; upkeep: number; offering: number; fatal: boolean }
+  | { kind: 'pact'; pact: Pact; rank: number }
+  | { kind: 'bloodOffering'; currentResources: number }
+  | { kind: 'absolution'; healing: number }
+  | { kind: 'hunger'; healing: number }
+  | { kind: 'torment'; roll: OpposedRoll; damage: number }
+  | { kind: 'balance'; currentResources: number }
   | ({ kind: 'heal' } & ResourceActionRoll)
   | ({ kind: 'smite' } & ResourceActionRoll)
 )[];
@@ -163,7 +191,16 @@ export type BattleClassAction = { currentResources: number; maxResources: number
       stealthed: boolean;
       stealthPool: number;
     }
-  | { kind: 'cleric'; pool: number; smitePool: number; maxHp: number }
+  | {
+      kind: 'cleric';
+      path?: import('./specialization').ClericPath;
+      pacts?: import('./cultist').PactBook;
+      ward?: boolean;
+      intervention?: boolean;
+      pool: number;
+      smitePool: number;
+      maxHp: number;
+    }
 );
 export type BattleMonster = MonsterVariant & { kind?: 'monster'; stats: MonsterStats; affixTier: 1 | 2 | 3 };
 export type BattleBoss = { kind: 'boss'; bossId: BossId; stats: MonsterStats };
@@ -251,10 +288,10 @@ export type GameState =
       lastTurn?: TurnRolls | null;
     };
 export type BattleCommand =
-  | { type: Exclude<CombatCommand, 'study' | 'bind' | 'discharge'> }
+  | { type: Exclude<CombatCommand, Pact | 'study' | 'bind' | 'discharge'> }
   | { type: 'discharge'; slot?: StudySlot }
   | { type: 'study'; slot?: StudySlot; amount?: number }
-  | { type: 'bind'; amount?: number }
+  | { type: Pact | 'bind'; amount?: number }
   | { type: 'useItem'; item: ConsumableId };
 
 export type GameCommand =
