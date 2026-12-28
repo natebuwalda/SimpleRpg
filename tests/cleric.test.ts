@@ -1,6 +1,6 @@
 import { Battle } from '../src/game/battle';
 import { Progression } from '../src/game/progression';
-import { describe, expect, test, vi } from 'vitest';
+import { expect, test, vi } from 'vitest';
 import { getClericPool } from '../src/game/combat-actions';
 import { createSlimeBattle as createBattle, makeCheckpoint } from './fixtures';
 import { scriptedFaces } from './rolls';
@@ -141,42 +141,17 @@ test('earned Resistance, Medicine, and Arcana contribute, and both actions cap t
   }
 });
 
-describe('Divine Favor', () => {
-  function favored(current: number, hp = 1) {
-    const hero = { ...cleric, skills: { ...cleric.skills, diplomacy: 2 } };
-    return new Battle(createBattle(hp, hero, 1, miss, current));
-  }
-  test.each([
-    ['heal', 1, 0],
-    ['smite', 4, 5],
-  ] as const)('%s raises only the pre-action limit', (cmd, start, end) => {
-    const s = favored(start).resolveTurn(cmd, { rng: scriptedFaces(8, 8, 8, 8, 8, ...attackMisses) });
-    expect(s.lastTurn?.[0]).toMatchObject({
-      kind: cmd,
-      amount: 3,
-      currentResources: end,
-      roll: { original: [8, 8, 8] },
-      favor: { original: [8, 8], successes: 2 },
-    });
-  });
-  test('a successful petition cannot turn a failed Medicine roll into healing', () => {
-    const s = favored(1).resolveTurn('heal', { rng: scriptedFaces(1, 1, 1, 10, 8, 8, ...attackMisses) });
-    expect(s.heroHp).toBe(1);
-    expect(s.lastTurn?.[0]).toMatchObject({
-      kind: 'heal',
-      amount: 0,
-      currentResources: 0,
-      favor: { successes: 3 },
-    });
-  });
-  test('failed petitions preserve the original limit, successful ones still respect missing Health', () => {
-    expect(
-      favored(1).resolveTurn('heal', { rng: scriptedFaces(8, 8, 8, 1, 1, ...attackMisses) }).heroHp,
-    ).toBe(2);
-    expect(
-      favored(1, 4).resolveTurn('heal', { rng: scriptedFaces(8, 8, 8, 8, 8, ...attackMisses) }).heroHp,
-    ).toBe(5);
-    expect(favored(0).canUse('heal')).toBe(false);
-    expect(favored(5).canUse('smite')).toBe(false);
+test.each([
+  ['heal', 1, 0],
+  ['smite', 4, 5],
+] as const)('%s respects the pre-action Devotion limit regardless of Diplomacy', (cmd, start, end) => {
+  const hero = { ...cleric, skills: { ...cleric.skills, diplomacy: 2 } };
+  const battle = new Battle(createBattle(1, hero, 1, miss, start));
+  const s = battle.resolveTurn(cmd, { rng: scriptedFaces(8, 8, 8, ...attackMisses) });
+  expect(s.lastTurn?.[0]).toMatchObject({
+    kind: cmd,
+    amount: 1,
+    currentResources: end,
+    roll: { original: [8, 8, 8] },
   });
 });

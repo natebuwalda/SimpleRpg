@@ -21,6 +21,7 @@ import {
 } from '../game/combat-actions';
 import { unusedSkillSummary } from './unused-skills';
 import {
+  ACTIVE_SKILLS,
   SKILL_GROUPS,
   SKILL_DESCRIPTIONS,
   UNUSED_SKILLS,
@@ -113,7 +114,10 @@ export function mountCharacterCreation(root: HTMLElement, callbacks: Callbacks, 
           .join('');
   }
   function summary(group: AllocationGroup) {
-    return `<section class="creation-summary"><h2>${label(group)}</h2>${Object.entries(draft[group])
+    return `<section class="creation-summary"><h2>${label(group)}</h2>${(group === 'skills'
+      ? ACTIVE_SKILLS.map((key) => [key, draft.skills[key]] as const)
+      : Object.entries(draft.attributes)
+    )
       .map(([key, value]) => `<p><span>${label(key)}</span><strong>${value}</strong></p>`)
       .join('')}${group === 'skills' ? unusedSkillSummary() : ''}</section>`;
   }

@@ -18,7 +18,6 @@ import { commonMonster } from './monster-rarity';
 import {
   CLASS_DEFINITIONS,
   getClericPool,
-  divineFavorPool,
   getNukeDamage,
   getStealthPool,
   startingResources,
@@ -77,12 +76,11 @@ function createClassAction(
           pacts: {
             ranks: {},
             capacity: 1 + character.skills.willpower,
-            diplomacy: character.skills.diplomacy,
+            arcana: character.skills.arcana,
           },
         }),
         pool: getClericPool(character),
         smitePool: getClericPool(character, 'smite'),
-        favorPool: divineFavorPool(character),
         maxHp: stats.maxHp,
         maxResources,
         currentResources: currentResources ?? startingResources(maxResources),

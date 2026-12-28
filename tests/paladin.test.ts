@@ -10,7 +10,7 @@ const hero = {
   classId: 'cleric' as const,
   specialization: 'paladin' as const,
   attributes: { prowess: 6, cunning: 4, resistance: 4 },
-  skills: { ...createStarterCharacter().skills, diplomacy: 2 },
+  skills: { ...createStarterCharacter().skills, arcana: 2 },
 };
 const miss = () => 0;
 function start(currentResources: number, initiative = 0) {
@@ -22,9 +22,9 @@ function start(currentResources: number, initiative = 0) {
     enemy: { species: 'slime', stats: { attack: 3, defense: 3, maxHp: 40, initiative, xp: 1 } },
   });
 }
-test('Paladin replaces Cleric spells with melee actions and uses Diplomacy', () => {
+test('Paladin replaces Cleric spells with melee actions and uses Arcana', () => {
   expect(isPathFor('cleric', 'paladin')).toBe(true);
-  expect(SKILL_DESCRIPTIONS.diplomacy).toContain('Paladin');
+  expect(SKILL_DESCRIPTIONS.arcana).toContain('Paladin');
   expect(classActions(hero)).toEqual(['consecrate', 'desecrate', 'judgment', 'domination']);
   const s = start(6);
   for (const cmd of ['heal', 'smite', 'balance', 'domination'] as const)
@@ -115,7 +115,7 @@ test('odd capacity starts neutral and a partial step cannot cross the midpoint',
 });
 test('Presence and boosted attack pools retain the dice cap', () => {
   const s = start(8);
-  const large = { ...s, baseCharacter: { ...hero, skills: { ...hero.skills, diplomacy: 1000 } } };
+  const large = { ...s, baseCharacter: { ...hero, skills: { ...hero.skills, arcana: 1000 } } };
   const result = new Battle(large).resolveTurn('judgment', { rng: () => 0.75 });
   const [presence, attack] = result.lastTurn!;
   expect(presence?.kind === 'presence' && presence.roll.original.length).toBe(1024);

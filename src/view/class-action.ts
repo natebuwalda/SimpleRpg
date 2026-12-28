@@ -1,11 +1,5 @@
 import type { CharacterData } from '../game/character';
-import {
-  CLASS_ACTION_DEFINITIONS,
-  classActions,
-  divineFavorPool,
-  getClericPool,
-  getNukeDamage,
-} from '../game/combat-actions';
+import { CLASS_ACTION_DEFINITIONS, classActions, getClericPool, getNukeDamage } from '../game/combat-actions';
 import { actionArtIcon } from './ui-art';
 import { healthOutcome } from './health-outcome';
 
@@ -25,24 +19,19 @@ export function classActionDetails(character: CharacterData): string {
         : '';
   return (
     values +
-    (action === 'heal'
-      ? '<p>Divine Favor · ' +
-        divineFavorPool(character) +
-        'd10 from Diplomacy. Each success raises the Heal or Smite limit by one. Only the spell roll determines how many points you can use.</p>'
-      : '') +
     (character.classId === 'wizard'
       ? `<p>Preparation · ${getNukeDamage(character)} total across all slots (Cunning + Arcana).</p>`
       : '') +
     (character.specialization === 'cultist'
       ? '<p>Pacts · ' +
         (1 + character.skills.willpower) +
-        ' total ranks (1 + Willpower). Pay 1 Health per rank each turn, including the turn you sign. Diplomacy increases power. Empty Devotion doubles it. Aid heals before upkeep. Set rank 0 to dismiss.</p>'
+        ' total ranks (1 + Willpower). Pay 1 Health per rank each turn, including the turn you sign. Arcana increases power. Empty Devotion doubles it. Aid heals before upkeep. Set rank 0 to dismiss.</p>'
       : '') +
     (character.specialization === 'priest'
       ? '<p>Sanctuary · After Defense, each success blocks one damage. At full Devotion roll half of Resistance + Medicine, rounded down. Spending Devotion weakens this shield.</p>'
       : '') +
     (character.specialization === 'paladin'
-      ? '<p>Divine Presence · Roll once each round. Inspiration adds attack and Defense dice per success. Fear removes enemy attack and Defense dice instead. At full or empty Devotion roll half Resistance or Prowess respectively, plus twice Diplomacy. The pool fades to zero at midpoint.</p>'
+      ? '<p>Divine Presence · Roll once each round. Inspiration adds attack and Defense dice per success. Fear removes enemy attack and Defense dice instead. At full or empty Devotion roll half Resistance or Prowess respectively, plus twice Arcana. The pool fades to zero at midpoint.</p>'
       : '') +
     (character.specialization === 'hierophant'
       ? '<p>Equilibrium · At half Devotion, add 25% to base Heal, Smite and Defense dice. Both middle values qualify. The bonus fades toward either end. Extra dice round down.</p>'

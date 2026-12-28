@@ -51,9 +51,6 @@ test('three steps enforce budgets and show live custom stats through the named s
   await page.getByRole('combobox', { name: 'Class' }).selectOption('warrior');
   await page.getByRole('button', { name: 'Next: skills' }).click();
   await expect(page.getByText('AoE defense and Exploration success', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Increase diplomacy' }).click();
-  await expect(page.getByLabel('Diplomacy rating')).toHaveText('1');
-  await page.getByRole('button', { name: 'Decrease diplomacy' }).click();
   await expect(
     page.getByText('Magic defense, Exploration fortitude and Cultist Pact capacity', { exact: true }),
   ).toBeVisible();
@@ -231,7 +228,9 @@ test('a Combat-zero adventure retains damage through victory and Restarts the sa
   });
 });
 
-test('Craft and Technique are grouped unused skills and carry no point controls', async ({ page }) => {
+test('Craft, Technique and Diplomacy are grouped unused skills and carry no point controls', async ({
+  page,
+}) => {
   await page.goto('./');
   await page.getByRole('button', { name: 'New Character' }).click();
   await createCharacter(page);
@@ -248,7 +247,10 @@ test('Craft and Technique are grouped unused skills and carry no point controls'
   await expect(
     page.getByRole('region', { name: 'Subterfuge', exact: true }).getByText('Unused', { exact: true }),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: /Increase (craft|technique)/ })).toHaveCount(0);
+  await expect(
+    page.getByRole('region', { name: 'Lore', exact: true }).getByText('Diplomacy', { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('button', { name: /Increase (craft|technique|diplomacy)/ })).toHaveCount(0);
   await expect(page.getByLabel('Skill points remaining')).toHaveText('0 points left');
   await page.getByRole('button', { name: 'Review character' }).click();
   await page.getByRole('button', { name: 'Begin adventure' }).click();

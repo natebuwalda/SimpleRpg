@@ -12,7 +12,7 @@ export function sampleSkills(melee = 2, detection = 2, lore = 1) {
     arcana: lore,
   };
   let remaining = 12 - Object.values(skills).reduce((sum, rating) => sum + rating, 0);
-  for (const key of ['evasion', 'diplomacy', 'willpower'] as const) {
+  for (const key of ['evasion', 'navigation', 'willpower'] as const) {
     skills[key] = Math.min(5, Math.max(0, remaining));
     remaining -= skills[key];
   }

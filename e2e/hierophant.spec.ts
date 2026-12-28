@@ -25,8 +25,7 @@ async function clericPath(
         ...checkpoint.progression.investments,
         skills: {
           ...checkpoint.progression.investments.skills,
-          arcana: path === 'Paladin' ? 0 : 7,
-          diplomacy: path === 'Paladin' ? 7 : 0,
+          arcana: 7,
           medicine: path === 'Cultist' ? 0 : 5,
           willpower: path === 'Cultist' ? 5 : 0,
           defense: 6,
@@ -122,7 +121,7 @@ test('Paladin switches Presence with melee strikes and keeps all controls in vie
     await setCombatFaces(page, Array(150).fill(1));
     await button('Consecrate').tap();
     await expect(button('Judgment')).toBeEnabled();
-    await expect(presence).toContainText('Inspiration · 7d10');
+    await expect(presence).toContainText('Inspiration · 8d10');
     for (const [width, height] of [
       [320, 568],
       [844, 390],
@@ -146,7 +145,7 @@ test('Paladin switches Presence with melee strikes and keeps all controls in vie
     }
     await button('Judgment').click();
     await button('Desecrate').click();
-    await expect(presence).toContainText('Fear · 5d10');
+    await expect(presence).toContainText('Fear · 6d10');
     await button('Domination').click();
     await expect(presence).toContainText('Neutral');
   });

@@ -6,7 +6,7 @@ import { isExpeditionDifficulty } from '../game/expedition-routes';
 import type { GearLoadout } from '../game/gear';
 import { isKitTier } from '../game/roster';
 import { isShopKind } from '../game/shops';
-import { SKILL_KEYS } from '../game/skills';
+import { ACTIVE_SKILLS } from '../game/skills';
 import { isDirection } from '../game/terrain';
 import type { ExpeditionUiAction, UiAction } from '../game/types';
 
@@ -47,7 +47,7 @@ function expeditionCommand(command: string, value?: string): ExpeditionUiAction 
 
 export function buttonCommand(data: Readonly<DOMStringMap>, selection: Selection = {}): UiAction | null {
   if (data.expedition) return expeditionCommand(data.expedition, data.value);
-  const key = SKILL_KEYS.find((key) => key === data.rating);
+  const key = ACTIVE_SKILLS.find((key) => key === data.rating);
   if (key) return { type: 'spendPoint', rating: { group: 'skills', key } };
   if (isDirection(data.direction)) return { type: 'move', direction: data.direction };
   const type = data.action;

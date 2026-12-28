@@ -94,11 +94,7 @@ function classBattleDetails(model: BattleViewModel): string {
       </div>`;
     }
     case 'cleric':
-      return action.favorPool
-        ? '<p aria-label="Divine Favor">Divine Favor · ' +
-            action.favorPool +
-            'd10 · Each success raises the Heal or Smite limit by one.</p>'
-        : '';
+      return '';
   }
 }
 

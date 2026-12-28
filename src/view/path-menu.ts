@@ -16,13 +16,13 @@ const descriptions: Record<ClassPath, { detail: string; preview: string }> = {
   },
   paladin: {
     detail:
-      'Trade Heal and Smite for four melee strikes. Diplomacy strengthens Inspiration above half Devotion and Fear below it.',
+      'Trade Heal and Smite for four melee strikes. Arcana strengthens Inspiration above half Devotion and Fear below it.',
     preview:
       'Consecrate raises Devotion and Desecrate lowers it. Move back toward center with Judgment for damage or Domination for healing.',
   },
   cultist: {
     detail:
-      'Trade Heal and Smite for Pacts paid in Health. Low Devotion and Diplomacy strengthen them. Willpower adds ranks.',
+      'Trade Heal and Smite for Pacts paid in Health. Low Devotion and Arcana strengthen them. Willpower adds ranks.',
     preview:
       'Pact upkeep can kill you. Absolution breaks all Pacts before payment and restores Health and Devotion.',
   },

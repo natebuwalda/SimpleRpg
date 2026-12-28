@@ -71,15 +71,6 @@ function spellRoll(entry: Entries['nuke'], context: TurnFormat) {
     diceText(context.enemyName + ' defense dice', entry.defense) + '<p>' + context.describe(entry) + '</p>'
   );
 }
-function favorText(entry: Entries['heal'] | Entries['smite']) {
-  return entry.favor
-    ? ' Divine Favor +' +
-        entry.favor.successes +
-        ' to the ' +
-        CLASS_ACTION_DEFINITIONS[entry.kind].label +
-        ' limit.'
-    : '';
-}
 const descriptions: TurnVisitor = {
   sacrifice({ upkeep, offering, fatal }) {
     return (
@@ -280,16 +271,10 @@ const descriptions: TurnVisitor = {
     return `Study: ${change} ${SLOT_NAMES[entry.slot]}. ${entry.currentResources} available.`;
   },
   heal(entry, { health }) {
-    return (
-      `Heal: ${health('player-healing', entry.amount, `${entry.amount} Health restored`)}. Spent 1 Resource. ${entry.currentResources} remaining.` +
-      favorText(entry)
-    );
+    return `Heal: ${health('player-healing', entry.amount, `${entry.amount} Health restored`)}. Spent 1 Resource. ${entry.currentResources} remaining.`;
   },
   smite(entry, { health }) {
-    return (
-      `Smite: ${health('player-damage', entry.amount, `${entry.amount} direct damage`)}. Gained 1 Resource. ${entry.currentResources} remaining.` +
-      favorText(entry)
-    );
+    return `Smite: ${health('player-damage', entry.amount, `${entry.amount} direct damage`)}. Gained 1 Resource. ${entry.currentResources} remaining.`;
   },
   affixCast(entry, { enemyName }) {
     if (entry.affix === 'bind')
@@ -407,7 +392,6 @@ const rolls: Partial<TurnVisitor> = {
 function clericRoll(entry: Entries['heal'] | Entries['smite'], context: TurnFormat) {
   return (
     diceText(CLASS_ACTION_DEFINITIONS[entry.kind].label + ' dice', entry.roll) +
-    (entry.favor ? diceText('Divine Favor dice', entry.favor) : '') +
     '<p>' +
     context.describe(entry) +
     '</p>'

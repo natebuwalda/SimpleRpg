@@ -292,14 +292,13 @@ const cleric: ClassStrategy<'cleric'> = {
     if (command !== CombatCommand.Heal && command !== CombatCommand.Smite) return;
     const healing = command === CombatCommand.Heal;
     const roll = rollPool(devotionPool(action, healing ? action.pool : action.smitePool), rng);
-    const favor = action.favorPool ? rollPool(action.favorPool, rng) : undefined;
     const limit = healing ? action.currentResources : action.maxResources - action.currentResources;
-    const power = Math.min(roll.successes, limit + (favor?.successes ?? 0));
+    const power = Math.min(roll.successes, limit);
     const amount = healing ? Math.min(power, action.maxHp - heroHp) : hurtEnemy(power);
     const currentResources = action.currentResources + (healing ? -1 : 1);
     return {
       action: { ...action, currentResources },
-      entry: { kind: command, roll, amount, currentResources, ...(favor && { favor }) },
+      entry: { kind: command, roll, amount, currentResources },
     };
   },
 };

@@ -8,7 +8,7 @@ const hero = {
   classId: 'cleric' as const,
   specialization: 'cultist' as const,
   attributes: { prowess: 12, cunning: 4, resistance: 4 },
-  skills: { ...createStarterCharacter().skills, willpower: 5, diplomacy: 4, magic: 3 },
+  skills: { ...createStarterCharacter().skills, willpower: 5, arcana: 4, magic: 3 },
 };
 const miss = () => 0;
 function start(heroHp = 16, currentResources = 0, initiative = 0) {

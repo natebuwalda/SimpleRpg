@@ -1,9 +1,9 @@
 import { Character } from '../game/character';
 import { Progression, type Rating } from '../game/progression';
-import { SKILL_KEYS } from '../game/skills';
+import { ACTIVE_SKILLS } from '../game/skills';
 import type { Checkpoint } from '../game/types';
 
-const advancementRatings: Rating[] = SKILL_KEYS.map((key) => ({ group: 'skills', key }));
+const advancementRatings: Rating[] = ACTIVE_SKILLS.map((key) => ({ group: 'skills', key }));
 
 export function skillPointIndicator(progression: Checkpoint['progression'], shortcut = false): string {
   const points = new Progression(progression).availablePoints;

@@ -26,7 +26,7 @@ export function presencePool(state: BattleState) {
   const { attributes, skills } = withElixir(state.baseCharacter, state.items.activeElixir);
   const high = current > middle;
   const attribute = high ? attributes.resistance : attributes.prowess;
-  const full = attribute / 2 + 2 * skills.diplomacy;
+  const full = attribute / 2 + 2 * skills.arcana;
   const dice = Math.floor((full * Math.abs(current - middle)) / (high ? max - middle : middle));
   return {
     effect: high ? ('Inspiration' as const) : ('Fear' as const),

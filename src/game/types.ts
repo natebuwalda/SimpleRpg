@@ -77,7 +77,7 @@ export type InitiativeResult = { combatant: Combatant; rawInitiative: number; su
 export type TurnOrder = readonly [InitiativeResult, InitiativeResult];
 export type TimedAffix = Exclude<GearAffix, 'bind'>;
 export type BattleEffects = Partial<Record<TimedAffix, { tier: number; remaining: number }>>;
-type ResourceActionRoll = { roll: PoolRoll; favor?: PoolRoll; amount: number; currentResources: number };
+type ResourceActionRoll = { roll: PoolRoll; amount: number; currentResources: number };
 export type TurnRolls = readonly (
   | {
       kind: 'attack';
@@ -199,7 +199,6 @@ export type BattleClassAction = { currentResources: number; maxResources: number
       intervention?: boolean;
       pool: number;
       smitePool: number;
-      favorPool: number;
       maxHp: number;
     }
 );

@@ -2,7 +2,7 @@ import { PACTS, type Pact } from './combat-actions';
 import { MAX_COMBAT_POOL } from './dice';
 import type { BattleClassAction, TurnRolls } from './types';
 
-export type PactBook = { ranks: Partial<Record<Pact, number>>; capacity: number; diplomacy: number };
+export type PactBook = { ranks: Partial<Record<Pact, number>>; capacity: number; arcana: number };
 type Cleric = Extract<BattleClassAction, { kind: 'cleric' }>;
 export function isPact(command: string): command is Pact {
   return PACTS.some((key) => command === key);
@@ -37,7 +37,7 @@ export function pactPower(action: BattleClassAction, pact: Pact) {
   if (action.kind !== 'cleric' || !action.pacts) return 0;
   const { pacts, currentResources, maxResources } = action;
   const rank = pacts.ranks[pact] ?? 0;
-  const strength = rank * (2 + pacts.diplomacy / 4) * (2 - currentResources / maxResources);
+  const strength = rank * (2 + pacts.arcana / 4) * (2 - currentResources / maxResources);
   if (pact === 'hunger') return Math.floor(strength / 2);
   return Math.min(
     MAX_COMBAT_POOL,

@@ -195,8 +195,7 @@ export const CLASS_ACTION_DEFINITIONS = {
   },
   heal: {
     label: 'Heal',
-    description:
-      'Roll Resistance + Medicine. Current Devotion plus Divine Favor limits healing. Spend one Resource.',
+    description: 'Roll Resistance + Medicine. Current Devotion limits healing. Spend one Resource.',
   },
   consecrate: {
     label: 'Consecrate',
@@ -218,8 +217,7 @@ export const CLASS_ACTION_DEFINITIONS = {
   balance: { label: 'Balance', description: 'Spend a turn to reset Devotion to half capacity, rounded up.' },
   smite: {
     label: 'Smite',
-    description:
-      'Roll Resistance + Arcana. Missing Devotion plus Divine Favor limits direct damage. Gain one Resource.',
+    description: 'Roll Resistance + Arcana. Missing Devotion limits direct damage. Gain one Resource.',
   },
 } as const satisfies Record<ClassAction, { label: string; description: string }>;
 
@@ -306,11 +304,6 @@ export function getStealthPool({ attributes, skills }: CharacterRatings): number
   return Math.min(attributes.cunning + skills.stealth, MAX_COMBAT_POOL);
 }
 
-export function divineFavorPool({ classId, skills, specialization }: CharacterData) {
-  return classId !== 'cleric' || (specialization && specialization !== 'hierophant')
-    ? 0
-    : Math.min(skills.diplomacy, MAX_COMBAT_POOL);
-}
 export function getClericPool(
   { attributes, skills }: CharacterRatings,
   action: 'heal' | 'smite' = 'heal',
