@@ -58,6 +58,14 @@ async function clericPath(
     await expect(page.getByLabel('Character class')).toHaveText(path);
     await page.reload();
     await button('Resume').click();
+    const art = './sprites/classes/' + path.toLowerCase();
+    const origin = await mapSpriteOrigin(page, { x: 14, y: 15 });
+    expect(await spritePixelMismatches(page, art + '.png', origin, 0)).toBeLessThanOrEqual(1);
+    await steps(page, 'right');
+    const portrait = page.locator('.battle-hero-portrait');
+    await expect(portrait).toHaveAttribute('src', new RegExp('/' + path.toLowerCase() + '-portrait[.]png$'));
+    await expect(portrait).toHaveJSProperty('naturalWidth', 128);
+    expect(await spritePixelMismatches(page, art + '-battle.png', { x: 132, y: 208 })).toBeLessThanOrEqual(1);
     await run(button);
   } finally {
     await page.close();
@@ -68,12 +76,6 @@ test('Hierophant keeps Devotion after escape and previews the same bonus dice on
   page,
 }) => {
   await clericPath(page, 'Hierophant', async (button) => {
-    const origin = await mapSpriteOrigin(page, { x: 14, y: 15 });
-    expect(await spritePixelMismatches(page, './sprites/classes/cleric.png', origin, 0)).toBeLessThanOrEqual(
-      1,
-    );
-    await steps(page, 'right');
-    await expect(page.locator('.battle-hero-portrait')).toHaveAttribute('src', /\/cleric-portrait\.png$/);
     const bonus = page.getByRole('group', { name: 'Equilibrium' });
     await expect(bonus).toContainText('+0%');
     await expect(button('Heal')).toBeDisabled();
@@ -114,7 +116,6 @@ test('Hierophant keeps Devotion after escape and previews the same bonus dice on
 });
 test('Paladin switches Presence with melee strikes and keeps all controls in view', async ({ page }) => {
   await clericPath(page, 'Paladin', async (button) => {
-    await steps(page, 'right');
     const presence = page.getByRole('group', { name: 'Divine Presence' });
     await expect(presence).toContainText('Neutral');
     await expect(button('Smite')).toHaveCount(0);
@@ -153,7 +154,6 @@ test('Paladin switches Presence with melee strikes and keeps all controls in vie
 
 test('Priest can build Devotion from empty, inspect costs and invoke a Miracle', async ({ page }) => {
   await clericPath(page, 'Priest', async (button) => {
-    await steps(page, 'right');
     await setCombatFaces(page, Array(300).fill(1));
     const panel = page.getByRole('group', { name: 'Priest powers' });
     await expect(panel).toContainText('Sanctuary · 0d10');
@@ -200,7 +200,6 @@ test('Cultist sees a lethal price, escapes through Absolution or lets the demon 
   page,
 }) => {
   await clericPath(page, 'Cultist', async (button) => {
-    await steps(page, 'right');
     await setCombatFaces(page, Array(400).fill(1));
     const forecast = page.getByRole('group', { name: 'Pact forecast' });
     const input = page.getByRole('spinbutton', { name: 'Rank · 0 dismisses' });

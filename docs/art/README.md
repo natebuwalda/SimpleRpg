@@ -8,7 +8,7 @@ Runtime PNGs live in `public/sprites/classes/`. Use the specialization ID when c
 | `<id>.png` | 128×64 transparent atlas with eight 32×32 frames, no gutters |
 | `<id>-battle.png` | Right-facing transparent sprite, 64×64 for the four original heroes, 128×128 for advanced paths |
 
-Iteration 38 includes the revision 2 combat sprites for Hierophant, Paladin, Priest and Cultist. Only playable paths load their battle art. Cleric paths use the original Cleric portrait and walking atlas until their matching sets arrive.
+Iteration 38 includes portraits, two-stride walking atlases and revision 2 combat sprites for Hierophant, Paladin, Priest and Cultist. The base Cleric retains its original artwork.
 
 Walking frames use this order in both rows.
 
