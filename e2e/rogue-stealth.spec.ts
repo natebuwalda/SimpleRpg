@@ -87,6 +87,15 @@ for (const viewport of [
     await seed(page, { ...checkpoint, character: rogue, position: adjacent, currentResources: 3 });
     await steps(page, 'right', 1, behind);
     const button = opening(page);
+    if (viewport.width === 320) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect(button).toBeInViewport({ ratio: 1 });
+      for (const name of ['Strike', 'Prepare', 'Exploit', 'Run'])
+        await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({
+          ratio: 1,
+          timeout: 2000,
+        });
+    }
     await button.evaluate((node) => node.scrollIntoView({ block: 'center' }));
     const box = (await button.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(48);

@@ -989,6 +989,21 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
     padding-block: 0;
     margin-top: 1px;
   }
+  .game-shell[data-mode='battle'] .play-area:has(.opening-prepare, [data-action='pinningShot']) {
+    .world-frame {
+      width: min(100%, 35svh);
+      justify-self: center;
+    }
+    .opening-prepare {
+      grid-template-columns: 1fr 2fr;
+      align-items: center;
+      margin-top: 0;
+      line-height: 1.25;
+    }
+    .result-region {
+      max-height: 2.5rem;
+    }
+  }
 }
 
 @media (orientation: portrait) and (min-width: 360px) and (max-width: 600px) and (min-height: 700px) {

@@ -15,6 +15,7 @@ async function withRogue(
     character: { ...checkpoint.character, classId: 'rogue' },
     progression: { ...checkpoint.progression, level: 10 },
     currentResources: path === 'Archer' ? 1 : 2,
+    ...(path === 'Archer' && { activeElixir: { item: 'cunning-elixir:common:1' as const, remaining: 1 } }),
     equipment:
       path === 'Archer'
         ? { weapon: 'weapon:ranged:resistance:1', armor: null }
@@ -104,12 +105,17 @@ test('Master Thief retains Prepare and Exploit and collects Mug once after reloa
 });
 test('Archer can Shoot, Take Cover and pin on a phone', async ({ page }) => {
   await withRogue(page, 'Archer', async (button) => {
+    await page.evaluate(() => window.scrollTo(0, 0));
+    for (const name of ['Shoot', 'Take Cover', 'Pinning Shot', 'Piercing Shot', 'Run'])
+      await expect(button(name)).toBeInViewport({ ratio: 1, timeout: 2000 });
     for (const name of ['Exploit', 'Prepare', 'Opening Prepare', 'Mug'])
       await expect(button(name)).toHaveCount(0);
     await expect(button('Take Cover')).toBeDisabled();
     await setCombatFaces(page, Array(80).fill(1));
     await button('Shoot').click();
     await button('Take Cover').click();
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await expect(button('Run')).toBeInViewport({ ratio: 1, timeout: 2000 });
     for (const name of ['Pinning Shot', 'Piercing Shot']) {
       await expect(button(name)).toBeEnabled();
       await expect(button(name)).toBeInViewport({ ratio: 1, timeout: 2000 });
