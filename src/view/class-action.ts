@@ -9,6 +9,8 @@ export function resourceText(current: number, maximum: number): string {
 
 export function classActionValues(character: CharacterData): string {
   const actions = classActions(character);
+  if (character.specialization === 'scout')
+    return '<p>Wild Senses · +2 Navigation and Detection dice. Beat enemy initiative successes with Cunning + Detection to start with one Exploit stack.</p>';
   const action = actions[0];
   const { label } = CLASS_ACTION_DEFINITIONS[action];
   return action === 'nuke'

@@ -109,14 +109,49 @@ const descriptions: TurnVisitor = {
           : 'Pinning Shot dealt no Health damage. No pin.';
     return effect + ' Spent 2 Resources. ' + entry.currentResources + ' remaining.';
   },
+  prowl(entry) {
+    return (
+      'Prowl: Converted ' +
+      entry.stacks +
+      ' stacks, gained ' +
+      entry.resourceGain +
+      ' Resources and entered Stealth.'
+    );
+  },
+  wolfAttack(entry) {
+    const effect =
+      entry.attack === 'bite' || !entry.success
+        ? ''
+        : entry.attack === 'pounce'
+          ? ' Enemy initiative −1 next round.'
+          : ' Applied Harm.';
+    const bonus = entry.extraDice ? ' +' + entry.extraDice + ' attack dice.' : '';
+    return (
+      CLASS_ACTION_DEFINITIONS[entry.attack].label +
+      ' spent 1 ' +
+      (entry.fromStack ? 'Exploit stack.' : 'Resource.') +
+      bonus +
+      effect +
+      (entry.reverted ? ' Returned to Human Form.' : '')
+    );
+  },
   shadowstep(entry) {
     return (
       'Shadowstep: Converted ' +
       entry.stacks +
       ' stacks, gained ' +
       entry.resourceGain +
-      ' Resources, entered Stealth and exposed the enemy.'
+      ' Resources and entered Stealth.'
     );
+  },
+  envenom({ tier, applied }) {
+    return (
+      'Envenom spent 1 Resource. ' +
+      (applied ? 'Applied tier ' + tier + ' Poison for four enemy turns.' : 'Missed.')
+    );
+  },
+  poison({ damage, remaining }) {
+    return 'Poison dealt ' + damage + ' damage. ' + remaining + ' ticks remaining.';
   },
   assassinate(entry) {
     return (
@@ -126,7 +161,8 @@ const descriptions: TurnVisitor = {
       entry.extraDice +
       ' attack dice. ' +
       entry.currentResources +
-      ' remaining.'
+      ' remaining.' +
+      (entry.stealthed ? ' Kept Stealth.' : ' Left Stealth.')
     );
   },
   takeCover(entry) {
@@ -377,6 +413,9 @@ const descriptions: TurnVisitor = {
 
 // Entries without a dedicated dice rendering use their description and the no-roll label.
 const rolls: Partial<TurnVisitor> = {
+  poison(entry) {
+    return diceText('Poison', entry.roll);
+  },
   torment(entry, context) {
     return (
       diceText('Torment dice', entry.roll.attack) +

@@ -1,3 +1,4 @@
+import type { TurnOrder } from './types';
 import type { GearAffix } from './affixes';
 import type { CharacterData, CharacterRatings } from './character';
 import { MAX_COMBAT_POOL } from './dice';
@@ -10,7 +11,20 @@ export type Miracle = (typeof MIRACLES)[number];
 export type PriestAction = 'prayer' | 'divineLight' | Miracle;
 export const PACTS = ['ruin', 'hunger', 'torment', 'dread', 'corruption'] as const;
 export type Pact = (typeof PACTS)[number];
+export const POUNCE_BONUS = 4;
+export function pounceDice([first, second]: TurnOrder) {
+  return first.combatant === 'hero' && first.successes > second.successes ? POUNCE_BONUS : 0;
+}
+const WOLF_ATTACKS = ['bite', 'savageBite', 'pounce'] as const;
+export type WolfAttack = (typeof WOLF_ATTACKS)[number];
+export function isWolfAttack(command: string): command is WolfAttack {
+  return WOLF_ATTACKS.some((action) => action === command);
+}
 export type ClassAction =
+  | WolfAttack
+  | 'prowl'
+  | 'wolfForm'
+  | 'humanForm'
   | Pact
   | 'bloodOffering'
   | 'absolution'
@@ -24,6 +38,7 @@ export type ClassAction =
   | 'meditation'
   | 'explosion'
   | 'nuke'
+  | 'envenom'
   | 'shadowstep'
   | 'assassinate'
   | 'takeCover'
@@ -47,6 +62,13 @@ export const CombatCommand = {
   Meditation: 'meditation',
   Explosion: 'explosion',
   Nuke: 'nuke',
+  Bite: 'bite',
+  SavageBite: 'savageBite',
+  Pounce: 'pounce',
+  Prowl: 'prowl',
+  WolfForm: 'wolfForm',
+  HumanForm: 'humanForm',
+  Envenom: 'envenom',
   Shadowstep: 'shadowstep',
   Assassinate: 'assassinate',
   TakeCover: 'takeCover',
@@ -165,15 +187,43 @@ export const CLASS_ACTION_DEFINITIONS = {
     description:
       'Reserve or release one slot per turn. All slots share a limit of Cunning + Arcana. Shield blocks damage, Nuke unlocks full power, Missile boosts Magic and Rest restores Concentration.',
   },
+  prowl: {
+    label: 'Prowl',
+    description: 'Convert all Exploit stacks into Resources and enter Stealth. Requires one or more stacks.',
+  },
+  wolfForm: {
+    label: 'Wolf Form',
+    description:
+      'Transform for free with a Melee weapon. Each attack spends one Exploit stack or, if none remain, one Resource. Attacking from Stealth adds 2 dice.',
+  },
+  humanForm: {
+    label: 'Human Form',
+    description:
+      'Return for free to use items, gear, basic attacks or Run. Revert automatically when both stacks and Resources run out.',
+  },
+  bite: { label: 'Bite', description: 'Melee attack with 2 extra dice.' },
+  savageBite: {
+    label: 'Savage Bite',
+    description: 'Deal Health damage after Defense and Guarded to apply tier 1 Harm.',
+  },
+  pounce: {
+    label: 'Pounce',
+    description: `Gain ${POUNCE_BONUS} attack dice with more initiative successes than the enemy. Any attack success reduces enemy initiative by one success next round, even if blocked.`,
+  },
   shadowstep: {
     label: 'Shadowstep',
     description:
-      'Requires a Melee weapon. Convert all Exploit stacks into Resources, enter Stealth and expose the enemy. Requires at least one stack.',
+      'Requires a Melee weapon. Convert all Exploit stacks into Resources and enter Stealth. Requires at least one stack.',
+  },
+  envenom: {
+    label: 'Envenom',
+    description:
+      'Spend 1 Resource for a Melee attack. Any attack success, even if blocked, applies or refreshes Poison for four enemy turns. Keeps Stealth.',
   },
   assassinate: {
     label: 'Assassinate',
     description:
-      'Spend all Resources for +2 Melee attack dice each against an Exposed, Harmed or Bound enemy. Consume Exposed and break Stealth even on a miss.',
+      'Spend 2 Resources from Stealth for a Melee attack with +8 dice. Keep Stealth if the target is Poisoned, Harmed or Bound when you attack.',
   },
   takeCover: {
     label: 'Take Cover',
@@ -277,7 +327,8 @@ export function classActions({
   classId,
   specialization,
 }: CharacterData): readonly [ClassAction, ...ClassAction[]] {
-  if (specialization === 'assassin') return ['shadowstep', 'assassinate'];
+  if (specialization === 'scout') return ['prowl', 'wolfForm', ...WOLF_ATTACKS, 'humanForm'];
+  if (specialization === 'assassin') return ['shadowstep', 'envenom', 'assassinate'];
   if (specialization === 'archer') return ['takeCover', 'pinningShot', 'piercingShot'];
   if (specialization === 'masterThief') return ['exploit', 'prepare', 'mug'];
   if (specialization === 'cultist') return ['bloodOffering', 'absolution', ...PACTS];

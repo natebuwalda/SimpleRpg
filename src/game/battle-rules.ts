@@ -7,7 +7,7 @@ import { Consumables } from './consumable-effects';
 import { AFFIX_LABELS, isGearAffix, type GearAffix } from './affixes';
 import type { BattleClassAction, BattleState, InitiativeResult, TurnOrder } from './types';
 import { GAZE_PENALTY, MURK_PENALTY, gazeInBindPreview } from './boss-combat';
-import { CombatCommand } from './combat-actions';
+import { CombatCommand, isWolfAttack } from './combat-actions';
 import { MAX_COMBAT_POOL } from './dice';
 
 function rankInitiative(hero: InitiativeResult, enemyOrder: InitiativeResult): TurnOrder {
@@ -85,6 +85,13 @@ export function combatCommandUnavailableReason(
   slot?: StudySlot,
 ): string | null {
   if (state.result !== 'active') return 'The encounter has ended.';
+  if (
+    state.classAction.kind === 'exploit' &&
+    state.classAction.wolf &&
+    !isWolfAttack(command) &&
+    command !== 'humanForm'
+  )
+    return 'Return to Human Form first.';
   if (command === CombatCommand.Run || command === state.offense) return null;
   const action = state.classAction;
   const currentResources =
@@ -157,6 +164,7 @@ export function availableCapacity(action: BattleClassAction): number {
 
 export function itemUnavailableReason(state: BattleState, id: ConsumableId): string | null {
   if (state.result !== 'active') return 'The encounter has ended.';
+  if (state.classAction.kind === 'exploit' && state.classAction.wolf) return 'Return to Human Form first.';
   const projected = projectHeroStart(state);
   const book = state.classAction.kind === 'cleric' && state.classAction.pacts;
   return new Consumables(state.items).unavailableReason(readConsumable(id), {

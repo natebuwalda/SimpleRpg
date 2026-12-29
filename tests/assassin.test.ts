@@ -24,9 +24,9 @@ function setup() {
     { rng: miss },
   );
 }
-test('Shadowstep converts a missed Strike into Stealth and Exposed even when acting second', () => {
+test('Shadowstep converts a missed Strike into Stealth even when acting second', () => {
   const state = assassin();
-  expect(classActions(state.baseCharacter)).toEqual(['shadowstep', 'assassinate']);
+  expect(classActions(state.baseCharacter)).toEqual(['shadowstep', 'envenom', 'assassinate']);
   for (const command of [
     'openingPrepare',
     'prepare',
@@ -41,17 +41,17 @@ test('Shadowstep converts a missed Strike into Stealth and Exposed even when act
   expect(ready.classAction).toMatchObject({
     stacks: 0n,
     stealthed: true,
-    exposed: true,
+    toxinTier: 3,
     currentResources: 3,
   });
   expect(new Battle(ready).canUse('assassinate')).toBe(true);
   const spent = new Battle(ready).resolveTurn('assassinate', { rng: miss });
-  expect(spent.classAction).toMatchObject({ stacks: 0n, stealthed: false, exposed: false });
+  expect(spent.classAction).toMatchObject({ stacks: 0n, stealthed: false, currentResources: 1 });
   expect(new Battle(spent).canUse('assassinate')).toBe(false);
 });
-test('Exposed disappears on escape', () => {
+test('Stealth disappears on escape', () => {
   const escaped = new Battle(setup()).resolveTurn('run', { rng: miss });
-  expect(escaped.classAction).toMatchObject({ exposed: false, stealthed: false, stacks: 0n });
+  expect(escaped.classAction).toMatchObject({ stealthed: false, stacks: 0n });
 });
 
 test('Assassin requires a melee weapon, even on a vulnerable target', () => {
@@ -59,42 +59,66 @@ test('Assassin requires a melee weapon, even on a vulnerable target', () => {
     const start = assassin(weapon);
     const built = new Battle(start).resolveTurn(start.offense, { rng: miss });
     const battle = new Battle({ ...built, activeBind: 1 });
+    expect(battle.canUse('envenom')).toBe(false);
     expect(battle.canUse('shadowstep')).toBe(false);
     expect(battle.canUse('assassinate')).toBe(false);
   }
 });
-test('Bind or Harm at selection opens Assassinate without Shadowstep, including a final Harm tick when acting second', () => {
-  const start = assassin();
-  for (const condition of [{ activeBind: 1 }, { effects: { harm: { tier: 1, remaining: 1 } } }]) {
-    const battle = new Battle({
-      ...start,
-      ...condition,
-      turnOrder: [start.initiative.enemy, start.initiative.hero],
-    });
-    expect(battle.canUse('assassinate')).toBe(true);
-    const end = battle.resolveTurn('assassinate', { rng: miss });
-    const attack = end.lastTurn?.find((entry) => entry.kind === 'attack' && entry.attacker === 'hero');
-    expect(attack?.kind === 'attack' && attack.roll.attack.original.length).toBe(start.heroPools.attack + 4);
-    expect(end.classAction).toMatchObject({ currentResources: 0, stealthed: false, stacks: 0n });
-    expect(end.effects.harm).toBeUndefined();
-    expect(end.activeBind).toBe(0);
-  }
+
+test('Envenom spends on a miss without adding stacks or granting Stealth', () => {
+  const end = new Battle(assassin()).resolveTurn('envenom', { rng: miss });
+  expect(end.effects.poison).toBeUndefined();
+  expect(end.classAction).toMatchObject({ currentResources: 1, stacks: 0n, stealthed: false });
 });
-test('Assassinate rolls the boosted pool against Defense and respects the 1024-die cap', () => {
-  const state = setup();
-  for (const resources of [3, 600]) {
-    const attackState = {
-      ...state,
-      classAction: { ...state.classAction, currentResources: resources, maxResources: resources },
-      enemy: { ...state.enemy, stats: { ...state.enemy.stats, defense: 1024 } },
-    };
-    const end = new Battle(attackState).resolveTurn('assassinate', { rng: () => 0.75 });
-    const attack = end.lastTurn?.find((entry) => entry.kind === 'attack' && entry.attacker === 'hero');
-    expect(attack?.kind === 'attack' && attack.roll.attack.original.length).toBe(
-      Math.min(1024, state.heroPools.attack + 2 * resources),
-    );
-    expect(end.enemyHp).toBe(state.enemyHp);
-    expect(end.classAction.currentResources).toBe(0);
-    expect(new Battle({ ...end, activeBind: 1 }).canUse('assassinate')).toBe(false);
+test('a blocked hit refreshes Poison, which bypasses Defense before detection and leaves Stealth intact', () => {
+  const s = setup();
+  const battle = new Battle({
+    ...s,
+    enemyHp: 50,
+    enemy: { ...s.enemy, stats: { ...s.enemy.stats, defense: 100 } },
+    effects: { poison: { tier: 1, remaining: 1 }, harm: { tier: 1, remaining: 2 } },
+    turnOrder: [s.initiative.hero, s.initiative.enemy],
+  });
+  const end = battle.resolveTurn('envenom', { rng: () => 0.75 });
+  expect(end.effects).toMatchObject({ poison: { tier: 3, remaining: 3 }, harm: { remaining: 1 } });
+  expect(end.enemyHp).toBe(46);
+  expect(end.classAction).toMatchObject({ currentResources: 2, stealthed: true, stacks: 0n });
+  const spent = new Battle(end).resolveTurn('assassinate', { rng: miss });
+  expect(spent.classAction).toMatchObject({ currentResources: 0, stealthed: true });
+  expect(new Battle(spent).canUse('envenom')).toBe(false);
+  expect(new Battle(spent).canUse('assassinate')).toBe(false);
+  expect(new Battle(end).resolveTurn('run', { rng: miss }).effects).toEqual({});
+});
+test('Assassinate requires Stealth and checks vulnerability at attack time even on a miss', () => {
+  const s = setup();
+  for (const condition of [
+    { activeBind: 1 },
+    { effects: { harm: { tier: 1, remaining: 2 } } },
+    { effects: { poison: { tier: 3, remaining: 2 } } },
+  ]) {
+    expect(new Battle({ ...assassin(), ...condition }).canUse('assassinate')).toBe(false);
+    const end = new Battle({ ...s, ...condition }).resolveTurn('assassinate', { rng: miss });
+    expect(end.classAction).toMatchObject({ currentResources: 1, stealthed: true });
+    expect(new Battle(end).canUse('assassinate')).toBe(false);
+  }
+  const end = new Battle({
+    ...s,
+    effects: { poison: { tier: 3, remaining: 1 } },
+    turnOrder: [s.initiative.enemy, s.initiative.hero],
+  }).resolveTurn('assassinate', { rng: miss });
+  expect(end.effects.poison).toBeUndefined();
+  expect(end.classAction).toMatchObject({ stealthed: false });
+});
+test('Assassinate adds eight dice up to the pool cap against normal Defense', () => {
+  const s = setup();
+  for (const attack of [5, 1020]) {
+    const end = new Battle({
+      ...s,
+      heroPools: { ...s.heroPools, attack },
+      enemy: { ...s.enemy, stats: { ...s.enemy.stats, defense: 1024 } },
+    }).resolveTurn('assassinate', { rng: () => 0.75 });
+    const hit = end.lastTurn?.find((e) => e.kind === 'attack' && e.attacker === 'hero');
+    expect(hit?.kind === 'attack' && hit.roll.attack.original.length).toBe(Math.min(1024, attack + 8));
+    expect(end.enemyHp).toBe(s.enemyHp);
   }
 });

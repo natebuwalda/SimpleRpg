@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import { debtCollected } from '../game/cultist';
 import { CHOMP_DURATION, drawDebtCollector } from './debt-collector';
 import { drawMapMonster, GLOW_COLORS, type MapMonsterStyle } from './map-monster';
-import { heroArtId } from './hero-art';
+import { heroArtId, battleHeroArtId } from './hero-art';
 import { PATH_NAMES } from '../game/specialization';
 import { CLASS_DEFINITIONS } from '../game/combat-actions';
 import { BIOME_IDS } from '../game/biomes';
@@ -122,6 +122,7 @@ export class GameScene extends Phaser.Scene {
         frameHeight: MAP_FRAME_SIZE,
       });
     }
+    this.load.image('battle-scout-wolf', path + 'classes/scout-wolf-battle.png');
     for (const classId of [...Object.keys(CLASS_DEFINITIONS), ...Object.keys(PATH_NAMES)]) {
       this.load.image(`battle-${classId}`, `${path}classes/${classId}-battle.png`);
       this.load.spritesheet(`walk-${classId}`, `${path}classes/${classId}.png`, {
@@ -313,7 +314,7 @@ export class GameScene extends Phaser.Scene {
       canvas?.setAttribute('aria-description', 'Battle scene.');
       this.drawBattleBackground(g, state, layout);
       this.drawBattleEnemy(g, state, layout.ground.enemy, canvas);
-      this.drawBattleHero(g, layout.ground.hero, heroArtId(state.checkpoint.character));
+      this.drawBattleHero(g, layout.ground.hero, battleHeroArtId(state));
       this.renderCollection(state, layout.ground.hero, layout.stage, canvas);
       return;
     }

@@ -85,7 +85,7 @@ export type Combatant = 'hero' | 'enemy';
 export type InitiativeResult = { combatant: Combatant; rawInitiative: number; successes: number };
 export type TurnOrder = readonly [InitiativeResult, InitiativeResult];
 export type TimedAffix = Exclude<GearAffix, 'bind'>;
-export type BattleEffects = Partial<Record<TimedAffix, { tier: number; remaining: number }>>;
+export type BattleEffects = Partial<Record<TimedAffix | 'poison', { tier: number; remaining: number }>>;
 type ResourceActionRoll = { roll: PoolRoll; amount: number; currentResources: number };
 export type TurnRolls = readonly (
   | {
@@ -100,8 +100,23 @@ export type TurnRolls = readonly (
   | { kind: 'mug'; stacks: bigint; resourceGain: number; currentResources: number; earned: boolean }
   | { kind: 'archerShot'; shot: 'pinningShot' | 'piercingShot'; pinned: boolean; currentResources: number }
   | { kind: 'pinned' }
-  | { kind: 'assassinate'; cost: number; extraDice: number; currentResources: number }
-  | { kind: 'takeCover' | 'shadowstep'; stacks: bigint; resourceGain: number; currentResources: number }
+  | { kind: 'envenom'; tier: number; applied: boolean }
+  | { kind: 'poison'; roll: PoolRoll; damage: number; remaining: number }
+  | { kind: 'assassinate'; stealthed: boolean; cost: number; extraDice: number; currentResources: number }
+  | {
+      kind: 'wolfAttack';
+      attack: import('./combat-actions').WolfAttack;
+      success: boolean;
+      fromStack: boolean;
+      extraDice: number;
+      reverted: boolean;
+    }
+  | {
+      kind: 'takeCover' | 'shadowstep' | 'prowl';
+      stacks: bigint;
+      resourceGain: number;
+      currentResources: number;
+    }
   | { kind: 'exploit'; damage: number; stacks: bigint; resourceGain: number; currentResources: number }
   | { kind: 'momentum'; stacks: bigint; cost: number; currentResources: number }
   | { kind: 'meditation'; amount: number; currentResources: number }
@@ -203,7 +218,9 @@ export type BattleClassAction = { currentResources: number; maxResources: number
       path?: import('./specialization').RoguePath;
       muggedStacks?: bigint;
       pinned?: boolean;
-      exposed?: boolean;
+      wolf?: boolean;
+      reconnaissance?: number;
+      toxinTier?: number;
       stacks: bigint;
       openingPrepareAvailable: boolean;
       stealthed: boolean;

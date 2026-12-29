@@ -9,6 +9,8 @@ import type { GameState } from '../game/types';
 import { meditationRecovery } from '../game/preparation';
 import {
   classLabel,
+  pounceDice,
+  POUNCE_BONUS,
   explosionPower,
   auraDice,
   momentumAttackDice,
@@ -55,12 +57,27 @@ function wizardFocus(model: BattleViewModel): string {
 function roguePreview({ state, mugGold, availability, projectedResources }: BattleViewModel) {
   const action = state.classAction;
   if (action.kind !== 'exploit') return '';
+  if (action.path === 'scout') {
+    const fuel = action.stacks + BigInt(projectedResources);
+    const text = action.wolf
+      ? 'Wolf · ' +
+        fuel +
+        ' attacks left · ' +
+        (action.stacks ? 'Stack' : 'Resource') +
+        ' next' +
+        (action.stealthed ? ' · Stealth +2 dice' : '') +
+        (pounceDice(state.turnOrder) ? ` · Pounce +${POUNCE_BONUS} dice` : '')
+      : 'Human · ' + action.stacks + ' stacks · Form changes are free';
+    return '<div class="battle-class-values"><span>' + text + '</span></div>';
+  }
   if (action.path === 'assassin') {
     const reason = availability.find((item) => item.action === 'assassinate')?.reason;
     return (
       '<div class="battle-class-values"><span>' +
-      (reason ??
-        'Assassinate · +' + 2 * projectedResources + ' dice · Cost ' + projectedResources + ' (all)') +
+      'Toxin Flask T' +
+      action.toxinTier +
+      ' · ' +
+      (reason ?? 'Assassinate · +8 dice · Cost 2') +
       '</span></div>'
     );
   }
@@ -140,6 +157,43 @@ interface BattleScreenOptions {
   waveLabel: string;
 }
 
+function openingForecast({ state, enemyDefense, pools, wolf }: BattleViewModel) {
+  const action = state.classAction;
+  if (action.kind !== 'exploit' || action.path !== 'scout')
+    return (
+      OFFENSIVE_ACTIONS[state.offense].label + ' ' + pools.attack + 'd10 vs ' + enemyDefense + 'd10 defense.'
+    );
+  const recon =
+    'Reconnaissance ' +
+    action.reconnaissance +
+    ' vs ' +
+    state.initiative.enemy.successes +
+    (action.stacks ? ' · +1 stack.' : ' · No stack.');
+  return recon + (wolf ? ' Wolf attacks cost 1.' : '');
+}
+
+function battleControls({ wolf, state, pools }: BattleViewModel) {
+  if (wolf)
+    return {
+      basic: '',
+      run: '',
+      info: `<div class="basic-attack"><h2>Wolf Form</h2><p>Bite +2 dice · Savage Bite needs Health damage for Harm · Pounce slows and gains ${POUNCE_BONUS} dice with more initiative successes. Return for free to use items, gear or Run.</p></div>`,
+    };
+  const { offense } = state;
+  const attack = actionArtIcon(offense) + OFFENSIVE_ACTIONS[offense].label;
+  return {
+    basic:
+      '<button class="primary" data-combat-command data-action="' + offense + '">' + attack + '</button>',
+    run: '<button data-combat-command data-action="run">' + actionArtIcon('run') + 'Run</button>',
+    info:
+      '<div class="basic-attack"><h2>' +
+      attack +
+      '</h2><p>Attack pool <strong>' +
+      pools.attack +
+      'd10</strong> · Resource cost <strong>0</strong></p></div>',
+  };
+}
+
 export function battleScreen(
   state: Extract<GameState, { kind: 'battle' }>,
   options: BattleScreenOptions,
@@ -161,10 +215,10 @@ export function battleScreen(
         `<p class="action-reason" id="${action}-reason" ${reason ? '' : 'hidden'}>${reason ?? ''}</p>`,
     )
     .join('');
-  const pools = model.pools;
+  const controls = battleControls(model);
   const encounter = enemyDetails(battle);
   return `
-  <div class="result-region" role="region" aria-label="Current turn" tabindex="0"><h2 class="current-turn-title">Current turn</h2>${battle.lastTurn ? turnResult(battle.lastTurn, enemyName) : `<p class="description combat-result">${OFFENSIVE_ACTIONS[battle.offense].label} ${pools.attack}d10 vs ${model.enemyDefense}d10 defense.</p>`}</div>
+  <div class="result-region" role="region" aria-label="Current turn" tabindex="0"><h2 class="current-turn-title">Current turn</h2>${battle.lastTurn ? turnResult(battle.lastTurn, enemyName) : `<p class="description combat-result">${openingForecast(model)}</p>`}</div>
   <div class="combat-sidebar"><div class="hero-region">
   <div class="combat-stats">
     <section class="combatant combat-hero" aria-labelledby="combat-hero-name" ${model.firstCombatant === 'hero' ? 'data-acts-first' : ''}>
@@ -189,16 +243,16 @@ export function battleScreen(
   </div>${encounter.cue ?? ''}${turnOrderDetails(model, enemyName, heroPortrait)}
   <p class="battle-location"><strong>${state.checkpoint.world.tileset}</strong><span>${waveLabel}</span></p>
   <p class="battle-nameplate" data-hero-name aria-hidden="true"></p></div>
-  <div class="context-region">${devotionPreview(model)}${actionState.kind === 'nuke' ? classBattleDetails(model) : ''}<div class="actions four-combat-actions"><button class="primary" data-combat-command data-action="${battle.offense}">${actionArtIcon(battle.offense)}${OFFENSIVE_ACTIONS[battle.offense].label}</button>
-    ${actionButtons}${character.specialization === 'cultist' ? '<button data-combat-command data-action="pacts" aria-haspopup="dialog">' + actionArtIcon('harm') + 'Pacts</button>' : ''}${character.specialization === 'priest' ? '<button data-combat-command data-action="miracles" aria-haspopup="dialog">' + actionArtIcon('shield') + 'Miracles</button>' : ''}<button data-combat-command data-action="run">${actionArtIcon('run')}Run</button></div>
+  <div class="context-region">${devotionPreview(model)}${actionState.kind === 'nuke' ? classBattleDetails(model) : ''}<div class="actions four-combat-actions">${controls.basic}
+    ${actionButtons}${character.specialization === 'cultist' ? '<button data-combat-command data-action="pacts" aria-haspopup="dialog">' + actionArtIcon('harm') + 'Pacts</button>' : ''}${character.specialization === 'priest' ? '<button data-combat-command data-action="miracles" aria-haspopup="dialog">' + actionArtIcon('shield') + 'Miracles</button>' : ''}${controls.run}</div>
   <div class="phone-combat-tools"><button type="button" data-open-phone-log aria-haspopup="dialog" aria-controls="phone-combat-log">Log &amp; rolls</button></div>
   <dialog id="phone-combat-log" class="phone-combat-log" aria-labelledby="phone-log-title">
     <div class="phone-log-header"><h2 id="phone-log-title">Combat log</h2><form method="dialog"><button autofocus>Close</button></form></div>
     <div class="phone-log-content"></div>
   </dialog>
-  <div class="combat-command-info"><div class="combat-command-options"><div class="basic-attack"><h2>${actionArtIcon(battle.offense)}${OFFENSIVE_ACTIONS[battle.offense].label}</h2><p>Attack pool <strong>${pools.attack}d10</strong> · Resource cost <strong>0</strong></p></div>
+  <div class="combat-command-info"><div class="combat-command-options">${controls.info}
   ${actionReasons}</div></div></div></div>
   <div class="detail-region"><div class="battle-extra">${encounter.mechanics}${actionState.kind !== 'nuke' ? classBattleDetails(model) : ''}
   ${battle.heroPending ? '<p class="action-reason">Choose another action to finish this turn.</p>' : ''}
-  ${gearActionsPanel(battle, bindDraft, enemyName)}</div></div>`;
+  ${model.wolf ? '' : gearActionsPanel(battle, bindDraft, enemyName)}</div></div>`;
 }

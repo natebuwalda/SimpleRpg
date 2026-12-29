@@ -113,6 +113,7 @@ function moveHero(
       checkpoint: state.checkpoint,
       returnPosition: state.checkpoint.position,
       battle: createBattle({
+        level: state.checkpoint.progression.level,
         heroHp: state.checkpoint.hp,
         baseCharacter: hero,
         enemy,

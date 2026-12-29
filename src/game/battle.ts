@@ -33,6 +33,7 @@ import {
 } from './boss-combat';
 import {
   getClericPool,
+  isWolfAttack,
   getNukeDamage,
   momentumAttackDice,
   auraDice,
@@ -151,6 +152,9 @@ export class Battle {
         : !this.canUse(command, amount, slot)
     )
       return state;
+    if ((command === 'wolfForm' || command === 'humanForm') && state.classAction.kind === 'exploit') {
+      return { ...state, classAction: { ...state.classAction, wolf: command === 'wolfForm' } };
+    }
     if (command === CombatCommand.OpeningPrepare && state.classAction.kind === 'exploit') {
       const classAction = prepareRogue(state.classAction);
       const { hero, enemy } = state.initiative;
@@ -363,8 +367,21 @@ function playRound(
     return { successes: roll.attack.successes, damage: before - enemyHp };
   }
 
+  function applyAttackConditions(entry: TurnRolls[number]) {
+    if (entry.kind === 'envenom' && entry.applied) effects.poison = { tier: entry.tier, remaining: 4 };
+    if (entry.kind === 'wolfAttack' && entry.success) {
+      if (entry.attack === 'savageBite')
+        effects.harm = { tier: Math.max(1, effects.harm?.tier ?? 0), remaining: aidAndHarmDuration };
+      if (entry.attack === 'pounce') nextBind = 1;
+    }
+    if (entry.kind === 'bloodlust' && entry.tier)
+      effects.harm = { tier: entry.tier, remaining: aidAndHarmDuration };
+  }
+
   function performClassAction() {
     const outcome = playClassAction(classAction, {
+      vulnerable: Boolean(effects.poison || effects.harm || state.activeBind),
+      turnOrder: state.turnOrder,
       command,
       amount,
       slot,
@@ -381,8 +398,7 @@ function playRound(
       return;
     }
     const { action, entry } = outcome;
-    if (entry.kind === 'bloodlust' && entry.tier)
-      effects.harm = { tier: entry.tier, remaining: aidAndHarmDuration };
+    applyAttackConditions(entry);
     classAction = action;
     if (entry.kind === 'discharge' && entry.slot === 'celerity') priority = true;
     if (entry.kind === 'execute') enemyHp = 0;
@@ -465,7 +481,9 @@ function playRound(
 
   function finishHeroTurn() {
     const attacked =
+      isWolfAttack(command) ||
       isPaladinStrike(command) ||
+      command === CombatCommand.Envenom ||
       command === CombatCommand.Assassinate ||
       command === CombatCommand.PinningShot ||
       command === CombatCommand.PiercingShot ||
@@ -522,6 +540,16 @@ function playRound(
       hurtEnemy(effects.harm.tier);
       tick('harm', before - enemyHp);
       if (enemyHp === 0) return 'victory';
+    }
+    if (effects.poison) {
+      const { tier, remaining } = effects.poison;
+      const roll = rollPool(Math.min(tier, MAX_COMBAT_POOL), rng);
+      const before = enemyHp;
+      hurtEnemy(roll.successes);
+      rolls.push({ kind: 'poison', roll, damage: before - enemyHp, remaining: remaining - 1 });
+      if (remaining === 1) delete effects.poison;
+      else effects.poison = { tier, remaining: remaining - 1 };
+      if (!enemyHp) return 'victory';
     }
     if (classAction.kind === 'exploit' && classAction.pinned) {
       classAction = { ...classAction, pinned: false };
@@ -643,8 +671,8 @@ function playRound(
         ...classAction,
         stacks: 0n,
         stealthed: false,
+        ...(classAction.path === 'scout' && { wolf: false }),
         ...(classAction.path === 'archer' && { pinned: false }),
-        ...(classAction.path === 'assassin' && { exposed: false }),
       };
     if (classAction.kind === 'nuke')
       classAction = {

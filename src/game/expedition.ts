@@ -1,3 +1,4 @@
+import { wildSenses } from './character';
 import { rollMaterial, type MaterialId } from './materials';
 import {
   EXPEDITION_ROUTES,
@@ -101,7 +102,10 @@ export function createOffer(
   rng: RandomSource = Math.random,
   difficulty: ExpeditionDifficulty = 'easy',
 ): ExpeditionOffer {
-  const discovery = rollPool(cappedPool(hero.attributes.cunning, hero.skills.navigation), rng);
+  const discovery = rollPool(
+    cappedPool(hero.attributes.cunning, hero.skills.navigation + wildSenses(hero)),
+    rng,
+  );
   const { nodes, kitTier, materialTier } = EXPEDITION_ROUTES[difficulty];
   if (difficulty === 'easy') {
     return offerFromDiscovery(discovery, difficulty, [

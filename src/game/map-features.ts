@@ -1,3 +1,4 @@
+import { wildSenses } from './character';
 import { useSanctuary, type SanctuaryAction } from './sanctuary';
 import { featureRandom, MAX_COMBAT_POOL, rollOpposed, rollPool, type RandomSource } from './dice';
 import { canOpenSecret, recordSearch, searchOnApproach } from './secret-room';
@@ -195,7 +196,7 @@ export function discoverMapTrap(checkpoint: Checkpoint, hero = adventureCharacte
   if (!layout?.trap || !progress) return checkpoint;
   const next = checkTrapDetection(layout, progress, {
     cunning: hero.attributes.cunning,
-    detection: hero.skills.detection,
+    detection: hero.skills.detection + wildSenses(hero),
   });
   return next === progress ? checkpoint : { ...checkpoint, mapFeatures: next };
 }

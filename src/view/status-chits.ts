@@ -72,14 +72,6 @@ function rogueChits(
   hero: StatusChit[],
   enemy: StatusChit[],
 ) {
-  if (action.exposed)
-    add(
-      enemy,
-      'exposed',
-      'Exposed',
-      'Assassinate can target this enemy. The attempt consumes Exposed even if blocked.',
-      'negative',
-    );
   if (action.pinned)
     add(enemy, 'pinned', 'Pinned', 'Skips the next enemy action. Ongoing effects still tick.', 'negative');
   if (action.stealthed)
@@ -87,11 +79,13 @@ function rogueChits(
       hero,
       'stealth',
       'Stealth',
-      action.path === 'assassin'
-        ? 'Enemies that fail detection skip their action. Attacking breaks Stealth.'
-        : action.path === 'archer'
-          ? 'An enemy that fails detection skips its action. Any shot breaks Stealth.'
-          : 'An enemy that fails detection skips its action. Attacking or using Exploit breaks Stealth.',
+      action.path === 'scout'
+        ? 'Wolf attacks gain 2 dice from Stealth. Attacking breaks Stealth.'
+        : action.path === 'assassin'
+          ? 'Failed detection skips the enemy action. Strike breaks Stealth. Envenom keeps it. Assassinate keeps it against Poison, Harm or Bind.'
+          : action.path === 'archer'
+            ? 'An enemy that fails detection skips its action. Any shot breaks Stealth.'
+            : 'An enemy that fails detection skips its action. Attacking or using Exploit breaks Stealth.',
       'neutral',
     );
   if (action.stacks > 0n)
@@ -99,13 +93,15 @@ function rogueChits(
       enemy,
       'exploit',
       `Exploit ×${action.stacks}`,
-      action.path === 'assassin'
-        ? 'Shadowstep converts stacks into Resources, grants Stealth and exposes the enemy.'
-        : action.path === 'archer'
-          ? 'Take Cover converts all stacks to Resources and grants Stealth, even when acting second.'
-          : action.path === 'masterThief' && !action.muggedStacks
-            ? 'Act first. Exploit converts stacks for direct damage. Mug converts them for a weapon attack and earns gold on damage, plus a consumable at 3+ stacks.'
-            : 'Exploit converts these stacks to Resources and deals damage. You must go first to use it.',
+      action.path === 'scout'
+        ? 'Prowl converts stacks to Resources and grants Stealth. Wolf attacks spend stacks before Resources.'
+        : action.path === 'assassin'
+          ? 'Shadowstep converts stacks into Resources and grants Stealth.'
+          : action.path === 'archer'
+            ? 'Take Cover converts all stacks to Resources and grants Stealth, even when acting second.'
+            : action.path === 'masterThief' && !action.muggedStacks
+              ? 'Act first. Exploit converts stacks for direct damage. Mug converts them for a weapon attack and earns gold on damage, plus a consumable at 3+ stacks.'
+              : 'Exploit converts these stacks to Resources and deals damage. You must go first to use it.',
       'negative',
     );
 }
@@ -160,6 +156,16 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
       `Growth · ${ticks(effects.growth.remaining)}`,
       'Gives 1 Resource at the start of your turn, up to your available capacity.',
       'positive',
+    );
+  if (effects.poison)
+    add(
+      enemy,
+      'poison',
+      'Poison · ' + ticks(effects.poison.remaining),
+      'Roll ' +
+        effects.poison.tier +
+        'd10 each enemy turn. Each success deals 1 damage through Defense. Guarded still applies.',
+      'negative',
     );
   if (effects.harm)
     add(

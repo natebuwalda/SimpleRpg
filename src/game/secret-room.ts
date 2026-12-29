@@ -1,3 +1,4 @@
+import { wildSenses } from './character';
 import { adventureCharacter } from './consumable-effects';
 import { featureRandom, MAX_COMBAT_POOL, rollPool } from './dice';
 import type { ClassId } from './combat-actions';
@@ -66,7 +67,7 @@ export function isSearchApproach(checkpoint: Checkpoint, position: Position) {
 export function searchOnApproach(checkpoint: Checkpoint) {
   if (!isSearchApproach(checkpoint, checkpoint.position)) return checkpoint;
   const hero = adventureCharacter(checkpoint);
-  const dice = Math.min(MAX_COMBAT_POOL, hero.attributes.cunning + hero.skills.navigation);
+  const dice = Math.min(MAX_COMBAT_POOL, hero.attributes.cunning + hero.skills.navigation + wildSenses(hero));
   const { sanctuary, secretRoom } = checkpoint.world;
   return sanctuary && same(sanctuary.approach, checkpoint.position)
     ? recordSanctuary(checkpoint, rollSearch(sanctuary, dice))

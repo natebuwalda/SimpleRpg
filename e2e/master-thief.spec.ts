@@ -5,7 +5,7 @@ import { checkpoint, wrapCheckpoint, readCheckpoint, steps, setCombatFaces } fro
 
 async function withRogue(
   page: import('@playwright/test').Page,
-  path: 'Master Thief' | 'Archer' | 'Assassin',
+  path: 'Master Thief' | 'Archer' | 'Assassin' | 'Scout',
   play: (button: (name: string) => import('@playwright/test').Locator, key: string) => Promise<void>,
 ) {
   const key = 'simple-rpg.acceptance.save.v29';
@@ -18,7 +18,7 @@ async function withRogue(
     equipment:
       path === 'Archer'
         ? { weapon: 'weapon:ranged:resistance:1', armor: null }
-        : path === 'Assassin'
+        : path === 'Assassin' || path === 'Scout'
           ? { weapon: 'weapon:melee:resistance:1', armor: null }
           : checkpoint.equipment,
   });
@@ -120,16 +120,40 @@ test('Archer can Shoot, Take Cover and pin on a phone', async ({ page }) => {
   });
 });
 
-test('Assassin exposes a target without affixes and spends the opening', async ({ page }) => {
+test('Assassin enters Stealth and spends two Resources on Assassinate', async ({ page }) => {
   await withRogue(page, 'Assassin', async (button) => {
     await expect(button('Assassinate')).toBeDisabled();
     await setCombatFaces(page, Array(100).fill(1));
     await button('Strike').click();
     await button('Shadowstep').click();
-    await expect(page.getByRole('button', { name: 'Exposed' })).toBeVisible();
+    await expect(button('Envenom')).toBeEnabled();
+    await expect(page.getByRole('button', { name: 'Stealth' })).toBeVisible();
     await expect(button('Assassinate')).toBeInViewport({ ratio: 1 });
     await button('Assassinate').click();
     await expect(button('Assassinate')).toBeDisabled();
-    await expect(page.getByRole('button', { name: 'Exposed' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Stealth' })).toHaveCount(0);
+  });
+});
+
+test('Scout can transform freely on a phone and spend stacks before Resources', async ({ page }) => {
+  await withRogue(page, 'Scout', async (button) => {
+    await setCombatFaces(page, Array(150).fill(1));
+    await button('Strike').click();
+    const before = await page.getByLabel('Resources', { exact: true }).first().textContent();
+    await button('Wolf Form').click();
+    await expect(button('Run')).toHaveCount(0);
+    await expect(button('Strike')).toHaveCount(0);
+    for (const label of ['Bite', 'Savage Bite', 'Pounce', 'Human Form'])
+      await expect(button(label)).toBeInViewport({ ratio: 1 });
+    expect(
+      await spritePixelMismatches(page, './sprites/classes/scout-wolf-battle.png', { x: 132, y: 208 }),
+    ).toBeLessThanOrEqual(1);
+    await button('Bite').click();
+    await expect(page.getByLabel('Resources', { exact: true }).first()).toHaveText(before!);
+    await button('Human Form').click();
+    await expect(button('Run')).toBeEnabled();
+    expect(
+      await spritePixelMismatches(page, './sprites/classes/scout-battle.png', { x: 132, y: 208 }),
+    ).toBeLessThanOrEqual(1);
   });
 });

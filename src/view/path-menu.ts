@@ -4,10 +4,17 @@ import { PATH_NAMES, pathsFor, type ClassPath } from '../game/specialization';
 import type { Submenu } from './submenu';
 
 const descriptions: Record<ClassPath, { detail: string; preview: string }> = {
+  scout: {
+    detail:
+      'Wild Senses adds 2 dice to Navigation and Detection. Beat enemy initiative with Cunning + Detection to start with one Exploit stack.',
+    preview:
+      'Prowl to bank stacks and enter Stealth. Transform freely with a Melee weapon. Wolf attacks spend stacks first, then Resources.',
+  },
   assassin: {
     detail:
-      'Requires a Melee weapon. Shadowstep replaces Prepare and Exploit. Convert stacks into Resources, enter Stealth and expose the enemy.',
-    preview: 'Assassinate an Exposed, Harmed or Bound enemy. Spend all Resources for +2 attack dice each.',
+      'Requires a Melee weapon. Shadowstep replaces Prepare and Exploit. Convert stacks into Resources and enter Stealth.',
+    preview:
+      'Envenom poisons enemies. Assassinate from Stealth for +8 dice. Poison, Harm or Bind lets you stay hidden.',
   },
   archer: {
     detail: 'Requires a Ranged weapon. Replace Prepare and Exploit with Take Cover and two special shots.',

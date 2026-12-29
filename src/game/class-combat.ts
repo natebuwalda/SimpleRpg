@@ -11,6 +11,8 @@ import { cultistReason } from './cultist';
 import { devotionPool } from './devotion';
 import {
   startingResources,
+  isWolfAttack,
+  pounceDice,
   classActions,
   CombatCommand,
   explosionPower,
@@ -54,6 +56,8 @@ interface Check {
   amount?: number;
 }
 interface Turn {
+  vulnerable: boolean;
+  turnOrder: BattleState['turnOrder'];
   slot?: StudySlot;
   command: CombatCommand | 'useItem';
   amount: number | undefined;
@@ -124,31 +128,67 @@ const warrior: ClassStrategy<'momentum'> = {
     };
   },
 };
+const scout: ClassStrategy<'exploit'> = {
+  reason(action, { command, state }) {
+    if (action.wolf) return command === 'humanForm' || isWolfAttack(command) ? null : unavailable;
+    if (command === 'prowl') return action.stacks > 0n ? null : 'Prowl requires an Exploit stack.';
+    if (command !== 'wolfForm') return unavailable;
+    if (!state.meleeWeapon || state.offense !== 'melee') return 'Wolf Form requires a Melee weapon.';
+    return action.stacks > 0n || action.currentResources > 0 ? null : 'Wolf Form needs a stack or Resource.';
+  },
+  play(action, { command, heroAttack, turnOrder }) {
+    if (command === 'prowl') {
+      const { converted, conversion } = convertStacks(action);
+      return { action: { ...converted, stealthed: true }, entry: { kind: 'prowl', ...conversion } };
+    }
+    if (!isWolfAttack(command)) return;
+    const fromStack = action.stacks > 0n;
+    const stacks = action.stacks - (fromStack ? 1n : 0n);
+    const currentResources = action.currentResources - (fromStack ? 0 : 1);
+    const attackBonus = command === 'bite' ? 2 : command === 'pounce' ? pounceDice(turnOrder) : 0;
+    const extraDice = attackBonus + (action.stealthed ? 2 : 0);
+    const hit = heroAttack(extraDice);
+    const success = command === 'savageBite' ? hit.damage > 0 : hit.successes > 0;
+    const wolf = stacks > 0n || currentResources > 0;
+    return {
+      action: { ...action, stacks, currentResources, wolf, stealthed: false },
+      entry: { kind: 'wolfAttack', attack: command, success, extraDice, fromStack, reverted: !wolf },
+    };
+  },
+};
 const assassin: ClassStrategy<'exploit'> = {
   reason(action, { state, command, currentResources }) {
-    if (command !== 'shadowstep' && command !== 'assassinate') return unavailable;
+    if (command !== 'shadowstep' && command !== 'envenom' && command !== 'assassinate') return unavailable;
     if (!state.meleeWeapon || state.offense !== 'melee') return 'Assassin skills require a Melee weapon.';
     if (command === 'shadowstep')
       return action.stacks > 0n ? null : 'Shadowstep requires at least one Exploit stack.';
-    if (!action.exposed && !state.effects.harm && !state.activeBind)
-      return 'Expose the target with Shadowstep or apply Harm or Bind.';
-    return currentResources > 0 ? null : 'Assassinate requires at least one Resource.';
+    if (command === 'envenom') return currentResources >= 1 ? null : 'Envenom requires one Resource.';
+    if (!action.stealthed) return 'Assassinate requires Stealth.';
+    return currentResources >= 2 ? null : 'Assassinate requires two Resources.';
   },
-  play(action, { command, heroAttack }) {
+  play(action, { command, heroAttack, vulnerable }) {
     if (command === 'shadowstep') {
       const { converted, conversion } = convertStacks(action);
       return {
-        action: { ...converted, stealthed: true, exposed: true },
+        action: { ...converted, stealthed: true },
         entry: { kind: 'shadowstep', ...conversion },
       };
     }
+    if (command === 'envenom') {
+      const applied = heroAttack().successes > 0;
+      return {
+        action: { ...action, currentResources: action.currentResources - 1 },
+        entry: { kind: 'envenom', applied, tier: action.toxinTier ?? 1 },
+      };
+    }
     if (command !== 'assassinate') return;
-    const cost = action.currentResources;
-    const extraDice = 2 * cost;
+    const cost = 2,
+      extraDice = 8;
+    const currentResources = action.currentResources - cost;
     heroAttack(extraDice);
     return {
-      action: { ...action, currentResources: 0, stealthed: false, exposed: false },
-      entry: { kind: 'assassinate', cost, extraDice, currentResources: 0 },
+      action: { ...action, currentResources, stealthed: vulnerable },
+      entry: { kind: 'assassinate', cost, extraDice, currentResources, stealthed: vulnerable },
     };
   },
 };
@@ -379,6 +419,7 @@ const cleric: ClassStrategy<'cleric'> = {
 };
 
 function rogueStrategy(action: RogueAction) {
+  if (action.path === 'scout') return scout;
   if (action.path === 'assassin') return assassin;
   return action.path === 'archer' ? archer : rogue;
 }

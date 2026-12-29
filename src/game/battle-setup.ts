@@ -1,6 +1,6 @@
 import { isRoguePath, isClericPath, isWarriorPath, isWizardPath } from './specialization';
 import { emptyPreparations } from './preparation';
-import { Character } from './character';
+import { Character, wildSenses } from './character';
 import { Consumables, withElixir, type ConsumableState } from './consumable-effects';
 import { type GearActionTiers } from './affixes';
 import type {
@@ -92,6 +92,7 @@ function createClassAction(
 type EncounterEnemy = (Pick<BattleMonster, 'species' | 'stats'> & Partial<BattleMonster>) | BattleBoss;
 
 interface BattleSetup {
+  level?: number;
   heroHp: number;
   baseCharacter: CharacterData;
   enemy: EncounterEnemy;
@@ -119,6 +120,7 @@ class BattleFactory {
   }
 
   create({
+    level = 1,
     heroHp,
     baseCharacter,
     enemy: inputEnemy,
@@ -148,6 +150,17 @@ class BattleFactory {
       enemy.initiative,
       Math.min(enemyInitiativeDice, MAX_COMBAT_POOL),
     );
+    const classAction = createClassAction(character, stats, items.warriorCharge, currentResources, mode);
+    if (classAction.kind === 'exploit' && classAction.path === 'assassin')
+      classAction.toxinTier = Math.ceil(level / 4);
+    if (classAction.kind === 'exploit' && classAction.path === 'scout') {
+      classAction.wolf = false;
+      classAction.reconnaissance = rollPool(
+        character.attributes.cunning + character.skills.detection + wildSenses(character),
+        this.rng,
+      ).successes;
+      if (classAction.reconnaissance > enemyOrder.successes) classAction.stacks = 1n;
+    }
     return {
       baseCharacter,
       items: { ...items, warriorCharge: 0 },
@@ -166,7 +179,7 @@ class BattleFactory {
       enemy: battleEnemy,
       enemyHp: enemy.maxHp,
       heroPools: { attack, defense },
-      classAction: createClassAction(character, stats, items.warriorCharge, currentResources, mode),
+      classAction,
       turnOrder: rankRound({ hero, enemy: enemyOrder }),
       initiative: { hero, enemy: enemyOrder },
       activeBind: 0,
