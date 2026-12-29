@@ -153,13 +153,23 @@ const descriptions: TurnVisitor = {
   poison({ damage, remaining }) {
     return 'Poison dealt ' + damage + ' damage. ' + remaining + ' ticks remaining.';
   },
+  swarm({ attacks, damage, poisons, created, consumed }) {
+    return (
+      'Blade Swarm · ' +
+      attacks.length +
+      ' attacks, ' +
+      damage +
+      ' damage.' +
+      (poisons ? ' Added ' + poisons + ' Poison.' : '') +
+      (created ? ' Added a blade.' : '') +
+      (consumed ? ' Swarm consumed.' : '')
+    );
+  },
   assassinate(entry) {
     return (
       'Assassinate: Spent ' +
       entry.cost +
-      ' Resources for +' +
-      entry.extraDice +
-      ' attack dice. ' +
+      ' Resources. ' +
       entry.currentResources +
       ' remaining.' +
       (entry.stealthed ? ' Kept Stealth.' : ' Left Stealth.')
@@ -413,6 +423,16 @@ const descriptions: TurnVisitor = {
 
 // Entries without a dedicated dice rendering use their description and the no-roll label.
 const rolls: Partial<TurnVisitor> = {
+  swarm(entry, context) {
+    return (
+      '<p>' +
+      context.describe(entry) +
+      '</p>' +
+      entry.attacks
+        .map((r, i) => diceText('Blade ' + (i + 1), r.attack) + diceText('Defense', r.defense))
+        .join('')
+    );
+  },
   poison(entry) {
     return diceText('Poison', entry.roll);
   },

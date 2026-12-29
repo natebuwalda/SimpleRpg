@@ -12,9 +12,9 @@ const descriptions: Record<ClassPath, { detail: string; preview: string }> = {
   },
   assassin: {
     detail:
-      'Requires a Melee weapon. Shadowstep replaces Prepare and Exploit. Convert stacks into Resources and enter Stealth.',
+      'Ambush grants Stealth when you act first. With a Melee weapon, Shadowstep converts stacks into Resources and restores Stealth.',
     preview:
-      'Envenom poisons enemies. Assassinate from Stealth for +8 dice. Poison, Harm or Bind lets you stay hidden.',
+      'Attack from Stealth to leave shadow blades. Envenom creates poisonous blades. Assassinate consumes the swarm for a burst.',
   },
   archer: {
     detail: 'Requires a Ranged weapon. Replace Prepare and Exploit with Take Cover and two special shots.',

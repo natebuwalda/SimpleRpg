@@ -77,7 +77,7 @@ function roguePreview({ state, mugGold, availability, projectedResources }: Batt
       'Toxin Flask T' +
       action.toxinTier +
       ' · ' +
-      (reason ?? 'Assassinate · +8 dice · Cost 2') +
+      (reason ?? 'Assassinate · ' + (action.swarm?.blades ?? 0) + ' blades · Cost 2') +
       '</span></div>'
     );
   }
@@ -159,10 +159,16 @@ interface BattleScreenOptions {
 
 function openingForecast({ state, enemyDefense, pools, wolf }: BattleViewModel) {
   const action = state.classAction;
-  if (action.kind !== 'exploit' || action.path !== 'scout')
+  if (action.kind !== 'exploit' || action.path !== 'scout') {
+    const attack =
+      OFFENSIVE_ACTIONS[state.offense].label + ' ' + pools.attack + 'd10 vs ' + enemyDefense + 'd10 defense.';
+    if (action.kind !== 'exploit' || action.path !== 'assassin') return attack;
     return (
-      OFFENSIVE_ACTIONS[state.offense].label + ' ' + pools.attack + 'd10 vs ' + enemyDefense + 'd10 defense.'
+      (action.stealthed
+        ? 'Ambush · You act first and start in Stealth. '
+        : 'Ambush missed · Enemy acts first. ') + attack
     );
+  }
   const recon =
     'Reconnaissance ' +
     action.reconnaissance +

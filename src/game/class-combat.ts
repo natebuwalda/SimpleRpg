@@ -182,13 +182,12 @@ const assassin: ClassStrategy<'exploit'> = {
       };
     }
     if (command !== 'assassinate') return;
-    const cost = 2,
-      extraDice = 8;
+    const cost = 2;
     const currentResources = action.currentResources - cost;
-    heroAttack(extraDice);
+    heroAttack();
     return {
       action: { ...action, currentResources, stealthed: vulnerable },
-      entry: { kind: 'assassinate', cost, extraDice, currentResources, stealthed: vulnerable },
+      entry: { kind: 'assassinate', cost, currentResources, stealthed: vulnerable },
     };
   },
 };

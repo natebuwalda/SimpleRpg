@@ -46,6 +46,7 @@ async function withRogue(
     const art = './sprites/classes/' + id;
     const origin = await mapSpriteOrigin(page, { x: 14, y: 15 });
     expect(await spritePixelMismatches(page, art + '.png', origin, 0)).toBeLessThanOrEqual(1);
+    if (path === 'Assassin') await setCombatFaces(page, Array(150).fill(1));
     await steps(page, 'right');
     const portrait = page.locator('.battle-hero-portrait');
     await expect(portrait).toHaveAttribute('src', new RegExp('/' + id + '-portrait[.]png$'));
@@ -120,16 +121,20 @@ test('Archer can Shoot, Take Cover and pin on a phone', async ({ page }) => {
   });
 });
 
-test('Assassin enters Stealth and spends two Resources on Assassinate', async ({ page }) => {
+test('Assassin starts in Stealth with Ambush and spends two Resources on Assassinate', async ({ page }) => {
   await withRogue(page, 'Assassin', async (button) => {
-    await expect(button('Assassinate')).toBeDisabled();
-    await setCombatFaces(page, Array(100).fill(1));
+    await expect(page.getByRole('region', { name: 'Current turn' })).toContainText('Ambush');
+    await expect(button('Stealth')).toBeVisible();
+    await expect(button('Assassinate')).toBeEnabled();
+    await setCombatFaces(page, Array(150).fill(1));
     await button('Strike').click();
     await button('Shadowstep').click();
-    await expect(button('Envenom')).toBeEnabled();
+    await button('Envenom').click();
+    await expect(button('Blade Swarm ×2')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Stealth' })).toBeVisible();
     await expect(button('Assassinate')).toBeInViewport({ ratio: 1 });
     await button('Assassinate').click();
+    await expect(button('Blade Swarm ×2')).toHaveCount(0);
     await expect(button('Assassinate')).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Stealth' })).toHaveCount(0);
   });

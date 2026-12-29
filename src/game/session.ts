@@ -6,7 +6,7 @@ import { clampConsumableCaps, Consumables, type EncounterSettlement } from './co
 import { isValidCharacter } from './character';
 import type { RandomSource } from './dice';
 import { Battle, createBattle } from './battle';
-import { Equipment, equippedCharacter } from './gear';
+import { Equipment, equippedCharacter, readGear } from './gear';
 import { applyVictoryLoot, LootRoller, MUG_ITEM_STACKS, mugReward, type VictoryAward } from './loot';
 import { monsterAffixTier, monsterThreat } from './monster-rarity';
 import { bossStats } from './bosses';
@@ -121,7 +121,11 @@ function moveHero(
         currentResources: state.checkpoint.currentResources,
         gearActions: loadout.actionTiers,
         items: new Consumables(state.checkpoint).snapshot(),
-        weapon: { offense, meleeWeapon: !!equipment.weapon && offense === 'melee' },
+        weapon: {
+          offense,
+          tier: readGear(equipment.weapon)?.tier,
+          meleeWeapon: !!equipment.weapon && offense === 'melee',
+        },
         mode,
       }),
       encounterId: encounter?.id ?? 'boss',

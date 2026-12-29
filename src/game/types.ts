@@ -85,7 +85,9 @@ export type Combatant = 'hero' | 'enemy';
 export type InitiativeResult = { combatant: Combatant; rawInitiative: number; successes: number };
 export type TurnOrder = readonly [InitiativeResult, InitiativeResult];
 export type TimedAffix = Exclude<GearAffix, 'bind'>;
-export type BattleEffects = Partial<Record<TimedAffix | 'poison', { tier: number; remaining: number }>>;
+export type BattleEffects = Partial<Record<TimedAffix, { tier: number; remaining: number }>> & {
+  poison?: { tier: number; remaining: number; stacks: number };
+};
 type ResourceActionRoll = { roll: PoolRoll; amount: number; currentResources: number };
 export type TurnRolls = readonly (
   | {
@@ -102,7 +104,15 @@ export type TurnRolls = readonly (
   | { kind: 'pinned' }
   | { kind: 'envenom'; tier: number; applied: boolean }
   | { kind: 'poison'; roll: PoolRoll; damage: number; remaining: number }
-  | { kind: 'assassinate'; stealthed: boolean; cost: number; extraDice: number; currentResources: number }
+  | {
+      kind: 'swarm';
+      attacks: OpposedRoll[];
+      damage: number;
+      poisons: number;
+      created: boolean;
+      consumed: boolean;
+    }
+  | { kind: 'assassinate'; stealthed: boolean; cost: number; currentResources: number }
   | {
       kind: 'wolfAttack';
       attack: import('./combat-actions').WolfAttack;
@@ -221,6 +231,7 @@ export type BattleClassAction = { currentResources: number; maxResources: number
       wolf?: boolean;
       reconnaissance?: number;
       toxinTier?: number;
+      swarm?: { tier: number; blades: number; envenomed: number };
       stacks: bigint;
       openingPrepareAvailable: boolean;
       stealthed: boolean;

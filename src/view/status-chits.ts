@@ -72,6 +72,19 @@ function rogueChits(
   hero: StatusChit[],
   enemy: StatusChit[],
 ) {
+  if (action.swarm?.blades) {
+    const { blades, envenomed, tier } = action.swarm;
+    add(
+      hero,
+      'swarm',
+      'Blade Swarm ×' + blades,
+      envenomed +
+        ' envenomed. Each shadow blade rolls ' +
+        tier +
+        'd10 when you attack. Assassinate adds Prowess and Stealth to each blade and consumes the swarm.',
+      'positive',
+    );
+  }
   if (action.pinned)
     add(enemy, 'pinned', 'Pinned', 'Skips the next enemy action. Ongoing effects still tick.', 'negative');
   if (action.stealthed)
@@ -161,9 +174,9 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
     add(
       enemy,
       'poison',
-      'Poison · ' + ticks(effects.poison.remaining),
+      'Poison ×' + effects.poison.stacks + ' · ' + ticks(effects.poison.remaining),
       'Roll ' +
-        effects.poison.tier +
+        effects.poison.tier * effects.poison.stacks +
         'd10 each enemy turn. Each success deals 1 damage through Defense. Guarded still applies.',
       'negative',
     );

@@ -367,8 +367,42 @@ function playRound(
     return { successes: roll.attack.successes, damage: before - enemyHp };
   }
 
+  function addPoison(tier: number, count: number) {
+    effects.poison = { tier, remaining: 4, stacks: (effects.poison?.stacks ?? 0) + count };
+  }
+
+  function resolveSwarm(before: BattleClassAction) {
+    if (before.kind !== 'exploit' || !before.swarm || classAction.kind !== 'exploit') return;
+    if (command !== 'melee' && command !== 'envenom' && command !== 'assassinate') return;
+    const { tier, blades, envenomed } = before.swarm;
+    const consumed = command === 'assassinate';
+    const created = before.stealthed && !consumed;
+    if (!blades && !created) return;
+    const hero = withElixir(state.baseCharacter, items.activeElixir);
+    const dice = tier + (consumed ? hero.attributes.prowess + hero.skills.stealth : 0);
+    const initialHp = enemyHp;
+    const attacks = [];
+    let poisons = 0;
+    for (let i = 0; i < blades; i++) {
+      const roll = rollOpposed(dice, targetDefense(), rng);
+      attacks.push(roll);
+      hurtEnemy(roll.damage);
+      if (i < envenomed && roll.attack.successes > 0) poisons++;
+    }
+    if (poisons) addPoison(before.toxinTier ?? 1, poisons);
+    classAction = {
+      ...classAction,
+      swarm: {
+        tier,
+        blades: consumed ? 0 : blades + Number(created),
+        envenomed: consumed ? 0 : envenomed + Number(created && command === 'envenom'),
+      },
+    };
+    rolls.push({ kind: 'swarm', attacks, damage: initialHp - enemyHp, poisons, created, consumed });
+  }
+
   function applyAttackConditions(entry: TurnRolls[number]) {
-    if (entry.kind === 'envenom' && entry.applied) effects.poison = { tier: entry.tier, remaining: 4 };
+    if (entry.kind === 'envenom' && entry.applied) addPoison(entry.tier, 1);
     if (entry.kind === 'wolfAttack' && entry.success) {
       if (entry.attack === 'savageBite')
         effects.harm = { tier: Math.max(1, effects.harm?.tier ?? 0), remaining: aidAndHarmDuration };
@@ -475,7 +509,11 @@ function playRound(
     if (isPact(command) || command === 'bloodOffering' || command === 'absolution') return;
     if (command === 'useItem' && item) return useItem(item);
     if (isGearAffix(command)) castAffix(command);
-    else performClassAction();
+    else {
+      const before = classAction;
+      performClassAction();
+      resolveSwarm(before);
+    }
     return undefined;
   }
 
@@ -542,13 +580,13 @@ function playRound(
       if (enemyHp === 0) return 'victory';
     }
     if (effects.poison) {
-      const { tier, remaining } = effects.poison;
-      const roll = rollPool(Math.min(tier, MAX_COMBAT_POOL), rng);
+      const { tier, remaining, stacks } = effects.poison;
+      const roll = rollPool(tier * stacks, rng);
       const before = enemyHp;
       hurtEnemy(roll.successes);
       rolls.push({ kind: 'poison', roll, damage: before - enemyHp, remaining: remaining - 1 });
       if (remaining === 1) delete effects.poison;
-      else effects.poison = { tier, remaining: remaining - 1 };
+      else effects.poison = { tier, stacks, remaining: remaining - 1 };
       if (!enemyHp) return 'victory';
     }
     if (classAction.kind === 'exploit' && classAction.pinned) {
@@ -671,6 +709,7 @@ function playRound(
         ...classAction,
         stacks: 0n,
         stealthed: false,
+        ...(classAction.swarm && { swarm: { ...classAction.swarm, blades: 0, envenomed: 0 } }),
         ...(classAction.path === 'scout' && { wolf: false }),
         ...(classAction.path === 'archer' && { pinned: false }),
       };

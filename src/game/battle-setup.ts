@@ -100,7 +100,7 @@ interface BattleSetup {
   currentResources?: number;
   gearActions?: GearActionTiers;
   items?: ConsumableState;
-  weapon?: { offense: OffensiveAction; meleeWeapon: boolean };
+  weapon?: { tier?: number; offense: OffensiveAction; meleeWeapon: boolean };
   mode?: 'adventure' | 'expedition';
 }
 
@@ -150,9 +150,14 @@ class BattleFactory {
       enemy.initiative,
       Math.min(enemyInitiativeDice, MAX_COMBAT_POOL),
     );
+    const initiative = { hero, enemy: enemyOrder };
+    const turnOrder = rankRound(initiative);
     const classAction = createClassAction(character, stats, items.warriorCharge, currentResources, mode);
-    if (classAction.kind === 'exploit' && classAction.path === 'assassin')
+    if (classAction.kind === 'exploit' && classAction.path === 'assassin') {
+      classAction.stealthed = turnOrder[0].combatant === 'hero';
       classAction.toxinTier = Math.ceil(level / 4);
+      classAction.swarm = { tier: weapon.tier ?? 1, blades: 0, envenomed: 0 };
+    }
     if (classAction.kind === 'exploit' && classAction.path === 'scout') {
       classAction.wolf = false;
       classAction.reconnaissance = rollPool(
@@ -180,8 +185,8 @@ class BattleFactory {
       enemyHp: enemy.maxHp,
       heroPools: { attack, defense },
       classAction,
-      turnOrder: rankRound({ hero, enemy: enemyOrder }),
-      initiative: { hero, enemy: enemyOrder },
+      turnOrder,
+      initiative,
       activeBind: 0,
       maxHeroHp: stats.maxHp,
       gearActions,

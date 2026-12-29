@@ -213,17 +213,17 @@ export const CLASS_ACTION_DEFINITIONS = {
   shadowstep: {
     label: 'Shadowstep',
     description:
-      'Requires a Melee weapon. Convert all Exploit stacks into Resources and enter Stealth. Requires at least one stack.',
+      'Requires a Melee weapon. Convert all Exploit stacks into Resources and enter Stealth. Requires at least one stack. Hidden Strike and Envenom leave a blade after attacking, even on a miss.',
   },
   envenom: {
     label: 'Envenom',
     description:
-      'Spend 1 Resource for a Melee attack. Any attack success, even if blocked, applies or refreshes Poison for four enemy turns. Keeps Stealth.',
+      'Spend 1 Resource for a Melee attack. Any attack success, even if blocked, adds Poison and refreshes all stacks for four enemy turns. Keeps Stealth and leaves a poisonous blade when hidden.',
   },
   assassinate: {
     label: 'Assassinate',
     description:
-      'Spend 2 Resources from Stealth for a Melee attack with +8 dice. Keep Stealth if the target is Poisoned, Harmed or Bound when you attack.',
+      'Spend 2 Resources from Stealth for a Melee attack. Consume the swarm, rolling Prowess + Stealth + weapon tier per blade. Keep Stealth if the target is Poisoned, Harmed or Bound when you attack.',
   },
   takeCover: {
     label: 'Take Cover',
