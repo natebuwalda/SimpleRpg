@@ -616,6 +616,22 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
   }
 }
 
+.battle-meter {
+  height: 4px;
+  border-radius: 3px;
+  background: #293550;
+  overflow: hidden;
+}
+.battle-meter::before {
+  content: '';
+  display: block;
+  height: 100%;
+  width: var(--battle-meter-fill);
+  background: #9adb70;
+}
+.battle-meter-resources::before {
+  background: #6abff5;
+}
 .map-mode-title,
 .map-rail-portrait,
 .map-scene-caption,
@@ -1005,29 +1021,6 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
     align-items: start;
   }
 
-  .game-shell[data-mode='exploring'] .hero-region {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 6px 20px;
-  }
-
-  .game-shell[data-mode='exploring'] .hero-region .eyebrow {
-    display: none;
-  }
-  .game-shell[data-mode='exploring'] .hero-region h1 {
-    font-size: 20px;
-  }
-  .game-shell[data-mode='exploring'] .hero-region .desktop-hero {
-    margin: 0;
-  }
-  .game-shell[data-mode='exploring'] .hero-region .stats {
-    margin: 0;
-  }
-  .game-shell[data-mode='exploring'] .hero-region :is(.battle-pools, [aria-label='Fortitude']) {
-    margin-block: 2px;
-  }
-
   .game-shell[data-mode='exploring'] .detail-region {
     border: 1px solid transparent;
     border-image: var(--inner-panel-art) 16 fill stretch;
@@ -1235,10 +1228,6 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
   }
   .battle-meter {
     display: block;
-    height: 4px;
-    border-radius: 3px;
-    background: #293550;
-    overflow: hidden;
   }
   .battle-vital .battle-meter {
     grid-column: 2;
@@ -1246,16 +1235,6 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
   .combat-enemy .battle-vital,
   .combat-enemy > :is(.status-chits, .status-detail) {
     grid-column: 1 / -1;
-  }
-  .battle-meter::before {
-    content: '';
-    display: block;
-    height: 100%;
-    width: var(--battle-meter-fill);
-    background: #9adb70;
-  }
-  .battle-meter-resources::before {
-    background: #6abff5;
   }
 
   .game-shell[data-mode='battle'] .turn-order {
@@ -1482,5 +1461,155 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
   }
   .four-combat-actions:has(button:last-child:nth-child(5)) button:nth-child(n + 3) img {
     display: none;
+  }
+}
+
+.map-hero {
+  container-type: inline-size;
+  color: var(--ui-muted);
+}
+.map-summary {
+  display: grid;
+  align-items: center;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  gap: 5px 10px;
+  font-size: 12px;
+}
+.map-summary strong,
+.map-route strong {
+  color: var(--ui-text);
+}
+.map-summary .map-heading {
+  grid-column: 1;
+  grid-row: 1;
+  gap: 4px;
+  justify-content: start;
+}
+.map-identity {
+  display: grid;
+  overflow-wrap: anywhere;
+  line-height: 1.25;
+}
+.map-identity [data-hero-name] {
+  margin: 0;
+  font:
+    bold 16px Georgia,
+    serif;
+  color: var(--ui-gold);
+}
+.map-position {
+  justify-self: end;
+  text-align: right;
+}
+.map-position strong {
+  display: block;
+  font-size: 1.12em;
+  font-variant-numeric: tabular-nums;
+}
+.map-vital {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.map-vital .ui-art-icon {
+  width: 1.1em;
+  height: 1.1em;
+  margin: 0;
+}
+.map-vital .battle-meter {
+  display: block;
+  grid-column: 1/-1;
+}
+.map-route {
+  display: flex;
+  align-items: center;
+  gap: 4px 12px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.map-route strong {
+  margin-inline-start: auto;
+}
+.game-shell[data-mode='exploring'] .map-route h1 {
+  font-size: 16px;
+  margin: 0;
+}
+.map-hero .status-chits {
+  margin-top: 8px;
+  border-top: 1px solid #384862;
+  padding-top: 6px;
+}
+@container (min-width:380px) {
+  .map-summary {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    font-size: 14px;
+  }
+  .map-identity {
+    display: flex;
+    gap: 10px;
+    align-items: baseline;
+    flex-wrap: wrap;
+  }
+}
+@container (min-width:640px) {
+  .map-summary {
+    grid-template-columns: minmax(0, 1.2fr) repeat(2, minmax(0, 1fr)) minmax(84px, 0.55fr);
+    gap: clamp(16px, 3cqi, 56px);
+    font-size: clamp(14px, 1.3cqi, 17px);
+  }
+  .map-position {
+    grid-column: 4;
+    grid-row: 1;
+  }
+  .map-summary .map-heading {
+    gap: 6px 16px;
+  }
+  .map-identity {
+    display: grid;
+    gap: 3px;
+  }
+  .map-identity [data-hero-name] {
+    font-size: 1.2em;
+  }
+  .map-vital {
+    gap: 6px;
+  }
+  .map-vital .battle-meter {
+    height: 6px;
+  }
+  .map-route {
+    font-size: 14px;
+  }
+}
+
+@media (max-height: 600px) {
+  .game-shell[data-mode='exploring'] .play-area:has(.map-hero) {
+    row-gap: 6px;
+  }
+  .game-shell[data-mode='exploring'] :is(.map-hero, .context-region) {
+    padding-block: 5px;
+  }
+  .map-hero .status-chits {
+    margin-top: 5px;
+    padding-top: 4px;
+  }
+}
+@container (max-width: 300px) {
+  .map-summary .map-heading {
+    grid-column: 1/-1;
+    padding-inline-end: 58px;
+  }
+  .map-position {
+    grid-column: 2;
+    grid-row: 1;
+  }
+  .map-summary .skill-point-shortcut {
+    font-size: 12px;
+    padding-inline: 6px;
   }
 }

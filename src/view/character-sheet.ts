@@ -4,7 +4,7 @@ import { advancementControls } from './advancement';
 import { uiArtIcon } from './ui-art';
 import type { Checkpoint, BattleState } from '../game/types';
 import { adventureCharacter, withElixir } from '../game/consumable-effects';
-import { classLabel, OFFENSIVE_ACTIONS } from '../game/combat-actions';
+import { resourceName, classLabel, OFFENSIVE_ACTIONS } from '../game/combat-actions';
 import { Equipment, type GearLoadout } from '../game/gear';
 import { EquipmentComparison, equipmentSummary, initiativeText } from './equipment';
 import { classActionValues } from './class-action';
@@ -36,7 +36,7 @@ export function characterDetails(
     <h2><span aria-label="Character name"></span> · <span aria-label="Character class">${classLabel(character)}</span></h2>
     <p aria-label="Character progression">${new Progression(progression).summary}</p>
     <p aria-label="Character attributes">Prowess ${attributes.prowess} · Cunning ${attributes.cunning} · Resistance ${attributes.resistance}</p>
-    <p aria-label="Derived stats">Health <strong>${stats.maxHp}</strong> · Initiative <strong>${initiativeText(pools)}</strong> · Resource capacity <strong>${stats.resourceCapacity}</strong></p>
+    <p aria-label="Derived stats">Health <strong>${stats.maxHp}</strong> · Initiative <strong>${initiativeText(pools)}</strong> · ${resourceName(character)} capacity <strong>${stats.resourceCapacity}</strong></p>
 
     <p aria-label="Combat pools">${OFFENSIVE_ACTIONS[offense].label} <strong>${pools.attack}d10</strong> · Defense <strong>${pools.defense}d10</strong></p>${classActionValues(character)}<button type="button" class="roster-wide" data-view-character aria-haspopup="dialog">View Character</button>
     ${raised.length ? `<p aria-label="Character skills">Raised · ${raised.map((key) => key[0].toUpperCase() + key.slice(1) + ' ' + skills[key]).join(' · ')}</p>` : ''}${controls}

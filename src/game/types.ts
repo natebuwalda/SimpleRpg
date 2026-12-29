@@ -109,7 +109,7 @@ export type TurnRolls = readonly (
       attacks: OpposedRoll[];
       damage: number;
       poisons: number;
-      created: boolean;
+      created: 'ordinary' | 'envenomed' | null;
       consumed: boolean;
     }
   | { kind: 'assassinate'; stealthed: boolean; cost: number; currentResources: number }

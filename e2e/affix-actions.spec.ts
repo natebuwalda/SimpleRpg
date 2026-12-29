@@ -90,7 +90,7 @@ for (const viewport of [
     await expect(group.getByRole('button')).toHaveCount(4);
     await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeEnabled();
     await expect(page.getByRole('button', { name: 'Prepare', exact: true })).toBeEnabled();
-    const input = page.getByRole('spinbutton', { name: 'Resources to spend' });
+    const input = page.getByRole('spinbutton', { name: 'Opportunity to spend' });
     await input.fill('3');
     await expect(group.getByRole('button', { name: 'Bind' })).toBeDisabled();
     await expect(input).toHaveAttribute('aria-invalid', 'true');
@@ -122,5 +122,5 @@ test('two equipped items grant a single action at the higher tier', async ({ pag
   await steps(page, 'right');
   const aid = page.getByRole('button', { name: 'Aid', exact: true });
   await expect(aid).toHaveCount(1);
-  await expect(aid).toHaveAccessibleDescription(/3 Resources.*Restore 3 Health/);
+  await expect(aid).toHaveAccessibleDescription(/3 Mana.*Restore 3 Health/);
 });

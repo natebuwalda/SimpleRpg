@@ -24,7 +24,7 @@ test('fixed character and exact bonus dice are understandable through victory', 
   }
   await page.keyboard.press('Escape');
   await expect(view).toBeFocused();
-  await expect(page.getByLabel('Derived stats')).toHaveText('Health 5 · Initiative 6 · Resource capacity 5');
+  await expect(page.getByLabel('Derived stats')).toHaveText('Health 5 · Initiative 6 · Stamina capacity 5');
   await expect(page.getByLabel('Combat pools')).toHaveText('Strike 5d10 · Defense 4d10');
   await steps(page, 'down');
   // One original ten and a bonus ten: two successes; defense gets one.
@@ -34,7 +34,7 @@ test('fixed character and exact bonus dice are understandable through victory', 
   await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('You: 2 vs 1 → 1 damage.');
   await view.click();
   await expect(dialog.getByLabel('Health', { exact: true })).toHaveAttribute('value', '5');
-  await expect(dialog.getByLabel('Resources', { exact: true })).toContainText('1 / 5');
+  await expect(dialog.getByLabel('Stamina', { exact: true })).toContainText('1 / 5');
   await page.keyboard.press('Escape');
   await page.getByText('Roll details', { exact: true }).click();
   await expect(page.getByLabel('Your attack dice')).toContainText(

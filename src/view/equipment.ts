@@ -1,6 +1,6 @@
 import { Character } from '../game/character';
 import { AFFIX_LABELS, GEAR_AFFIXES } from '../game/affixes';
-import { OFFENSIVE_ACTIONS } from '../game/combat-actions';
+import { OFFENSIVE_ACTIONS, resourceName } from '../game/combat-actions';
 import { adventureCharacter, clampConsumableCaps } from '../game/consumable-effects';
 import {
   Equipment,
@@ -121,12 +121,13 @@ export class EquipmentComparison {
       changed: !!hpChanges.length,
       delta: hpChanges.join(', '),
     });
-    compare('Resource capacity', current.resourceCapacity, next.resourceCapacity);
+    const resource = resourceName(currentHero);
+    compare(resource + ' capacity', current.resourceCapacity, next.resourceCapacity);
     if (checkpoint.currentResources !== undefined && proposed.currentResources !== undefined) {
-      compare('Current Resources', checkpoint.currentResources, proposed.currentResources);
+      compare('Current ' + resource, checkpoint.currentResources, proposed.currentResources);
     }
     if (checkpoint.warriorCharge || proposed.warriorCharge) {
-      compare('Banked Resources', checkpoint.warriorCharge, proposed.warriorCharge);
+      compare('Banked Stamina', checkpoint.warriorCharge, proposed.warriorCharge);
     }
 
     const oldActions = equipped.actionTiers;
@@ -148,8 +149,9 @@ export class EquipmentComparison {
           ? `${label} T${before} lost`
           : `${label} T${before} → T${after} (${signed(after - before)} tiers)`,
     );
+    const resource = resourceName(this.checkpoint.character);
     const reducesCap = ({ label, delta }: StatChange) =>
-      ['Health', 'Resource capacity', 'Current Resources', 'Banked Resources'].includes(label) &&
+      ['Health', resource + ' capacity', 'Current ' + resource, 'Banked Stamina'].includes(label) &&
       !!delta?.startsWith('−');
     const statRows = stats
       .filter((stat) => stat.changed)

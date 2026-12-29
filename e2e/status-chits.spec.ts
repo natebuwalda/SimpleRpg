@@ -82,7 +82,7 @@ test('choosing another action preserves chits and the partially resolved turn', 
   await setCombatFaces(page, [8, ...Array(22).fill(1)]);
   await page.getByRole('button', { name: 'Use item' }).tap();
   await expect(page.getByText('Choose another action to finish this turn.')).toBeVisible();
-  await expect(page.getByLabel('Resources', { exact: true })).toHaveText('5 / 5 Resources');
+  await expect(page.getByLabel('Stamina', { exact: true })).toHaveText('5 / 5 Stamina');
   await expect(momentum).toHaveAttribute('aria-expanded', 'true');
   await expect(page.getByLabel('Hero health')).toHaveText('4 / 7 Health');
   const rows = page.locator('.combat-result').getByRole('listitem');

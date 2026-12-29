@@ -1,6 +1,6 @@
 import { Character } from '../game/character';
 import { heroPortraitUrl } from './hero-art';
-import { classLabel, OFFENSIVE_ACTIONS } from '../game/combat-actions';
+import { classLabel, OFFENSIVE_ACTIONS, resourceName } from '../game/combat-actions';
 import { adventureCharacter } from '../game/consumable-effects';
 import { Equipment, equippedCharacter } from '../game/gear';
 import { isMaterialId, materialLabel } from '../game/materials';
@@ -110,11 +110,11 @@ export function characterManagement(slot: RosterSlot, section: CharacterSection,
       <h2>Combat stats</h2>
       <p class="character-vital">${uiArtIcon('health')}Health <strong>${hp} / ${stats.maxHp}</strong>
         <progress aria-label="Health" value="${hp}" max="${stats.maxHp}"></progress></p>
-      <p class="character-vital">${uiArtIcon('resources')}${resources === undefined ? 'Resource capacity' : 'Resources'}
+      <p class="character-vital">${uiArtIcon('resources')}${resourceName(character)}${resources === undefined ? ' capacity' : ''}
         ${
           resources === undefined
             ? `<strong>${stats.resourceCapacity}</strong>`
-            : `<strong aria-label="Resources">${resources} / ${stats.resourceCapacity}<span class="sr-only"> Resources</span></strong>
+            : `<strong aria-label="${resourceName(character)}">${resources} / ${stats.resourceCapacity}<span class="sr-only"> ${resourceName(character)}</span></strong>
           <progress class="character-resource-meter" aria-hidden="true" value="${resources}" max="${stats.resourceCapacity}"></progress>`
         }</p>
       ${

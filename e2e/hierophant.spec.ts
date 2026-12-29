@@ -110,7 +110,7 @@ test('Hierophant keeps Devotion after escape and previews the same bonus dice on
     await expect(page.getByLabel('Position')).toHaveText('14, 15');
     await page.reload();
     await button('View').click();
-    await expect(page.getByLabel('Resources', { exact: true })).toHaveText('4 / 5 Resources');
+    await expect(page.locator('[aria-label="Devotion"]:not([role=meter])')).toHaveText('4 / 5 Devotion');
     await expect(page.getByLabel('Character class')).toHaveText('Hierophant');
   });
 });
@@ -197,7 +197,7 @@ test('Priest can build Devotion from empty, inspect costs and invoke a Miracle',
     await expect(page.getByRole('status', { name: 'Save status' })).toContainText('Adventure saved');
     await page.reload();
     await button('View').click();
-    await expect(page.getByLabel('Resources', { exact: true })).toHaveText('1 / 5 Resources');
+    await expect(page.locator('[aria-label="Devotion"]:not([role=meter])')).toHaveText('1 / 5 Devotion');
   });
 });
 test('Cultist sees a lethal price, escapes through Absolution or lets the demon collect', async ({

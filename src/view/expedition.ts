@@ -1,3 +1,4 @@
+import { resourceName } from '../game/combat-actions';
 import { consumableDetail } from './items';
 import { victoryGold } from '../game/loot';
 import type { ExpeditionPanel } from '../presentation/game-view-model';
@@ -111,7 +112,7 @@ function routeMarkup(save: ExpeditionProgress, slot: RosterSlot, canChange: bool
       <p class="eyebrow">${final ? 'FINAL ENCOUNTER' : 'CURRENT ENCOUNTER'}</p><h2 id="expedition-current">${current.name}</h2>
       <p>${statuses[current.status]} · Encounter Health ${current.health} / ${current.maximumHealth}</p>
       ${encounterCardArt(current.id)}
-      <p>${uiArtIcon('health')}Health ${vitals.hp} · ${uiArtIcon('resources')}Resources ${vitals.currentResources}</p>
+      <p>${uiArtIcon('health')}Health ${vitals.hp} · ${uiArtIcon('resources')}${resourceName(slot.shared.character)} ${vitals.currentResources}</p>
       ${
         roll
           ? `<div class="expedition-rolls" aria-label="Latest scouting rolls">

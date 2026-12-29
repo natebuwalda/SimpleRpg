@@ -1,3 +1,4 @@
+import { resourceName } from '../game/combat-actions';
 import {
   GAZE_PENALTY,
   MURK_PENALTY,
@@ -77,7 +78,7 @@ function rogueChits(
     add(
       hero,
       'swarm',
-      'Blade Swarm ×' + blades,
+      'Blade Swarm ×' + blades + (envenomed ? ' · ' + envenomed + ' envenomed' : ''),
       envenomed +
         ' envenomed. Each shadow blade rolls ' +
         tier +
@@ -107,14 +108,14 @@ function rogueChits(
       'exploit',
       `Exploit ×${action.stacks}`,
       action.path === 'scout'
-        ? 'Prowl converts stacks to Resources and grants Stealth. Wolf attacks spend stacks before Resources.'
+        ? 'Prowl converts stacks to Opportunity and grants Stealth. Wolf attacks spend stacks before Opportunity.'
         : action.path === 'assassin'
-          ? 'Shadowstep converts stacks into Resources and grants Stealth.'
+          ? 'Shadowstep converts stacks into Opportunity and grants Stealth.'
           : action.path === 'archer'
-            ? 'Take Cover converts all stacks to Resources and grants Stealth, even when acting second.'
+            ? 'Take Cover converts all stacks to Opportunity and grants Stealth, even when acting second.'
             : action.path === 'masterThief' && !action.muggedStacks
               ? 'Act first. Exploit converts stacks for direct damage. Mug converts them for a weapon attack and earns gold on damage, plus a consumable at 3+ stacks.'
-              : 'Exploit converts these stacks to Resources and deals damage. You must go first to use it.',
+              : 'Exploit converts these stacks to Opportunity and deals damage. You must go first to use it.',
       'negative',
     );
 }
@@ -167,7 +168,9 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
       hero,
       'growth',
       `Growth · ${ticks(effects.growth.remaining)}`,
-      'Gives 1 Resource at the start of your turn, up to your available capacity.',
+      'Gives 1 ' +
+        resourceName(battle.baseCharacter) +
+        ' at the start of your turn, up to your available capacity.',
       'positive',
     );
   if (effects.poison)
@@ -299,7 +302,12 @@ export function statusChitMarkup(side: StatusSide, chits: StatusChit[], selected
   return `<div class="status-chits" role="group" aria-label="${side === 'hero' ? 'Hero' : 'Enemy'} effects">
     ${chits
       .map(({ id, label, tone }) => {
-        const art = id === 'arcane-bomb' ? 'discharge' : illustrated.find((action) => action === id);
+        const art =
+          id === 'swarm'
+            ? 'melee'
+            : id === 'arcane-bomb'
+              ? 'discharge'
+              : illustrated.find((action) => action === id);
         return `<button type="button" class="status-chit status-${tone}" data-status-side="${side}" data-status-id="${id}" aria-expanded="${selected === id}" aria-controls="${side}-effect-detail"><span aria-hidden="true">${art ? actionArtIcon(art) : symbol[tone]}</span> ${label}</button>`;
       })
       .join('')}

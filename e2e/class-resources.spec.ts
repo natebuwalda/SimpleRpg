@@ -14,7 +14,7 @@ const adjacent = { x: 14, y: 15 };
 const wizard = { ...checkpoint.character, classId: 'wizard' as const };
 const rogue = { ...checkpoint.character, classId: 'rogue' as const };
 const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
-const resources = (page: Page) => page.getByLabel('Resources', { exact: true });
+const resources = (page: Page) => page.getByLabel(/^(Mana|Stamina|Opportunity)$/);
 const announcement = (page: Page) => page.getByRole('status', { name: 'Combat result' });
 
 async function commandWithDice(page: Page, name: string, faces: number[]) {
@@ -38,16 +38,16 @@ test('Study can hold all preparations and release Missile without dropping the o
     await openStudy(page, name);
     await commandWithDice(page, 'Prepare ' + name, Array(7).fill(1));
   }
-  await expect(resources(page)).toHaveText('1 / 5 Resources');
+  await expect(resources(page)).toHaveText('1 / 5 Mana');
   await expect(page.getByLabel('Active preparations')).toHaveText(/Shield 1.*Nuke 1.*Missile 1.*Rest 1/);
   await openStudy(page, 'Missile');
   await commandWithDice(page, 'Release Missile', Array(7).fill(1));
-  await expect(resources(page)).toHaveText('2 / 5 Resources');
+  await expect(resources(page)).toHaveText('2 / 5 Mana');
   await expect(page.getByLabel('Active preparations')).toHaveText(/Shield 1.*Nuke 1.*Rest 1/);
   await expect(page.getByLabel('Active preparations')).not.toContainText('Missile');
 });
 
-test('Full Preparation blocks new slots while leaving a Resource for casting', async ({ page }) => {
+test('Full Preparation blocks new slots while leaving a Mana for casting', async ({ page }) => {
   await seed(page, { ...checkpoint, character: wizard, position: adjacent });
   await steps(page, 'right');
   await openStudy(page, 'Shield');
@@ -55,7 +55,7 @@ test('Full Preparation blocks new slots while leaving a Resource for casting', a
   await commandWithDice(page, 'Prepare Shield', Array(7).fill(1));
   await expect(button(page, 'Nuke')).toBeEnabled();
   await openStudy(page, 'Rest');
-  await expect(page.getByRole('dialog')).toContainText('1 / 5 Resources free · Preparation 4 / 4');
+  await expect(page.getByRole('dialog')).toContainText('1 / 5 Mana free · Preparation 4 / 4');
   await expect(page.getByRole('dialog')).toContainText('Preparation full');
   await expect(button(page, 'Prepare Rest')).toBeDisabled();
   await page.getByRole('radio', { name: 'Shield', exact: true }).check();
@@ -80,26 +80,26 @@ test('Missile shows its own dice and combines successes against Defense', async 
   await expect(page.getByLabel('Missile dice')).toContainText('Original: 9.');
 });
 
-test('Warrior gains and spends Resources, and Execute uses a strict Health threshold', async ({ page }) => {
+test('Warrior gains and spends Stamina, and Execute uses a strict Health threshold', async ({ page }) => {
   await page.goto('./');
   await page.evaluate(() => {
     Math.random = () => 0;
   });
   await startAdventure(page);
   await walkToEncounter(page);
-  await expect(resources(page)).toHaveText('0 / 7 Resources');
+  await expect(resources(page)).toHaveText('0 / 7 Stamina');
   await expect(button(page, 'Execute')).toBeDisabled();
   await attack(page, [...Array(11).fill(1), 8, ...Array(8).fill(1)]);
-  await expect(resources(page)).toHaveText('2 / 7 Resources');
+  await expect(resources(page)).toHaveText('2 / 7 Stamina');
   await commandWithDice(page, 'Momentum', Array(32).fill(1));
-  await expect(resources(page)).toHaveText('2 / 7 Resources');
+  await expect(resources(page)).toHaveText('2 / 7 Stamina');
   await commandWithDice(page, 'Momentum', Array(32).fill(1));
-  await expect(resources(page)).toHaveText('1 / 7 Resources');
+  await expect(resources(page)).toHaveText('1 / 7 Stamina');
   await expect(page.getByRole('button', { name: 'Momentum ×2' })).toBeVisible();
   await expect(page.getByLabel('Momentum cost')).toHaveText(/Momentum \d+d10 · Cost 2/);
   await attack(page, [8, 8, ...Array(22).fill(1)]);
   await expect(page.getByLabel('Enemy health')).toHaveText('2 / 4 Health');
-  await expect(resources(page)).toHaveText('2 / 7 Resources');
+  await expect(resources(page)).toHaveText('2 / 7 Stamina');
   await expect(button(page, 'Execute')).toBeDisabled();
   await attack(page, Array(24).fill(1));
   await expect(page.getByLabel('Execute threshold')).toHaveText('Execute requires target Health below 3');
@@ -111,20 +111,20 @@ test('Warrior gains and spends Resources, and Execute uses a strict Health thres
   await expect(result.locator('.player-damage')).toHaveCount(0);
 });
 
-test('a Rogue entering at zero can Prepare despite losing initiative and carry Exploit Resources after Run', async ({
+test('a Rogue entering at zero can Prepare despite losing initiative and carry Exploit Opportunity after Run', async ({
   page,
 }) => {
   await seed(page, { ...checkpoint, character: rogue, position: adjacent, currentResources: 0 });
   await steps(page, 'right', 1, [1, 1, 1, 1, 1, 1, 8, 1, 1]);
   const order = page.getByRole('list', { name: 'Turn Order' }).getByRole('listitem');
   await expect(order.first()).toContainText('Slime');
-  await expect(resources(page)).toHaveText('1 / 5 Resources');
+  await expect(resources(page)).toHaveText('1 / 5 Opportunity');
   await attack(page, Array(16).fill(1));
   await expect(button(page, 'Exploit')).toBeDisabled();
   await commandWithDice(page, 'Prepare', Array(7).fill(1));
   await expect(announcement(page)).toHaveText(/^Turn 2\. Slime:.*Prepare:/);
   await expect(order.first()).toContainText('You · 1 success');
-  await expect(resources(page)).toHaveText('0 / 5 Resources');
+  await expect(resources(page)).toHaveText('0 / 5 Opportunity');
   await expect(button(page, 'Prepare')).toBeDisabled();
   await commandWithDice(page, 'Exploit', Array(7).fill(1));
   await expect(page.getByLabel('Enemy health')).toHaveText('3 / 4 Health');
@@ -136,7 +136,7 @@ test('a Rogue entering at zero can Prepare despite losing initiative and carry E
   await expect(page.getByLabel('Position')).toHaveText('14, 15');
   await page.reload();
   await button(page, 'Resume').tap();
-  await expect(resources(page)).toHaveText('1 / 5 Resources');
+  await expect(resources(page)).toHaveText('1 / 5 Opportunity');
 });
 
 test('Wizard reserves a chosen amount, shields hits, and can release at zero available', async ({ page }) => {
@@ -149,13 +149,13 @@ test('Wizard reserves a chosen amount, shields hits, and can release at zero ava
   });
   await steps(page, 'right', 1, [8, 1, 1, 1, 1, 1, ...Array(7).fill(1)]);
   await openStudy(page, 'Shield');
-  const amount = page.getByRole('spinbutton', { name: 'Resources to reserve' });
+  const amount = page.getByRole('spinbutton', { name: 'Mana to reserve' });
   await expect(amount).toHaveAttribute('max', '4');
   await expect(page.getByRole('dialog')).toContainText('Preparation 0 / 4');
   await amount.fill('5');
   await expect(button(page, 'Prepare Shield')).toBeDisabled();
   const incoming = [8, 8, 8, ...Array(10).fill(1)];
-  await expect(resources(page)).toHaveText('5 / 5 Resources');
+  await expect(resources(page)).toHaveText('5 / 5 Mana');
   await amount.fill('1.5');
   await expect(button(page, 'Prepare Shield')).toBeDisabled();
   await expect(announcement(page)).toHaveText('');
@@ -164,7 +164,7 @@ test('Wizard reserves a chosen amount, shields hits, and can release at zero ava
   await expect(amount).toHaveValue('3');
   await expect(page.getByRole('dialog')).toContainText('Block 3 per hit · 2 free');
   await commandWithDice(page, 'Prepare Shield', incoming);
-  await expect(resources(page)).toHaveText('2 / 5 Resources');
+  await expect(resources(page)).toHaveText('2 / 5 Mana');
   await expect(page.getByLabel('Active preparations')).toContainText('Shield 3');
   await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 Health');
   await expect(announcement(page)).toContainText('Shield absorbed 3');
@@ -178,12 +178,12 @@ test('Wizard reserves a chosen amount, shields hits, and can release at zero ava
   await commandWithDice(page, 'Nuke', nukeRound);
   await commandWithDice(page, 'Nuke', nukeRound);
   await expect(button(page, 'Nuke')).toBeDisabled();
-  await expect(resources(page)).toHaveText('0 / 5 Resources');
+  await expect(resources(page)).toHaveText('0 / 5 Mana');
   await openStudy(page, 'Rest');
   await expect(button(page, 'Prepare Rest')).toBeDisabled();
   await page.getByRole('radio', { name: 'Shield', exact: true }).check();
   await commandWithDice(page, 'Release Shield', incoming);
-  await expect(resources(page)).toHaveText('3 / 5 Resources');
+  await expect(resources(page)).toHaveText('3 / 5 Mana');
   await expect(page.getByLabel('Concentration', { exact: true })).toHaveText('Concentration 40%');
   await expect(page.getByLabel('Hero health')).toHaveText('2 / 5 Health');
   await expect(page.getByLabel('Nuke preview')).toContainText('4 potential × ½ × 40% Concentration');
@@ -234,7 +234,7 @@ for (const viewport of [
     await expect(button(page, 'Study')).toBeFocused();
     await expect(announcement(page)).toHaveText('');
     await openStudy(page, 'Shield');
-    await page.getByRole('spinbutton', { name: 'Resources to reserve' }).fill('2');
+    await page.getByRole('spinbutton', { name: 'Mana to reserve' }).fill('2');
     const now = new Date();
     await page.clock.install({ time: now });
     await page.clock.pauseAt(new Date(now.getTime() + 60_000));
@@ -249,6 +249,6 @@ for (const viewport of [
     await page.clock.runFor(300);
     await expect(button(page, 'Study')).toBeFocused();
     await expect(announcement(page)).toHaveText(/^Turn 1\./);
-    await expect(resources(page)).toHaveText('3 / 5 Resources');
+    await expect(resources(page)).toHaveText('3 / 5 Mana');
   });
 }

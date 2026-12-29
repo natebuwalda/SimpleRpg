@@ -1,3 +1,4 @@
+import { withElixir } from '../game/consumable-effects';
 import { MUG_ITEM_STACKS } from '../game/loot';
 import { isPact } from '../game/cultist';
 import { isMiracle } from '../game/priest';
@@ -8,7 +9,9 @@ import { actionArtIcon, uiArtIcon } from './ui-art';
 import type { GameState } from '../game/types';
 import { meditationRecovery } from '../game/preparation';
 import {
+  resourceName,
   classLabel,
+  assassinateBladeDice,
   pounceDice,
   POUNCE_BONUS,
   explosionPower,
@@ -17,14 +20,9 @@ import {
   OFFENSIVE_ACTIONS,
 } from '../game/combat-actions';
 import { gearActionsPanel } from './gear-actions';
-import { resourceText } from './class-action';
+import { battleMeter } from './class-action';
 import { enemyDetails } from './enemy-details';
 import { turnResult } from './turn-details';
-
-function battleMeter(value: number, maximum: number, kind: 'health' | 'resources') {
-  const fill = maximum > 0 ? Math.max(0, Math.min(100, (100 * value) / maximum)) : 0;
-  return `<span class="battle-meter battle-meter-${kind}" aria-hidden="true" style="--battle-meter-fill:${fill}%"></span>`;
-}
 
 function turnOrderDetails(model: BattleViewModel, enemyName: string, heroPortrait: string): string {
   const battle = model.state;
@@ -33,7 +31,7 @@ function turnOrderDetails(model: BattleViewModel, enemyName: string, heroPortrai
   const afterOpening = model.openingOrder;
   const opening = afterOpening
     ? `<div class="opening-prepare"><button type="button" data-combat-command data-action="openingPrepare" aria-describedby="opening-prepare-effect">${actionArtIcon('openingPrepare')}Opening Prepare</button>
-      <p id="opening-prepare-effect">1 Resource · +1 initiative success and Stealth. ${afterOpening[0].combatant === 'hero' ? 'You' : enemyName} would act first. ${enemyName} acts on a Stealth tie.</p></div>`
+      <p id="opening-prepare-effect">1 Opportunity · +1 initiative success and Stealth. ${afterOpening[0].combatant === 'hero' ? 'You' : enemyName} would act first. ${enemyName} acts on a Stealth tie.</p></div>`
     : '';
   const enemy = battle.enemy;
   const spritePath =
@@ -54,7 +52,25 @@ function wizardFocus(model: BattleViewModel): string {
     <meter aria-label="Concentration level" min="0" max="1" value="${classAction.concentration}"></meter></div>${preparationSummary(model.state)}`;
 }
 
-function roguePreview({ state, mugGold, availability, projectedResources }: BattleViewModel) {
+function bladePreview(
+  { blades, envenomed }: { blades: number; envenomed: number },
+  dice: number,
+  defense: number,
+) {
+  return (
+    blades +
+    (blades === 1 ? ' blade' : ' blades') +
+    ' · ' +
+    envenomed +
+    ' envenomed<br>' +
+    dice +
+    'd10 per blade vs ' +
+    defense +
+    'd10 Defense'
+  );
+}
+
+function roguePreview({ state, mugGold, enemyDefense, projectedResources }: BattleViewModel) {
   const action = state.classAction;
   if (action.kind !== 'exploit') return '';
   if (action.path === 'scout') {
@@ -63,7 +79,7 @@ function roguePreview({ state, mugGold, availability, projectedResources }: Batt
       ? 'Wolf · ' +
         fuel +
         ' attacks left · ' +
-        (action.stacks ? 'Stack' : 'Resource') +
+        (action.stacks ? 'Stack' : 'Opportunity') +
         ' next' +
         (action.stealthed ? ' · Stealth +2 dice' : '') +
         (pounceDice(state.turnOrder) ? ` · Pounce +${POUNCE_BONUS} dice` : '')
@@ -71,14 +87,20 @@ function roguePreview({ state, mugGold, availability, projectedResources }: Batt
     return '<div class="battle-class-values"><span>' + text + '</span></div>';
   }
   if (action.path === 'assassin') {
-    const reason = availability.find((item) => item.action === 'assassinate')?.reason;
+    const swarm = action.swarm;
+    const preview = swarm?.blades
+      ? bladePreview(
+          swarm,
+          assassinateBladeDice(withElixir(state.baseCharacter, state.items.activeElixir), swarm.tier),
+          enemyDefense,
+        )
+      : 'No blades';
     return (
-      '<div class="battle-class-values"><span>' +
-      'Toxin Flask T' +
+      '<div class="battle-class-values"><span>Toxin Flask T' +
       action.toxinTier +
-      ' · ' +
-      (reason ?? 'Assassinate · ' + (action.swarm?.blades ?? 0) + ' blades · Cost 2') +
-      '</span></div>'
+      ' · Assassinate · ' +
+      preview +
+      ' · Cost 2 Opportunity</span></div>'
     );
   }
   if (action.path === 'archer')
@@ -196,7 +218,9 @@ function battleControls({ wolf, state, pools }: BattleViewModel) {
       attack +
       '</h2><p>Attack pool <strong>' +
       pools.attack +
-      'd10</strong> · Resource cost <strong>0</strong></p></div>',
+      'd10</strong> · ' +
+      resourceName(state.baseCharacter) +
+      ' cost <strong>0</strong></p></div>',
   };
 }
 
@@ -224,7 +248,7 @@ export function battleScreen(
   const controls = battleControls(model);
   const encounter = enemyDetails(battle);
   return `
-  <div class="result-region" role="region" aria-label="Current turn" tabindex="0"><h2 class="current-turn-title">Current turn</h2>${battle.lastTurn ? turnResult(battle.lastTurn, enemyName) : `<p class="description combat-result">${openingForecast(model)}</p>`}</div>
+  <div class="result-region" role="region" aria-label="Current turn" tabindex="0"><h2 class="current-turn-title">Current turn</h2>${battle.lastTurn ? turnResult(battle.lastTurn, enemyName, resourceName(character)) : `<p class="description combat-result">${openingForecast(model)}</p>`}</div>
   <div class="combat-sidebar"><div class="hero-region">
   <div class="combat-stats">
     <section class="combatant combat-hero" aria-labelledby="combat-hero-name" ${model.firstCombatant === 'hero' ? 'data-acts-first' : ''}>
@@ -233,7 +257,7 @@ export function battleScreen(
       <p class="combatant-meta">${classLabel(character)} · Level ${progression.level}</p>
       <div class="battle-vital">${uiArtIcon('health')}<strong class="combatant-health" aria-label="Hero health">${battle.heroHp} / ${battle.maxHeroHp} Health</strong>
       ${battleMeter(battle.heroHp, battle.maxHeroHp, 'health')}</div>
-      <div class="battle-vital">${uiArtIcon('resources')}<p class="combatant-meta" aria-label="Resources">${resourceText(actionState.currentResources, actionState.maxResources)}</p>
+      <div class="battle-vital">${uiArtIcon('resources')}<p class="combatant-meta" aria-label="${resourceName(character)}">${actionState.currentResources} / ${actionState.maxResources} ${resourceName(character)}</p>
       ${actionState.kind === 'cleric' ? '' : battleMeter(actionState.currentResources, actionState.maxResources, 'resources')}</div>
       ${devotionMeter(actionState)}
       ${wizardFocus(model)}

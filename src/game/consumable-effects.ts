@@ -68,7 +68,7 @@ export class Consumables {
     if (item.kind === 'health-potion' && values.hp >= values.maxHp) return 'Health is full.';
     if (item.kind === 'resource-potion') {
       if (this.state.overextended > 0) return 'Overextended blocks Resource Potions.';
-      if (values.currentResources >= values.availableCapacity) return 'Available Resources are full.';
+      if (values.currentResources >= values.availableCapacity) return 'Already full.';
     }
     return null;
   }

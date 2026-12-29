@@ -160,7 +160,10 @@ test('hidden attacks leave blades after rolling, even on misses. Visible attacks
   const ready = new Battle(built).resolveTurn('shadowstep', { rng: miss });
   const first = new Battle(ready).resolveTurn('envenom', { rng: miss });
   expect(first.classAction).toMatchObject({ swarm: { tier: 4, blades: 1, envenomed: 1 }, stealthed: true });
-  expect(first.lastTurn?.find((e) => e.kind === 'swarm')).toMatchObject({ attacks: [], created: true });
+  expect(first.lastTurn?.find((e) => e.kind === 'swarm')).toMatchObject({
+    attacks: [],
+    created: 'envenomed',
+  });
   const second = new Battle(first).resolveTurn('melee', { rng: miss });
   expect(second.classAction).toMatchObject({ swarm: { blades: 2, envenomed: 1 }, stealthed: false });
   const visible = new Battle(second).resolveTurn('melee', { rng: miss });
@@ -182,7 +185,7 @@ test('Assassinate spends every blade against separate Defense rolls, including b
     turnOrder: [s.initiative.enemy, s.initiative.hero],
   }).resolveTurn('assassinate', { rng: () => 0.75 });
   const volley = end.lastTurn?.find((e) => e.kind === 'swarm');
-  expect(volley).toMatchObject({ poisons: 2, consumed: true, created: false, damage: 0 });
+  expect(volley).toMatchObject({ poisons: 2, consumed: true, created: null, damage: 0 });
   expect(volley?.attacks).toHaveLength(3);
   for (const r of volley?.attacks ?? []) {
     expect(r.attack.original.length).toBe(

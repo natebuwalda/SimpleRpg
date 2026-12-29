@@ -121,30 +121,37 @@ test('Archer can Shoot, Take Cover and pin on a phone', async ({ page }) => {
   });
 });
 
-test('Assassin starts in Stealth with Ambush and spends two Resources on Assassinate', async ({ page }) => {
+test('Assassin starts in Stealth with Ambush and spends two Opportunity on Assassinate', async ({ page }) => {
   await withRogue(page, 'Assassin', async (button) => {
     await expect(page.getByRole('region', { name: 'Current turn' })).toContainText('Ambush');
     await expect(button('Stealth')).toBeVisible();
     await expect(button('Assassinate')).toBeEnabled();
     await setCombatFaces(page, Array(150).fill(1));
     await button('Strike').click();
+    const result = page.getByRole('region', { name: 'Current turn' });
+    await expect(result).toContainText('Blade Swarm · Added a blade.');
+    await expect(button('Blade Swarm ×1')).toBeVisible();
     await button('Shadowstep').click();
     await button('Envenom').click();
-    await expect(button('Blade Swarm ×2')).toBeVisible();
+    await expect(button('Blade Swarm ×2 · 1 envenomed')).toBeVisible();
+    await expect(result).toContainText('1 attack, 0 damage. Added an envenomed blade.');
+    await expect(page.locator('.battle-class-values')).toContainText(
+      /2 blades · 1 envenomed.*4d10 per blade vs 4d10 Defense · Cost 2 Opportunity/,
+    );
     await expect(page.getByRole('button', { name: 'Stealth' })).toBeVisible();
     await expect(button('Assassinate')).toBeInViewport({ ratio: 1 });
     await button('Assassinate').click();
-    await expect(button('Blade Swarm ×2')).toHaveCount(0);
+    await expect(button('Blade Swarm ×2 · 1 envenomed')).toHaveCount(0);
     await expect(button('Assassinate')).toBeDisabled();
     await expect(page.getByRole('button', { name: 'Stealth' })).toHaveCount(0);
   });
 });
 
-test('Scout can transform freely on a phone and spend stacks before Resources', async ({ page }) => {
+test('Scout can transform freely on a phone and spend stacks before Opportunity', async ({ page }) => {
   await withRogue(page, 'Scout', async (button) => {
     await setCombatFaces(page, Array(150).fill(1));
     await button('Strike').click();
-    const before = await page.getByLabel('Resources', { exact: true }).first().textContent();
+    const before = await page.getByLabel('Opportunity', { exact: true }).first().textContent();
     await button('Wolf Form').click();
     await expect(button('Run')).toHaveCount(0);
     await expect(button('Strike')).toHaveCount(0);
@@ -154,7 +161,7 @@ test('Scout can transform freely on a phone and spend stacks before Resources', 
       await spritePixelMismatches(page, './sprites/classes/scout-wolf-battle.png', { x: 132, y: 208 }),
     ).toBeLessThanOrEqual(1);
     await button('Bite').click();
-    await expect(page.getByLabel('Resources', { exact: true }).first()).toHaveText(before!);
+    await expect(page.getByLabel('Opportunity', { exact: true }).first()).toHaveText(before!);
     await button('Human Form').click();
     await expect(button('Run')).toBeEnabled();
     expect(

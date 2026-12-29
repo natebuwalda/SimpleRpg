@@ -39,8 +39,8 @@ type Callbacks = {
 const descriptions: Record<string, string> = {
   ...SKILL_DESCRIPTIONS,
   prowess: 'Attack · Health · Initiative',
-  cunning: 'Initiative · Nuke · Resource capacity',
-  resistance: 'Health · Defense · Heal and Smite · Resource capacity',
+  cunning: 'Initiative · Nuke',
+  resistance: 'Health · Defense · Heal and Smite',
 };
 const label = (key: string) => key[0].toUpperCase() + key.slice(1);
 
@@ -86,12 +86,15 @@ export function mountCharacterCreation(root: HTMLElement, callbacks: Callbacks, 
     const character = { ...draft, classId: draft.classId };
     return { gear, build: withElixir(new Equipment(gear).applyTo(character), respec?.activeElixir ?? null) };
   }
+  function capacityLabel() {
+    return (draft.classId ? CLASS_DEFINITIONS[draft.classId].resource : 'Resource') + ' capacity';
+  }
   function stats() {
     const { build, gear } = previewBuild();
     const stats = new Character(build).stats,
       pools = attackPreview(build);
     const actions = draft.classId ? CLASS_DEFINITIONS[draft.classId].classActions : [];
-    return `<section class="creation-derived" aria-label="Derived stats"><h2>Your build</h2><div class="creation-stats"><div>Health<strong aria-label="Maximum Health">${stats.maxHp}</strong></div><div>Initiative<strong aria-label="Creation initiative">${stats.initiative}</strong></div><div>Resource capacity<strong aria-label="Creation resource capacity">${stats.resourceCapacity}</strong></div></div>${pools ? `<div class="creation-pools"><span>${pools.label} <strong aria-label="Creation attack pool">${pools.attack}d10</strong></span><span>Defense <strong aria-label="Creation defense pool">${pools.defense}d10</strong></span>${draft.classId === 'cleric' ? `<span>Heal and Smite <strong aria-label="Creation Heal and Smite pool">${getClericPool(build)}d10 · ${getClericPool(build, 'smite')}d10</strong></span>` : ''}${draft.classId === 'wizard' ? `<span>Nuke <strong aria-label="Creation Nuke damage">${getNukeDamage(build)} base damage</strong></span>` : ''}</div>` : ''}${actions
+    return `<section class="creation-derived" aria-label="Derived stats"><h2>Your build</h2><div class="creation-stats"><div>Health<strong aria-label="Maximum Health">${stats.maxHp}</strong></div><div>Initiative<strong aria-label="Creation initiative">${stats.initiative}</strong></div><div>${capacityLabel()}<strong aria-label="Creation resource capacity">${stats.resourceCapacity}</strong></div></div>${pools ? `<div class="creation-pools"><span>${pools.label} <strong aria-label="Creation attack pool">${pools.attack}d10</strong></span><span>Defense <strong aria-label="Creation defense pool">${pools.defense}d10</strong></span>${draft.classId === 'cleric' ? `<span>Heal and Smite <strong aria-label="Creation Heal and Smite pool">${getClericPool(build)}d10 · ${getClericPool(build, 'smite')}d10</strong></span>` : ''}${draft.classId === 'wizard' ? `<span>Nuke <strong aria-label="Creation Nuke damage">${getNukeDamage(build)} base damage</strong></span>` : ''}</div>` : ''}${actions
       .map((key) => {
         const { label, description } = CLASS_ACTION_DEFINITIONS[key];
         return `<p class="creation-rule"><strong>${label}</strong> · ${description}</p>`;
@@ -101,7 +104,7 @@ export function mountCharacterCreation(root: HTMLElement, callbacks: Callbacks, 
   function rows(group: AllocationGroup) {
     const row = (key: string) => {
       const value = (draft[group] as Record<string, number>)[key];
-      return `<div class="allocation-row"><div><strong>${label(key)}</strong><small>${descriptions[key]}</small></div><button type="button" data-group="${group}" data-key="${key}" data-delta="-1" aria-label="Decrease ${key}">−</button><output aria-label="${label(key)} rating" data-rating="${key}">${value}</output><button type="button" data-group="${group}" data-key="${key}" data-delta="1" aria-label="Increase ${key}">+</button></div>`;
+      return `<div class="allocation-row"><div><strong>${label(key)}</strong><small>${descriptions[key]}${key === 'cunning' || key === 'resistance' ? ' · <span data-capacity-label></span>' : ''}</small></div><button type="button" data-group="${group}" data-key="${key}" data-delta="-1" aria-label="Decrease ${key}">−</button><output aria-label="${label(key)} rating" data-rating="${key}">${value}</output><button type="button" data-group="${group}" data-key="${key}" data-delta="1" aria-label="Increase ${key}">+</button></div>`;
     };
     return group === 'attributes'
       ? Object.keys(draft.attributes).map(row).join('')
@@ -137,6 +140,8 @@ export function mountCharacterCreation(root: HTMLElement, callbacks: Callbacks, 
     const group = step === 'review' ? 'skills' : step;
     const counter = root.querySelector('[data-points]');
     if (counter) counter.textContent = `${remainingPoints(draft, group)} points left`;
+    for (const element of root.querySelectorAll('[data-capacity-label]'))
+      element.textContent = capacityLabel();
     const statsElement = root.querySelector('.creation-derived');
     if (statsElement) statsElement.outerHTML = stats();
     const next = root.querySelector<HTMLButtonElement>(

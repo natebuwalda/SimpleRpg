@@ -88,18 +88,18 @@ const warrior: ClassStrategy<'momentum'> = {
     if (command === CombatCommand.Bloodlust) {
       if (!state.meleeWeapon) return 'Bloodlust requires a Melee weapon.';
       if (!action.stacks) return 'Requires Momentum.';
-      return currentResources > 0 ? null : 'Bloodlust requires at least one Resource.';
+      return currentResources > 0 ? null : 'Bloodlust requires at least one Stamina.';
     }
     if (command === CombatCommand.Momentum) {
       if (!state.meleeWeapon) return 'Momentum requires a Melee weapon.';
       return action.stacks <= BigInt(currentResources)
         ? null
-        : 'Momentum costs one Resource per current stack.';
+        : 'Momentum costs one Stamina per current stack.';
     }
     if (command === CombatCommand.Execute)
       return state.enemyHp < currentResources
         ? null
-        : 'Execute requires less target Health than your current Resources.';
+        : 'Execute requires less target Health than your current Stamina.';
     return unavailable;
   },
   play(action, { command, heroHp, maxHeroHp, heroAttack }) {
@@ -134,7 +134,9 @@ const scout: ClassStrategy<'exploit'> = {
     if (command === 'prowl') return action.stacks > 0n ? null : 'Prowl requires an Exploit stack.';
     if (command !== 'wolfForm') return unavailable;
     if (!state.meleeWeapon || state.offense !== 'melee') return 'Wolf Form requires a Melee weapon.';
-    return action.stacks > 0n || action.currentResources > 0 ? null : 'Wolf Form needs a stack or Resource.';
+    return action.stacks > 0n || action.currentResources > 0
+      ? null
+      : 'Wolf Form needs a stack or 1 Opportunity.';
   },
   play(action, { command, heroAttack, turnOrder }) {
     if (command === 'prowl') {
@@ -162,9 +164,9 @@ const assassin: ClassStrategy<'exploit'> = {
     if (!state.meleeWeapon || state.offense !== 'melee') return 'Assassin skills require a Melee weapon.';
     if (command === 'shadowstep')
       return action.stacks > 0n ? null : 'Shadowstep requires at least one Exploit stack.';
-    if (command === 'envenom') return currentResources >= 1 ? null : 'Envenom requires one Resource.';
+    if (command === 'envenom') return currentResources >= 1 ? null : 'Envenom requires one Opportunity.';
     if (!action.stealthed) return 'Assassinate requires Stealth.';
-    return currentResources >= 2 ? null : 'Assassinate requires two Resources.';
+    return currentResources >= 2 ? null : 'Assassinate requires two Opportunity.';
   },
   play(action, { command, heroAttack, vulnerable }) {
     if (command === 'shadowstep') {
@@ -198,7 +200,7 @@ const archer: ClassStrategy<'exploit'> = {
     if (state.offense !== 'ranged') return 'Archer skills require a Ranged weapon.';
     if (command === 'takeCover')
       return action.stacks > 0n ? null : 'Take Cover requires at least one Exploit stack.';
-    return currentResources >= 2 ? null : 'This shot requires two Resources.';
+    return currentResources >= 2 ? null : 'This shot requires two Opportunity.';
   },
   play(action, { command, heroAttack }) {
     if (command === 'takeCover') {
@@ -220,7 +222,7 @@ const rogue: ClassStrategy<'exploit'> = {
     if (command === CombatCommand.OpeningPrepare && !action.openingPrepareAvailable)
       return 'Opening Prepare is available before the first round.';
     if (command === CombatCommand.Prepare || command === CombatCommand.OpeningPrepare)
-      return currentResources > 0 ? null : 'Prepare requires one Resource.';
+      return currentResources > 0 ? null : 'Prepare requires one Opportunity.';
     if (command === CombatCommand.Mug) {
       if (action.path !== 'masterThief') return unavailable;
       if (action.muggedStacks) return 'Already mugged. Collect the bonus on victory.';
@@ -278,15 +280,15 @@ function dischargeReason(action: WizardAction, slot: StudySlot) {
 function studyReason(action: WizardAction, slot: StudySlot, currentResources: number, amount?: number) {
   if (!isStudySlot(slot) || !studySlots(action.path).includes(slot)) return unavailable;
   if (action.slots[slot] > 0) return null;
-  if (currentResources === 0) return 'Study requires an available Resource.';
+  if (currentResources === 0) return 'Study requires available Mana.';
   const remaining = remainingPreparation(action.damage, action.slots);
   if (!remaining) return 'Preparation full. Release a slot to make room.';
   if (amount !== undefined && amount > remaining && remaining < currentResources)
     return 'Only ' + remaining + ' Preparation remaining.';
-  if (slot === 'nuke' && amount !== 1) return 'Nuke reserves exactly one Resource.';
+  if (slot === 'nuke' && amount !== 1) return 'Nuke reserves exactly one Mana.';
   return validResourceAmount(amount, currentResources)
     ? null
-    : 'Enter a whole number within your available Resources.';
+    : 'Enter a whole number within your available Mana.';
 }
 const wizard: ClassStrategy<'nuke'> = {
   reason(action, { command, currentResources, amount, slot = 'shield' }) {
@@ -295,17 +297,17 @@ const wizard: ClassStrategy<'nuke'> = {
       if (action.path !== 'archmage') return unavailable;
       return meditationRecovery(action.maxResources, currentResources, action.slots) > 0
         ? null
-        : 'No unreserved Resources to restore.';
+        : 'No unreserved Mana to restore.';
     }
     if (command === 'explosion')
       return action.path !== 'evoker'
         ? unavailable
         : currentResources > 0
           ? null
-          : 'Explosion requires one available Resource.';
+          : 'Explosion requires one available Mana.';
     if (command === CombatCommand.Nuke) {
       if (action.path === 'evoker' || action.path === 'abjurer') return unavailable;
-      return currentResources > 0 ? null : 'Nuke requires one available Resource.';
+      return currentResources > 0 ? null : 'Nuke requires one available Mana.';
     }
     if (command === CombatCommand.Study) return studyReason(action, slot, currentResources, amount);
     return unavailable;
@@ -380,9 +382,8 @@ const cleric: ClassStrategy<'cleric'> = {
         : null;
     }
     if (command === CombatCommand.Heal)
-      return currentResources > 0 ? null : 'Heal requires at least one Resource.';
-    if (command === CombatCommand.Smite)
-      return currentResources < maxResources ? null : 'Resources are full.';
+      return currentResources > 0 ? null : 'Heal requires at least one Devotion.';
+    if (command === CombatCommand.Smite) return currentResources < maxResources ? null : 'Devotion is full.';
     return unavailable;
   },
   play(action, turn): Outcome | undefined {

@@ -7,7 +7,7 @@ import { Consumables } from './consumable-effects';
 import { AFFIX_LABELS, isGearAffix, type GearAffix } from './affixes';
 import type { BattleClassAction, BattleState, InitiativeResult, TurnOrder } from './types';
 import { GAZE_PENALTY, MURK_PENALTY, gazeInBindPreview } from './boss-combat';
-import { CombatCommand, isWolfAttack } from './combat-actions';
+import { CombatCommand, isWolfAttack, resourceName } from './combat-actions';
 import { MAX_COMBAT_POOL } from './dice';
 
 function rankInitiative(hero: InitiativeResult, enemyOrder: InitiativeResult): TurnOrder {
@@ -106,13 +106,14 @@ function gearActionReason(state: BattleState, command: GearAffix, currentResourc
   if (!tier) return 'Equip gear that grants this action.';
   if (command === CombatCommand.Growth) return null;
   if (command === CombatCommand.Bind) {
-    if (currentResources === 0) return 'Bind requires at least one Resource.';
+    if (currentResources === 0)
+      return 'Bind requires at least one ' + resourceName(state.baseCharacter) + '.';
     const max = Math.min(tier, currentResources);
     return validResourceAmount(amount, max) ? null : `Enter a whole number from 1 to ${max} for Bind.`;
   }
   return currentResources >= tier
     ? null
-    : `${AFFIX_LABELS[command]} requires ${tier} ${tier === 1 ? 'Resource' : 'Resources'}.`;
+    : `${AFFIX_LABELS[command]} requires ${tier} ${resourceName(state.baseCharacter)}.`;
 }
 
 export function canUseCombatCommand(

@@ -34,7 +34,7 @@ export function studyMenu(
   const focus = battle.heroStart.concentration ?? action.concentration;
   return {
     title: 'Study',
-    summary: `${available} / ${action.maxResources} Resources free · Preparation ${reservedPoints(action.slots)} / ${action.damage}`,
+    summary: `${available} / ${action.maxResources} Mana free · Preparation ${reservedPoints(action.slots)} / ${action.damage}`,
     hint:
       action.path === 'abjurer' ? 'One turn · Concentration scales aura dice' : 'Confirming uses one turn',
     choices: studySlots(action.path).map((slot) => {
@@ -47,9 +47,7 @@ export function studyMenu(
         status: held ? `${held} reserved` : '',
         confirm: (held ? 'Release ' : 'Prepare ') + label,
         amount:
-          held || !reservable || slot === 'nuke'
-            ? undefined
-            : { label: 'Resources to reserve', max: reservable },
+          held || !reservable || slot === 'nuke' ? undefined : { label: 'Mana to reserve', max: reservable },
         preview(value) {
           const reason = battle.unavailableReason('study', value, slot);
           const free = available + held - (held ? 0 : value);
@@ -68,7 +66,7 @@ export function studyMenu(
                 rest: `+${Math.min(100, value * 10)}% per turn`,
               }[slot];
           const warning =
-            (slot === 'nuke' || slot === 'explosion') && !held && !free ? ' · No Resource left to cast' : '';
+            (slot === 'nuke' || slot === 'explosion') && !held && !free ? ' · No Mana left to cast' : '';
           return { reason, text: `${change} · ${free} free${warning}` };
         },
       };
@@ -101,7 +99,7 @@ export function dischargeMenu(
   };
   return {
     title: 'Discharge',
-    summary: 'Spend one aura and its reserved Resources',
+    summary: 'Spend one aura and its reserved Mana',
     hint: 'Study releases it for a refund instead',
     choices: (['retribution', 'immolation', 'celerity'] as const).map((slot) => {
       const held = action.slots[slot];

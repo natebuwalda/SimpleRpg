@@ -296,7 +296,7 @@ p {
   font-size: 13px;
 }
 .combatant-health,
-.combatant-meta[aria-label='Resources'] {
+.battle-vital .combatant-meta {
   font-variant-numeric: tabular-nums;
 }
 .status-chits {
@@ -1085,9 +1085,7 @@ footer {
 .current-turn-title {
   display: none;
 }
-.desktop-hero {
-  display: none;
-}
+
 .combat-sidebar {
   display: contents;
 }
@@ -1200,14 +1198,6 @@ footer {
 }
 
 @media (min-width: 570px) and (max-height: 600px) {
-  .game-shell[data-mode='exploring'] .map-heading h1 {
-    flex: 1;
-    min-width: 0;
-    font-size: 20px;
-  }
-  .game-shell[data-mode='exploring'] .map-heading:has(.skill-point-shortcut) h1 {
-    font-size: 16px;
-  }
   .game-shell[data-mode='exploring'] {
     width: min(100%, 900px);
   }
@@ -1313,17 +1303,6 @@ footer {
     width: auto;
     margin: 10px 0 0;
     box-shadow: none;
-  }
-  .desktop-hero {
-    display: grid;
-    gap: 2px;
-    margin: 0 0 6px;
-    font-size: 13px;
-    color: var(--ui-muted);
-    overflow-wrap: anywhere;
-  }
-  .desktop-hero strong {
-    color: var(--ui-text);
   }
 }
 

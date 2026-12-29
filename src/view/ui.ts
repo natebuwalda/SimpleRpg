@@ -23,7 +23,7 @@ import { readConsumable, type ConsumableId } from '../game/consumables';
 import { ExplorationItems } from '../game/consumable-effects';
 import { mountShop } from './shop';
 import { heroPortraitUrl } from './hero-art';
-import { CombatCommand, classLabel } from '../game/combat-actions';
+import { CombatCommand, resourceName } from '../game/combat-actions';
 import { BESTIARY } from '../game/monsters';
 import { Equipment, parseGearLoadout, type GearLoadout } from '../game/gear';
 import { bindPreviewText } from './gear-actions';
@@ -37,11 +37,11 @@ import {
   type StatusSide,
 } from './status-chits';
 import { mountCharacterCreation } from './character-creation';
-import { resourceText } from './class-action';
+import { mapHeader } from './map-header';
 import { mountRoster } from './roster';
 import { mountConfirmation } from './confirmation';
 import type { CharacterId, RosterObservation, RosterSlot } from '../game/roster';
-import { skillPointIndicator } from './advancement';
+
 import { mountCharacterDialog } from './character-dialog';
 import { characterDetails } from './character-sheet';
 import { combatHistory, rollDetails, turnResult } from './turn-details';
@@ -216,7 +216,7 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
           ? new ExplorationItems(currentState.checkpoint, currentExpedition).unavailableReason(chosenItem)
           : 'Using an item here requires a current saved adventure.';
     root.querySelector('[data-item-preview]')!.innerHTML =
-      `<p>${consumableDetail(chosenItem)}</p><p>${consumableDescription(chosenItem, true)}</p>`;
+      `<p>${consumableDetail(chosenItem)}</p><p>${consumableDescription(chosenItem, 'checkpoint' in currentState ? resourceName(currentState.checkpoint.character) : 'Resources', true)}</p>`;
     reasonText.textContent = reason ?? '';
     reasonText.hidden = !reason;
     select.disabled = busy;
@@ -571,14 +571,13 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
 
   const describeParticipants = (state: AdventureState) => {
     const { maxHp, resourceCapacity } = characterVitals(state.checkpoint);
-    const { character, progression } = state.checkpoint;
+    const { character } = state.checkpoint;
     const heroPortrait = heroPortraitUrl(character);
-    const heroIdentity = `<p class="desktop-hero"><strong data-hero-name></strong><span>${classLabel(character)} · Level ${progression.level}</span></p>`;
     const { currentResources } = state.checkpoint;
     const checkpointResources =
       currentResources === undefined
         ? ''
-        : `<p class="battle-pools" aria-label="Resources">${resourceText(currentResources, resourceCapacity)}</p>`;
+        : `<p class="battle-pools" aria-label="${resourceName(character)}">${currentResources} / ${resourceCapacity} ${resourceName(character)}</p>`;
     const enemyName =
       state.kind === GameStateKind.Battle
         ? battleEnemyName(state.battle)
@@ -587,7 +586,7 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
           : state.enemySpecies
             ? BESTIARY[state.enemySpecies].name
             : 'Monster';
-    return { maxHp, character, heroPortrait, heroIdentity, checkpointResources, enemyName };
+    return { maxHp, character, heroPortrait, resourceCapacity, checkpointResources, enemyName };
   };
 
   function updateDrafts(state: GameState) {
@@ -808,7 +807,7 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
 
       const { previousChits, chitsFor, chitDetail } = updateStatusChits(state);
 
-      const { maxHp, character, heroPortrait, heroIdentity, checkpointResources, enemyName } =
+      const { maxHp, character, heroPortrait, resourceCapacity, checkpointResources, enemyName } =
         describeParticipants(state);
 
       const adventure = adventureViewModel(state, gatePending);
@@ -841,9 +840,7 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
           root.querySelector('.map-scene-caption')!.textContent =
             `${biome[0].toUpperCase() + biome.slice(1)} · ${expedition ? 'Effective Wave' : 'Wave'} ${state.checkpoint.wave}`;
           root.querySelector('#screen')!.innerHTML = `
-        <div class="hero-region"><div class="eyebrow">${expedition?.routeName ?? state.checkpoint.world.tileset}</div><div class="map-heading"><h1>${expedition?.node ?? 'Find your way.'}</h1>${canChange ? skillPointIndicator(state.checkpoint.progression, true) : ''}</div>${heroIdentity}
-        <div class="stats"><div>${uiArtIcon('health')}HERO <strong aria-label="Hero health">${state.checkpoint.hp} / ${maxHp} Health</strong>${chitsFor('hero')}</div><span>POSITION <strong aria-label="Position">${state.checkpoint.position.x}, ${state.checkpoint.position.y}</strong></span></div>
-        ${checkpointResources}${expedition ? `<p aria-label="Fortitude">${uiArtIcon('fortitude')}${expedition.fortitude} / ${expedition.maximumFortitude} Fortitude</p>` : ''}</div><div class="context-region"><p class="description"><span aria-label="Monsters remaining">${remainingText}</span><br>${remaining === 0 ? (roomStatus === 'open' ? 'Ordinary monsters defeated.' : canFind ? 'The clearing is peaceful.' : 'There are no higher waves.') : expedition ? 'Clear the encounter to claim its rewards.' : 'Explore the clearing.'}</p>
+        ${mapHeader(state.checkpoint, maxHp, resourceCapacity, canChange, chitsFor('hero'), expedition)}<div class="context-region"><p class="description"><span aria-label="Monsters remaining">${remainingText}</span><br>${remaining === 0 ? (roomStatus === 'open' ? 'Ordinary monsters defeated.' : canFind ? 'The clearing is peaceful.' : 'There are no higher waves.') : expedition ? 'Clear the encounter to claim its rewards.' : 'Explore the clearing.'}</p>
         <nav class="dpad" aria-label="Movement"><button data-direction="up" aria-label="Move up" ${movementDisabled}>↑</button><button data-direction="left" aria-label="Move left" ${movementDisabled}>←</button><button data-direction="down" aria-label="Move down" ${movementDisabled}>↓</button><button data-direction="right" aria-label="Move right" ${movementDisabled}>→</button></nav>${bossNotice}${chitDetail('hero')}${expedition ? `<button data-action="retreatExpedition" ${canChange ? '' : 'disabled'}>Retreat</button>` : ''}</div>
         <div class="detail-region"><img class="map-rail-portrait" src="${heroPortrait}" width="128" height="128" alt=""><details class="game-details" data-map-details ${keepMapDetailsOpen ? 'open' : ''}><summary>${uiArtIcon('map-details')}Map Details</summary>
         <div class="detail-content"><p aria-label="World size">${state.checkpoint.world.width} × ${state.checkpoint.world.height} tiles</p>
@@ -950,7 +947,7 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
             updateItemControls();
           }
           if (state.kind === GameStateKind.Exploring && turn)
-            context.insertAdjacentHTML('beforeend', turnResult(turn, enemyName));
+            context.insertAdjacentHTML('beforeend', turnResult(turn, enemyName, resourceName(character)));
         };
 
         const insertExplorationControls = () => {
@@ -980,7 +977,7 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
         const insertCharacterAndHistory = () => {
           details.insertAdjacentHTML(
             'beforeend',
-            rollDetails(turn, enemyName) +
+            rollDetails(turn, enemyName, resourceName(character)) +
               characterDetails(state.checkpoint, {
                 canSpend: state.kind === GameStateKind.Exploring && canChange,
                 open: keepSheetOpen,
@@ -994,7 +991,10 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
           if (keepEquipmentStatsOpen)
             screen.querySelector('[data-equipment-picker] .equipment-stats')?.setAttribute('open', '');
           if (hasEncounter && (state.kind === GameStateKind.Battle || history.length))
-            details.insertAdjacentHTML('beforeend', combatHistory(history, enemyName, keepHistoryOpen));
+            details.insertAdjacentHTML(
+              'beforeend',
+              combatHistory(history, enemyName, keepHistoryOpen, resourceName(character)),
+            );
           if (keepRollsOpen) screen.querySelector('[data-roll-details]')?.setAttribute('open', '');
           arrangeBattleDetails();
         };

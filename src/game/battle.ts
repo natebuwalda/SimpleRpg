@@ -35,6 +35,7 @@ import {
   getClericPool,
   isWolfAttack,
   getNukeDamage,
+  assassinateBladeDice,
   momentumAttackDice,
   auraDice,
   getStealthPool,
@@ -376,10 +377,10 @@ function playRound(
     if (command !== 'melee' && command !== 'envenom' && command !== 'assassinate') return;
     const { tier, blades, envenomed } = before.swarm;
     const consumed = command === 'assassinate';
-    const created = before.stealthed && !consumed;
+    const created = before.stealthed && !consumed ? (command === 'envenom' ? 'envenomed' : 'ordinary') : null;
     if (!blades && !created) return;
     const hero = withElixir(state.baseCharacter, items.activeElixir);
-    const dice = tier + (consumed ? hero.attributes.prowess + hero.skills.stealth : 0);
+    const dice = consumed ? assassinateBladeDice(hero, tier) : tier;
     const initialHp = enemyHp;
     const attacks = [];
     let poisons = 0;
@@ -394,8 +395,8 @@ function playRound(
       ...classAction,
       swarm: {
         tier,
-        blades: consumed ? 0 : blades + Number(created),
-        envenomed: consumed ? 0 : envenomed + Number(created && command === 'envenom'),
+        blades: consumed ? 0 : blades + Number(created !== null),
+        envenomed: consumed ? 0 : envenomed + Number(created === 'envenomed'),
       },
     };
     rolls.push({ kind: 'swarm', attacks, damage: initialHp - enemyHp, poisons, created, consumed });

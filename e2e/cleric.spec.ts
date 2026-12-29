@@ -3,11 +3,11 @@ import { checkpoint, createCharacter, seed, setCombatFaces, steps, walkToEncount
 
 const character = { ...checkpoint.character, name: 'Ash', classId: 'cleric' as const };
 const adjacent = { x: 14, y: 15 };
-const balance = (page: Page) => page.getByLabel('Resources', { exact: true });
+const balance = (page: Page) => page.locator('[aria-label="Devotion"]:not([role=meter])');
 const command = (page: Page, name: string) => page.getByRole('button', { name, exact: true });
 const oneSuccess = [8, 1, 1, 1, 1, 1, 1, 1, 1, 1];
 
-test('a Cleric starts with half Resources and can spend or restore one on a turn', async ({ page }) => {
+test('a Cleric starts with half Devotion and can spend or restore one on a turn', async ({ page }) => {
   await page.goto('./');
   await command(page, 'New Character').click();
   await createCharacter(page, { ...character, attributes: { prowess: 2, cunning: 4, resistance: 2 } });
@@ -17,7 +17,7 @@ test('a Cleric starts with half Resources and can spend or restore one on a turn
     Math.random = () => 0;
   });
   await command(page, 'Begin adventure').click();
-  await expect(balance(page)).toHaveText('5 / 10 Resources');
+  await expect(balance(page)).toHaveText('5 / 10 Devotion');
   await walkToEncounter(page);
   await expect(page.getByRole('meter', { name: 'Devotion' })).toHaveAttribute('aria-valuenow', '5');
   await expect(command(page, 'Balance')).toHaveCount(0);
@@ -25,9 +25,9 @@ test('a Cleric starts with half Resources and can spend or restore one on a turn
   for (const action of ['Strike', 'Heal', 'Smite', 'Run']) await expect(command(page, action)).toBeEnabled();
   await setCombatFaces(page, Array(14).fill(1));
   await command(page, 'Heal').tap();
-  await expect(balance(page)).toHaveText('4 / 10 Resources');
+  await expect(balance(page)).toHaveText('4 / 10 Devotion');
   await expect(page.getByRole('status', { name: 'Combat result' })).toContainText(
-    'Heal: 0 Health restored. Spent 1 Resource.',
+    'Heal: 0 Health restored. Spent 1 Devotion.',
   );
   const healRow = page
     .getByRole('list', { name: 'Last turn' })
@@ -41,13 +41,13 @@ test('a Cleric starts with half Resources and can spend or restore one on a turn
   await page.keyboard.press('Enter');
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
   await expect(command(page, 'Return to map')).toBeFocused();
-  await expect(balance(page)).toHaveText('5 / 10 Resources');
+  await expect(balance(page)).toHaveText('5 / 10 Devotion');
   await page.getByText('Roll details', { exact: true }).click();
   await expect(page.getByLabel('Smite dice')).toContainText('Successes: 4');
   await expect(page.getByLabel('Slime defense dice')).toHaveCount(0);
 });
 
-test('Heal stops at zero and a failed Smite victory save retries Health, XP and Resources together', async ({
+test('Heal stops at zero and a failed Smite victory save retries Health, XP and Devotion together', async ({
   page,
 }) => {
   await seed(page, { ...checkpoint, position: adjacent, hp: 2, character, currentResources: 1 });
@@ -56,9 +56,9 @@ test('Heal stops at zero and a failed Smite victory save retries Health, XP and 
   await command(page, 'Heal').focus();
   await page.keyboard.press('Enter');
   await expect(page.getByLabel('Hero health')).toHaveText('3 / 5 Health');
-  await expect(balance(page)).toHaveText('0 / 5 Resources');
+  await expect(balance(page)).toHaveText('0 / 5 Devotion');
   await expect(command(page, 'Heal')).toBeDisabled();
-  await expect(command(page, 'Heal')).toHaveAccessibleDescription('Heal requires at least one Resource.');
+  await expect(command(page, 'Heal')).toHaveAccessibleDescription('Heal requires at least one Devotion.');
   await expect(command(page, 'Strike')).toBeFocused();
   const before = await page.evaluate(() => localStorage.getItem('simple-rpg.save.v29'));
   await page.evaluate(() => {
@@ -75,28 +75,28 @@ test('Heal stops at zero and a failed Smite victory save retries Health, XP and 
   await setCombatFaces(page, [10, 8, 8, 8]);
   await command(page, 'Smite').tap();
   await expect(command(page, 'Retry save')).toBeVisible();
-  await expect(balance(page)).toHaveText('1 / 5 Resources');
+  await expect(balance(page)).toHaveText('1 / 5 Devotion');
   expect(await page.evaluate(() => localStorage.getItem('simple-rpg.save.v29'))).toBe(before);
   await command(page, 'Retry save').tap();
   await expect(command(page, 'Retry save')).toHaveCount(0);
   await page.reload();
   await command(page, 'Resume').tap();
   await expect(page.getByLabel('Hero health')).toHaveText('3 / 5 Health');
-  await expect(balance(page)).toHaveText('1 / 5 Resources');
+  await expect(balance(page)).toHaveText('1 / 5 Devotion');
   await page.getByText('Character', { exact: true }).click();
   await expect(page.getByLabel('Character progression')).toContainText('1 / 5 total XP');
 });
 
-test('full Resources disables Smite and Run carries the live balance into Resume and roster details', async ({
+test('full Devotion disables Smite and Run carries the live balance into Resume and roster details', async ({
   page,
 }) => {
   await seed(page, { ...checkpoint, position: adjacent, hp: 2, character, currentResources: 4 });
   await steps(page, 'right');
   await setCombatFaces(page, Array(10).fill(1));
   await command(page, 'Smite').tap();
-  await expect(balance(page)).toHaveText('5 / 5 Resources');
+  await expect(balance(page)).toHaveText('5 / 5 Devotion');
   await expect(command(page, 'Smite')).toBeDisabled();
-  await expect(command(page, 'Smite')).toHaveAccessibleDescription('Resources are full.');
+  await expect(command(page, 'Smite')).toHaveAccessibleDescription('Devotion is full.');
   await command(page, 'Run').tap();
   await expect(page.getByLabel('Position')).toHaveText('14, 15');
   await expect(page.getByRole('status', { name: 'Save status' })).toHaveText(
@@ -104,10 +104,10 @@ test('full Resources disables Smite and Run carries the live balance into Resume
   );
   await page.reload();
   await command(page, 'View').tap();
-  await expect(balance(page)).toHaveText('5 / 5 Resources');
+  await expect(balance(page)).toHaveText('5 / 5 Devotion');
   await command(page, 'Resume adventure').tap();
   await expect(page.getByLabel('Hero health')).toHaveText('2 / 5 Health');
-  await expect(balance(page)).toHaveText('5 / 5 Resources');
+  await expect(balance(page)).toHaveText('5 / 5 Devotion');
 });
 
 for (const viewport of [
@@ -147,7 +147,7 @@ for (const viewport of [
     await page.clock.runFor(300);
     await expect(action).toBeFocused();
     await expect(page.getByRole('status', { name: 'Combat result' })).toHaveText(/^Turn 1\./);
-    await expect(balance(page)).toHaveText(viewport.width === 390 ? '2 / 5 Resources' : '4 / 5 Resources');
+    await expect(balance(page)).toHaveText(viewport.width === 390 ? '2 / 5 Devotion' : '4 / 5 Devotion');
   });
 }
 
@@ -164,7 +164,7 @@ test('Heal is capped by Devotion even with Diplomacy at level one', async ({ pag
   await setCombatFaces(page, [8, 8, 8, ...Array(9).fill(1)]);
   await command(page, 'Heal').click();
   await expect(page.getByLabel('Hero health')).toHaveText('2 / 5 Health');
-  await expect(balance(page)).toHaveText('0 / 5 Resources');
+  await expect(balance(page)).toHaveText('0 / 5 Devotion');
   await page.getByText('Roll details', { exact: true }).click();
   await expect(page.getByLabel('Heal dice')).toContainText('Successes: 3');
 });

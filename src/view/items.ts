@@ -29,14 +29,14 @@ export function consumableDetail(id: ConsumableId): string {
   return `<span class="${rarityFrameClass(rarity)}">${itemArtIcon(kind)}${rarityTextMarkup(consumableLabel(id), rarity)}</span>`;
 }
 
-export function consumableDescription(id: ConsumableId, highlightHealing = false): string {
+export function consumableDescription(id: ConsumableId, resource: string, highlightHealing = false): string {
   const item = readConsumable(id)!;
   if (item.kind === 'health-potion') {
     const healing = `${item.amount} Health`;
     return `Restores up to ${highlightHealing ? healthOutcome('player-healing', healing) : healing}.`;
   }
   if (item.kind === 'resource-potion')
-    return `Restores up to ${item.amount} Resources. Overextended blocks further Resource Potions for ${item.victories} ${item.victories === 1 ? 'victory' : 'victories'}.`;
+    return `Restores up to ${item.amount} ${resource}. Overextended blocks further Resource Potions for ${item.victories} ${item.victories === 1 ? 'victory' : 'victories'}.`;
   return `+${item.amount} ${capitalize(item.attribute)} for ${item.victories} victories. Replaces any active elixir.`;
 }
 
@@ -49,7 +49,7 @@ export function itemPanel(
 ): string {
   return `<details class="game-details" data-items-panel ${open ? 'open' : ''}><summary>${uiArtIcon('items')}Items</summary>
     <div class="detail-content">
-      ${state.warriorCharge ? `<p>${state.warriorCharge} Resources banked for the next encounter.</p>` : ''}
+      ${state.warriorCharge ? `<p>${state.warriorCharge} Stamina banked for the next encounter.</p>` : ''}
       ${
         list.length
           ? `<label class="shop-selection">Item<select data-item-choice>${list
@@ -67,13 +67,13 @@ export function itemPanel(
   </details>`;
 }
 
-export function describeConsumableUse(id: ConsumableId, amount: number): string {
+export function describeConsumableUse(id: ConsumableId, amount: number, resource: string): string {
   const item = readConsumable(id)!;
   const effect =
     item.kind === 'health-potion'
       ? `Restored ${amount} Health.`
       : item.kind === 'resource-potion'
-        ? `Restored ${amount} ${amount === 1 ? 'Resource' : 'Resources'}. Overextended.`
+        ? `Restored ${amount} ${resource}. Overextended.`
         : `+${amount} ${capitalize(item.attribute)}.`;
   return `${consumableLabel(id)} used. ${effect}`;
 }
