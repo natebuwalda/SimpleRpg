@@ -325,7 +325,7 @@ function playRound(
       command === CombatCommand.Momentum
         ? momentumAttackDice(pools.attack)
         : pools.attack + inspiration + extraDice,
-      targetDefense(),
+      command === CombatCommand.PiercingShot ? 0 : targetDefense(),
       rng,
       missileDice,
       state.baseCharacter.specialization === 'champion' ? 'attack' : undefined,
@@ -466,6 +466,8 @@ function playRound(
   function finishHeroTurn() {
     const attacked =
       isPaladinStrike(command) ||
+      command === CombatCommand.PinningShot ||
+      command === CombatCommand.PiercingShot ||
       command === state.offense ||
       command === CombatCommand.Momentum ||
       command === CombatCommand.Bloodlust;
@@ -519,6 +521,11 @@ function playRound(
       hurtEnemy(effects.harm.tier);
       tick('harm', before - enemyHp);
       if (enemyHp === 0) return 'victory';
+    }
+    if (classAction.kind === 'exploit' && classAction.pinned) {
+      classAction = { ...classAction, pinned: false };
+      rolls.push({ kind: 'pinned' });
+      return 'active';
     }
     if (classAction.kind === 'exploit' && classAction.stealthed) {
       const cunning = rollPool(classAction.stealthPool, rng);
@@ -630,7 +637,13 @@ function playRound(
         stacks: 0n,
         currentResources: mode === 'expedition' ? classAction.currentResources : 0,
       };
-    if (classAction.kind === 'exploit') classAction = { ...classAction, stacks: 0n, stealthed: false };
+    if (classAction.kind === 'exploit')
+      classAction = {
+        ...classAction,
+        stacks: 0n,
+        stealthed: false,
+        ...(classAction.path === 'archer' && { pinned: false }),
+      };
     if (classAction.kind === 'nuke')
       classAction = {
         ...classAction,

@@ -3,8 +3,8 @@ import Phaser from 'phaser';
 import { debtCollected } from '../game/cultist';
 import { CHOMP_DURATION, drawDebtCollector } from './debt-collector';
 import { drawMapMonster, GLOW_COLORS, type MapMonsterStyle } from './map-monster';
-import { heroArtId } from './hero-art';
-import { PATH_NAMES } from '../game/specialization';
+import { battleArtId, heroArtId } from './hero-art';
+import { PATH_NAMES, isRoguePath } from '../game/specialization';
 import { CLASS_DEFINITIONS } from '../game/combat-actions';
 import { BIOME_IDS } from '../game/biomes';
 import { SHOP_LABELS, type ShopKind } from '../game/shops';
@@ -123,8 +123,8 @@ export class GameScene extends Phaser.Scene {
       });
     }
     for (const classId of [...Object.keys(CLASS_DEFINITIONS), ...Object.keys(PATH_NAMES)]) {
-      if (classId === 'masterThief') continue;
       this.load.image(`battle-${classId}`, `${path}classes/${classId}-battle.png`);
+      if (isRoguePath(classId)) continue;
       this.load.spritesheet(`walk-${classId}`, `${path}classes/${classId}.png`, {
         frameWidth: MAP_FRAME_SIZE,
         frameHeight: MAP_FRAME_SIZE,
@@ -314,7 +314,7 @@ export class GameScene extends Phaser.Scene {
       canvas?.setAttribute('aria-description', 'Battle scene.');
       this.drawBattleBackground(g, state, layout);
       this.drawBattleEnemy(g, state, layout.ground.enemy, canvas);
-      this.drawBattleHero(g, layout.ground.hero, heroArtId(state.checkpoint.character));
+      this.drawBattleHero(g, layout.ground.hero, battleArtId(state.checkpoint.character));
       this.renderCollection(state, layout.ground.hero, layout.stage, canvas);
       return;
     }
@@ -394,8 +394,7 @@ export class GameScene extends Phaser.Scene {
   private resizeStage(stage: Stage, battle?: BattleSceneState) {
     // Only the larger path battle art needs compensation. Walking sprites
     // scale with the map camera just like terrain and encounters.
-    const heroScale =
-      battle && heroArtId(battle.checkpoint.character) !== battle.checkpoint.character.classId ? 0.5 : 1;
+    const heroScale = battle && battle.checkpoint.character.specialization ? 0.5 : 1;
     const zoom = battle ? 1 / heroScale : MAP_ZOOM;
     this.heroSprite?.setScale(heroScale);
     const width = stage.width * RENDER_SCALE * zoom;

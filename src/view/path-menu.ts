@@ -4,6 +4,11 @@ import { PATH_NAMES, pathsFor, type ClassPath } from '../game/specialization';
 import type { Submenu } from './submenu';
 
 const descriptions: Record<ClassPath, { detail: string; preview: string }> = {
+  archer: {
+    detail: 'Requires a Ranged weapon. Replace Prepare and Exploit with Take Cover and two special shots.',
+    preview:
+      'Shoot to build stacks. Take Cover converts them to Resources and grants Stealth, even when acting second.',
+  },
   masterThief: {
     detail: 'Keep Prepare and Exploit. Mug converts stacks and makes a weapon attack.',
     preview:

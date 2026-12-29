@@ -24,6 +24,9 @@ export type ClassAction =
   | 'meditation'
   | 'explosion'
   | 'nuke'
+  | 'takeCover'
+  | 'pinningShot'
+  | 'piercingShot'
   | 'mug'
   | 'exploit'
   | 'heal'
@@ -42,6 +45,9 @@ export const CombatCommand = {
   Meditation: 'meditation',
   Explosion: 'explosion',
   Nuke: 'nuke',
+  TakeCover: 'takeCover',
+  PinningShot: 'pinningShot',
+  PiercingShot: 'piercingShot',
   Mug: 'mug',
   Exploit: 'exploit',
   Heal: 'heal',
@@ -155,6 +161,21 @@ export const CLASS_ACTION_DEFINITIONS = {
     description:
       'Reserve or release one slot per turn. All slots share a limit of Cunning + Arcana. Shield blocks damage, Nuke unlocks full power, Missile boosts Magic and Rest restores Concentration.',
   },
+  takeCover: {
+    label: 'Take Cover',
+    description:
+      'Requires a Ranged weapon and at least one Exploit stack. Convert all stacks into Resources and enter Stealth, even when acting second.',
+  },
+  pinningShot: {
+    label: 'Pinning Shot',
+    description:
+      'Spend 2 Resources to Shoot. Deal Health damage to skip the next enemy action. Breaks Stealth. Requires a Ranged weapon.',
+  },
+  piercingShot: {
+    label: 'Piercing Shot',
+    description:
+      'Spend 2 Resources to Shoot without a Defense roll. Guarded still absorbs damage. Breaks Stealth. Requires a Ranged weapon.',
+  },
   mug: {
     label: 'Mug',
     description:
@@ -242,6 +263,7 @@ export function classActions({
   classId,
   specialization,
 }: CharacterData): readonly [ClassAction, ...ClassAction[]] {
+  if (specialization === 'archer') return ['takeCover', 'pinningShot', 'piercingShot'];
   if (specialization === 'masterThief') return ['exploit', 'prepare', 'mug'];
   if (specialization === 'cultist') return ['bloodOffering', 'absolution', ...PACTS];
   if (specialization === 'priest') return ['prayer', 'divineLight', ...MIRACLES];

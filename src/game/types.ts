@@ -98,6 +98,9 @@ export type TurnRolls = readonly (
       priestProtection?: boolean;
     }
   | { kind: 'mug'; stacks: bigint; resourceGain: number; currentResources: number; earned: boolean }
+  | { kind: 'archerShot'; shot: 'pinningShot' | 'piercingShot'; pinned: boolean; currentResources: number }
+  | { kind: 'pinned' }
+  | { kind: 'takeCover'; stacks: bigint; resourceGain: number; currentResources: number }
   | { kind: 'exploit'; damage: number; stacks: bigint; resourceGain: number; currentResources: number }
   | { kind: 'momentum'; stacks: bigint; cost: number; currentResources: number }
   | { kind: 'meditation'; amount: number; currentResources: number }
@@ -198,6 +201,7 @@ export type BattleClassAction = { currentResources: number; maxResources: number
       kind: 'exploit';
       path?: import('./specialization').RoguePath;
       muggedStacks?: bigint;
+      pinned?: boolean;
       stacks: bigint;
       openingPrepareAvailable: boolean;
       stealthed: boolean;

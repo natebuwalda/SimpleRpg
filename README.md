@@ -117,6 +117,8 @@ A Rogue starts or Restarts at zero Resources, carries their balance between enco
 
 At Level 10, a Rogue can choose **Master Thief** in the local and Acceptance playtest. Keep Prepare and Exploit, and gain **Mug**. Act first with one or more stacks to convert them and make a weapon attack. Even a miss converts stacks. Damage earns bonus gold equal to stacks consumed times the wave’s gear tier. At three or more stacks, also steal a random potion or elixir at that tier. A blocked attack leaves Mug available after rebuilding stacks. A successful theft pays once on victory, including on a killing blow. Running forfeits the reward.
 
+**Archer** replaces Prepare, Opening Prepare and Exploit. Equip a Ranged weapon for all three skills. Shoot builds a stack even on a miss. **Take Cover** requires at least one stack and converts them all into Resources up to capacity, then grants Stealth. It works even when acting second. **Pinning Shot** skips the enemy’s next action if it deals Health damage. **Piercing Shot** ignores Defense dice but still faces Guarded. Each special shot spends two Resources even on a miss, breaks Stealth and adds no stacks.
+
 Clerics start or Restart with half of maximum Resources, rounded up. **Heal** rolls Resistance + Medicine to restore one HP per success, up to current Resources and missing HP, then spends one Resource. **Smite** rolls Resistance + Arcana for direct damage, up to the unused capacity, then restores one Resource. The one-point change still happens on zero successes. Heal is available above zero Resources and Smite below maximum. Victory and escape carry the resulting Resources into the next encounter.
 
 ## Saves and limits

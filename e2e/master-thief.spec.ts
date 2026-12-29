@@ -1,15 +1,22 @@
+import { spritePixelMismatches, mapSpriteOrigin } from './sprite-pixels';
 import { test, expect } from '@playwright/test';
 import { createServer } from 'vite';
 import { checkpoint, wrapCheckpoint, readCheckpoint, steps, setCombatFaces } from './helpers';
 
-test('Master Thief retains Prepare and Exploit and collects Mug once after reload', async ({ page }) => {
+async function withRogue(
+  page: import('@playwright/test').Page,
+  path: 'Master Thief' | 'Archer',
+  play: (button: (name: string) => import('@playwright/test').Locator, key: string) => Promise<void>,
+) {
   const key = 'simple-rpg.acceptance.save.v29';
   const save = wrapCheckpoint({
     ...checkpoint,
     position: { x: 14, y: 15 },
     character: { ...checkpoint.character, classId: 'rogue' },
     progression: { ...checkpoint.progression, level: 10 },
-    currentResources: 2,
+    currentResources: path === 'Archer' ? 1 : 2,
+    equipment:
+      path === 'Archer' ? { weapon: 'weapon:ranged:resistance:1', armor: null } : checkpoint.equipment,
   });
   const server = await createServer({
     configFile: false,
@@ -26,11 +33,37 @@ test('Master Thief retains Prepare and Exploit and collects Mug once after reloa
     await page.reload();
     await button('View').click();
     await button('Choose Rogue path').click();
-    await button('Choose Master Thief').click();
-    await expect(page.getByLabel('Character class')).toHaveText('Master Thief');
+    await page.getByRole('radio', { name: path, exact: true }).check();
+    await button('Choose ' + path).click();
+    await expect(page.getByLabel('Character class')).toHaveText(path);
     await page.reload();
     await button('Resume').click();
+    const origin = await mapSpriteOrigin(page, { x: 14, y: 15 });
+    expect(await spritePixelMismatches(page, './sprites/classes/rogue.png', origin, 0)).toBeLessThanOrEqual(
+      1,
+    );
     await steps(page, 'right');
+    await expect(page.locator('.battle-hero-portrait')).toHaveAttribute('src', /rogue-portrait[.]png$/);
+    const id = path === 'Archer' ? 'archer' : 'masterThief';
+    for (const [width, height, buffer, x, y] of [
+      [1280, 800, 1280, 284, 140],
+      [844, 390, 768, 144, 252],
+      [320, 568, 704, 132, 208],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(page.locator('#canvas canvas')).toHaveAttribute('width', String(buffer));
+      expect(
+        await spritePixelMismatches(page, './sprites/classes/' + id + '-battle.png', { x, y }),
+      ).toBeLessThanOrEqual(1);
+    }
+    await play(button, key);
+  } finally {
+    await page.close();
+    await server.close();
+  }
+}
+test('Master Thief retains Prepare and Exploit and collects Mug once after reload', async ({ page }) => {
+  await withRogue(page, 'Master Thief', async (button, key) => {
     await expect(button('Opening Prepare')).toBeVisible();
     await expect(button('Prepare')).toBeEnabled();
     await expect(button('Mug')).toBeDisabled();
@@ -63,8 +96,23 @@ test('Master Thief retains Prepare and Exploit and collects Mug once after reloa
     await button('Resume').click();
     await expect(page.getByLabel('Position')).toBeVisible();
     expect(await readCheckpoint(page, key)).toMatchObject({ gold: '4', consumables: saved.consumables });
-  } finally {
-    await page.close();
-    await server.close();
-  }
+  });
+});
+test('Archer can Shoot, Take Cover and pin on a phone', async ({ page }) => {
+  await withRogue(page, 'Archer', async (button) => {
+    for (const name of ['Exploit', 'Prepare', 'Opening Prepare', 'Mug'])
+      await expect(button(name)).toHaveCount(0);
+    await expect(button('Take Cover')).toBeDisabled();
+    await setCombatFaces(page, Array(80).fill(1));
+    await button('Shoot').click();
+    await button('Take Cover').click();
+    for (const name of ['Pinning Shot', 'Piercing Shot']) {
+      await expect(button(name)).toBeEnabled();
+      await expect(button(name)).toBeInViewport({ ratio: 1, timeout: 2000 });
+    }
+    await setCombatFaces(page, [8, ...Array(70).fill(1)]);
+    await button('Pinning Shot').click();
+    await expect(button('Piercing Shot')).toBeDisabled();
+    await expect(page.getByText(/was pinned and skipped its action/).first()).toBeAttached();
+  });
 });

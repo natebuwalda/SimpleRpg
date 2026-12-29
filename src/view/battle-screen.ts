@@ -52,9 +52,18 @@ function wizardFocus(model: BattleViewModel): string {
     <meter aria-label="Concentration level" min="0" max="1" value="${classAction.concentration}"></meter></div>${preparationSummary(model.state)}`;
 }
 
-function mugPreview({ state, mugGold }: BattleViewModel) {
+function roguePreview({ state, mugGold }: BattleViewModel) {
   const action = state.classAction;
-  if (action.kind !== 'exploit' || !mugGold) return '';
+  if (action.kind !== 'exploit') return '';
+  if (action.path === 'archer')
+    return (
+      '<div class="battle-class-values"><span>' +
+      (state.offense === 'ranged'
+        ? 'Take Cover · ' + action.stacks + ' stacks · Shots cost 2 each'
+        : 'Archer skills require a Ranged weapon.') +
+      '</span></div>'
+    );
+  if (!mugGold) return '';
   const bonus = (action.muggedStacks ?? action.stacks) >= MUG_ITEM_STACKS ? ' + 1 consumable' : '';
   const reward = '+' + mugGold + ' gold' + bonus + ' on victory';
   const text = action.muggedStacks
@@ -77,7 +86,7 @@ function classBattleDetails(model: BattleViewModel): string {
         ${bloodlust ? `<span>Bloodlust · ${bloodlust.reason ?? `Harm ${action.stacks} · Cost ${model.projectedResources} (all)`}</span>` : `<span aria-label="Execute threshold">Execute requires target Health below ${model.projectedResources}</span>`}</div>`;
     }
     case 'exploit':
-      return mugPreview(model);
+      return roguePreview(model);
     case 'nuke': {
       if (action.path === 'evoker') {
         const focus = model.projectedConcentration ?? action.concentration;

@@ -63,7 +63,7 @@ function createClassAction(
         stacks: 0n,
         currentResources: Math.max(1, currentResources ?? 0),
         maxResources,
-        openingPrepareAvailable: true,
+        openingPrepareAvailable: character.specialization !== 'archer',
         stealthed: false,
         stealthPool: getStealthPool(character),
       };

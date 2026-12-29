@@ -124,6 +124,30 @@ const warrior: ClassStrategy<'momentum'> = {
     };
   },
 };
+const archer: ClassStrategy<'exploit'> = {
+  reason(action, { state, command, currentResources }) {
+    if (command !== 'takeCover' && command !== 'pinningShot' && command !== 'piercingShot')
+      return unavailable;
+    if (state.offense !== 'ranged') return 'Archer skills require a Ranged weapon.';
+    if (command === 'takeCover')
+      return action.stacks > 0n ? null : 'Take Cover requires at least one Exploit stack.';
+    return currentResources >= 2 ? null : 'This shot requires two Resources.';
+  },
+  play(action, { command, heroAttack }) {
+    if (command === 'takeCover') {
+      const { converted, conversion } = convertStacks(action);
+      return { action: { ...converted, stealthed: true }, entry: { kind: 'takeCover', ...conversion } };
+    }
+    if (command !== 'pinningShot' && command !== 'piercingShot') return;
+    const { damage } = heroAttack();
+    const pinned = command === 'pinningShot' && damage > 0;
+    const currentResources = action.currentResources - 2;
+    return {
+      action: { ...action, currentResources, stealthed: false, ...(pinned && { pinned: true }) },
+      entry: { kind: 'archerShot', shot: command, pinned, currentResources },
+    };
+  },
+};
 const rogue: ClassStrategy<'exploit'> = {
   reason(action, { state, command, currentResources }) {
     if (command === CombatCommand.OpeningPrepare && !action.openingPrepareAvailable)
@@ -332,7 +356,7 @@ export function classActionReason(check: Check) {
     case 'momentum':
       return warrior.reason(action, check);
     case 'exploit':
-      return rogue.reason(action, check);
+      return (action.path === 'archer' ? archer : rogue).reason(action, check);
     case 'nuke':
       return wizard.reason(action, check);
     case 'cleric':
@@ -344,7 +368,7 @@ export function playClassAction(action: BattleClassAction, turn: Turn) {
     case 'momentum':
       return warrior.play(action, turn);
     case 'exploit':
-      return rogue.play(action, turn);
+      return (action.path === 'archer' ? archer : rogue).play(action, turn);
     case 'nuke':
       return wizard.play(action, turn);
     case 'cleric':

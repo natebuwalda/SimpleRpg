@@ -64,11 +64,43 @@ export function mapStatusChits(checkpoint: Checkpoint): StatusChit[] {
   return consumableChits(checkpoint);
 }
 
+const add = (group: StatusChit[], id: string, label: string, detail: string, tone: StatusChit['tone']) =>
+  group.push({ id, label, detail, tone });
+
+function rogueChits(
+  action: Extract<BattleState['classAction'], { kind: 'exploit' }>,
+  hero: StatusChit[],
+  enemy: StatusChit[],
+) {
+  if (action.pinned)
+    add(enemy, 'pinned', 'Pinned', 'Skips the next enemy action. Ongoing effects still tick.', 'negative');
+  if (action.stealthed)
+    add(
+      hero,
+      'stealth',
+      'Stealth',
+      action.path === 'archer'
+        ? 'An enemy that fails detection skips its action. Any shot breaks Stealth.'
+        : 'An enemy that fails detection skips its action. Attacking or using Exploit breaks Stealth.',
+      'neutral',
+    );
+  if (action.stacks > 0n)
+    add(
+      enemy,
+      'exploit',
+      `Exploit ×${action.stacks}`,
+      action.path === 'archer'
+        ? 'Take Cover converts all stacks to Resources and grants Stealth, even when acting second.'
+        : action.path === 'masterThief' && !action.muggedStacks
+          ? 'Act first. Exploit converts stacks for direct damage. Mug converts them for a weapon attack and earns gold on damage, plus a consumable at 3+ stacks.'
+          : 'Exploit converts these stacks to Resources and deals damage. You must go first to use it.',
+      'negative',
+    );
+}
+
 export function combatStatusChits(battle: BattleState): Record<StatusSide, StatusChit[]> {
   const hero: StatusChit[] = [],
     enemy: StatusChit[] = [];
-  const add = (group: StatusChit[], id: string, label: string, detail: string, tone: StatusChit['tone']) =>
-    group.push({ id, label, detail, tone });
   const { classAction: action, effects, bossEffects: boss, monsterEffects: monster } = battle;
   if (action.kind === 'cleric') {
     if (action.intervention)
@@ -100,26 +132,7 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
       `Discharge Retribution to spend all stacks for ${action.bombs} damage before Defense. Releasing Retribution clears the stacks.`,
       'positive',
     );
-  if (action.kind === 'exploit') {
-    if (action.stealthed)
-      add(
-        hero,
-        'stealth',
-        'Stealth',
-        'An enemy that fails detection skips its action. Attacking or using Exploit breaks Stealth.',
-        'neutral',
-      );
-    if (action.stacks > 0n)
-      add(
-        enemy,
-        'exploit',
-        `Exploit ×${action.stacks}`,
-        action.path === 'masterThief' && !action.muggedStacks
-          ? 'Act first. Exploit converts stacks for direct damage. Mug converts them for a weapon attack and earns gold on damage, plus a consumable at 3+ stacks.'
-          : 'Exploit converts these stacks to Resources and deals damage. You must go first to use it.',
-        'negative',
-      );
-  }
+  if (action.kind === 'exploit') rogueChits(action, hero, enemy);
   if (effects.aid)
     add(
       hero,

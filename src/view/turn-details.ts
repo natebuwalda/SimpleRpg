@@ -97,6 +97,27 @@ const descriptions: TurnVisitor = {
   torment({ damage }, { health }) {
     return 'Torment dealt ' + health('player-damage', damage, damage + ' damage') + '.';
   },
+  pinned(_entry, { enemyName }) {
+    return enemyName + ' was pinned and skipped its action.';
+  },
+  archerShot(entry) {
+    const effect =
+      entry.shot === 'piercingShot'
+        ? 'Piercing Shot bypassed Defense.'
+        : entry.pinned
+          ? 'Pinning Shot pinned the enemy.'
+          : 'Pinning Shot dealt no Health damage. No pin.';
+    return effect + ' Spent 2 Resources. ' + entry.currentResources + ' remaining.';
+  },
+  takeCover(entry) {
+    return (
+      'Take Cover: Converted ' +
+      entry.stacks +
+      ' stacks, gained ' +
+      entry.resourceGain +
+      ' Resources and entered Stealth.'
+    );
+  },
   mug(entry) {
     return (
       'Mug: Converted ' +
