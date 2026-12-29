@@ -1,3 +1,4 @@
+import { MUG_ITEM_STACKS } from '../game/loot';
 import { SLOT_NAMES } from '../game/preparation';
 import type { TurnRolls } from '../game/types';
 import { healthOutcome, type HealthOutcomeKind } from './health-outcome';
@@ -32,7 +33,7 @@ function attackEffects({
     roll.extraAttack
       ? `Missile rolled ${roll.extraAttack.successes} ${roll.extraAttack.successes === 1 ? 'success' : 'successes'}.`
       : '',
-    resourceGain ? `Gained ${resourceGain} Resource.` : '',
+    resourceGain ? `Gained ${resourceGain} Stamina.` : '',
     stacksAdded ? `Added ${stacksAdded} Exploit stack.` : '',
     attacker === 'enemy' && absorbed && !priestProtection ? `Shield absorbed ${absorbed} damage.` : '',
   ]
@@ -46,6 +47,7 @@ type TurnVisitor = { [K in keyof Entries]: (entry: Entries[K], context: TurnForm
 class TurnFormat {
   constructor(
     readonly enemyName: string,
+    readonly resource: string,
     readonly format: 'plain' | 'compact' | 'detailed',
   ) {}
   get compact() {
@@ -64,7 +66,7 @@ class TurnFormat {
 }
 
 function describeSpell(entry: Entries['nuke'], { health, enemyName }: TurnFormat) {
-  return `${CLASS_ACTION_DEFINITIONS[entry.kind].label}: ${health('player-damage', entry.damage, `${entry.damage} damage`)}. ${enemyName} blocked ${Math.min(entry.baseDamage, entry.defense.successes)} of ${entry.baseDamage} with Defense. Spent 1 Resource. ${entry.currentResources} remaining.`;
+  return `${CLASS_ACTION_DEFINITIONS[entry.kind].label}: ${health('player-damage', entry.damage, `${entry.damage} damage`)}. ${enemyName} blocked ${Math.min(entry.baseDamage, entry.defense.successes)} of ${entry.baseDamage} with Defense. Spent 1 Mana. ${entry.currentResources} remaining.`;
 }
 function spellRoll(entry: Entries['nuke'], context: TurnFormat) {
   return (
@@ -96,12 +98,116 @@ const descriptions: TurnVisitor = {
   torment({ damage }, { health }) {
     return 'Torment dealt ' + health('player-damage', damage, damage + ' damage') + '.';
   },
+  pinned(_entry, { enemyName }) {
+    return enemyName + ' was pinned and skipped its action.';
+  },
+  archerShot(entry) {
+    const effect =
+      entry.shot === 'piercingShot'
+        ? 'Piercing Shot bypassed Defense.'
+        : entry.pinned
+          ? 'Pinning Shot pinned the enemy.'
+          : 'Pinning Shot dealt no Health damage. No pin.';
+    return effect + ' Spent 2 Opportunity. ' + entry.currentResources + ' remaining.';
+  },
+  prowl(entry) {
+    return (
+      'Prowl: Converted ' +
+      entry.stacks +
+      ' stacks, gained ' +
+      entry.resourceGain +
+      ' Opportunity and entered Stealth.'
+    );
+  },
+  wolfAttack(entry) {
+    const effect =
+      entry.attack === 'bite' || !entry.success
+        ? ''
+        : entry.attack === 'pounce'
+          ? ' Enemy initiative −1 next round.'
+          : ' Applied Harm.';
+    const bonus = entry.extraDice ? ' +' + entry.extraDice + ' attack dice.' : '';
+    return (
+      CLASS_ACTION_DEFINITIONS[entry.attack].label +
+      ' spent 1 ' +
+      (entry.fromStack ? 'Exploit stack.' : 'Opportunity.') +
+      bonus +
+      effect +
+      (entry.reverted ? ' Returned to Human Form.' : '')
+    );
+  },
+  shadowstep(entry) {
+    return (
+      'Shadowstep: Converted ' +
+      entry.stacks +
+      ' stacks, gained ' +
+      entry.resourceGain +
+      ' Opportunity and entered Stealth.'
+    );
+  },
+  envenom({ tier, applied }) {
+    return (
+      'Envenom spent 1 Opportunity. ' +
+      (applied ? 'Applied tier ' + tier + ' Poison for four enemy turns.' : 'Missed.')
+    );
+  },
+  poison({ damage, remaining }) {
+    return (
+      'Poison dealt ' +
+      damage +
+      ' damage. ' +
+      remaining +
+      (remaining === 1 ? ' tick remaining.' : ' ticks remaining.')
+    );
+  },
+  swarm({ attacks, damage, poisons, created, consumed }) {
+    const parts = [];
+    if (attacks.length)
+      parts.push(attacks.length + (attacks.length === 1 ? ' attack, ' : ' attacks, ') + damage + ' damage.');
+    if (poisons) parts.push('Added ' + poisons + ' Poison.');
+    if (created) parts.push(created === 'envenomed' ? 'Added an envenomed blade.' : 'Added a blade.');
+    if (consumed) parts.push('Swarm consumed.');
+    return 'Blade Swarm · ' + parts.join(' ');
+  },
+  assassinate(entry) {
+    return (
+      'Assassinate: Spent ' +
+      entry.cost +
+      ' Opportunity. ' +
+      entry.currentResources +
+      ' remaining.' +
+      (entry.stealthed ? ' Kept Stealth.' : ' Left Stealth.')
+    );
+  },
+  takeCover(entry) {
+    return (
+      'Take Cover: Converted ' +
+      entry.stacks +
+      ' stacks, gained ' +
+      entry.resourceGain +
+      ' Opportunity and entered Stealth.'
+    );
+  },
+  mug(entry) {
+    return (
+      'Mug: Converted ' +
+      entry.stacks +
+      ' stacks and gained ' +
+      entry.resourceGain +
+      ' Opportunity. ' +
+      (entry.earned
+        ? entry.stacks >= MUG_ITEM_STACKS
+          ? 'Bonus gold and a consumable on victory.'
+          : 'Bonus gold on victory.'
+        : 'No damage, no bonus.')
+    );
+  },
   exploit(entry, { health }) {
-    return `Exploit: ${health('player-damage', entry.damage, `${entry.damage} direct damage`)}. Converted ${entry.stacks} stacks and gained ${entry.resourceGain} Resources. ${entry.currentResources} remaining.`;
+    return `Exploit: ${health('player-damage', entry.damage, `${entry.damage} direct damage`)}. Converted ${entry.stacks} stacks and gained ${entry.resourceGain} Opportunity. ${entry.currentResources} remaining.`;
   },
   momentum(entry, { compact }) {
     if (compact) return 'Momentum: 1 stack gained.';
-    return `Momentum: 1 stack gained (${entry.stacks} total). Spent ${entry.cost} Resources. ${entry.currentResources} remaining.`;
+    return `Momentum: 1 stack gained (${entry.stacks} total). Spent ${entry.cost} Stamina. ${entry.currentResources} remaining.`;
   },
   nuke: describeSpell,
   explosion: describeSpell,
@@ -116,7 +222,7 @@ const descriptions: TurnVisitor = {
           ' from ' +
           (entry.attack?.successes ?? entry.power) +
           ' before Defense';
-    return 'Discharged ' + SLOT_NAMES[entry.slot] + ': ' + result + '. Spent ' + entry.spent + ' Resources.';
+    return 'Discharged ' + SLOT_NAMES[entry.slot] + ': ' + result + '. Spent ' + entry.spent + ' Mana.';
   },
   presence({ effect, roll }) {
     return effect === 'Inspiration'
@@ -160,7 +266,7 @@ const descriptions: TurnVisitor = {
     return 'Balance: Devotion reset to ' + entry.currentResources + '.';
   },
   meditation(entry) {
-    return `Meditation: Restored ${entry.amount} ${entry.amount === 1 ? 'Resource' : 'Resources'}. ${entry.currentResources} available.`;
+    return `Meditation: Restored ${entry.amount} Mana. ${entry.currentResources} available.`;
   },
   aura(entry, { health }) {
     if (entry.slot === 'enfeeblement') return `Enfeeblement: −${entry.amount} attack dice.`;
@@ -204,7 +310,7 @@ const descriptions: TurnVisitor = {
     return `${enemyName} applies Venom for your next two turns.`;
   },
   bossVenomTick(entry, { health }) {
-    return `Venom: ${health('monster-damage', entry.damage, `${entry.damage} damage`)}. ${entry.remaining} ticks left.${entry.absorbed && !entry.priestProtection ? ' Shield absorbed the tick.' : ''}${entry.resourceGain ? ' Gained 1 Resource.' : ''}`;
+    return `Venom: ${health('monster-damage', entry.damage, `${entry.damage} damage`)}. ${entry.remaining} ticks left.${entry.absorbed && !entry.priestProtection ? ' Shield absorbed the tick.' : ''}${entry.resourceGain ? ' Gained 1 Stamina.' : ''}`;
   },
   bossGazeWarning(_entry, { enemyName }) {
     return `${enemyName} fixes its gaze on you. Petrifying Gaze is next.`;
@@ -249,16 +355,16 @@ const descriptions: TurnVisitor = {
   },
   bloodlust(entry) {
     const outcome = entry.tier ? `Harm tier ${entry.tier}. +1 Momentum.` : 'Miss.';
-    return `Bloodlust: ${outcome} Spent ${entry.cost} ${entry.cost === 1 ? 'Resource' : 'Resources'}.`;
+    return `Bloodlust: ${outcome} Spent ${entry.cost} Stamina.`;
   },
   momentumLost(entry) {
     return `Lost ${entry.stacks} Momentum.`;
   },
   openingPrepare(entry) {
-    return `Opening Prepare: ${entry.successes} initiative successes for round one. Stealth active. Spent 1 Resource. ${entry.currentResources} remaining.`;
+    return `Opening Prepare: ${entry.successes} initiative successes for round one. Stealth active. Spent 1 Opportunity. ${entry.currentResources} remaining.`;
   },
   prepare(entry) {
-    return `Prepare: ${entry.successes} initiative successes next round. Stealth active. Spent 1 Resource. ${entry.currentResources} remaining.`;
+    return `Prepare: ${entry.successes} initiative successes next round. Stealth active. Spent 1 Opportunity. ${entry.currentResources} remaining.`;
   },
   stealth(entry, { enemyName }) {
     const outcome = entry.detected ? `${enemyName} detects you and acts.` : `${enemyName} skips its action.`;
@@ -266,38 +372,38 @@ const descriptions: TurnVisitor = {
   },
   study(entry) {
     const count = entry.released || entry.reservedResources;
-    const unit = count === 1 ? 'Resource' : 'Resources';
-    const change = entry.released ? `Released ${count} ${unit} from` : `Reserved ${count} ${unit} for`;
+
+    const change = entry.released ? `Released ${count} Mana from` : `Reserved ${count} Mana for`;
     return `Study: ${change} ${SLOT_NAMES[entry.slot]}. ${entry.currentResources} available.`;
   },
   heal(entry, { health }) {
-    return `Heal: ${health('player-healing', entry.amount, `${entry.amount} Health restored`)}. Spent 1 Resource. ${entry.currentResources} remaining.`;
+    return `Heal: ${health('player-healing', entry.amount, `${entry.amount} Health restored`)}. Spent 1 Devotion. ${entry.currentResources} remaining.`;
   },
   smite(entry, { health }) {
-    return `Smite: ${health('player-damage', entry.amount, `${entry.amount} direct damage`)}. Gained 1 Resource. ${entry.currentResources} remaining.`;
+    return `Smite: ${health('player-damage', entry.amount, `${entry.amount} direct damage`)}. Gained 1 Devotion. ${entry.currentResources} remaining.`;
   },
-  affixCast(entry, { enemyName }) {
+  affixCast(entry, { enemyName, resource }) {
     if (entry.affix === 'bind')
       return `Bind: Spent ${entry.cost} to reduce ${enemyName}'s initiative successes next round.`;
-    const spent = entry.cost ? ` Spent ${entry.cost} ${entry.cost === 1 ? 'Resource' : 'Resources'}.` : '';
+    const spent = entry.cost ? ` Spent ${entry.cost} ${resource}.` : '';
     return `${AFFIX_LABELS[entry.affix]}: Active for ${entry.duration} ${entry.duration === 1 ? 'turn' : 'turns'}.${spent}`;
   },
-  affixTick(entry, { health, enemyName }) {
+  affixTick(entry, { health, enemyName, resource }) {
     const effect =
       entry.affix === 'aid'
         ? health('player-healing', entry.amount, `${entry.amount} Health restored`)
         : entry.affix === 'harm'
           ? `${health('player-damage', entry.amount, `${entry.amount} direct damage`)} to ${enemyName}`
-          : `${entry.amount} Resource gained`;
+          : `${entry.amount} ${resource} gained`;
     return `${AFFIX_LABELS[entry.affix]}: ${effect}.${entry.remaining ? '' : ' Effect expired.'}`;
   },
   bindExpired() {
     return 'Bind expired.';
   },
-  itemUsed(entry, { health, format }) {
+  itemUsed(entry, { health, format, resource }) {
     return format !== 'plain' && readConsumable(entry.item)?.kind === 'health-potion'
       ? `${consumableLabel(entry.item)}: ${health('player-healing', entry.amount, `${entry.amount} Health restored`)}.`
-      : describeConsumableUse(entry.item, entry.amount);
+      : describeConsumableUse(entry.item, entry.amount, resource);
   },
   attack(entry, { health, compact, enemyName }) {
     const { attacker, roll, absorbed = 0 } = entry;
@@ -321,6 +427,19 @@ const descriptions: TurnVisitor = {
 
 // Entries without a dedicated dice rendering use their description and the no-roll label.
 const rolls: Partial<TurnVisitor> = {
+  swarm(entry, context) {
+    return (
+      '<p>' +
+      context.describe(entry) +
+      '</p>' +
+      entry.attacks
+        .map((r, i) => diceText('Blade ' + (i + 1), r.attack) + diceText('Defense', r.defense))
+        .join('')
+    );
+  },
+  poison(entry) {
+    return diceText('Poison', entry.roll);
+  },
   torment(entry, context) {
     return (
       diceText('Torment dice', entry.roll.attack) +
@@ -397,28 +516,28 @@ function clericRoll(entry: Entries['heal'] | Entries['smite'], context: TurnForm
     '</p>'
   );
 }
-export function rollDetails(turn: TurnRolls | null | undefined, enemyName: string): string {
+export function rollDetails(turn: TurnRolls | null | undefined, enemyName: string, resource: string): string {
   if (!turn) return '';
-  const format = new TurnFormat(enemyName, 'detailed');
+  const format = new TurnFormat(enemyName, resource, 'detailed');
   const exchanges = turn.map((entry) => format.details(entry)).join('');
   const noCounterattack = turn.length === 1 && turn[0]?.kind === 'attack' && turn[0].attacker === 'hero';
   return `<details class="game-details combat-inspection" name="combat-inspection" data-roll-details><summary>Roll details</summary><div class="detail-content" tabindex="0">
-    <h2>Turn result</h2><p aria-label="Full turn result">${formattedTurnSummary(turn, enemyName)}</p>${exchanges}${noCounterattack ? '<p>No counterattack.</p>' : ''}
+    <h2>Turn result</h2><p aria-label="Full turn result">${formattedTurnSummary(turn, enemyName, resource)}</p>${exchanges}${noCounterattack ? '<p>No counterattack.</p>' : ''}
     <p>8–10 succeeds. Normally only original tens add a bonus die. Champion attack and Defense tens add two dice, even on bonus rolls. Ties favor the defender.</p>${turn.some((entry) => entry.kind === 'stealth') ? `<p>${enemyName} detects Stealth on a tie.</p>` : ''}</div></details>`;
 }
-export function turnSummary(turn: TurnRolls, enemyName: string): string {
-  const format = new TurnFormat(enemyName, 'plain');
+export function turnSummary(turn: TurnRolls, enemyName: string, resource: string): string {
+  const format = new TurnFormat(enemyName, resource, 'plain');
   return turn.map((entry) => format.describe(entry)).join(' ');
 }
 
-function formattedTurnSummary(turn: TurnRolls, enemyName: string): string {
-  const format = new TurnFormat(enemyName, 'detailed');
+function formattedTurnSummary(turn: TurnRolls, enemyName: string, resource: string): string {
+  const format = new TurnFormat(enemyName, resource, 'detailed');
   return turn.map((entry) => format.describe(entry)).join('<br>');
 }
 
-export function turnResult(turn: TurnRolls, enemyName: string): string {
+export function turnResult(turn: TurnRolls, enemyName: string, resource: string): string {
   if (!turn.length) return '';
-  const format = new TurnFormat(enemyName, 'compact');
+  const format = new TurnFormat(enemyName, resource, 'compact');
   return `<ol class="description combat-result turn-result" role="list" aria-label="Last turn">${turn
     .map((entry) => `<li>${format.describe(entry)}</li>`)
     .join('')}</ol>`;
@@ -428,13 +547,14 @@ export function combatHistory(
   history: readonly EncounterLogEntry[],
   enemyName: string,
   open: boolean,
+  resource: string,
 ): string {
   return `<details class="game-details combat-inspection" name="combat-inspection" data-combat-log ${open ? 'open' : ''}><summary>Combat log</summary><div class="detail-content" tabindex="0">${
     history.length
       ? history
           .map(
             (entry) =>
-              `<section><h2>${entry.kind === 'prelude' ? 'Before round one' : `Round ${entry.round}${entry.pending ? ' · in progress' : ''}`}</h2><p>${formattedTurnSummary(entry.rolls, enemyName)}</p></section>`,
+              `<section><h2>${entry.kind === 'prelude' ? 'Before round one' : `Round ${entry.round}${entry.pending ? ' · in progress' : ''}`}</h2><p>${formattedTurnSummary(entry.rolls, enemyName, resource)}</p></section>`,
           )
           .join('')
       : '<p>Resolved turns will appear here.</p>'

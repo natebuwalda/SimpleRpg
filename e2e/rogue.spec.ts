@@ -4,7 +4,7 @@ import { attack, checkpoint, createCharacter, seed, setCombatFaces, steps, walkT
 const character = { ...checkpoint.character, name: 'Fern', classId: 'rogue' as const };
 const adjacent = { x: 14, y: 15 };
 
-test('a new Rogue enters combat with one Resource, then builds stacks and Exploits for direct damage', async ({
+test('a new Rogue enters combat with one Opportunity, then builds stacks and Exploits for direct damage', async ({
   page,
 }) => {
   await page.goto('./');
@@ -15,9 +15,9 @@ test('a new Rogue enters combat with one Resource, then builds stacks and Exploi
     Math.random = () => 0;
   });
   await page.getByRole('button', { name: 'Begin adventure', exact: true }).click();
-  await expect(page.getByLabel('Resources', { exact: true })).toHaveText('0 / 7 Resources');
+  await expect(page.getByLabel('Opportunity', { exact: true })).toHaveText('0 / 7 Opportunity');
   await walkToEncounter(page);
-  await expect(page.getByLabel('Resources', { exact: true })).toHaveText('1 / 7 Resources');
+  await expect(page.getByLabel('Opportunity', { exact: true })).toHaveText('1 / 7 Opportunity');
   const exploit = page.getByRole('button', { name: 'Exploit', exact: true });
   await expect(exploit).toBeDisabled();
   await expect(exploit).toHaveAccessibleDescription('Exploit requires at least one stack.');
@@ -31,12 +31,12 @@ test('a new Rogue enters combat with one Resource, then builds stacks and Exploi
   await expect(page.getByRole('status', { name: 'Combat result' })).toContainText(
     'Exploit: 4 direct damage.',
   );
-  await expect(page.getByLabel('Resources', { exact: true })).toHaveText('4 / 7 Resources');
+  await expect(page.getByLabel('Opportunity', { exact: true })).toHaveText('4 / 7 Opportunity');
   await page.getByText('Roll details', { exact: true }).click();
   await expect(page.getByLabel('Slime attack dice')).toHaveCount(0);
 });
 
-test('a late Rogue keeps Exploit disabled, then Restart keeps the class and clears Resources', async ({
+test('a late Rogue keeps Exploit disabled, then Restart keeps the class and clears Opportunity', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 320, height: 568 });
@@ -52,10 +52,10 @@ test('a late Rogue keeps Exploit disabled, then Restart keeps the class and clea
   const slot = page.getByRole('article', { name: character.name, exact: true });
   await slot.getByRole('button', { name: 'View' }).tap();
   await expect(page.getByLabel('Character class')).toHaveText('Rogue');
-  await expect(page.getByLabel('Resources', { exact: true })).toHaveText('3 / 5 Resources');
+  await expect(page.getByLabel('Opportunity', { exact: true })).toHaveText('3 / 5 Opportunity');
   await page.getByRole('button', { name: 'Restart adventure' }).tap();
   await expect(page.getByLabel('Hero health')).toHaveText('5 / 5 Health');
-  await expect(page.getByLabel('Resources', { exact: true })).toHaveText('0 / 5 Resources');
+  await expect(page.getByLabel('Opportunity', { exact: true })).toHaveText('0 / 5 Opportunity');
 });
 
 test('a Warrior keeps Strike without Exploit', async ({ page }) => {

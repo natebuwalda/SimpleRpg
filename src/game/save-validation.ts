@@ -6,6 +6,8 @@ import {
   type Position,
   type WorldDefinition,
 } from './types';
+import { withSecretRoom, readSecretSearch } from './map-feature-save';
+import { revealedSanctuary, revealedRoom, roomFrame } from './secret-room';
 import { BossRoomAccess, readBossRoom } from './boss-room';
 import { TUTORIAL_BOSS_ID } from './bosses';
 import { isBiomeId } from './biomes';
@@ -123,12 +125,22 @@ function parseWorld(
     encounters,
     ...(bossRoom ? { bossRoom } : {}),
   };
-  return isReachableLayout(
-    normalized,
-    encounters.map((entry) => entry.position),
+  return validateLayout(normalized, sourceWorldVersion === 6 ? world : {});
+}
+
+function validateLayout(
+  normalized: WorldDefinition,
+  { secretRoom, sanctuary }: { secretRoom?: unknown; sanctuary?: unknown },
+) {
+  if (
+    !isReachableLayout(
+      normalized,
+      normalized.encounters.map((entry) => entry.position),
+    )
   )
-    ? normalized
-    : null;
+    return null;
+  const base = withSecretRoom(normalized, secretRoom);
+  return base && withSecretRoom(base, sanctuary, 'sanctuary');
 }
 
 export function parseInitialWorld(value: unknown, sourceWorldVersion: 4 | 5 | 6): WorldDefinition | null {
@@ -136,7 +148,27 @@ export function parseInitialWorld(value: unknown, sourceWorldVersion: 4 | 5 | 6)
   return world?.tileset === 'forest' && new Wave(1).isValidRarityRoster(world.encounters) ? world : null;
 }
 
-type PlacedProgress = Pick<Checkpoint, 'world' | 'position' | 'hp' | 'completedEncounterIds'>;
+type PlacedProgress = Pick<
+  Checkpoint,
+  'world' | 'position' | 'hp' | 'completedEncounterIds' | 'secretSearch' | 'sanctuarySearch'
+>;
+
+function parseSearches(v: Record<string, unknown>, world: WorldDefinition, position: Position) {
+  const { x, y } = position;
+  const wave = Number(v.wave);
+  const secretSearch = readSecretSearch(v.secretSearch, world, wave);
+  const sanctuarySearch = readSecretSearch(v.sanctuarySearch, world, wave, 'sanctuary');
+  if (sanctuarySearch === null) return null;
+  if (secretSearch === null || !Number.isInteger(x) || !Number.isInteger(y)) return null;
+  if (
+    !isWalkable(world, position) &&
+    roomFrame(revealedSanctuary({ world, sanctuarySearch, wave }), position) === undefined &&
+    roomFrame(revealedRoom({ world, secretSearch, wave }), position) === undefined
+  )
+    return null;
+
+  return { ...(sanctuarySearch && { sanctuarySearch }), ...(secretSearch && { secretSearch }) };
+}
 
 export function parsePlacedProgress(
   v: Record<string, unknown>,
@@ -152,11 +184,13 @@ export function parsePlacedProgress(
   if (!validProgress(v, ids, maxHp) || !v.position || typeof v.position !== 'object') return null;
   const { x, y } = v.position as Position;
   const position = { x, y };
-  if (!isWalkable(world, position)) return null;
+  const searches = parseSearches(v, world, position);
+  if (!searches) return null;
   const progress: PlacedProgress = {
     world,
     position,
     hp: v.hp as number,
+    ...searches,
     completedEncounterIds: [...(v.completedEncounterIds as Checkpoint['completedEncounterIds'])],
   };
   const defeat = progress.completedEncounterIds.indexOf('boss');

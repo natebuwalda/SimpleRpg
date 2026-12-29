@@ -1,3 +1,4 @@
+import { resourceName } from '../game/combat-actions';
 import { shopViewModel } from '../presentation/shop-view-model';
 import {
   consumableBuyPrice,
@@ -32,7 +33,7 @@ function gearPreview(
         <details class="equipment-stats" ${wasOpen ? 'open' : ''}><summary>Effective stats</summary><ul>${comparison.statsHtml()}</ul></details>`
       : ''
   }
-      ${gear.affixes.map((affix) => `<p><strong>${AFFIX_LABELS[affix]}</strong> · ${affixDescription(affix, gear.tier)}</p>`).join('')}`;
+      ${gear.affixes.map((affix) => `<p><strong>${AFFIX_LABELS[affix]}</strong> · ${affixDescription(affix, gear.tier, resourceName(checkpoint.character))}</p>`).join('')}`;
   return { label: gearDetail(gear.id), count: checkpoint.inventory[gear.id], details };
 }
 
@@ -40,7 +41,7 @@ function consumablePreview(id: ConsumableId, checkpoint: Checkpoint) {
   return {
     label: consumableDetail(id),
     count: checkpoint.consumables[id],
-    details: '<p>' + consumableDescription(id) + '</p>',
+    details: '<p>' + consumableDescription(id, resourceName(checkpoint.character)) + '</p>',
   };
 }
 

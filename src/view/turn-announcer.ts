@@ -1,3 +1,4 @@
+import { resourceName } from '../game/combat-actions';
 import { GameStateKind, type GameState, type TurnRolls } from '../game/types';
 import { rewardText } from './outcome-screen';
 import { turnSummary } from './turn-details';
@@ -16,7 +17,11 @@ export function createTurnAnnouncer(region: Element) {
     if (turn === announcedTurn) return;
     announcedTurn = turn;
 
-    const summary = turnSummary(turn, enemyName);
+    const summary = turnSummary(
+      turn,
+      enemyName,
+      'checkpoint' in state ? resourceName(state.checkpoint.character) : 'Resources',
+    );
     if (
       turn[0]?.kind === 'openingPrepare' ||
       (state.kind === GameStateKind.Battle && state.battle.heroPending)

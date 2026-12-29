@@ -1,3 +1,4 @@
+import { addMugItem, type VictoryAward } from './loot';
 import { BossRoomAccess } from './boss-room';
 import { parseConsumableInventory, readConsumable } from './consumables';
 import { Consumables, type ConsumableState, type EncounterSettlement } from './consumable-effects';
@@ -61,6 +62,7 @@ export function validateSettlements(
   defeated: readonly EncounterId[],
   status: 'active' | 'defeated',
   settlements: readonly EncounterSettlement[] | undefined,
+  awards: readonly VictoryAward[],
 ): boolean {
   // Older movement-only callers may omit the journal when consumables and their timers are unaffected.
   if (settlements === undefined) return validWithoutJournal(previous, next, defeated, status);
@@ -87,6 +89,8 @@ export function validateSettlements(
     if (!replayed) return false;
     items = replayed;
     if (outcome.result === 'victory') {
+      const bonus = awards[wins]?.loot.mugItem;
+      items = { ...items, consumables: addMugItem(items.consumables, bonus) };
       if (defeated[wins++] !== outcome.encounterId) return false;
       living.delete(outcome.encounterId);
     }

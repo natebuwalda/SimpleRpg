@@ -12,7 +12,7 @@
   margin-inline-end: 6px;
 }
 
-.game-shell:has(.character-management) {
+.game-shell:has(#screen .character-management) {
   width: min(100%, 1120px);
 }
 
@@ -210,7 +210,7 @@
   .character-profile h1 {
     font-size: 22px;
   }
-  .game-shell:has(.character-management) > .play-area > .panel {
+  .game-shell:has(#screen .character-management) > .play-area > .panel {
     padding: 8px;
   }
   .character-footer .primary {
@@ -269,5 +269,44 @@
   }
   .character-tabs [aria-selected='true'] {
     border-color: Highlight;
+  }
+}
+
+body:has(.character-dialog[open]) {
+  overflow: hidden;
+}
+.character-dialog {
+  width: min(1080px, 96vw);
+  max-width: none;
+  max-height: 95dvh;
+  padding: 10px;
+  border: 2px solid #ceaa70;
+  border-radius: 8px;
+  color: var(--ui-text);
+  background: #0b1528;
+  overscroll-behavior: contain;
+}
+.character-dialog::backdrop {
+  background: #030912c9;
+}
+.character-dialog [data-close-character] {
+  display: block;
+  margin: 0 0 6px auto;
+}
+
+.character-dialog[open] {
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  overflow: hidden;
+}
+.character-dialog .character-management {
+  overflow: auto;
+  padding: 4px;
+}
+
+@media (max-width: 380px) {
+  .game-shell .character-dialog .character-tabs button[role='tab'] {
+    padding-inline: 4px;
+    font-size: 14px;
   }
 }

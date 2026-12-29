@@ -28,6 +28,7 @@ import {
   restartBiomeRotation,
 } from './biome-rotation';
 import type { BiomeId } from './biomes';
+import { revealedSanctuary, revealedRoom, roomFrame } from './secret-room';
 import { isWalkable, isReachableLayout, STEP_OFFSETS } from './terrain';
 export { isWalkable } from './terrain';
 import { createProgression } from './progression';
@@ -55,13 +56,23 @@ function worldForWave(
     chest,
     floorTrap,
     bossRoom,
-  } = generateTerrainWithFeatures(tileset, rng, kinds, { floorTrap: floor, boss }, previous);
+    sanctuary,
+    secretRoom,
+  } = generateTerrainWithFeatures(
+    tileset,
+    rng,
+    kinds,
+    { floorTrap: floor, boss, sanctuaryChance: 0.15 },
+    previous,
+  );
   const shops = kinds.map((kind) => stockShop(kind, placements[kind]!, wave, rng));
   const reserved = [
     ...shops.map((shop) => shop.position),
     chest,
     ...(floorTrap ? [floorTrap] : []),
     ...bossRoomTiles(bossRoom),
+    secretRoom.approach,
+    ...(sanctuary ? [sanctuary.approach] : []),
   ];
   const encounters = placeMonsters(
     geometry,
@@ -80,6 +91,8 @@ function worldForWave(
       version: 6,
       encounters,
       ...(bossRoom ? { bossRoom } : {}),
+      secretRoom: { ...secretRoom, seed: seed() },
+      ...(sanctuary && { sanctuary: { ...sanctuary, seed: seed() } }),
       features: {
         chest: { position: chest, seed: seed() },
         trap:
@@ -95,10 +108,20 @@ function bossRoomTiles(room?: BossRoom): Position[] {
   return room ? [room.entrance, ...room.footprint] : [];
 }
 
-export function move(world: WorldGeometry, position: Position, direction: Direction): Position {
+export function move(
+  world: WorldGeometry,
+  position: Position,
+  direction: Direction,
+  room?: WorldDefinition['secretRoom'],
+  sanctuary?: WorldDefinition['sanctuary'],
+): Position {
   const offset = STEP_OFFSETS[direction];
   const next = { x: position.x + offset.x, y: position.y + offset.y };
-  return isWalkable(world, next) ? next : position;
+  return isWalkable(world, next) ||
+    roomFrame(room, next) !== undefined ||
+    roomFrame(sanctuary, next) !== undefined
+    ? next
+    : position;
 }
 export function createCheckpoint(
   world: WorldDefinition,
@@ -141,7 +164,7 @@ export function createCheckpoint(
 }
 
 export function restartCheckpoint(
-  { bossShortcutFromWave: _shortcut, ...checkpoint }: Checkpoint,
+  { bossShortcutFromWave: _shortcut, blessing: _blessing, ...checkpoint }: Checkpoint,
   rng = Math.random,
 ): Checkpoint {
   const stats = new Character(equippedCharacter(checkpoint)).stats;
@@ -263,7 +286,13 @@ export class World {
   }
   move(direction: Direction): Position {
     const checkpoint = this.checkpoint;
-    const next = move(checkpoint.world, checkpoint.position, direction);
+    const next = move(
+      checkpoint.world,
+      checkpoint.position,
+      direction,
+      revealedRoom(checkpoint),
+      revealedSanctuary(checkpoint),
+    );
     return this.bossRoom.canEnter(next) ? next : checkpoint.position;
   }
 
@@ -299,16 +328,33 @@ export class World {
     const checkpoint = this.checkpoint;
     if (!this.canFindMoreMonsters) return checkpoint;
     const boss = BOSS_IDS_BY_BIOME[checkpoint.world.tileset];
-    const { world: geometry, bossRoom } = generateTerrainWithFeatures(
+    const {
+      world: geometry,
+      bossRoom,
+      sanctuary,
+      secretRoom,
+    } = generateTerrainWithFeatures(
       checkpoint.world.tileset,
       random,
       [],
-      { floorTrap: false, boss },
+      { floorTrap: false, boss, sanctuaryChance: 0.15 },
       checkpoint.world,
     );
     if (!bossRoom) throw new Error('Missing generated boss room');
-    const { mapFeatures: _features, ...progress } = checkpoint;
-    const world: WorldDefinition = { ...geometry, version: 6, encounters: [], bossRoom };
+    const {
+      mapFeatures: _features,
+      secretSearch: _search,
+      sanctuarySearch: _sanctuary,
+      ...progress
+    } = checkpoint;
+    const world: WorldDefinition = {
+      ...geometry,
+      version: 6,
+      encounters: [],
+      bossRoom,
+      ...(sanctuary && { sanctuary: { ...sanctuary, seed: Math.floor(random() * 0x100000000) } }),
+      secretRoom: { ...secretRoom, seed: Math.floor(random() * 0x100000000) },
+    };
     return {
       ...progress,
       world,

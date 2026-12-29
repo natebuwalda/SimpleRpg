@@ -7,7 +7,7 @@ import { Consumables } from './consumable-effects';
 import { AFFIX_LABELS, isGearAffix, type GearAffix } from './affixes';
 import type { BattleClassAction, BattleState, InitiativeResult, TurnOrder } from './types';
 import { GAZE_PENALTY, MURK_PENALTY, gazeInBindPreview } from './boss-combat';
-import { CombatCommand } from './combat-actions';
+import { CombatCommand, isWolfAttack, resourceName } from './combat-actions';
 import { MAX_COMBAT_POOL } from './dice';
 
 function rankInitiative(hero: InitiativeResult, enemyOrder: InitiativeResult): TurnOrder {
@@ -48,8 +48,9 @@ export function projectHeroStart({
   Partial<Pick<BattleState, 'heroPending' | 'bossEffects'>>) {
   const { currentResources } = classAction;
   const concentration = classAction.kind === 'nuke' ? classAction.concentration : undefined;
-  if (heroPending) return { hp: heroHp, currentResources, concentration };
-  const hp = effects.aid ? Math.min(maxHeroHp, heroHp + effects.aid.tier) : heroHp;
+  if (heroPending) return { hp: heroHp, aid: 0, currentResources, concentration };
+  const aid = effects.aid ? Math.min(Math.max(0, maxHeroHp - heroHp), effects.aid.tier) : 0;
+  const hp = heroHp + aid;
   const resources = effects.growth
     ? Math.min(availableCapacity(classAction), currentResources + 1)
     : currentResources;
@@ -58,6 +59,7 @@ export function projectHeroStart({
     bossEffects?.venomTicks ? 1 : 0,
   );
   return {
+    aid,
     hp: Math.max(classAction.kind === 'cleric' && classAction.intervention ? 1 : 0, hp - venom.damage),
     currentResources: resources + venom.resourceGain,
     concentration:
@@ -83,6 +85,13 @@ export function combatCommandUnavailableReason(
   slot?: StudySlot,
 ): string | null {
   if (state.result !== 'active') return 'The encounter has ended.';
+  if (
+    state.classAction.kind === 'exploit' &&
+    state.classAction.wolf &&
+    !isWolfAttack(command) &&
+    command !== 'humanForm'
+  )
+    return 'Return to Human Form first.';
   if (command === CombatCommand.Run || command === state.offense) return null;
   const action = state.classAction;
   const currentResources =
@@ -97,13 +106,14 @@ function gearActionReason(state: BattleState, command: GearAffix, currentResourc
   if (!tier) return 'Equip gear that grants this action.';
   if (command === CombatCommand.Growth) return null;
   if (command === CombatCommand.Bind) {
-    if (currentResources === 0) return 'Bind requires at least one Resource.';
+    if (currentResources === 0)
+      return 'Bind requires at least one ' + resourceName(state.baseCharacter) + '.';
     const max = Math.min(tier, currentResources);
     return validResourceAmount(amount, max) ? null : `Enter a whole number from 1 to ${max} for Bind.`;
   }
   return currentResources >= tier
     ? null
-    : `${AFFIX_LABELS[command]} requires ${tier} ${tier === 1 ? 'Resource' : 'Resources'}.`;
+    : `${AFFIX_LABELS[command]} requires ${tier} ${resourceName(state.baseCharacter)}.`;
 }
 
 export function canUseCombatCommand(
@@ -155,6 +165,7 @@ export function availableCapacity(action: BattleClassAction): number {
 
 export function itemUnavailableReason(state: BattleState, id: ConsumableId): string | null {
   if (state.result !== 'active') return 'The encounter has ended.';
+  if (state.classAction.kind === 'exploit' && state.classAction.wolf) return 'Return to Human Form first.';
   const projected = projectHeroStart(state);
   const book = state.classAction.kind === 'cleric' && state.classAction.pacts;
   return new Consumables(state.items).unavailableReason(readConsumable(id), {

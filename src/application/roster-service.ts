@@ -3,6 +3,7 @@ import { canChoosePath, isPathFor, type ClassPath } from '../game/specialization
 import { clampSavedExpedition } from '../game/expedition-save';
 import { changeExpedition, type ExpeditionStoreAction } from '../game/expedition-transactions';
 import { bossStats } from '../game/bosses';
+import { isSearchApproach } from '../game/secret-room';
 import { BossRoomAccess } from '../game/boss-room';
 import { validateSettlements } from '../game/consumable-save';
 import { ExplorationItems, clampConsumableCaps, type EncounterSettlement } from '../game/consumable-effects';
@@ -258,6 +259,8 @@ export class RosterService {
         const next = this.advanceWorld(saved, command);
         return next && next !== saved ? { checkpoint: next, status: 'active' } : null;
       }
+      case 'useSanctuary':
+      case 'searchPassage':
       case 'stepOnTrap':
       case 'openChest': {
         const outcome = resolveMapFeature(saved, command);
@@ -390,6 +393,14 @@ function validateCheckpointUpdate(
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 function validMovement(previous: Checkpoint, next: Checkpoint): boolean {
   if (
+    (next.blessing ?? 0) > (previous.blessing ?? 0) ||
+    isSearchApproach(previous, next.position) ||
+    !(['sanctuarySearch', 'initialSanctuarySearch', 'secretSearch', 'initialSecretSearch'] as const).every(
+      (key) => same(previous[key], next[key]),
+    )
+  )
+    return false;
+  if (
     previous.wave !== next.wave ||
     previous.waveRules !== next.waveRules ||
     previous.bossShortcutFromWave !== next.bossShortcutFromWave ||
@@ -420,7 +431,6 @@ function validUpdate(
   if (!same(previous.completedEncounterIds, next.completedEncounterIds.slice(0, count))) return false;
   const defeated = next.completedEncounterIds.slice(count);
   if (!hasAwardCount(awards, defeated.length)) return false;
-  if (!validateSettlements(previous, next, defeated, status, settlements)) return false;
 
   const wave = new Wave(previous.wave);
   let expected = previous;
@@ -434,6 +444,7 @@ function validUpdate(
     expected = applyVictoryLoot(expected, award.loot);
   }
   return (
+    validateSettlements(previous, next, defeated, status, settlements, awards) &&
     same(new Progression(previous.progression).awardXp(xp), next.progression) &&
     expected.gold === next.gold &&
     same(Object.entries(expected.inventory).sort(), Object.entries(next.inventory).sort())
@@ -442,14 +453,16 @@ function validUpdate(
 
 function validatedAwardXp(previous: Checkpoint, wave: Wave, award: VictoryAward): number | null {
   const { encounterId, loot } = award;
+  const allowMug = previous.character.specialization === 'masterThief';
   if (encounterId === 'boss') {
     const room = previous.world.bossRoom;
     if (!room || new BossRoomAccess(previous).status !== 'open') return null;
     const threat = bossStats(room.bossId, previous.wave).xp;
-    return isValidBossVictoryLoot(loot, previous.wave, threat, room.bossId) ? threat : null;
+    return isValidBossVictoryLoot(loot, previous.wave, threat, room.bossId, allowMug) ? threat : null;
   }
   const enemy = previous.world.encounters.find((entry) => entry.id === encounterId);
-  if (!enemy || !isValidVictoryLoot(loot, previous.wave, monsterThreat(enemy), enemy.rarity)) return null;
+  if (!enemy || !isValidVictoryLoot(loot, previous.wave, monsterThreat(enemy), enemy.rarity, allowMug))
+    return null;
   return wave.monsterStats(enemy, previous.waveRules).xp;
 }
 

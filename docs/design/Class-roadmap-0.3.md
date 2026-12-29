@@ -8,14 +8,16 @@ Start as one of four familiar classes. Learn its current abilities, then choose 
 
 | Family | Shared across paths | Advanced base path | Three subclasses |
 | --- | --- | --- | --- |
-| Warrior | Resource gain on Strike and taking damage, manual Momentum | Champion retains Execute and balanced stacks, gains exceptional tens and Rally | Berserker, Spellsword, Guardian replace Execute and change the value of stacks |
-| Rogue | Basic attacks build stacks, stacks convert into Opportunity up to capacity | Keeps Prepare and Exploit, gains Mug | Archer, Assassin, Scout replace Prepare and the Exploit damage combo with individual Stealth actions and spenders |
-| Wizard | Study, simultaneous reservations, Rest and Concentration | Archmage keeps the current spellbook and gains Meditation to restore Resources. Rest restores Concentration. | Evoker, Abjurer, Necromancer replace Nuke with signature magic that depends on Concentration |
-| Cleric | Devotion moves in both directions | Keeps Smite and Heal, gains Balance | Paladin, Priest, Cultist replace both actions with their own ways to gain and spend Devotion |
+| Warrior | Stamina gain on Strike and taking damage, manual Momentum | Champion retains Execute and balanced stacks, gains exceptional tens and Rally | Berserker, Spellsword, Guardian replace Execute and change the value of stacks |
+| Rogue | Basic attacks build stacks, stacks convert into Opportunity up to capacity | Master Thief keeps Prepare and Exploit and gains Mug | Archer, Assassin, Scout replace Prepare and the Exploit damage combo with individual Stealth actions that convert stacks and individual Opportunity spenders |
+| Wizard | Study, simultaneous reservations, Rest and Concentration | Archmage keeps the current spellbook and gains Meditation to restore Mana. Rest restores Concentration. | Evoker, Abjurer, Necromancer replace Nuke with signature magic that depends on Concentration |
+| Cleric | Devotion moves in both directions | Hierophant keeps Smite and Heal and gains Balance | Paladin, Priest, Cultist replace both actions with their own ways to gain and spend Devotion |
 
 Progression stays open-ended. Preserve the 1,024-dice pool limit. No additional meters, party formation, rows or independent companion progression are planned. Equipment should change tactics without making a random drop the price of entry.
 
 ## Delivery sequence
+
+Iteration 39 brings Scout forward from Iteration 40. Local and Acceptance builds now support 13 of the 16 planned paths. See the [Rogue playtest notes](Rogue-playtest-39.md) for local results and pending Acceptance checks.
 
 Use small, independently tested changes within each iteration. During development, exercise partial choices on disposable Acceptance characters. Keep incomplete menus out of normal play, especially if a decision becomes permanent.
 
@@ -25,8 +27,8 @@ Use small, independently tested changes within each iteration. During developmen
 | 36 · First decision | Choose Champion or Berserker on a test Warrior, defer, reload, switch modes and fight. Build the shared selection and save flow here. | A deferred Warrior plays exactly as today. Champion can Rally or Execute. Berserker can build Momentum, sustain it and choose a worthwhile interruption. No choice can be forged through an unavailable command. |
 | 37 · Wizard | Add Archmage and Meditation, then Evoker burst spells and Abjurer auras separately. Show the active spell list, reserved points and effective power in Study. | After a damaging hit, verify the preview, actual effect and recovery with Rest for every implemented path. Check Meditation with Shield and all points reserved. Look for infinite recovery loops. |
 | 38 · Cleric | Add Balance, then Paladin, Priest and Cultist. Play high, low and hybrid Paladins through ability and gear choices alone. | At empty, midpoint and full Devotion, demonstrate a useful solo turn and a route back toward the other extreme. Test odd capacities, healing and the cost of remaining at minimum. |
-| 39 · Rogue combat | Separate conversion from Exploit damage, preserve the advanced Rogue loop, add Mug, then Archer and Assassin. | Verify misses, overflow, initiative, Stealth entry and exit, and distinct spenders. Test Mug on killing blows, escape, re-entry and reload. Demonstrate Archer without a tank and Assassin without a condition affix. |
-| 40 · Scout | Complete the Rogue family with exploration benefits and a reliable combat opener. Reuse existing traps and discovery checks. | Compare trap-heavy and trap-free runs. Show a useful Stealth action and Opportunity expenditure in an ordinary Adventure boss fight. |
+| 39 · Rogue and Adventure | Add Master Thief, Archer, Assassin and Scout, including Wolf Form. Give Navigation a role in Adventure through secret rooms and class sanctuaries. | Check Mug settlement, ranged control, Ambush and Blade Swarm, free form changes and discovery persistence. Compare Scout on trap-heavy maps and in boss fights. |
+| 40 · Open | Scout shipped on the Iteration 39 branch. Consider moving Spellsword forward after Acceptance. | Review Rogue balance and confirm the next scope before changing later milestones. |
 | 41 · Spellsword | Carry Momentum between fights and spend it on toggled melee enchantments. Start with accessible offensive and recovery options. | Verify manual buildup, switching off, misses, last-stack use, reload, victory, escape, defeat and Restart in both modes. Demonstrate distinct enchantment choices with starter gear. |
 | 42 · Guardian | First preserve existing duels with ordered actor turns. Then add an AI Squire and Guardian interception, defensive stacks and retaliation. | Test independent initiative, enemy targeting, redirection, incapacitation, return next encounter, interrupted item use and boss scripts. No friendly loot or extra turns after victory or hero defeat. |
 | 43 · Necromancer | Reuse the Squire's actor and targeting support. Reserve Preparation to summon or empower undead while keeping Rest available. | Show how damage to the Wizard affects a servant and how recovery helps. Verify summon timing, replacement, incapacity, reservation release and cleanup on every exit. All sixteen paths now playable in Acceptance. |
@@ -49,7 +51,7 @@ Use small, independently tested changes within each iteration. During developmen
 | Before 36 selection | Trial level 10 (225 cumulative XP on the current curve), compare 8 and 12, allow indefinite deferral outside combat. Decide permanence, respec and when a choice can affect an active expedition. No automatic selection on migration. |
 | Before 36 combat | Confirm missed Strike behavior, how recursive bonuses count toward 1,024 and Rally's exchange rate. Trial one HP per stack for a turn and all stacks. Test rapid Berserker decay on nonattacking turns while exempting Momentum itself. |
 | Before 37 and 43 | Trial a one-turn Meditation restoring 25% of maximum Resources rounded up within unreserved capacity. Test Evoker burst scaling per reserved point and Abjurer aura timing. Trial current Concentration on each pulse. Decide servant scaling separately for Iteration 43. |
-| Before 38–40 | Set Devotion curves, Mug rewards and timing, and whether subclass conversions require acting first. Confirm how each subclass enters Stealth and what ends it. |
+| After 39 | Review Priest burst, Paladin incentives to change direction, Assassin dependence on Growth and Scout performance outside exploration. |
 | Before 41–44 | Decide Spellsword carryover boundaries, Squire targeting and recovery, summon timing and recipe costs. Keep balance values adjustable until playtests establish a reason to fix them. |
 
 ## Recurring checks

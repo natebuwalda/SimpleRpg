@@ -1,4 +1,10 @@
-import { ELIXIR_KINDS, POTION_KINDS, type ConsumableId } from './consumables';
+import {
+  readConsumable,
+  type ConsumableInventory,
+  ELIXIR_KINDS,
+  POTION_KINDS,
+  type ConsumableId,
+} from './consumables';
 import { GEAR_AFFIXES, type GearRarity } from './affixes';
 import { SLYMOK_GOLD_MAX, TUTORIAL_BOSS_ID, type BossId } from './bosses';
 import type { RandomSource } from './dice';
@@ -21,6 +27,7 @@ const RARITY_BANDS = [
   { wave: 1, common: 0.7, epic: 0.95 },
 ] as const;
 
+export type SecretTreasure = { kind: 'secret'; gold: number; gear: GearId; items: ConsumableId[] };
 export type ChestReward = { kind: 'gear'; item: GearId } | { kind: 'consumable'; item: ConsumableId };
 export class LootRoller {
   constructor(
@@ -94,21 +101,70 @@ export class LootRoller {
 
   chest(): ChestReward {
     if (this.rng() >= 0.8) return { kind: 'gear', item: this.monsterGear() };
+    return { kind: 'consumable', item: this.consumable() };
+  }
+
+  forbiddenKnowledge(): GearId {
+    const { slot, variant } = this.profile();
+    return this.gear(slot, variant, baseGearTier(this.wave), 'epic');
+  }
+
+  secretChest(): SecretTreasure {
+    const tier = baseGearTier(this.wave) + (this.rng() < 0.25 ? 2 : 1);
+    const { slot, variant } = this.profile();
+    return {
+      kind: 'secret',
+      gold: this.wave * (1 + Math.floor(this.rng() * 5)),
+      gear: this.gear(slot, variant, tier, this.rarity()),
+      items: Array.from({ length: 3 }, () => this.consumable()),
+    };
+  }
+
+  consumable(): ConsumableId {
     const type = this.pick([...POTION_KINDS, 'elixir'] as const);
     const kind = type === 'elixir' ? this.pick(ELIXIR_KINDS) : type;
-    return { kind: 'consumable', item: `${kind}:${this.rarity()}:${baseGearTier(this.wave)}` };
+    return `${kind}:${this.rarity()}:${baseGearTier(this.wave)}`;
   }
 }
 
-export type VictoryAward = { encounterId: EncounterId; loot: { gold: number; gear: GearId | null } };
+export type VictoryAward = {
+  encounterId: EncounterId;
+  loot: { gold: number; gear: GearId | null; mugGold?: string; mugItem?: ConsumableId };
+};
+
+export const MUG_ITEM_STACKS = 3n;
+
+export function mugReward(stacks: bigint, wave: number) {
+  return (stacks * BigInt(baseGearTier(wave))).toString();
+}
+
+export function validMugBonus(loot: unknown, wave: number, eligible: boolean): boolean {
+  if (!loot || typeof loot !== 'object') return false;
+  if (!('mugGold' in loot)) return !('mugItem' in loot);
+  const { mugGold } = loot;
+  if (!eligible || typeof mugGold !== 'string' || !/^[1-9][0-9]*$/.test(mugGold)) return false;
+  const tier = baseGearTier(wave);
+  if (BigInt(mugGold) % BigInt(tier) !== 0n) return false;
+  if (BigInt(mugGold) < MUG_ITEM_STACKS * BigInt(tier)) return !('mugItem' in loot);
+  return 'mugItem' in loot && readConsumable(loot.mugItem)?.tier === tier;
+}
+
+export function addMugItem(bag: ConsumableInventory, item?: ConsumableId): ConsumableInventory {
+  return item ? { ...bag, [item]: (bag[item] ?? 0) + 1 } : bag;
+}
+
+export function victoryGold({ gold, mugGold }: VictoryAward['loot']) {
+  return BigInt(gold) + BigInt(mugGold ?? 0);
+}
 
 export function isValidVictoryLoot(
   value: unknown,
   wave: number,
   threat: number,
   rarity: MonsterRarity = 'common',
+  allowMug = false,
 ): value is VictoryAward['loot'] {
-  if (!value || typeof value !== 'object') return false;
+  if (!value || typeof value !== 'object' || !validMugBonus(value, wave, allowMug)) return false;
   const { gold, gear } = value as Partial<VictoryAward['loot']>;
   if (typeof gold !== 'number' || !Number.isSafeInteger(gold) || gold < 1 || gold > threat * wave)
     return false;
@@ -125,18 +181,25 @@ export function isValidBossVictoryLoot(
   wave: number,
   threat: number,
   bossId?: BossId,
+  allowMug = false,
 ): value is VictoryAward['loot'] {
   if (bossId === TUTORIAL_BOSS_ID) {
-    if (wave !== 1 || !isValidVictoryLoot(value, wave, SLYMOK_GOLD_MAX, 'epic')) return false;
+    if (wave !== 1 || !isValidVictoryLoot(value, wave, SLYMOK_GOLD_MAX, 'epic', allowMug)) return false;
     const gear = readGear(value.gear);
     return gear?.tier === 1 && gear.rarity === 'rare';
   }
-  return isValidVictoryLoot(value, wave, threat, 'epic') && readGear(value.gear)?.rarity === 'epic';
+  return isValidVictoryLoot(value, wave, threat, 'epic', allowMug) && readGear(value.gear)?.rarity === 'epic';
 }
 
-export function applyVictoryLoot(checkpoint: Checkpoint, { gold, gear }: VictoryAward['loot']): Checkpoint {
+export function applyVictoryLoot(checkpoint: Checkpoint, loot: VictoryAward['loot']): Checkpoint {
+  const { gear } = loot;
   const inventory = gear
     ? { ...checkpoint.inventory, [gear]: (checkpoint.inventory[gear] ?? 0) + 1 }
     : checkpoint.inventory;
-  return { ...checkpoint, inventory, gold: (BigInt(checkpoint.gold) + BigInt(gold)).toString() };
+  return {
+    ...checkpoint,
+    inventory,
+    consumables: addMugItem(checkpoint.consumables, loot.mugItem),
+    gold: (BigInt(checkpoint.gold) + victoryGold(loot)).toString(),
+  };
 }

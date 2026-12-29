@@ -1,3 +1,5 @@
+import type { SecretSearch } from './secret-room';
+import type { RoomSite } from './room-sites';
 import type { StudySlot, Preparations } from './preparation';
 import type { CharacterId } from './roster';
 import type { ExpeditionDifficulty } from './expedition-routes';
@@ -12,7 +14,7 @@ import type { CharacterData } from './character';
 import type { OpposedRoll, PoolRoll } from './dice';
 import type { ProgressionData, Rating } from './progression';
 import type { GearInventory, GearLoadout } from './gear';
-import type { VictoryAward, ChestReward } from './loot';
+import type { VictoryAward, ChestReward, SecretTreasure } from './loot';
 import type { MonsterId, MonsterStats } from './monsters';
 import type { MonsterVariant } from './monster-rarity';
 import type { PreviousRosterVersion } from './save-keys';
@@ -49,6 +51,8 @@ export type WorldDefinition = WorldGeometry & {
   encounters: EncounterPlacement[];
   features?: MapFeatureLayout;
   bossRoom?: BossRoom;
+  sanctuary?: RoomSite & { seed: number };
+  secretRoom?: RoomSite & { seed: number };
 };
 export type Checkpoint = ConsumableState & {
   version: 24;
@@ -70,13 +74,20 @@ export type Checkpoint = ConsumableState & {
   waveRules: WaveRules;
   mapFeatures?: MapFeatureProgress;
   initialChestOpened?: boolean;
+  blessing?: number;
+  sanctuarySearch?: SecretSearch;
+  initialSanctuarySearch?: SecretSearch;
+  secretSearch?: SecretSearch;
+  initialSecretSearch?: SecretSearch;
   bossShortcutFromWave?: number;
 };
 export type Combatant = 'hero' | 'enemy';
 export type InitiativeResult = { combatant: Combatant; rawInitiative: number; successes: number };
 export type TurnOrder = readonly [InitiativeResult, InitiativeResult];
 export type TimedAffix = Exclude<GearAffix, 'bind'>;
-export type BattleEffects = Partial<Record<TimedAffix, { tier: number; remaining: number }>>;
+export type BattleEffects = Partial<Record<TimedAffix, { tier: number; remaining: number }>> & {
+  poison?: { tier: number; remaining: number; stacks: number };
+};
 type ResourceActionRoll = { roll: PoolRoll; amount: number; currentResources: number };
 export type TurnRolls = readonly (
   | {
@@ -87,6 +98,34 @@ export type TurnRolls = readonly (
       stacksAdded?: number;
       absorbed?: number;
       priestProtection?: boolean;
+    }
+  | { kind: 'mug'; stacks: bigint; resourceGain: number; currentResources: number; earned: boolean }
+  | { kind: 'archerShot'; shot: 'pinningShot' | 'piercingShot'; pinned: boolean; currentResources: number }
+  | { kind: 'pinned' }
+  | { kind: 'envenom'; tier: number; applied: boolean }
+  | { kind: 'poison'; roll: PoolRoll; damage: number; remaining: number }
+  | {
+      kind: 'swarm';
+      attacks: OpposedRoll[];
+      damage: number;
+      poisons: number;
+      created: 'ordinary' | 'envenomed' | null;
+      consumed: boolean;
+    }
+  | { kind: 'assassinate'; stealthed: boolean; cost: number; currentResources: number }
+  | {
+      kind: 'wolfAttack';
+      attack: import('./combat-actions').WolfAttack;
+      success: boolean;
+      fromStack: boolean;
+      extraDice: number;
+      reverted: boolean;
+    }
+  | {
+      kind: 'takeCover' | 'shadowstep' | 'prowl';
+      stacks: bigint;
+      resourceGain: number;
+      currentResources: number;
     }
   | { kind: 'exploit'; damage: number; stacks: bigint; resourceGain: number; currentResources: number }
   | { kind: 'momentum'; stacks: bigint; cost: number; currentResources: number }
@@ -186,6 +225,13 @@ export type BattleClassAction = { currentResources: number; maxResources: number
     }
   | {
       kind: 'exploit';
+      path?: import('./specialization').RoguePath;
+      muggedStacks?: bigint;
+      pinned?: boolean;
+      wolf?: boolean;
+      reconnaissance?: number;
+      toxinTier?: number;
+      swarm?: { tier: number; blades: number; envenomed: number };
       stacks: bigint;
       openingPrepareAvailable: boolean;
       stealthed: boolean;
@@ -234,7 +280,12 @@ export type BattleState = {
   lastTurn: TurnRolls | null;
   result: 'active' | 'victory' | 'defeat' | 'escaped';
 };
-type MapNotice = { trap?: string; reward?: ChestReward };
+type MapNotice = {
+  service?: string;
+  discovery?: boolean;
+  trap?: string;
+  reward?: ChestReward | SecretTreasure;
+};
 export const GameStateKind = {
   Title: 'title',
   Exploring: 'exploring',
@@ -335,6 +386,7 @@ export type UiAction =
   | { type: 'saveCharacter'; character: CharacterData }
   | Exclude<GameCommand, { type: 'newGame' }>
   | { type: 'newGame'; character: CharacterData }
+  | import('./sanctuary').SanctuaryAction
   | { type: 'openChest' | 'retreatExpedition' }
   | { type: 'respecSkills'; id: CharacterId; expectedRevision: number; skills: SkillRatings }
   | { type: 'resumeSlot'; id: CharacterId }

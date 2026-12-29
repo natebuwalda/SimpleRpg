@@ -1,6 +1,6 @@
-import { isClericPath, isWarriorPath, isWizardPath } from './specialization';
+import { isRoguePath, isClericPath, isWarriorPath, isWizardPath } from './specialization';
 import { emptyPreparations } from './preparation';
-import { Character } from './character';
+import { Character, wildSenses } from './character';
 import { Consumables, withElixir, type ConsumableState } from './consumable-effects';
 import { type GearActionTiers } from './affixes';
 import type {
@@ -59,10 +59,11 @@ function createClassAction(
     case 'rogue':
       return {
         kind: 'exploit',
+        ...(isRoguePath(character.specialization) && { path: character.specialization }),
         stacks: 0n,
         currentResources: Math.max(1, currentResources ?? 0),
         maxResources,
-        openingPrepareAvailable: true,
+        openingPrepareAvailable: !character.specialization || character.specialization === 'masterThief',
         stealthed: false,
         stealthPool: getStealthPool(character),
       };
@@ -91,6 +92,7 @@ function createClassAction(
 type EncounterEnemy = (Pick<BattleMonster, 'species' | 'stats'> & Partial<BattleMonster>) | BattleBoss;
 
 interface BattleSetup {
+  level?: number;
   heroHp: number;
   baseCharacter: CharacterData;
   enemy: EncounterEnemy;
@@ -98,7 +100,7 @@ interface BattleSetup {
   currentResources?: number;
   gearActions?: GearActionTiers;
   items?: ConsumableState;
-  weapon?: { offense: OffensiveAction; meleeWeapon: boolean };
+  weapon?: { tier?: number; offense: OffensiveAction; meleeWeapon: boolean };
   mode?: 'adventure' | 'expedition';
 }
 
@@ -118,6 +120,7 @@ class BattleFactory {
   }
 
   create({
+    level = 1,
     heroHp,
     baseCharacter,
     enemy: inputEnemy,
@@ -147,6 +150,22 @@ class BattleFactory {
       enemy.initiative,
       Math.min(enemyInitiativeDice, MAX_COMBAT_POOL),
     );
+    const initiative = { hero, enemy: enemyOrder };
+    const turnOrder = rankRound(initiative);
+    const classAction = createClassAction(character, stats, items.warriorCharge, currentResources, mode);
+    if (classAction.kind === 'exploit' && classAction.path === 'assassin') {
+      classAction.stealthed = turnOrder[0].combatant === 'hero';
+      classAction.toxinTier = Math.ceil(level / 4);
+      classAction.swarm = { tier: weapon.tier ?? 1, blades: 0, envenomed: 0 };
+    }
+    if (classAction.kind === 'exploit' && classAction.path === 'scout') {
+      classAction.wolf = false;
+      classAction.reconnaissance = rollPool(
+        character.attributes.cunning + character.skills.detection + wildSenses(character),
+        this.rng,
+      ).successes;
+      if (classAction.reconnaissance > enemyOrder.successes) classAction.stacks = 1n;
+    }
     return {
       baseCharacter,
       items: { ...items, warriorCharge: 0 },
@@ -165,9 +184,9 @@ class BattleFactory {
       enemy: battleEnemy,
       enemyHp: enemy.maxHp,
       heroPools: { attack, defense },
-      classAction: createClassAction(character, stats, items.warriorCharge, currentResources, mode),
-      turnOrder: rankRound({ hero, enemy: enemyOrder }),
-      initiative: { hero, enemy: enemyOrder },
+      classAction,
+      turnOrder,
+      initiative,
       activeBind: 0,
       maxHeroHp: stats.maxHp,
       gearActions,

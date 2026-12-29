@@ -1,9 +1,9 @@
 import { LootRoller } from '../src/game/loot';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { nextBiome } from '../src/game/biome-rotation';
 import { featureRandom, resolveTrapAttack, type MapFeatureLayout } from '../src/game/map-features';
 import { readConsumable } from '../src/game/consumables';
-import { checkpoint, readCheckpoint, seed, steps, worldWithSpecies } from './helpers';
+import { failNextSave, checkpoint, readCheckpoint, seed, steps, worldWithSpecies } from './helpers';
 
 const chest = { position: { x: 5, y: 3 }, seed: 0 };
 const initialProgress = { chestOpened: false, trapSpent: false, trapDetected: false, checkedPairs: [] };
@@ -13,17 +13,6 @@ const tutorial = {
   initialChestOpened: false,
   mapFeatures: initialProgress,
 };
-
-function failNextSave(page: Page) {
-  return page.evaluate(() => {
-    const write = Storage.prototype.setItem;
-    Storage.prototype.setItem = function (key, value) {
-      Storage.prototype.setItem = write;
-      if (key.endsWith('.save.v29')) throw Error('quota');
-      write.call(this, key, value);
-    };
-  });
-}
 
 function later(kind: 'chest' | 'floor', detected: boolean, hp = 5) {
   const biome = nextBiome(1, null, () => 0);

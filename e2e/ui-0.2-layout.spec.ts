@@ -3,7 +3,7 @@ import { checkpoint, readCheckpoint, seed, steps } from './helpers';
 
 test('play shell changes composition without duplicating the map or controls', async ({ page }) => {
   await seed(page);
-  await expect(page.locator('.edition')).toHaveText('ITERATION 38');
+  await expect(page.locator('.edition')).toHaveText('ITERATION 39');
   const beforeResize = await readCheckpoint(page);
   const hero = page.locator('.hero-region');
   const scene = page.locator('.scene-region');
@@ -13,7 +13,7 @@ test('play shell changes composition without duplicating the map or controls', a
     [360, 640],
     [640, 360],
     [1280, 720],
-  ]) {
+  ] as const) {
     await page.setViewportSize({ width, height });
     await expect(page.locator('#canvas canvas')).toHaveCount(1);
     await expect(page.getByRole('button', { name: 'Move up' })).toHaveCount(1);
@@ -57,14 +57,16 @@ test('play shell changes composition without duplicating the map or controls', a
       expect(bounds.height).toBeGreaterThanOrEqual(48);
       await expect(control).toBeInViewport({ ratio: 1 });
     }
-    await expect(page.locator('[data-map-details] summary')).toHaveCSS(
-      'border-image-source',
-      /panel-inner\.png/,
-    );
+    const mapToggle = page.locator('[data-map-details] summary');
+    await expect(mapToggle).toHaveCSS('display', 'list-item');
+    await expect(mapToggle).toHaveCSS('border-image-source', 'none');
+    await expect(mapToggle).toHaveCSS('font-family', /^Georgia/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     expect(await readCheckpoint(page)).toEqual(beforeResize);
   }
-  await expect(page.getByRole('heading', { name: 'Find your way.' })).toHaveCSS('font-family', /^Georgia/);
+  await expect(hero.locator('[data-hero-name]')).toHaveText(checkpoint.character.name);
+  await expect(hero.getByLabel('Stamina')).toContainText('0 / 5 Stamina');
+  await expect(hero.locator('.battle-meter')).toHaveCount(2);
   await expect(page.locator('[data-wave-monsters] summary')).toHaveCSS('font-family', /^Georgia/);
   expect(
     await page
@@ -94,8 +96,36 @@ test('map details preserve position and return focus', async ({ page }) => {
   await page.setViewportSize({ width: 640, height: 360 });
   await expect(page.getByLabel('Position')).toHaveText('3, 3');
   await expect(details).toHaveAttribute('open', '');
-  await details.getByRole('button', { name: 'Close map details' }).press('Escape');
+  await toggle.click();
+  await expect(details).not.toHaveAttribute('open', '');
+  await toggle.press('Enter');
+  await expect(details).toHaveAttribute('open', '');
+  await toggle.press('Escape');
   await expect(toggle).toBeFocused();
   await expect(details).not.toHaveAttribute('open', '');
   expect(await readCheckpoint(page)).toMatchObject({ mapFeatures: { chestOpened: false } });
+});
+
+test('map separates active effects from Rogue vitals and keeps movement visible', async ({ page }) => {
+  await seed(page, {
+    ...checkpoint,
+    character: { ...checkpoint.character, classId: 'rogue' },
+    currentResources: 0,
+    activeElixir: { item: 'cunning-elixir:rare:1', remaining: 2 },
+  });
+  const hero = page.locator('.map-hero');
+  await expect(hero.getByLabel('Opportunity', { exact: true })).toHaveText('0 / 7 Opportunity');
+  await expect(hero.locator('.battle-meter-resources')).toHaveCSS('--battle-meter-fill', '0%');
+  for (const [width, height] of [
+    [320, 568],
+    [640, 360],
+    [1280, 800],
+  ] as const) {
+    await page.setViewportSize({ width, height });
+    const summary = await hero.locator('.map-summary').boundingBox();
+    const effects = await hero.getByRole('group', { name: 'Hero effects' }).boundingBox();
+    expect(effects!.y).toBeGreaterThanOrEqual(summary!.y + summary!.height);
+    await expect(page.getByRole('button', { name: 'Move down' })).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
 });

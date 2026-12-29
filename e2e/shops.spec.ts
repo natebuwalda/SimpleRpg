@@ -142,7 +142,7 @@ test('a shop buy and sale persist and a failed write leaves gold, bag, and stock
   const preview = page.getByLabel('Item preview');
   await expect(preview).toContainText('Rare');
   await expect(preview.locator('.rarity-rare')).toHaveText('Rare');
-  await expect(preview).toContainText('2 Resources');
+  await expect(preview).toContainText('2 Stamina');
   await expect(preview).toContainText('next two turns');
   await page.getByRole('button', { name: 'Sell for 8 gold' }).tap();
   await expect(page.getByLabel('Shop gold')).toHaveText('10 gold');

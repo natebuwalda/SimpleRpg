@@ -489,7 +489,14 @@ function rewardClaim(
     if (
       !monster ||
       !map.completedEncounterIds.includes(monster.id) ||
-      !isValidVictoryLoot(reward.award.loot, node.effectiveWave, monsterThreat(monster), monster.rarity) ||
+      !isValidVictoryLoot(
+        reward.award.loot,
+        node.effectiveWave,
+        monsterThreat(monster),
+        monster.rarity,
+        // Historical awards remain valid after switching Rogue paths.
+        shared.character.classId === 'rogue',
+      ) ||
       !natural(reward.xp) ||
       reward.xp > new Wave(node.effectiveWave).monsterStats(monster, 'rarity').xp
     )

@@ -1,3 +1,5 @@
+import { resourceName } from '../game/combat-actions';
+import { consumableLabel, consumableDetail } from './items';
 import { debtCollected } from '../game/cultist';
 import { uiArtIcon } from './ui-art';
 import { restartNote } from './save-recovery';
@@ -19,11 +21,15 @@ export function rewardText(
     highlight ? `<strong class="reward-${kind}">${uiArtIcon(kind)}${label}</strong>` : label;
   const xp = amount('xp', `+${state.xpAwarded} XP`);
   const gold = loot ? ` ${amount('gold', `+${loot.gold} gold`)}.` : '';
+  const mug = loot?.mugGold ? ' ' + amount('gold', 'Mug +' + loot.mugGold + ' gold') + '.' : '';
+  const item = loot?.mugItem
+    ? ' Stole ' + (highlight ? consumableDetail : consumableLabel)(loot.mugItem) + '.'
+    : '';
   const gear = loot?.gear ? ` Found ${formatGear(loot.gear)}${highlight ? '' : '.'}` : '';
   const level = state.levelGained
     ? `${highlight && gear ? '<br>' : ' '}Level ${state.checkpoint.progression.level} reached.`
     : '';
-  return `${xp}.${gold}${gear}${level}`;
+  return `${xp}.${gold}${mug}${item}${gear}${level}`;
 }
 
 interface OutcomeOptions {
@@ -57,7 +63,7 @@ export function outcomeScreen(state: Outcome, options: OutcomeOptions): string {
     () => `<div class="hero-region outcome-status"><img class="battle-hero-portrait" src="${heroPortrait}" width="128" height="128" alt=""><div class="outcome-heading"><h1 tabindex="-1">${won ? 'Victory!' : 'Defeated'}</h1>
     ${collected ? '<p class="description"><strong>Your debts have been collected.</strong> The demon accepted payment in full.</p>' : won || state.enemyBossId || state.enemySpecies ? `<p class="description">${won ? `${enemyName} defeated.<br> ${remainingText}` : `Defeated by ${enemyName}.`}</p>` : ''}
     </div><div class="outcome-vitals"><strong data-hero-name></strong><p aria-label="Hero health">${uiArtIcon('health')}${won ? state.checkpoint.hp : 0} / ${maxHp} Health</p>${won ? checkpointResources : ''}</div></div>
-    <div class="result-region" role="region" aria-label="Current turn" ${state.lastTurn?.length ? 'tabindex="0"' : 'hidden'}><h2 class="current-turn-title">Current turn</h2>${state.lastTurn ? turnResult(state.lastTurn, enemyName) : ''}</div>`;
+    <div class="result-region" role="region" aria-label="Current turn" ${state.lastTurn?.length ? 'tabindex="0"' : 'hidden'}><h2 class="current-turn-title">Current turn</h2>${state.lastTurn ? turnResult(state.lastTurn, enemyName, resourceName(state.checkpoint.character)) : ''}</div>`;
   return `${outcomeStatus()}
     <div class="context-region outcome-actions">${
       won

@@ -120,3 +120,7 @@ export function isValidLegacyCharacter(value: unknown): value is LegacyCharacter
     ) && LEGACY_SKILL_KEYS.reduce((sum, key) => sum + ratings[key]!, 0) === 5
   );
 }
+
+export function wildSenses(character: CharacterData) {
+  return character.specialization === 'scout' ? 2 : 0;
+}

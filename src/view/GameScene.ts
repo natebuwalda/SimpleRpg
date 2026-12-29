@@ -1,8 +1,9 @@
+import { revealedRoom, revealedSanctuary, SANCTUARIES, roomFrame } from '../game/secret-room';
 import Phaser from 'phaser';
 import { debtCollected } from '../game/cultist';
 import { CHOMP_DURATION, drawDebtCollector } from './debt-collector';
 import { drawMapMonster, GLOW_COLORS, type MapMonsterStyle } from './map-monster';
-import { heroArtId } from './hero-art';
+import { heroArtId, battleHeroArtId } from './hero-art';
 import { PATH_NAMES } from '../game/specialization';
 import { CLASS_DEFINITIONS } from '../game/combat-actions';
 import { BIOME_IDS } from '../game/biomes';
@@ -121,6 +122,7 @@ export class GameScene extends Phaser.Scene {
         frameHeight: MAP_FRAME_SIZE,
       });
     }
+    this.load.image('battle-scout-wolf', path + 'classes/scout-wolf-battle.png');
     for (const classId of [...Object.keys(CLASS_DEFINITIONS), ...Object.keys(PATH_NAMES)]) {
       this.load.image(`battle-${classId}`, `${path}classes/${classId}-battle.png`);
       this.load.spritesheet(`walk-${classId}`, `${path}classes/${classId}.png`, {
@@ -312,7 +314,7 @@ export class GameScene extends Phaser.Scene {
       canvas?.setAttribute('aria-description', 'Battle scene.');
       this.drawBattleBackground(g, state, layout);
       this.drawBattleEnemy(g, state, layout.ground.enemy, canvas);
-      this.drawBattleHero(g, layout.ground.hero, heroArtId(state.checkpoint.character));
+      this.drawBattleHero(g, layout.ground.hero, battleHeroArtId(state));
       this.renderCollection(state, layout.ground.hero, layout.stage, canvas);
       return;
     }
@@ -339,7 +341,12 @@ export class GameScene extends Phaser.Scene {
     const hero = state.kind === GameStateKind.Title ? world.spawn : state.checkpoint.position;
     this.viewport = updateViewport(world, hero, this.viewport);
     const view = this.viewport;
-    this.drawTerrain(g, world);
+    this.drawTerrain(
+      g,
+      world,
+      state.kind === GameStateKind.Title ? undefined : revealedRoom(state.checkpoint),
+      state.kind === GameStateKind.Title ? undefined : revealedSanctuary(state.checkpoint),
+    );
     const featuresInView: string[] = [];
     if (state.kind === GameStateKind.Exploring) {
       this.drawFeatures(g, state.checkpoint, featuresInView);
@@ -387,7 +394,7 @@ export class GameScene extends Phaser.Scene {
   private resizeStage(stage: Stage, battle?: BattleSceneState) {
     // Only the larger path battle art needs compensation. Walking sprites
     // scale with the map camera just like terrain and encounters.
-    const heroScale = battle?.checkpoint.character.specialization ? 0.5 : 1;
+    const heroScale = battle && battle.checkpoint.character.specialization ? 0.5 : 1;
     const zoom = battle ? 1 / heroScale : MAP_ZOOM;
     this.heroSprite?.setScale(heroScale);
     const width = stage.width * RENDER_SCALE * zoom;
@@ -492,12 +499,20 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
-  private drawTerrain(g: Graphics, world: WorldDefinition) {
+  private drawTerrain(
+    g: Graphics,
+    world: WorldDefinition,
+    room?: WorldDefinition['secretRoom'],
+    sanctuary?: WorldDefinition['sanctuary'],
+  ) {
     const view = this.viewport;
     const terrainTexture = `terrain-${world.tileset}`;
     for (let y = 0; y < VIEWPORT_TILES; y++)
       for (let x = 0; x < VIEWPORT_TILES; x++) {
-        const frame = Number(world.tiles[y + view.y][x + view.x]);
+        const frame =
+          roomFrame(room, { x: x + view.x, y: y + view.y }) ??
+          roomFrame(sanctuary, { x: x + view.x, y: y + view.y }) ??
+          Number(world.tiles[y + view.y][x + view.x]);
         const sprite = this.terrainTiles[y * VIEWPORT_TILES + x];
         const px = x * TILE_SIZE,
           py = y * TILE_SIZE;
@@ -512,8 +527,72 @@ export class GameScene extends Phaser.Scene {
       }
   }
 
+  private drawSanctuary(g: Graphics, cp: Checkpoint, labels: string[]) {
+    const site = revealedSanctuary(cp);
+    if (!site) return;
+    const name = SANCTUARIES[cp.character.classId];
+    const entry = worldToScreen(site.entrance, this.viewport);
+    if (inView(entry)) {
+      const x = entry.x * TILE_SIZE,
+        y = entry.y * TILE_SIZE;
+      g.fillStyle(0x10172d).fillRect(x + 1, y + 1, 14, 14);
+      g.lineStyle(2, 0x62f0de).strokeRect(x + 2, y + 2, 12, 12);
+      g.fillStyle(0xffde82).fillTriangle(x + 3, y + 10, x + 8, y + 4, x + 13, y + 10);
+      labels.push(name + ' entrance at ' + site.entrance.x + ', ' + site.entrance.y + '.');
+    }
+    const tile = worldToScreen(site.center, this.viewport);
+    if (!inView(tile)) return;
+    const glyph = {
+      warrior: ['.....##', '....###', '...###.', '#.###..', '.###...', '..#.#..', '.#.....'],
+      wizard: ['###.###', '#.###.#', '#.###.#', '#.###.#', '#.###.#', '###.###', '...#...'],
+      cleric: ['..###..', '..###..', '#######', '#######', '..###..', '..###..', '..###..'],
+      rogue: ['..###..', '..#.#..', '..#.#..', '.##.##.', '#.....#', '#.#####', '.#####.'],
+    }[cp.character.classId];
+    const x = tile.x * TILE_SIZE,
+      y = tile.y * TILE_SIZE;
+    g.fillStyle(0x10172d).fillRect(x, y, 16, 16);
+    g.fillStyle(cp.sanctuarySearch?.opened ? 0x798695 : 0xffdf8e);
+    glyph.forEach((row, j) =>
+      [...row].forEach((pixel, i) => {
+        if (pixel === '#') g.fillRect(x + 1 + i * 2, y + 1 + j * 2, 2, 2);
+      }),
+    );
+    labels.push(name + ' at ' + site.center.x + ', ' + site.center.y + '.');
+  }
+
   private drawFeatures(g: Graphics, checkpoint: Checkpoint, featuresInView: string[]) {
     const view = this.viewport;
+    this.drawSanctuary(g, checkpoint, featuresInView);
+    const room = revealedRoom(checkpoint);
+    if (room) {
+      const entry = worldToScreen(room.entrance, view);
+      if (inView(entry)) {
+        const x = entry.x * TILE_SIZE,
+          y = entry.y * TILE_SIZE;
+        g.lineStyle(1, 0xffda75).strokeRect(x + 1, y + 1, 14, 14);
+        g.fillStyle(0x50245e).fillRect(x + 5, y + 5, 6, 6);
+        g.fillStyle(0xffeea0)
+          .fillRect(x + 7, y + 3, 2, 10)
+          .fillRect(x + 3, y + 7, 10, 2);
+        g.fillStyle(0xce86ff).fillRect(x + 7, y + 7, 2, 2);
+        featuresInView.push('Secret entrance at ' + room.entrance.x + ', ' + room.entrance.y + '.');
+      }
+      const chest = worldToScreen(room.center, view);
+      if (!checkpoint.secretSearch?.opened && inView(chest)) {
+        const x = chest.x * TILE_SIZE,
+          y = chest.y * TILE_SIZE;
+        g.fillStyle(0x24132f)
+          .fillRect(x + 1, y + 4, 14, 11)
+          .fillRect(x + 3, y + 2, 10, 2);
+        g.fillStyle(0xf9c94e).fillRect(x + 4, y + 3, 8, 2);
+        g.fillStyle(0xf9c94e).fillRect(x + 2, y + 5, 12, 9);
+        g.fillStyle(0x77368b)
+          .fillRect(x + 4, y + 6, 8, 2)
+          .fillRect(x + 4, y + 10, 8, 3);
+        g.fillStyle(0xfff4b0).fillRect(x + 7, y + 8, 2, 4);
+        featuresInView.push('Secret chest at ' + room.center.x + ', ' + room.center.y + '.');
+      }
+    }
     const features = checkpoint.world.features;
     const progress = checkpoint.mapFeatures;
     if (features && progress) {

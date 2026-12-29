@@ -283,3 +283,14 @@ export async function attack(page: Page, faces = tradingFaces): Promise<void> {
     Math.random = window.__combatOriginal!;
   });
 }
+
+export function failNextSave(page: Page) {
+  return page.evaluate(() => {
+    const write = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (key, value) {
+      Storage.prototype.setItem = write;
+      if (key.endsWith('.save.v29')) throw Error('quota');
+      write.call(this, key, value);
+    };
+  });
+}

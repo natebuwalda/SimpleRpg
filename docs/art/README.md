@@ -10,6 +10,8 @@ Runtime PNGs live in `public/sprites/classes/`. Use the specialization ID when c
 
 Iteration 38 includes portraits, two-stride walking atlases and revision 2 combat sprites for Hierophant, Paladin, Priest and Cultist. The base Cleric retains its original artwork.
 
+Iteration 39 adds Master Thief (`masterThief`), Archer (`archer`), Scout (`scout`) and Assassin (`assassin`) under `public/sprites/classes`. Each has a 128×64 walking atlas (`<id>.png`), a 128×128 portrait (`<id>-portrait.png`) and a 128×128 combat sprite (`<id>-battle.png`). The thirteenth asset, `scout-wolf-battle.png` (128×128), replaces only the Scout’s battle sprite in Wolf Form. The Scout keeps the human portrait and walking atlas. The base Rogue retains its original artwork.
+
 Walking frames use this order in both rows.
 
 | Facing | Pose A | Pose B |

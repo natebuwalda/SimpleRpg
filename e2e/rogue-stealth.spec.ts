@@ -6,7 +6,7 @@ const adjacent = { x: 14, y: 15 };
 const opening = (page: Page) => page.getByRole('button', { name: 'Opening Prepare', exact: true });
 const melee = (page: Page) => page.getByRole('button', { name: 'Strike', exact: true });
 const result = (page: Page) => page.getByRole('status', { name: 'Combat result', exact: true });
-const resources = (page: Page) => page.getByLabel('Resources', { exact: true });
+const resources = (page: Page) => page.getByLabel('Opportunity', { exact: true });
 const order = (page: Page) => page.getByRole('list', { name: 'Turn Order' }).getByRole('listitem');
 const misses = (length: number): number[] => Array(length).fill(1);
 const behind = [8, ...misses(5), 8, 8, 8];
@@ -17,10 +17,10 @@ test('a Rogue who wins initiative can choose Strike immediately', async ({ page 
   await steps(page, 'right', 1, [8, ...misses(8)]);
   await expect(order(page).first()).toContainText('You');
   await expect(opening(page)).toBeEnabled();
-  await expect(resources(page)).toHaveText('1 / 5 Resources');
+  await expect(resources(page)).toHaveText('1 / 5 Opportunity');
   await attack(page, misses(16));
   await expect(opening(page)).toHaveCount(0);
-  await expect(resources(page)).toHaveText('1 / 5 Resources');
+  await expect(resources(page)).toHaveText('1 / 5 Opportunity');
   await expect(result(page)).toHaveText(/^Turn 1\./);
 });
 
@@ -31,12 +31,12 @@ test('Opening Prepare spends once and Stealth can protect a Rogue who still acts
   await steps(page, 'right', 1, behind);
   await expect(order(page)).toHaveText(['Slime · 3 successes', 'You · 1 success']);
   await expect(opening(page)).toHaveAccessibleDescription(
-    /1 Resource.*Slime would act first.*Slime acts on a Stealth tie/,
+    /1 Opportunity.*Slime would act first.*Slime acts on a Stealth tie/,
   );
   await opening(page).tap();
   await expect(result(page)).toHaveText(/^Opening Prepare:/);
   await expect(order(page)).toHaveText(['Slime · 3 successes', 'You · 2 successes']);
-  await expect(resources(page)).toHaveText('0 / 5 Resources');
+  await expect(resources(page)).toHaveText('0 / 5 Opportunity');
   await expect(page.getByRole('button', { name: 'Stealth', exact: true })).toBeVisible();
   await expect(opening(page)).toHaveCount(0);
   await attack(page, [...hidden, ...misses(9)]);
@@ -55,10 +55,10 @@ test('the preview shows when Opening Prepare would win the initiative tiebreaker
   await steps(page, 'right', 1, [8, ...misses(5), 8, 8, 1]);
   await expect(order(page)).toHaveText(['Slime · 2 successes', 'You · 1 success']);
   await expect(opening(page)).toHaveAccessibleDescription(/You would act first.*Slime acts on a Stealth tie/);
-  await expect(resources(page)).toHaveText('2 / 5 Resources');
+  await expect(resources(page)).toHaveText('2 / 5 Opportunity');
   await opening(page).tap();
   await expect(order(page)).toHaveText(['You · 2 successes', 'Slime · 2 successes']);
-  await expect(resources(page)).toHaveText('1 / 5 Resources');
+  await expect(resources(page)).toHaveText('1 / 5 Opportunity');
 });
 
 test('an undetected Rogue can Run and still see the check that prevented the hit', async ({ page }) => {
@@ -70,7 +70,7 @@ test('an undetected Rogue can Run and still see the check that prevented the hit
   await page.getByRole('button', { name: 'Run', exact: true }).tap();
   await expect(page.getByLabel('Position')).toHaveText('14, 15');
   await expect(result(page)).toHaveText(/^Turn 1\. Stealth:.*slime skips its action/i);
-  await expect(resources(page)).toHaveText('1 / 5 Resources');
+  await expect(resources(page)).toHaveText('1 / 5 Opportunity');
   await page.getByText('Roll details', { exact: true }).click();
   await expect(page.getByLabel('Slime detection dice')).toContainText('Successes: 0');
 });
@@ -87,6 +87,15 @@ for (const viewport of [
     await seed(page, { ...checkpoint, character: rogue, position: adjacent, currentResources: 3 });
     await steps(page, 'right', 1, behind);
     const button = opening(page);
+    if (viewport.width === 320) {
+      await page.evaluate(() => window.scrollTo(0, 0));
+      await expect(button).toBeInViewport({ ratio: 1 });
+      for (const name of ['Strike', 'Prepare', 'Exploit', 'Run'])
+        await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({
+          ratio: 1,
+          timeout: 2000,
+        });
+    }
     await button.evaluate((node) => node.scrollIntoView({ block: 'center' }));
     const box = (await button.boundingBox())!;
     expect(box.height).toBeGreaterThanOrEqual(48);
@@ -102,7 +111,7 @@ for (const viewport of [
     await expect(melee(page)).toBeFocused();
     await page.keyboard.down('Enter');
     await page.keyboard.up('Enter');
-    await expect(resources(page)).toHaveText('2 / 5 Resources');
+    await expect(resources(page)).toHaveText('2 / 5 Opportunity');
     await expect(result(page)).toHaveText(/^Opening Prepare:/);
     await expect(page.getByRole('button', { name: /^Exploit ×/ })).toHaveCount(0);
   });

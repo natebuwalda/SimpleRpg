@@ -1,3 +1,4 @@
+import { resourceName } from '../game/combat-actions';
 import {
   GAZE_PENALTY,
   MURK_PENALTY,
@@ -64,11 +65,64 @@ export function mapStatusChits(checkpoint: Checkpoint): StatusChit[] {
   return consumableChits(checkpoint);
 }
 
+const add = (group: StatusChit[], id: string, label: string, detail: string, tone: StatusChit['tone']) =>
+  group.push({ id, label, detail, tone });
+
+function rogueChits(
+  action: Extract<BattleState['classAction'], { kind: 'exploit' }>,
+  hero: StatusChit[],
+  enemy: StatusChit[],
+) {
+  if (action.swarm?.blades) {
+    const { blades, envenomed, tier } = action.swarm;
+    add(
+      hero,
+      'swarm',
+      'Blade Swarm ×' + blades + (envenomed ? ' · ' + envenomed + ' envenomed' : ''),
+      envenomed +
+        ' envenomed. Each shadow blade rolls ' +
+        tier +
+        'd10 when you attack. Assassinate adds Prowess and Stealth to each blade and consumes the swarm.',
+      'positive',
+    );
+  }
+  if (action.pinned)
+    add(enemy, 'pinned', 'Pinned', 'Skips the next enemy action. Ongoing effects still tick.', 'negative');
+  if (action.stealthed)
+    add(
+      hero,
+      'stealth',
+      'Stealth',
+      action.path === 'scout'
+        ? 'Wolf attacks gain 2 dice from Stealth. Attacking breaks Stealth.'
+        : action.path === 'assassin'
+          ? 'Failed detection skips the enemy action. Strike breaks Stealth. Envenom keeps it. Assassinate keeps it against Poison, Harm or Bind.'
+          : action.path === 'archer'
+            ? 'An enemy that fails detection skips its action. Any shot breaks Stealth.'
+            : 'An enemy that fails detection skips its action. Attacking or using Exploit breaks Stealth.',
+      'neutral',
+    );
+  if (action.stacks > 0n)
+    add(
+      enemy,
+      'exploit',
+      `Exploit ×${action.stacks}`,
+      action.path === 'scout'
+        ? 'Prowl converts stacks to Opportunity and grants Stealth. Wolf attacks spend stacks before Opportunity.'
+        : action.path === 'assassin'
+          ? 'Shadowstep converts stacks into Opportunity and grants Stealth.'
+          : action.path === 'archer'
+            ? 'Take Cover converts all stacks to Opportunity and grants Stealth, even when acting second.'
+            : action.path === 'masterThief' && !action.muggedStacks
+              ? 'Act first. Exploit converts stacks for direct damage. Mug converts them for a weapon attack and earns gold on damage, plus a consumable at 3+ stacks.'
+              : 'Exploit converts these stacks to Opportunity and deals damage. You must go first to use it.',
+      'negative',
+    );
+}
+
 export function combatStatusChits(battle: BattleState): Record<StatusSide, StatusChit[]> {
   const hero: StatusChit[] = [],
     enemy: StatusChit[] = [];
-  const add = (group: StatusChit[], id: string, label: string, detail: string, tone: StatusChit['tone']) =>
-    group.push({ id, label, detail, tone });
   const { classAction: action, effects, bossEffects: boss, monsterEffects: monster } = battle;
   if (action.kind === 'cleric') {
     if (action.intervention)
@@ -100,24 +154,7 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
       `Discharge Retribution to spend all stacks for ${action.bombs} damage before Defense. Releasing Retribution clears the stacks.`,
       'positive',
     );
-  if (action.kind === 'exploit') {
-    if (action.stealthed)
-      add(
-        hero,
-        'stealth',
-        'Stealth',
-        'An enemy that fails detection skips its action. Attacking or using Exploit breaks Stealth.',
-        'neutral',
-      );
-    if (action.stacks > 0n)
-      add(
-        enemy,
-        'exploit',
-        `Exploit ×${action.stacks}`,
-        'Exploit converts these stacks to Resources and deals damage. You must go first to use it.',
-        'negative',
-      );
-  }
+  if (action.kind === 'exploit') rogueChits(action, hero, enemy);
   if (effects.aid)
     add(
       hero,
@@ -131,8 +168,20 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
       hero,
       'growth',
       `Growth · ${ticks(effects.growth.remaining)}`,
-      'Gives 1 Resource at the start of your turn, up to your available capacity.',
+      'Gives 1 ' +
+        resourceName(battle.baseCharacter) +
+        ' at the start of your turn, up to your available capacity.',
       'positive',
+    );
+  if (effects.poison)
+    add(
+      enemy,
+      'poison',
+      'Poison ×' + effects.poison.stacks + ' · ' + ticks(effects.poison.remaining),
+      'Roll ' +
+        effects.poison.tier * effects.poison.stacks +
+        'd10 each enemy turn. Each success deals 1 damage through Defense. Guarded still applies.',
+      'negative',
     );
   if (effects.harm)
     add(
@@ -253,7 +302,12 @@ export function statusChitMarkup(side: StatusSide, chits: StatusChit[], selected
   return `<div class="status-chits" role="group" aria-label="${side === 'hero' ? 'Hero' : 'Enemy'} effects">
     ${chits
       .map(({ id, label, tone }) => {
-        const art = id === 'arcane-bomb' ? 'discharge' : illustrated.find((action) => action === id);
+        const art =
+          id === 'swarm'
+            ? 'melee'
+            : id === 'arcane-bomb'
+              ? 'discharge'
+              : illustrated.find((action) => action === id);
         return `<button type="button" class="status-chit status-${tone}" data-status-side="${side}" data-status-id="${id}" aria-expanded="${selected === id}" aria-controls="${side}-effect-detail"><span aria-hidden="true">${art ? actionArtIcon(art) : symbol[tone]}</span> ${label}</button>`;
       })
       .join('')}

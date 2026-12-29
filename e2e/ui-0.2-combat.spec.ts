@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { EncounterPlacement } from '../src/game/types';
 import { attack, checkpoint, readCheckpoint, seed, setCombatFaces, steps } from './helpers';
 
-test('desktop combat groups health, Resources, and initiative by ownership', async ({ page }) => {
+test('desktop combat groups health, Stamina, and initiative by ownership', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 720 });
   await seed(page, {
     ...checkpoint,
@@ -13,10 +13,10 @@ test('desktop combat groups health, Resources, and initiative by ownership', asy
   const hero = page.getByRole('region', { name: 'Gerrin', exact: true });
   const enemy = page.getByRole('region', { name: 'Slime', exact: true });
   await expect(hero.getByLabel('Hero health')).toBeVisible();
-  await expect(hero.getByLabel('Resources', { exact: true })).toBeVisible();
+  await expect(hero.getByLabel('Stamina', { exact: true })).toBeVisible();
   await expect(enemy.getByLabel('Enemy health')).toBeVisible();
   await expect(enemy.getByLabel('Monster rarity')).toHaveText('Common');
-  await expect(enemy.getByLabel('Resources', { exact: true })).toHaveCount(0);
+  await expect(enemy.getByLabel('Stamina', { exact: true })).toHaveCount(0);
   await expect(hero.getByRole('heading')).toHaveCSS('font-family', /^Georgia/);
   await expect(enemy.getByRole('heading')).toHaveCSS(
     'font-size',

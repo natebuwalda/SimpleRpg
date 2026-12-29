@@ -1,7 +1,8 @@
+import { mugReward } from '../game/loot';
 import { pactPower } from '../game/cultist';
 import { Battle } from '../game/battle';
 import { bossCombatPools } from '../game/boss-combat';
-import { CLASS_ACTION_DEFINITIONS, classActions, nukePower } from '../game/combat-actions';
+import { isWolfAttack, CLASS_ACTION_DEFINITIONS, classActions, nukePower } from '../game/combat-actions';
 import type { GameState } from '../game/types';
 
 export function battleViewModel(state: Extract<GameState, { kind: 'battle' }>) {
@@ -9,7 +10,10 @@ export function battleViewModel(state: Extract<GameState, { kind: 'battle' }>) {
   const { battle } = state;
   const encounterRules = new Battle(battle);
   const actionState = battle.classAction;
-  const actions = classActions(character);
+  const wolf = actionState.kind === 'exploit' && !!actionState.wolf;
+  const actions = classActions(character).filter(
+    (command) => wolf === (isWolfAttack(command) || command === 'humanForm'),
+  );
   const { currentResources: projectedResources, concentration } = encounterRules.heroStart;
   const availability = actions.map((action) => ({
     action,
@@ -18,9 +22,14 @@ export function battleViewModel(state: Extract<GameState, { kind: 'battle' }>) {
   }));
   return {
     state: battle,
+    wolf,
     availability,
     projectedConcentration: concentration,
     projectedResources,
+    mugGold:
+      actionState.kind === 'exploit' && actionState.path === 'masterThief'
+        ? mugReward(actionState.muggedStacks ?? actionState.stacks, state.checkpoint.wave)
+        : undefined,
     nukeDamage:
       actionState.kind === 'nuke' && actionState.path !== 'abjurer' && actionState.path !== 'evoker'
         ? nukePower(

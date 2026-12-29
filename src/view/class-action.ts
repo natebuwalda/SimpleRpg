@@ -3,22 +3,28 @@ import { CLASS_ACTION_DEFINITIONS, classActions, getClericPool, getNukeDamage } 
 import { actionArtIcon } from './ui-art';
 import { healthOutcome } from './health-outcome';
 
-export function resourceText(current: number, maximum: number): string {
-  return `${current} / ${maximum} Resources`;
+export function battleMeter(value: number, maximum: number, kind: 'health' | 'resources') {
+  const fill = maximum > 0 ? Math.max(0, Math.min(100, (100 * value) / maximum)) : 0;
+  return `<span class="battle-meter battle-meter-${kind}" aria-hidden="true" style="--battle-meter-fill:${fill}%"></span>`;
+}
+
+export function classActionValues(character: CharacterData): string {
+  const actions = classActions(character);
+  if (character.specialization === 'scout')
+    return '<p>Wild Senses · +2 Navigation and Detection dice. Beat enemy initiative successes with Cunning + Detection to start with one Exploit stack.</p>';
+  const action = actions[0];
+  const { label } = CLASS_ACTION_DEFINITIONS[action];
+  return action === 'nuke'
+    ? `<p aria-label="Character Nuke damage">${label} · ${healthOutcome('player-damage', `${getNukeDamage(character)} base damage`)}</p>`
+    : action === 'heal'
+      ? `<p aria-label="Heal and Smite pool">Heal · ${healthOutcome('player-healing', `${getClericPool(character)}d10`)} · Smite · ${healthOutcome('player-damage', `${getClericPool(character, 'smite')}d10`)}</p>`
+      : '';
 }
 
 export function classActionDetails(character: CharacterData): string {
   const actions = classActions(character);
-  const action = actions[0];
-  const { label } = CLASS_ACTION_DEFINITIONS[action];
-  const values =
-    action === 'nuke'
-      ? `<p aria-label="Character Nuke damage">${label} · ${healthOutcome('player-damage', `${getNukeDamage(character)} base damage`)}</p>`
-      : action === 'heal'
-        ? `<p aria-label="Heal and Smite pool">Heal · ${healthOutcome('player-healing', `${getClericPool(character)}d10`)} · Smite · ${healthOutcome('player-damage', `${getClericPool(character, 'smite')}d10`)}</p>`
-        : '';
   return (
-    values +
+    classActionValues(character) +
     (character.classId === 'wizard'
       ? `<p>Preparation · ${getNukeDamage(character)} total across all slots (Cunning + Arcana).</p>`
       : '') +
@@ -43,12 +49,12 @@ export function classActionDetails(character: CharacterData): string {
       .map((action) => {
         const { label, description: standard } = CLASS_ACTION_DEFINITIONS[action];
         if (action === 'study' && character.specialization === 'evoker')
-          return '<p class="class-action-description"><strong>Study</strong> · Reserve Resources for Explosion or Rest. Rest restores 10% Concentration per point each turn.</p>';
+          return '<p class="class-action-description"><strong>Study</strong> · Reserve Mana for Explosion or Rest. Rest restores 10% Concentration per point each turn.</p>';
         if (action === 'study' && character.specialization === 'abjurer')
           return '<p class="class-action-description"><strong>Study</strong> · Sustain Enfeeblement, Retribution, Immolation and Celerity. Rest restores Concentration. Release an aura to recover its points.</p>';
         const description =
           action === 'momentum' && character.specialization === 'berserker'
-            ? 'Attack with one fewer die than Strike, then gain a stack even on a miss. Pay one Resource per existing stack and earn none from this attack. Each stack adds two Strike dice and no Defense. Attack or use Momentum to avoid losing half your stacks, rounded up.'
+            ? 'Attack with one fewer die than Strike, then gain a stack even on a miss. Pay one Stamina per existing stack and earn none from this attack. Each stack adds two Strike dice and no Defense. Attack or use Momentum to avoid losing half your stacks, rounded up.'
             : standard;
         return `<p class="class-action-description"><strong>${actionArtIcon(action)}${label}</strong> · ${description}</p>`;
       })

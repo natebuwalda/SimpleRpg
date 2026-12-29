@@ -1,3 +1,4 @@
+import type { TurnOrder } from './types';
 import type { GearAffix } from './affixes';
 import type { CharacterData, CharacterRatings } from './character';
 import { MAX_COMBAT_POOL } from './dice';
@@ -10,7 +11,20 @@ export type Miracle = (typeof MIRACLES)[number];
 export type PriestAction = 'prayer' | 'divineLight' | Miracle;
 export const PACTS = ['ruin', 'hunger', 'torment', 'dread', 'corruption'] as const;
 export type Pact = (typeof PACTS)[number];
+export const POUNCE_BONUS = 4;
+export function pounceDice([first, second]: TurnOrder) {
+  return first.combatant === 'hero' && first.successes > second.successes ? POUNCE_BONUS : 0;
+}
+const WOLF_ATTACKS = ['bite', 'savageBite', 'pounce'] as const;
+export type WolfAttack = (typeof WOLF_ATTACKS)[number];
+export function isWolfAttack(command: string): command is WolfAttack {
+  return WOLF_ATTACKS.some((action) => action === command);
+}
 export type ClassAction =
+  | WolfAttack
+  | 'prowl'
+  | 'wolfForm'
+  | 'humanForm'
   | Pact
   | 'bloodOffering'
   | 'absolution'
@@ -24,6 +38,13 @@ export type ClassAction =
   | 'meditation'
   | 'explosion'
   | 'nuke'
+  | 'envenom'
+  | 'shadowstep'
+  | 'assassinate'
+  | 'takeCover'
+  | 'pinningShot'
+  | 'piercingShot'
+  | 'mug'
   | 'exploit'
   | 'heal'
   | 'balance'
@@ -41,6 +62,19 @@ export const CombatCommand = {
   Meditation: 'meditation',
   Explosion: 'explosion',
   Nuke: 'nuke',
+  Bite: 'bite',
+  SavageBite: 'savageBite',
+  Pounce: 'pounce',
+  Prowl: 'prowl',
+  WolfForm: 'wolfForm',
+  HumanForm: 'humanForm',
+  Envenom: 'envenom',
+  Shadowstep: 'shadowstep',
+  Assassinate: 'assassinate',
+  TakeCover: 'takeCover',
+  PinningShot: 'pinningShot',
+  PiercingShot: 'piercingShot',
+  Mug: 'mug',
   Exploit: 'exploit',
   Heal: 'heal',
   Prayer: 'prayer',
@@ -81,29 +115,37 @@ export type ClassId = 'warrior' | 'wizard' | 'rogue' | 'cleric';
 
 export const CLASS_DEFINITIONS = {
   warrior: {
+    resource: 'Stamina',
     label: 'Warrior',
     offense: CombatCommand.Melee,
     classActions: [CombatCommand.Momentum, CombatCommand.Execute],
   },
   wizard: {
+    resource: 'Mana',
     label: 'Wizard',
     offense: CombatCommand.Magic,
     classActions: [CombatCommand.Nuke, CombatCommand.Study],
   },
   rogue: {
+    resource: 'Opportunity',
     label: 'Rogue',
     offense: CombatCommand.Melee,
     classActions: [CombatCommand.Exploit, CombatCommand.Prepare],
   },
   cleric: {
+    resource: 'Devotion',
     label: 'Cleric',
     offense: CombatCommand.Melee,
     classActions: [CombatCommand.Heal, CombatCommand.Smite],
   },
 } as const satisfies Record<
   ClassId,
-  { label: string; offense: OffensiveAction; classActions: readonly ClassAction[] }
+  { label: string; resource: string; offense: OffensiveAction; classActions: readonly ClassAction[] }
 >;
+
+export function assassinateBladeDice(hero: CharacterRatings, tier: number) {
+  return Math.min(MAX_COMBAT_POOL, hero.attributes.prowess + hero.skills.stealth + tier);
+}
 
 export function momentumAttackDice(strikeDice: number): number {
   return Math.max(0, strikeDice - 1);
@@ -117,7 +159,7 @@ export const CLASS_ACTION_DEFINITIONS = {
   bloodlust: {
     label: 'Bloodlust',
     description:
-      'Spend all Resources (minimum one) to Strike with at least one Momentum. On any attack success, even if blocked, apply Harm at your current stack count for two enemy turns, then gain one Momentum.',
+      'Spend all Stamina (minimum one) to Strike with at least one Momentum. On any attack success, even if blocked, apply Harm at your current stack count for two enemy turns, then gain one Momentum.',
   },
   secondWind: {
     label: 'Second Wind',
@@ -126,9 +168,9 @@ export const CLASS_ACTION_DEFINITIONS = {
   momentum: {
     label: 'Momentum',
     description:
-      'Attack with one fewer die than Strike, then gain a stack even on a miss. Pay one Resource per existing stack and earn none from this attack. Each stack adds one die to Strike and Defense.',
+      'Attack with one fewer die than Strike, then gain a stack even on a miss. Pay one Stamina per existing stack and earn none from this attack. Each stack adds one die to Strike and Defense.',
   },
-  execute: { label: 'Execute', description: 'Defeat a target with less Health than your current Resources.' },
+  execute: { label: 'Execute', description: 'Defeat a target with less Health than your current Stamina.' },
   discharge: {
     label: 'Discharge',
     description: 'Spend a prepared aura for a burst of power. Study releases it for a refund instead.',
@@ -136,31 +178,90 @@ export const CLASS_ACTION_DEFINITIONS = {
   meditation: {
     label: 'Meditation',
     description:
-      'Spend a turn restoring 25% of maximum Resources, rounded up, within unreserved capacity. Keep all preparations active.',
+      'Spend a turn restoring 25% of maximum Mana, rounded up, within unreserved capacity. Keep all preparations active.',
   },
   explosion: {
     label: 'Explosion',
     description:
-      'Spend one Resource. Start at half of (Cunning + Arcana). Each point reserved for Explosion adds 1 damage. Concentration scales damage before Defense.',
+      'Spend one Mana. Start at half of (Cunning + Arcana). Each point reserved for Explosion adds 1 damage. Concentration scales damage before Defense.',
   },
   nuke: {
     label: 'Nuke',
     description:
-      'Spend one Resource. Nuke uses half of Cunning + Arcana unless Nuke is prepared. Concentration scales damage before Defense.',
+      'Spend one Mana. Nuke uses half of Cunning + Arcana unless Nuke is prepared. Concentration scales damage before Defense.',
   },
   study: {
     label: 'Study',
     description:
       'Reserve or release one slot per turn. All slots share a limit of Cunning + Arcana. Shield blocks damage, Nuke unlocks full power, Missile boosts Magic and Rest restores Concentration.',
   },
+  prowl: {
+    label: 'Prowl',
+    description:
+      'Convert all Exploit stacks into Opportunity and enter Stealth. Requires one or more stacks.',
+  },
+  wolfForm: {
+    label: 'Wolf Form',
+    description:
+      'Transform for free with a Melee weapon. Each attack spends one Exploit stack or, if none remain, one Opportunity. Attacking from Stealth adds 2 dice.',
+  },
+  humanForm: {
+    label: 'Human Form',
+    description:
+      'Return for free to use items, gear, basic attacks or Run. Revert automatically when both stacks and Opportunity run out.',
+  },
+  bite: { label: 'Bite', description: 'Melee attack with 2 extra dice.' },
+  savageBite: {
+    label: 'Savage Bite',
+    description: 'Deal Health damage after Defense and Guarded to apply tier 1 Harm.',
+  },
+  pounce: {
+    label: 'Pounce',
+    description: `Gain ${POUNCE_BONUS} attack dice with more initiative successes than the enemy. Any attack success reduces enemy initiative by one success next round, even if blocked.`,
+  },
+  shadowstep: {
+    label: 'Shadowstep',
+    description:
+      'Requires a Melee weapon. Convert all Exploit stacks into Opportunity and enter Stealth. Requires at least one stack. Hidden Strike and Envenom leave a blade after attacking, even on a miss.',
+  },
+  envenom: {
+    label: 'Envenom',
+    description:
+      'Spend 1 Opportunity for a Melee attack. Any attack success, even if blocked, adds Poison and refreshes all stacks for four enemy turns. Keeps Stealth and leaves a poisonous blade when hidden.',
+  },
+  assassinate: {
+    label: 'Assassinate',
+    description:
+      'Spend 2 Opportunity from Stealth for a Melee attack. Consume the swarm, rolling Prowess + Stealth + weapon tier per blade. Keep Stealth if the target is Poisoned, Harmed or Bound when you attack.',
+  },
+  takeCover: {
+    label: 'Take Cover',
+    description:
+      'Requires a Ranged weapon and at least one Exploit stack. Convert all stacks into Opportunity and enter Stealth, even when acting second.',
+  },
+  pinningShot: {
+    label: 'Pinning Shot',
+    description:
+      'Spend 2 Opportunity to Shoot. Deal Health damage to skip the next enemy action. Breaks Stealth. Requires a Ranged weapon.',
+  },
+  piercingShot: {
+    label: 'Piercing Shot',
+    description:
+      'Spend 2 Opportunity to Shoot without a Defense roll. Guarded still absorbs damage. Breaks Stealth. Requires a Ranged weapon.',
+  },
+  mug: {
+    label: 'Mug',
+    description:
+      'Act first to convert all Exploit stacks and attack with your weapon. Deal damage to earn gold on victory equal to stacks × wave tier, plus a consumable at 3+ stacks. Once per enemy.',
+  },
   exploit: {
     label: 'Exploit',
     description:
-      'Act first to convert Exploit stacks into Resources and deal damage equal to the resulting balance.',
+      'Act first to convert Exploit stacks into Opportunity and deal damage equal to the resulting balance.',
   },
   prepare: {
     label: 'Prepare',
-    description: 'Spend one Resource to gain Stealth and add one initiative success starting next round.',
+    description: 'Spend one Opportunity to gain Stealth and add one initiative success starting next round.',
   },
   bloodOffering: {
     label: 'Blood Offering',
@@ -195,7 +296,7 @@ export const CLASS_ACTION_DEFINITIONS = {
   },
   heal: {
     label: 'Heal',
-    description: 'Roll Resistance + Medicine. Current Devotion limits healing. Spend one Resource.',
+    description: 'Roll Resistance + Medicine. Current Devotion limits healing. Spend one Devotion.',
   },
   consecrate: {
     label: 'Consecrate',
@@ -217,7 +318,7 @@ export const CLASS_ACTION_DEFINITIONS = {
   balance: { label: 'Balance', description: 'Spend a turn to reset Devotion to half capacity, rounded up.' },
   smite: {
     label: 'Smite',
-    description: 'Roll Resistance + Arcana. Missing Devotion limits direct damage. Gain one Resource.',
+    description: 'Roll Resistance + Arcana. Missing Devotion limits direct damage. Gain one Devotion.',
   },
 } as const satisfies Record<ClassAction, { label: string; description: string }>;
 
@@ -227,6 +328,10 @@ export const OFFENSIVE_ACTIONS = {
   ranged: { label: 'Shoot', skill: 'ranged' },
 } as const satisfies Record<OffensiveAction, { label: string; skill: keyof CharacterRatings['skills'] }>;
 
+export function resourceName(character: Pick<CharacterData, 'classId'>) {
+  return CLASS_DEFINITIONS[character.classId].resource;
+}
+
 export function classLabel({ classId, specialization }: CharacterData) {
   return specialization ? PATH_NAMES[specialization] : CLASS_DEFINITIONS[classId].label;
 }
@@ -235,6 +340,10 @@ export function classActions({
   classId,
   specialization,
 }: CharacterData): readonly [ClassAction, ...ClassAction[]] {
+  if (specialization === 'scout') return ['prowl', 'wolfForm', ...WOLF_ATTACKS, 'humanForm'];
+  if (specialization === 'assassin') return ['shadowstep', 'envenom', 'assassinate'];
+  if (specialization === 'archer') return ['takeCover', 'pinningShot', 'piercingShot'];
+  if (specialization === 'masterThief') return ['exploit', 'prepare', 'mug'];
   if (specialization === 'cultist') return ['bloodOffering', 'absolution', ...PACTS];
   if (specialization === 'priest') return ['prayer', 'divineLight', ...MIRACLES];
   if (specialization === 'paladin') return ['consecrate', 'desecrate', 'judgment', 'domination'];

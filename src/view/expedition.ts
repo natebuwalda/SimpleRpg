@@ -1,3 +1,6 @@
+import { resourceName } from '../game/combat-actions';
+import { consumableDetail } from './items';
+import { victoryGold } from '../game/loot';
 import type { ExpeditionPanel } from '../presentation/game-view-model';
 import { Progression } from '../game/progression';
 import { encounterCardArt, materialArt, routeCardArt, uiArtIcon } from './ui-art';
@@ -109,7 +112,7 @@ function routeMarkup(save: ExpeditionProgress, slot: RosterSlot, canChange: bool
       <p class="eyebrow">${final ? 'FINAL ENCOUNTER' : 'CURRENT ENCOUNTER'}</p><h2 id="expedition-current">${current.name}</h2>
       <p>${statuses[current.status]} · Encounter Health ${current.health} / ${current.maximumHealth}</p>
       ${encounterCardArt(current.id)}
-      <p>${uiArtIcon('health')}Health ${vitals.hp} · ${uiArtIcon('resources')}Resources ${vitals.currentResources}</p>
+      <p>${uiArtIcon('health')}Health ${vitals.hp} · ${uiArtIcon('resources')}${resourceName(slot.shared.character)} ${vitals.currentResources}</p>
       ${
         roll
           ? `<div class="expedition-rolls" aria-label="Latest scouting rolls">
@@ -173,7 +176,7 @@ function summaryMarkup({ run: { route }, rewards, defeatedAt }: ExpeditionProgre
   const clears = rewards.filter((reward) => reward.kind === 'clear');
   const monsters = rewards.filter((reward) => reward.kind === 'monster');
   const xp = monsters.reduce((sum, reward) => sum + BigInt(reward.xp), 0n);
-  const gold = monsters.reduce((sum, reward) => sum + BigInt(reward.award.loot.gold), 0n);
+  const gold = monsters.reduce((sum, reward) => sum + victoryGold(reward.award.loot), 0n);
   const crossing = clears.find((reward) => reward.nodeId === 'briar-crossing');
   const questPlaceholder = !crossing
     ? ''
@@ -199,7 +202,10 @@ function summaryMarkup({ run: { route }, rewards, defeatedAt }: ExpeditionProgre
     .map(({ award }) => award.loot.gear)
     .filter((gear) => gear !== null)
     .map((gear) => `<li>${gearDetail(gear)}</li>`);
-  const items = [...clearItems, ...gearItems];
+  const stolen = monsters.flatMap(({ award }) =>
+    award.loot.mugItem ? ['<li>' + consumableDetail(award.loot.mugItem) + '</li>'] : [],
+  );
+  const items = [...clearItems, ...gearItems, ...stolen];
   const total = (kind: 'xp' | 'gold', label: string, value: bigint) =>
     value > 0n
       ? `<div><dt>${uiArtIcon(kind)}${label}</dt><dd class="reward-${kind}" aria-label="${label} from expedition">+${value}</dd></div>`

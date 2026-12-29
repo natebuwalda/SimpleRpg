@@ -41,7 +41,7 @@ test('shows resources removed by a lower equipment cap', () => {
   } as const;
   expect(new EquipmentComparison(checkpoint, { weapon: null, armor: null }).stats).toContainEqual(
     expect.objectContaining({
-      label: 'Current Resources',
+      label: 'Current Devotion',
       before: '7',
       after: '5',
       changed: true,

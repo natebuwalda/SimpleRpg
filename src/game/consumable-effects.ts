@@ -37,9 +37,12 @@ export function adventureCharacter(
 export function clampConsumableCaps(checkpoint: Checkpoint): Checkpoint {
   const { maxHp, resourceCapacity } = new Character(adventureCharacter(checkpoint)).stats;
   const { currentResources } = checkpoint;
+  const { blessing = 0, ...ordinary } = checkpoint;
+  const excess = Math.min(blessing, Math.max(0, checkpoint.hp - maxHp));
   return {
-    ...checkpoint,
-    hp: Math.min(checkpoint.hp, maxHp),
+    ...ordinary,
+    ...(excess && { blessing: excess }),
+    hp: Math.min(checkpoint.hp, maxHp + excess),
     warriorCharge: Math.min(checkpoint.warriorCharge, resourceCapacity),
     ...(currentResources === undefined
       ? {}
@@ -65,7 +68,7 @@ export class Consumables {
     if (item.kind === 'health-potion' && values.hp >= values.maxHp) return 'Health is full.';
     if (item.kind === 'resource-potion') {
       if (this.state.overextended > 0) return 'Overextended blocks Resource Potions.';
-      if (values.currentResources >= values.availableCapacity) return 'Available Resources are full.';
+      if (values.currentResources >= values.availableCapacity) return 'Already full.';
     }
     return null;
   }

@@ -64,6 +64,16 @@ export function buttonCommand(data: Readonly<DOMStringMap>, selection: Selection
       return selection.item ? { type, item: selection.item } : null;
     case 'equip':
       return selection.loadout ? { type, loadout: selection.loadout } : null;
+    case 'useSanctuary': {
+      const service = data.service;
+      return service === 'hone' ||
+        service === 'knowledge' ||
+        service === 'blessing' ||
+        service === 'health-potion' ||
+        service === 'resource-potion'
+        ? { type, service }
+        : null;
+    }
     case 'openChest':
     case 'retreatExpedition':
     case 'findMoreMonsters':

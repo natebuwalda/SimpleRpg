@@ -2,6 +2,12 @@ import type { ClassId } from './combat-actions';
 
 const SPECIALIZATION_LEVEL = 10;
 const WARRIOR_PATHS = { champion: 'Champion', berserker: 'Berserker' } as const;
+const roguePaths = {
+  masterThief: 'Master Thief',
+  archer: 'Archer',
+  assassin: 'Assassin',
+  scout: 'Scout',
+} as const;
 const wizardPaths = { archmage: 'Archmage', evoker: 'Evoker', abjurer: 'Abjurer' } as const;
 const clericPaths = {
   hierophant: 'Hierophant',
@@ -13,18 +19,23 @@ export type ClericPath = keyof typeof clericPaths;
 export function isClericPath(value: unknown): value is ClericPath {
   return typeof value === 'string' && Object.hasOwn(clericPaths, value);
 }
-export const PATH_NAMES = { ...WARRIOR_PATHS, ...wizardPaths, ...clericPaths };
+export const PATH_NAMES = { ...WARRIOR_PATHS, ...roguePaths, ...wizardPaths, ...clericPaths };
 export type WarriorPath = keyof typeof WARRIOR_PATHS;
+export type RoguePath = keyof typeof roguePaths;
 export type WizardPath = keyof typeof wizardPaths;
 export type ClassPath = keyof typeof PATH_NAMES;
 
 export function isWarriorPath(value: unknown): value is WarriorPath {
   return typeof value === 'string' && Object.hasOwn(WARRIOR_PATHS, value);
 }
+export function isRoguePath(value: unknown): value is RoguePath {
+  return typeof value === 'string' && Object.hasOwn(roguePaths, value);
+}
 export function isWizardPath(value: unknown): value is WizardPath {
   return typeof value === 'string' && Object.hasOwn(wizardPaths, value);
 }
 export function pathsFor(classId: ClassId): ClassPath[] {
+  if (classId === 'rogue') return ['masterThief', 'archer', 'assassin', 'scout'];
   if (classId === 'warrior') return ['champion', 'berserker'];
   if (classId === 'cleric') return ['hierophant', 'paladin', 'priest', 'cultist'];
   if (classId === 'wizard') return ['archmage', 'evoker', 'abjurer'];
@@ -32,6 +43,7 @@ export function pathsFor(classId: ClassId): ClassPath[] {
 }
 export function isPathFor(classId: ClassId, value: unknown): value is ClassPath {
   return (
+    (classId === 'rogue' && isRoguePath(value)) ||
     (classId === 'cleric' && isClericPath(value)) ||
     (classId === 'warrior' && isWarriorPath(value)) ||
     (classId === 'wizard' && isWizardPath(value))

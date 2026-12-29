@@ -33,7 +33,9 @@ import {
 } from './boss-combat';
 import {
   getClericPool,
+  isWolfAttack,
   getNukeDamage,
+  assassinateBladeDice,
   momentumAttackDice,
   auraDice,
   getStealthPool,
@@ -151,6 +153,9 @@ export class Battle {
         : !this.canUse(command, amount, slot)
     )
       return state;
+    if ((command === 'wolfForm' || command === 'humanForm') && state.classAction.kind === 'exploit') {
+      return { ...state, classAction: { ...state.classAction, wolf: command === 'wolfForm' } };
+    }
     if (command === CombatCommand.OpeningPrepare && state.classAction.kind === 'exploit') {
       const classAction = prepareRogue(state.classAction);
       const { hero, enemy } = state.initiative;
@@ -288,7 +293,7 @@ function playRound(
   function startHeroTurn() {
     if (!state.heroPending) {
       const projected = projectHeroStart({ heroHp, maxHeroHp, classAction, effects });
-      if (effects.aid) tick('aid', Math.min(effects.aid.tier, maxHeroHp - heroHp));
+      if (effects.aid) tick('aid', projected.aid);
       if (effects.growth) tick('growth', projected.currentResources - classAction.currentResources);
       heroHp = projected.hp;
       classAction = { ...classAction, currentResources: projected.currentResources };
@@ -325,7 +330,7 @@ function playRound(
       command === CombatCommand.Momentum
         ? momentumAttackDice(pools.attack)
         : pools.attack + inspiration + extraDice,
-      targetDefense(),
+      command === CombatCommand.PiercingShot ? 0 : targetDefense(),
       rng,
       missileDice,
       state.baseCharacter.specialization === 'champion' ? 'attack' : undefined,
@@ -336,10 +341,10 @@ function playRound(
       classAction.currentResources < classAction.maxResources
         ? 1
         : 0;
-    const stacksAdded = classAction.kind === 'exploit' ? 1 : 0;
+    const stacksAdded = classAction.kind === 'exploit' && command === state.offense ? 1 : 0;
     if (resourceGain)
       classAction = { ...classAction, currentResources: classAction.currentResources + resourceGain };
-    if (classAction.kind === 'exploit')
+    if (classAction.kind === 'exploit' && stacksAdded)
       classAction = { ...classAction, stacks: classAction.stacks + 1n, stealthed: false };
     const before = enemyHp;
     const absorbed = roll.damage - hurtEnemy(roll.damage);
@@ -351,7 +356,11 @@ function playRound(
       stacksAdded,
       ...(absorbed ? { absorbed } : {}),
     });
-    const healing = Math.min(pactPower(classAction, 'hunger'), before - enemyHp, maxHeroHp - heroHp);
+    const healing = Math.min(
+      pactPower(classAction, 'hunger'),
+      before - enemyHp,
+      Math.max(0, maxHeroHp - heroHp),
+    );
     if (healing > 0) {
       heroHp += healing;
       rolls.push({ kind: 'hunger', healing });
@@ -359,8 +368,55 @@ function playRound(
     return { successes: roll.attack.successes, damage: before - enemyHp };
   }
 
+  function addPoison(tier: number, count: number) {
+    effects.poison = { tier, remaining: 4, stacks: (effects.poison?.stacks ?? 0) + count };
+  }
+
+  function resolveSwarm(before: BattleClassAction) {
+    if (before.kind !== 'exploit' || !before.swarm || classAction.kind !== 'exploit') return;
+    if (command !== 'melee' && command !== 'envenom' && command !== 'assassinate') return;
+    const { tier, blades, envenomed } = before.swarm;
+    const consumed = command === 'assassinate';
+    const created = before.stealthed && !consumed ? (command === 'envenom' ? 'envenomed' : 'ordinary') : null;
+    if (!blades && !created) return;
+    const hero = withElixir(state.baseCharacter, items.activeElixir);
+    const dice = consumed ? assassinateBladeDice(hero, tier) : tier;
+    const initialHp = enemyHp;
+    const attacks = [];
+    let poisons = 0;
+    for (let i = 0; i < blades; i++) {
+      const roll = rollOpposed(dice, targetDefense(), rng);
+      attacks.push(roll);
+      hurtEnemy(roll.damage);
+      if (i < envenomed && roll.attack.successes > 0) poisons++;
+    }
+    if (poisons) addPoison(before.toxinTier ?? 1, poisons);
+    classAction = {
+      ...classAction,
+      swarm: {
+        tier,
+        blades: consumed ? 0 : blades + Number(created !== null),
+        envenomed: consumed ? 0 : envenomed + Number(created === 'envenomed'),
+      },
+    };
+    rolls.push({ kind: 'swarm', attacks, damage: initialHp - enemyHp, poisons, created, consumed });
+  }
+
+  function applyAttackConditions(entry: TurnRolls[number]) {
+    if (entry.kind === 'envenom' && entry.applied) addPoison(entry.tier, 1);
+    if (entry.kind === 'wolfAttack' && entry.success) {
+      if (entry.attack === 'savageBite')
+        effects.harm = { tier: Math.max(1, effects.harm?.tier ?? 0), remaining: aidAndHarmDuration };
+      if (entry.attack === 'pounce') nextBind = 1;
+    }
+    if (entry.kind === 'bloodlust' && entry.tier)
+      effects.harm = { tier: entry.tier, remaining: aidAndHarmDuration };
+  }
+
   function performClassAction() {
     const outcome = playClassAction(classAction, {
+      vulnerable: Boolean(effects.poison || effects.harm || state.activeBind),
+      turnOrder: state.turnOrder,
       command,
       amount,
       slot,
@@ -377,8 +433,7 @@ function playRound(
       return;
     }
     const { action, entry } = outcome;
-    if (entry.kind === 'bloodlust' && entry.tier)
-      effects.harm = { tier: entry.tier, remaining: aidAndHarmDuration };
+    applyAttackConditions(entry);
     classAction = action;
     if (entry.kind === 'discharge' && entry.slot === 'celerity') priority = true;
     if (entry.kind === 'execute') enemyHp = 0;
@@ -427,8 +482,9 @@ function playRound(
       classAction = { ...classAction, currentResources: classAction.currentResources + use.amount };
     else {
       const updated = updateElixirStats(state.baseCharacter, items, classAction, state.offense);
+      const excess = Math.max(0, heroHp - maxHeroHp);
       maxHeroHp = updated.stats.maxHp;
-      heroHp = Math.min(heroHp, maxHeroHp);
+      heroHp = Math.min(heroHp, maxHeroHp + excess);
       heroPools = { attack: updated.pools.attack, defense: updated.pools.defense };
       classAction = updated.classAction;
       initiative = {
@@ -454,13 +510,22 @@ function playRound(
     if (isPact(command) || command === 'bloodOffering' || command === 'absolution') return;
     if (command === 'useItem' && item) return useItem(item);
     if (isGearAffix(command)) castAffix(command);
-    else performClassAction();
+    else {
+      const before = classAction;
+      performClassAction();
+      resolveSwarm(before);
+    }
     return undefined;
   }
 
   function finishHeroTurn() {
     const attacked =
+      isWolfAttack(command) ||
       isPaladinStrike(command) ||
+      command === CombatCommand.Envenom ||
+      command === CombatCommand.Assassinate ||
+      command === CombatCommand.PinningShot ||
+      command === CombatCommand.PiercingShot ||
       command === state.offense ||
       command === CombatCommand.Momentum ||
       command === CombatCommand.Bloodlust;
@@ -514,6 +579,21 @@ function playRound(
       hurtEnemy(effects.harm.tier);
       tick('harm', before - enemyHp);
       if (enemyHp === 0) return 'victory';
+    }
+    if (effects.poison) {
+      const { tier, remaining, stacks } = effects.poison;
+      const roll = rollPool(tier * stacks, rng);
+      const before = enemyHp;
+      hurtEnemy(roll.successes);
+      rolls.push({ kind: 'poison', roll, damage: before - enemyHp, remaining: remaining - 1 });
+      if (remaining === 1) delete effects.poison;
+      else effects.poison = { tier, stacks, remaining: remaining - 1 };
+      if (!enemyHp) return 'victory';
+    }
+    if (classAction.kind === 'exploit' && classAction.pinned) {
+      classAction = { ...classAction, pinned: false };
+      rolls.push({ kind: 'pinned' });
+      return 'active';
     }
     if (classAction.kind === 'exploit' && classAction.stealthed) {
       const cunning = rollPool(classAction.stealthPool, rng);
@@ -625,7 +705,15 @@ function playRound(
         stacks: 0n,
         currentResources: mode === 'expedition' ? classAction.currentResources : 0,
       };
-    if (classAction.kind === 'exploit') classAction = { ...classAction, stacks: 0n, stealthed: false };
+    if (classAction.kind === 'exploit')
+      classAction = {
+        ...classAction,
+        stacks: 0n,
+        stealthed: false,
+        ...(classAction.swarm && { swarm: { ...classAction.swarm, blades: 0, envenomed: 0 } }),
+        ...(classAction.path === 'scout' && { wolf: false }),
+        ...(classAction.path === 'archer' && { pinned: false }),
+      };
     if (classAction.kind === 'nuke')
       classAction = {
         ...classAction,

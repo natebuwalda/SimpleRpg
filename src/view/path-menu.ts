@@ -4,6 +4,28 @@ import { PATH_NAMES, pathsFor, type ClassPath } from '../game/specialization';
 import type { Submenu } from './submenu';
 
 const descriptions: Record<ClassPath, { detail: string; preview: string }> = {
+  scout: {
+    detail:
+      'Wild Senses adds 2 dice to Navigation and Detection. Beat enemy initiative with Cunning + Detection to start with one Exploit stack.',
+    preview:
+      'Prowl to bank stacks and enter Stealth. Transform freely with a Melee weapon. Wolf attacks spend stacks first, then Opportunity.',
+  },
+  assassin: {
+    detail:
+      'Ambush grants Stealth when you act first. With a Melee weapon, Shadowstep converts stacks into Opportunity and restores Stealth.',
+    preview:
+      'Attack from Stealth to leave shadow blades. Envenom creates poisonous blades. Assassinate consumes the swarm for a burst.',
+  },
+  archer: {
+    detail: 'Requires a Ranged weapon. Replace Prepare and Exploit with Take Cover and two special shots.',
+    preview:
+      'Shoot to build stacks. Take Cover converts them to Opportunity and grants Stealth, even when acting second.',
+  },
+  masterThief: {
+    detail: 'Keep Prepare and Exploit. Mug converts stacks and makes a weapon attack.',
+    preview:
+      'Act first. Damage earns stacks × wave tier in gold, plus a consumable at 3+ stacks. Paid once on victory.',
+  },
   champion: {
     detail:
       'Keep Execute and balanced Momentum. Every 10 on attack or Defense rolls two more dice, even on bonus rolls.',
@@ -12,7 +34,7 @@ const descriptions: Record<ClassPath, { detail: string; preview: string }> = {
   berserker: {
     detail: 'Trade Execute for Bloodlust and Second Wind. Each stack adds two Strike dice and no Defense.',
     preview:
-      'Bloodlust spends all Resources to inflict Harm on any attack success, even if blocked. Second Wind trades all stacks for 10% Health each. Interruptions halve stacks.',
+      'Bloodlust spends all Stamina to inflict Harm on any attack success, even if blocked. Second Wind trades all stacks for 10% Health each. Interruptions halve stacks.',
   },
   paladin: {
     detail:
@@ -37,13 +59,13 @@ const descriptions: Record<ClassPath, { detail: string; preview: string }> = {
     preview: 'Balance takes one turn to return Devotion to half capacity, rounded up.',
   },
   archmage: {
-    detail: 'Keep Nuke and all four preparations. Meditate to replenish spent Resources.',
+    detail: 'Keep Nuke and all four preparations. Meditate to replenish spent Mana.',
     preview:
       'Meditation restores 25% of capacity, rounded up. Reservations stay active. Rest restores Concentration.',
   },
   evoker: {
     detail: 'Trade Nuke for Explosion. Study only Explosion and Rest.',
-    preview: 'Start at half power. Each point in Explosion adds 1 damage. Leave one Resource to cast.',
+    preview: 'Start at half power. Each point in Explosion adds 1 damage. Leave one Mana to cast.',
   },
   abjurer: {
     detail: 'Keep Rest and trade Shield, Missile and Nuke for four auras.',

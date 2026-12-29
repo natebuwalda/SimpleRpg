@@ -83,7 +83,7 @@ test('battle potion spends the hero turn and Run persists the bag and cooldown',
   await page.getByRole('combobox', { name: 'Item', exact: true }).selectOption(resource);
   await setCombatFaces(page, Array(7).fill(1));
   await use.click();
-  await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Restored 1 Resource');
+  await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Restored 1 Stamina');
   await expect(page.getByLabel('Enemy health')).toHaveText('4 / 4 Health');
   await expect(use).toBeDisabled();
   await expect(page.getByText('Overextended blocks Resource Potions.', { exact: true })).toBeVisible();
