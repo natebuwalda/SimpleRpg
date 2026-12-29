@@ -1,3 +1,4 @@
+import { MUG_ITEM_STACKS } from '../game/loot';
 import { isPact } from '../game/cultist';
 import { isMiracle } from '../game/priest';
 import { devotionMeter, devotionPreview } from './devotion';
@@ -51,6 +52,19 @@ function wizardFocus(model: BattleViewModel): string {
     <meter aria-label="Concentration level" min="0" max="1" value="${classAction.concentration}"></meter></div>${preparationSummary(model.state)}`;
 }
 
+function mugPreview({ state, mugGold }: BattleViewModel) {
+  const action = state.classAction;
+  if (action.kind !== 'exploit' || !mugGold) return '';
+  const bonus = (action.muggedStacks ?? action.stacks) >= MUG_ITEM_STACKS ? ' + 1 consumable' : '';
+  const reward = '+' + mugGold + ' gold' + bonus + ' on victory';
+  const text = action.muggedStacks
+    ? reward
+    : action.stacks
+      ? 'Deal damage for ' + reward
+      : 'Build Exploit stacks with basic attacks.';
+  return '<div class="battle-class-values"><span aria-label="Mug reward">Mug · ' + text + '</span></div>';
+}
+
 function classBattleDetails(model: BattleViewModel): string {
   const { classAction: action } = model.state;
   switch (action.kind) {
@@ -63,7 +77,7 @@ function classBattleDetails(model: BattleViewModel): string {
         ${bloodlust ? `<span>Bloodlust · ${bloodlust.reason ?? `Harm ${action.stacks} · Cost ${model.projectedResources} (all)`}</span>` : `<span aria-label="Execute threshold">Execute requires target Health below ${model.projectedResources}</span>`}</div>`;
     }
     case 'exploit':
-      return '';
+      return mugPreview(model);
     case 'nuke': {
       if (action.path === 'evoker') {
         const focus = model.projectedConcentration ?? action.concentration;

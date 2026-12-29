@@ -114,7 +114,9 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
         enemy,
         'exploit',
         `Exploit ×${action.stacks}`,
-        'Exploit converts these stacks to Resources and deals damage. You must go first to use it.',
+        action.path === 'masterThief' && !action.muggedStacks
+          ? 'Act first. Exploit converts stacks for direct damage. Mug converts them for a weapon attack and earns gold on damage, plus a consumable at 3+ stacks.'
+          : 'Exploit converts these stacks to Resources and deals damage. You must go first to use it.',
         'negative',
       );
   }

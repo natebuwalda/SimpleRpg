@@ -4,6 +4,11 @@ import { PATH_NAMES, pathsFor, type ClassPath } from '../game/specialization';
 import type { Submenu } from './submenu';
 
 const descriptions: Record<ClassPath, { detail: string; preview: string }> = {
+  masterThief: {
+    detail: 'Keep Prepare and Exploit. Mug converts stacks and makes a weapon attack.',
+    preview:
+      'Act first. Damage earns stacks × wave tier in gold, plus a consumable at 3+ stacks. Paid once on victory.',
+  },
   champion: {
     detail:
       'Keep Execute and balanced Momentum. Every 10 on attack or Defense rolls two more dice, even on bonus rolls.',

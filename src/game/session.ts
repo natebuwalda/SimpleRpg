@@ -7,7 +7,7 @@ import { isValidCharacter } from './character';
 import type { RandomSource } from './dice';
 import { Battle, createBattle } from './battle';
 import { Equipment, equippedCharacter } from './gear';
-import { applyVictoryLoot, LootRoller } from './loot';
+import { applyVictoryLoot, LootRoller, MUG_ITEM_STACKS, mugReward, type VictoryAward } from './loot';
 import { monsterAffixTier, monsterThreat } from './monster-rarity';
 import { bossStats } from './bosses';
 
@@ -223,7 +223,7 @@ function finishBattleTurn(
       completed ? 0 : battle.enemy.stats.xp,
     );
     const loot = new LootRoller(checkpoint.wave, lootRng);
-    const award = completed
+    const award: VictoryAward | undefined = completed
       ? undefined
       : {
           encounterId: state.encounterId,
@@ -232,7 +232,12 @@ function finishBattleTurn(
               ? loot.boss(enemy.stats.xp, enemy.bossId)
               : loot.monster(monsterThreat(enemy), enemy.rarity),
         };
-    const rewarded = award ? applyVictoryLoot(checkpoint, award.loot) : checkpoint;
+    if (award && classAction.kind === 'exploit' && classAction.muggedStacks) {
+      award.loot.mugGold = mugReward(classAction.muggedStacks, checkpoint.wave);
+      if (classAction.muggedStacks >= MUG_ITEM_STACKS) award.loot.mugItem = loot.consumable();
+    }
+    const settled = { ...checkpoint, ...items };
+    const rewarded = award ? applyVictoryLoot(settled, award.loot) : settled;
     return {
       kind: GameStateKind.Victory,
       ...identity,
@@ -244,7 +249,6 @@ function finishBattleTurn(
       settlement,
       checkpoint: clampConsumableCaps({
         ...rewarded,
-        ...items,
         ...resources,
         progression,
         position: state.returnPosition,

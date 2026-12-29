@@ -1,4 +1,4 @@
-import { isClericPath, isWarriorPath, isWizardPath } from './specialization';
+import { isRoguePath, isClericPath, isWarriorPath, isWizardPath } from './specialization';
 import { emptyPreparations } from './preparation';
 import { Character } from './character';
 import { Consumables, withElixir, type ConsumableState } from './consumable-effects';
@@ -59,6 +59,7 @@ function createClassAction(
     case 'rogue':
       return {
         kind: 'exploit',
+        ...(isRoguePath(character.specialization) && { path: character.specialization }),
         stacks: 0n,
         currentResources: Math.max(1, currentResources ?? 0),
         maxResources,

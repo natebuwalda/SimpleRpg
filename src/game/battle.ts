@@ -336,10 +336,10 @@ function playRound(
       classAction.currentResources < classAction.maxResources
         ? 1
         : 0;
-    const stacksAdded = classAction.kind === 'exploit' ? 1 : 0;
+    const stacksAdded = classAction.kind === 'exploit' && command === state.offense ? 1 : 0;
     if (resourceGain)
       classAction = { ...classAction, currentResources: classAction.currentResources + resourceGain };
-    if (classAction.kind === 'exploit')
+    if (classAction.kind === 'exploit' && stacksAdded)
       classAction = { ...classAction, stacks: classAction.stacks + 1n, stealthed: false };
     const before = enemyHp;
     const absorbed = roll.damage - hurtEnemy(roll.damage);

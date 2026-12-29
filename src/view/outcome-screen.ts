@@ -1,3 +1,4 @@
+import { consumableLabel, consumableDetail } from './items';
 import { debtCollected } from '../game/cultist';
 import { uiArtIcon } from './ui-art';
 import { restartNote } from './save-recovery';
@@ -19,11 +20,15 @@ export function rewardText(
     highlight ? `<strong class="reward-${kind}">${uiArtIcon(kind)}${label}</strong>` : label;
   const xp = amount('xp', `+${state.xpAwarded} XP`);
   const gold = loot ? ` ${amount('gold', `+${loot.gold} gold`)}.` : '';
+  const mug = loot?.mugGold ? ' ' + amount('gold', 'Mug +' + loot.mugGold + ' gold') + '.' : '';
+  const item = loot?.mugItem
+    ? ' Stole ' + (highlight ? consumableDetail : consumableLabel)(loot.mugItem) + '.'
+    : '';
   const gear = loot?.gear ? ` Found ${formatGear(loot.gear)}${highlight ? '' : '.'}` : '';
   const level = state.levelGained
     ? `${highlight && gear ? '<br>' : ' '}Level ${state.checkpoint.progression.level} reached.`
     : '';
-  return `${xp}.${gold}${gear}${level}`;
+  return `${xp}.${gold}${mug}${item}${gear}${level}`;
 }
 
 interface OutcomeOptions {

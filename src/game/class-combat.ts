@@ -20,7 +20,20 @@ import {
 import { rollPool, type RandomSource } from './dice';
 import type { BattleClassAction, BattleState, TurnRolls } from './types';
 
-export function prepareRogue(action: Extract<BattleClassAction, { kind: 'exploit' }>) {
+type RogueAction = Extract<BattleClassAction, { kind: 'exploit' }>;
+
+// Convert the entire stack without rounding large counts or exceeding Opportunity capacity.
+function convertStacks(action: RogueAction) {
+  const space = BigInt(action.maxResources - action.currentResources);
+  const resourceGain = Number(action.stacks < space ? action.stacks : space);
+  const currentResources = action.currentResources + resourceGain;
+  return {
+    converted: { ...action, stacks: 0n, currentResources },
+    conversion: { stacks: action.stacks, resourceGain, currentResources },
+  };
+}
+
+export function prepareRogue(action: RogueAction) {
   return {
     ...action,
     currentResources: action.currentResources - 1,
@@ -117,13 +130,19 @@ const rogue: ClassStrategy<'exploit'> = {
       return 'Opening Prepare is available before the first round.';
     if (command === CombatCommand.Prepare || command === CombatCommand.OpeningPrepare)
       return currentResources > 0 ? null : 'Prepare requires one Resource.';
+    if (command === CombatCommand.Mug) {
+      if (action.path !== 'masterThief') return unavailable;
+      if (action.muggedStacks) return 'Already mugged. Collect the bonus on victory.';
+      if (state.turnOrder[0].combatant !== 'hero') return 'Mug requires acting before the target.';
+      return action.stacks > 0n ? null : 'Mug requires at least one stack.';
+    }
     if (command === CombatCommand.Exploit) {
       if (state.turnOrder[0].combatant !== 'hero') return 'Exploit requires acting before the target.';
       return action.stacks > 0n ? null : 'Exploit requires at least one stack.';
     }
     return unavailable;
   },
-  play(action, { command, initiative, hurtEnemy }) {
+  play(action, { command, initiative, hurtEnemy, heroAttack }) {
     if (command === CombatCommand.Prepare) {
       const prepared = prepareRogue(action);
       return {
@@ -131,15 +150,18 @@ const rogue: ClassStrategy<'exploit'> = {
         entry: { kind: 'prepare', successes: initiative + 1, currentResources: prepared.currentResources },
       };
     }
-    if (command !== CombatCommand.Exploit) return;
-    const { stacks, currentResources, maxResources } = action;
-    const space = BigInt(maxResources - currentResources);
-    const resourceGain = Number(stacks < space ? stacks : space);
-    const balance = currentResources + resourceGain;
-    const damage = hurtEnemy(balance);
+    if (command !== CombatCommand.Exploit && command !== CombatCommand.Mug) return;
+    const { converted, conversion } = convertStacks(action);
+    if (command === CombatCommand.Mug) {
+      const earned = heroAttack().damage > 0;
+      return {
+        action: { ...converted, stealthed: false, ...(earned && { muggedStacks: action.stacks }) },
+        entry: { kind: 'mug', ...conversion, earned },
+      };
+    }
     return {
-      action: { ...action, stacks: 0n, currentResources: balance, stealthed: false },
-      entry: { kind: 'exploit', damage, stacks, resourceGain, currentResources: balance },
+      action: { ...converted, stealthed: false },
+      entry: { kind: 'exploit', ...conversion, damage: hurtEnemy(converted.currentResources) },
     };
   },
 };

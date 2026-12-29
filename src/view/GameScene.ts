@@ -123,6 +123,7 @@ export class GameScene extends Phaser.Scene {
       });
     }
     for (const classId of [...Object.keys(CLASS_DEFINITIONS), ...Object.keys(PATH_NAMES)]) {
+      if (classId === 'masterThief') continue;
       this.load.image(`battle-${classId}`, `${path}classes/${classId}-battle.png`);
       this.load.spritesheet(`walk-${classId}`, `${path}classes/${classId}.png`, {
         frameWidth: MAP_FRAME_SIZE,
@@ -393,7 +394,8 @@ export class GameScene extends Phaser.Scene {
   private resizeStage(stage: Stage, battle?: BattleSceneState) {
     // Only the larger path battle art needs compensation. Walking sprites
     // scale with the map camera just like terrain and encounters.
-    const heroScale = battle?.checkpoint.character.specialization ? 0.5 : 1;
+    const heroScale =
+      battle && heroArtId(battle.checkpoint.character) !== battle.checkpoint.character.classId ? 0.5 : 1;
     const zoom = battle ? 1 / heroScale : MAP_ZOOM;
     this.heroSprite?.setScale(heroScale);
     const width = stage.width * RENDER_SCALE * zoom;

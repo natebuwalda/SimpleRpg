@@ -290,13 +290,22 @@ function settleFight(
   let nextRun = { ...run, vitals: { hp, currentResources, ...effects } };
   const rewards = [...save.rewards];
   if (outcome.result === 'victory') {
-    if (!loot || !isValidVictoryLoot(loot, node.effectiveWave, monsterThreat(encounter), encounter.rarity))
+    if (
+      !loot ||
+      !isValidVictoryLoot(
+        loot,
+        node.effectiveWave,
+        monsterThreat(encounter),
+        encounter.rarity,
+        shared.character.specialization === 'masterThief',
+      )
+    )
       return null;
     const { progression, creditedXp } = new Progression(shared.progression).creditXp(
       new Wave(node.effectiveWave).monsterStats(encounter, 'rarity').xp,
     );
-    const { gold, inventory } = applyVictoryLoot(checkpoint, loot);
-    nextShared = { ...nextShared, progression, gold, inventory };
+    const { gold, inventory, consumables: bag } = applyVictoryLoot({ ...checkpoint, consumables }, loot);
+    nextShared = { ...nextShared, progression, gold, inventory, consumables: bag };
     const completedEncounterIds = [...checkpoint.completedEncounterIds, encounter.id];
     nextRun = {
       ...nextRun,

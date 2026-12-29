@@ -29,6 +29,7 @@ export function itemArtIcon(kind: ItemArtKind) {
 type ActionArt = CombatCommand | 'shield' | 'stealth' | 'releaseShield';
 
 const actionIcons: Partial<Record<ActionArt, string>> = {
+  mug: 'exploit',
   consecrate: 'smite',
   judgment: 'smite',
   desecrate: 'harm',

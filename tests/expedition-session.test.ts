@@ -1,3 +1,4 @@
+import { changeExpedition } from '../src/game/expedition-transactions';
 import { expect, test } from 'vitest';
 import { Character, createStarterCharacter } from '../src/game/character';
 import { Expedition, createOffer } from '../src/game/expedition';
@@ -8,7 +9,7 @@ import {
   projectExpeditionMap,
   transitionExpeditionMap,
 } from '../src/game/expedition-session';
-import { equippedCharacter } from '../src/game/gear';
+import { baseGearTier, equippedCharacter } from '../src/game/gear';
 import { createSharedCharacter } from '../src/game/roster';
 import { isReachableLayout } from '../src/game/terrain';
 import type { GameState } from '../src/game/types';
@@ -20,8 +21,8 @@ const base = createStarterCharacter();
 const offer = createOffer(base, success);
 const shared = { ...createSharedCharacter(base), equipment: { weapon: null, armor: null } };
 
-function open() {
-  const run = createExpeditionRun('run', offer, shared);
+function open(runId = 'run') {
+  const run = createExpeditionRun(runId, offer, shared);
   const rolls = [...Array(6).fill(0), ...Array(6).fill(0.75), ...Array(3).fill(0)];
   const route = new Expedition(run.route).scout(base, () => rolls.shift() ?? 0)!.state;
   const opened = enterExpeditionMap({ ...run, route }, 0, zero)!;
@@ -287,4 +288,59 @@ test('all Swamp and Badlands layouts are reachable and deterministic through the
       }
     }
   }
+});
+
+test('a Master Thief earns a single Mug bonus at the effective wave tier in an expedition', () => {
+  const { run } = open('00000000-0000-4000-8000-000000000002');
+  const leader = {
+    ...shared,
+    character: { ...base, classId: 'rogue' as const, specialization: 'masterThief' as const },
+    progression: { ...shared.progression, level: 10 },
+  };
+  const checkpoint = projectExpeditionMap(run, leader)!;
+  const start = transitionExpeditionMap(
+    run,
+    leader,
+    { kind: 'exploring', checkpoint },
+    { type: 'move', direction: 'right' },
+    zero,
+    zero,
+  )!;
+  if (start.play.kind !== 'battle' || start.play.battle.classAction.kind !== 'exploit')
+    throw Error('Expected rogue');
+  const { battle } = start.play;
+  const attack = Array(battle.heroPools.attack).fill(0.75);
+  const fight = {
+    ...start.play,
+    battle: { ...battle, enemyHp: 1, classAction: { ...battle.classAction, stacks: 3n } },
+  };
+  const won = transitionExpeditionMap(run, leader, fight, { type: 'mug' }, () => attack.shift() ?? 0, zero)!;
+  const bonus = 3 * baseGearTier(checkpoint.wave);
+  const id = `health-potion:common:${baseGearTier(checkpoint.wave)}` as const;
+  expect(won.settlement?.award?.loot.mugItem).toBe(id);
+  expect(won.shared.consumables[id]).toBe((checkpoint.consumables[id] ?? 0) + 1);
+  expect(won.shared.gold).toBe(String(1 + bonus));
+  expect(won.settlement?.award?.loot.mugGold).toBe(String(bonus));
+  const action = {
+    type: 'settle' as const,
+    runId: run.route.runId,
+    outcome: won.settlement!.outcome,
+    loot: won.settlement!.award!.loot,
+    hp: won.run.vitals.hp,
+    currentResources: won.run.vitals.currentResources,
+  };
+  const saved = changeExpedition(
+    {
+      kind: 'run',
+      run,
+      mapSeeds: {},
+      pendingFight: { encounterId: start.play.encounterId, direction: 'right', seed: 0 },
+      lastScouting: null,
+      rewards: [],
+    },
+    leader,
+    action,
+  );
+  expect(saved?.shared).toEqual(won.shared);
+  expect(changeExpedition(saved!.expedition, saved!.shared, action)).toBeNull();
 });

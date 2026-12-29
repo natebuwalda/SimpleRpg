@@ -91,8 +91,8 @@ test('the Alchemist sells one higher-tier potion, without consuming an unafforda
 });
 
 test('all advanced paths retain their family service and only a new map grants a fresh visit', () => {
-  for (const id of ['warrior', 'wizard', 'cleric'] as const) {
-    const cp = visit(id);
+  for (const id of ['warrior', 'wizard', 'cleric', 'rogue'] as const) {
+    const cp = { ...visit(id), gold: '50' };
     const [offer] = sanctuaryOffers(cp);
     if (!offer) throw Error('Missing service for ' + id);
     for (const specialization of pathsFor(id)) {
@@ -101,7 +101,7 @@ test('all advanced paths retain their family service and only a new map grants a
         character: { ...cp.character, specialization },
         progression: { ...cp.progression, level: 10 },
       });
-      expect(sanctuaryOffers(hero)).toEqual([offer]);
+      expect(sanctuaryOffers(hero)).toEqual(sanctuaryOffers(cp));
       const used = reload(use(hero, offer.service)!);
       expect(sanctuaryOffers(used)).toEqual([]);
       const next = reload(startAtTestWave(used, 2, () => 0));

@@ -1,3 +1,4 @@
+import { mugReward } from '../game/loot';
 import { pactPower } from '../game/cultist';
 import { Battle } from '../game/battle';
 import { bossCombatPools } from '../game/boss-combat';
@@ -21,6 +22,10 @@ export function battleViewModel(state: Extract<GameState, { kind: 'battle' }>) {
     availability,
     projectedConcentration: concentration,
     projectedResources,
+    mugGold:
+      actionState.kind === 'exploit' && actionState.path === 'masterThief'
+        ? mugReward(actionState.muggedStacks ?? actionState.stacks, state.checkpoint.wave)
+        : undefined,
     nukeDamage:
       actionState.kind === 'nuke' && actionState.path !== 'abjurer' && actionState.path !== 'evoker'
         ? nukePower(

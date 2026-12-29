@@ -1,3 +1,4 @@
+import { MUG_ITEM_STACKS } from '../game/loot';
 import { SLOT_NAMES } from '../game/preparation';
 import type { TurnRolls } from '../game/types';
 import { healthOutcome, type HealthOutcomeKind } from './health-outcome';
@@ -95,6 +96,20 @@ const descriptions: TurnVisitor = {
   },
   torment({ damage }, { health }) {
     return 'Torment dealt ' + health('player-damage', damage, damage + ' damage') + '.';
+  },
+  mug(entry) {
+    return (
+      'Mug: Converted ' +
+      entry.stacks +
+      ' stacks and gained ' +
+      entry.resourceGain +
+      ' Resources. ' +
+      (entry.earned
+        ? entry.stacks >= MUG_ITEM_STACKS
+          ? 'Bonus gold and a consumable on victory.'
+          : 'Bonus gold on victory.'
+        : 'No damage, no bonus.')
+    );
   },
   exploit(entry, { health }) {
     return `Exploit: ${health('player-damage', entry.damage, `${entry.damage} direct damage`)}. Converted ${entry.stacks} stacks and gained ${entry.resourceGain} Resources. ${entry.currentResources} remaining.`;

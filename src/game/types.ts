@@ -97,6 +97,7 @@ export type TurnRolls = readonly (
       absorbed?: number;
       priestProtection?: boolean;
     }
+  | { kind: 'mug'; stacks: bigint; resourceGain: number; currentResources: number; earned: boolean }
   | { kind: 'exploit'; damage: number; stacks: bigint; resourceGain: number; currentResources: number }
   | { kind: 'momentum'; stacks: bigint; cost: number; currentResources: number }
   | { kind: 'meditation'; amount: number; currentResources: number }
@@ -195,6 +196,8 @@ export type BattleClassAction = { currentResources: number; maxResources: number
     }
   | {
       kind: 'exploit';
+      path?: import('./specialization').RoguePath;
+      muggedStacks?: bigint;
       stacks: bigint;
       openingPrepareAvailable: boolean;
       stealthed: boolean;

@@ -24,6 +24,7 @@ export type ClassAction =
   | 'meditation'
   | 'explosion'
   | 'nuke'
+  | 'mug'
   | 'exploit'
   | 'heal'
   | 'balance'
@@ -41,6 +42,7 @@ export const CombatCommand = {
   Meditation: 'meditation',
   Explosion: 'explosion',
   Nuke: 'nuke',
+  Mug: 'mug',
   Exploit: 'exploit',
   Heal: 'heal',
   Prayer: 'prayer',
@@ -153,6 +155,11 @@ export const CLASS_ACTION_DEFINITIONS = {
     description:
       'Reserve or release one slot per turn. All slots share a limit of Cunning + Arcana. Shield blocks damage, Nuke unlocks full power, Missile boosts Magic and Rest restores Concentration.',
   },
+  mug: {
+    label: 'Mug',
+    description:
+      'Act first to convert all Exploit stacks and attack with your weapon. Deal damage to earn gold on victory equal to stacks × wave tier, plus a consumable at 3+ stacks. Once per enemy.',
+  },
   exploit: {
     label: 'Exploit',
     description:
@@ -235,6 +242,7 @@ export function classActions({
   classId,
   specialization,
 }: CharacterData): readonly [ClassAction, ...ClassAction[]] {
+  if (specialization === 'masterThief') return ['exploit', 'prepare', 'mug'];
   if (specialization === 'cultist') return ['bloodOffering', 'absolution', ...PACTS];
   if (specialization === 'priest') return ['prayer', 'divineLight', ...MIRACLES];
   if (specialization === 'paladin') return ['consecrate', 'desecrate', 'judgment', 'domination'];

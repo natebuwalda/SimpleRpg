@@ -1,6 +1,7 @@
 import type { CharacterData } from '../game/character';
 
 export function heroArtId(character: CharacterData) {
+  if (character.specialization === 'masterThief') return 'rogue';
   return character.specialization ?? character.classId;
 }
 
