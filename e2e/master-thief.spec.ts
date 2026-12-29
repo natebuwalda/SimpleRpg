@@ -5,7 +5,7 @@ import { checkpoint, wrapCheckpoint, readCheckpoint, steps, setCombatFaces } fro
 
 async function withRogue(
   page: import('@playwright/test').Page,
-  path: 'Master Thief' | 'Archer',
+  path: 'Master Thief' | 'Archer' | 'Assassin',
   play: (button: (name: string) => import('@playwright/test').Locator, key: string) => Promise<void>,
 ) {
   const key = 'simple-rpg.acceptance.save.v29';
@@ -16,7 +16,11 @@ async function withRogue(
     progression: { ...checkpoint.progression, level: 10 },
     currentResources: path === 'Archer' ? 1 : 2,
     equipment:
-      path === 'Archer' ? { weapon: 'weapon:ranged:resistance:1', armor: null } : checkpoint.equipment,
+      path === 'Archer'
+        ? { weapon: 'weapon:ranged:resistance:1', armor: null }
+        : path === 'Assassin'
+          ? { weapon: 'weapon:melee:resistance:1', armor: null }
+          : checkpoint.equipment,
   });
   const server = await createServer({
     configFile: false,
@@ -38,13 +42,14 @@ async function withRogue(
     await expect(page.getByLabel('Character class')).toHaveText(path);
     await page.reload();
     await button('Resume').click();
+    const id = path === 'Master Thief' ? 'masterThief' : path.toLowerCase();
+    const art = './sprites/classes/' + id;
     const origin = await mapSpriteOrigin(page, { x: 14, y: 15 });
-    expect(await spritePixelMismatches(page, './sprites/classes/rogue.png', origin, 0)).toBeLessThanOrEqual(
-      1,
-    );
+    expect(await spritePixelMismatches(page, art + '.png', origin, 0)).toBeLessThanOrEqual(1);
     await steps(page, 'right');
-    await expect(page.locator('.battle-hero-portrait')).toHaveAttribute('src', /rogue-portrait[.]png$/);
-    const id = path === 'Archer' ? 'archer' : 'masterThief';
+    const portrait = page.locator('.battle-hero-portrait');
+    await expect(portrait).toHaveAttribute('src', new RegExp('/' + id + '-portrait[.]png$'));
+    await expect(portrait).toHaveJSProperty('naturalWidth', 128);
     for (const [width, height, buffer, x, y] of [
       [1280, 800, 1280, 284, 140],
       [844, 390, 768, 144, 252],
@@ -52,9 +57,7 @@ async function withRogue(
     ] as const) {
       await page.setViewportSize({ width, height });
       await expect(page.locator('#canvas canvas')).toHaveAttribute('width', String(buffer));
-      expect(
-        await spritePixelMismatches(page, './sprites/classes/' + id + '-battle.png', { x, y }),
-      ).toBeLessThanOrEqual(1);
+      expect(await spritePixelMismatches(page, art + '-battle.png', { x, y })).toBeLessThanOrEqual(1);
     }
     await play(button, key);
   } finally {
@@ -114,5 +117,19 @@ test('Archer can Shoot, Take Cover and pin on a phone', async ({ page }) => {
     await button('Pinning Shot').click();
     await expect(button('Piercing Shot')).toBeDisabled();
     await expect(page.getByText(/was pinned and skipped its action/).first()).toBeAttached();
+  });
+});
+
+test('Assassin exposes a target without affixes and spends the opening', async ({ page }) => {
+  await withRogue(page, 'Assassin', async (button) => {
+    await expect(button('Assassinate')).toBeDisabled();
+    await setCombatFaces(page, Array(100).fill(1));
+    await button('Strike').click();
+    await button('Shadowstep').click();
+    await expect(page.getByRole('button', { name: 'Exposed' })).toBeVisible();
+    await expect(button('Assassinate')).toBeInViewport({ ratio: 1 });
+    await button('Assassinate').click();
+    await expect(button('Assassinate')).toBeDisabled();
+    await expect(page.getByRole('button', { name: 'Exposed' })).toHaveCount(0);
   });
 });

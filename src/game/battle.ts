@@ -466,6 +466,7 @@ function playRound(
   function finishHeroTurn() {
     const attacked =
       isPaladinStrike(command) ||
+      command === CombatCommand.Assassinate ||
       command === CombatCommand.PinningShot ||
       command === CombatCommand.PiercingShot ||
       command === state.offense ||
@@ -643,6 +644,7 @@ function playRound(
         stacks: 0n,
         stealthed: false,
         ...(classAction.path === 'archer' && { pinned: false }),
+        ...(classAction.path === 'assassin' && { exposed: false }),
       };
     if (classAction.kind === 'nuke')
       classAction = {

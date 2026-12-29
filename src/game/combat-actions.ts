@@ -24,6 +24,8 @@ export type ClassAction =
   | 'meditation'
   | 'explosion'
   | 'nuke'
+  | 'shadowstep'
+  | 'assassinate'
   | 'takeCover'
   | 'pinningShot'
   | 'piercingShot'
@@ -45,6 +47,8 @@ export const CombatCommand = {
   Meditation: 'meditation',
   Explosion: 'explosion',
   Nuke: 'nuke',
+  Shadowstep: 'shadowstep',
+  Assassinate: 'assassinate',
   TakeCover: 'takeCover',
   PinningShot: 'pinningShot',
   PiercingShot: 'piercingShot',
@@ -161,6 +165,16 @@ export const CLASS_ACTION_DEFINITIONS = {
     description:
       'Reserve or release one slot per turn. All slots share a limit of Cunning + Arcana. Shield blocks damage, Nuke unlocks full power, Missile boosts Magic and Rest restores Concentration.',
   },
+  shadowstep: {
+    label: 'Shadowstep',
+    description:
+      'Requires a Melee weapon. Convert all Exploit stacks into Resources, enter Stealth and expose the enemy. Requires at least one stack.',
+  },
+  assassinate: {
+    label: 'Assassinate',
+    description:
+      'Spend all Resources for +2 Melee attack dice each against an Exposed, Harmed or Bound enemy. Consume Exposed and break Stealth even on a miss.',
+  },
   takeCover: {
     label: 'Take Cover',
     description:
@@ -263,6 +277,7 @@ export function classActions({
   classId,
   specialization,
 }: CharacterData): readonly [ClassAction, ...ClassAction[]] {
+  if (specialization === 'assassin') return ['shadowstep', 'assassinate'];
   if (specialization === 'archer') return ['takeCover', 'pinningShot', 'piercingShot'];
   if (specialization === 'masterThief') return ['exploit', 'prepare', 'mug'];
   if (specialization === 'cultist') return ['bloodOffering', 'absolution', ...PACTS];

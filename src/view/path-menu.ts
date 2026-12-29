@@ -4,6 +4,11 @@ import { PATH_NAMES, pathsFor, type ClassPath } from '../game/specialization';
 import type { Submenu } from './submenu';
 
 const descriptions: Record<ClassPath, { detail: string; preview: string }> = {
+  assassin: {
+    detail:
+      'Requires a Melee weapon. Shadowstep replaces Prepare and Exploit. Convert stacks into Resources, enter Stealth and expose the enemy.',
+    preview: 'Assassinate an Exposed, Harmed or Bound enemy. Spend all Resources for +2 attack dice each.',
+  },
   archer: {
     detail: 'Requires a Ranged weapon. Replace Prepare and Exploit with Take Cover and two special shots.',
     preview:

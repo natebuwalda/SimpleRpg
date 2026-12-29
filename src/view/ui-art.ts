@@ -29,6 +29,8 @@ export function itemArtIcon(kind: ItemArtKind) {
 type ActionArt = CombatCommand | 'shield' | 'stealth' | 'releaseShield';
 
 const actionIcons: Partial<Record<ActionArt, string>> = {
+  shadowstep: 'stealth',
+  assassinate: 'execute',
   takeCover: 'stealth',
   pinningShot: 'bind',
   piercingShot: 'ranged',

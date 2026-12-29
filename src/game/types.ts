@@ -100,7 +100,8 @@ export type TurnRolls = readonly (
   | { kind: 'mug'; stacks: bigint; resourceGain: number; currentResources: number; earned: boolean }
   | { kind: 'archerShot'; shot: 'pinningShot' | 'piercingShot'; pinned: boolean; currentResources: number }
   | { kind: 'pinned' }
-  | { kind: 'takeCover'; stacks: bigint; resourceGain: number; currentResources: number }
+  | { kind: 'assassinate'; cost: number; extraDice: number; currentResources: number }
+  | { kind: 'takeCover' | 'shadowstep'; stacks: bigint; resourceGain: number; currentResources: number }
   | { kind: 'exploit'; damage: number; stacks: bigint; resourceGain: number; currentResources: number }
   | { kind: 'momentum'; stacks: bigint; cost: number; currentResources: number }
   | { kind: 'meditation'; amount: number; currentResources: number }
@@ -202,6 +203,7 @@ export type BattleClassAction = { currentResources: number; maxResources: number
       path?: import('./specialization').RoguePath;
       muggedStacks?: bigint;
       pinned?: boolean;
+      exposed?: boolean;
       stacks: bigint;
       openingPrepareAvailable: boolean;
       stealthed: boolean;

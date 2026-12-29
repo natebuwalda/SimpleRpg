@@ -119,6 +119,8 @@ At Level 10, a Rogue can choose **Master Thief** in the local and Acceptance pla
 
 **Archer** replaces Prepare, Opening Prepare and Exploit. Equip a Ranged weapon for all three skills. Shoot builds a stack even on a miss. **Take Cover** requires at least one stack and converts them all into Resources up to capacity, then grants Stealth. It works even when acting second. **Pinning Shot** skips the enemy’s next action if it deals Health damage. **Piercing Shot** ignores Defense dice but still faces Guarded. Each special shot spends two Resources even on a miss, breaks Stealth and adds no stacks.
 
+**Assassin** requires a Melee weapon for both skills. **Shadowstep** converts all Exploit stacks (at least one) into Resources up to capacity, enters Stealth and exposes the enemy. **Assassinate** requires Exposed, Harm or Bind when you select it. Spend all Resources (at least one) for two extra attack dice per Resource against normal Defense. The attempt ends Stealth and consumes Exposed even on a miss. Harm and Bind follow their usual timers.
+
 Clerics start or Restart with half of maximum Resources, rounded up. **Heal** rolls Resistance + Medicine to restore one HP per success, up to current Resources and missing HP, then spends one Resource. **Smite** rolls Resistance + Arcana for direct damage, up to the unused capacity, then restores one Resource. The one-point change still happens on zero successes. Heal is available above zero Resources and Smite below maximum. Victory and escape carry the resulting Resources into the next encounter.
 
 ## Saves and limits

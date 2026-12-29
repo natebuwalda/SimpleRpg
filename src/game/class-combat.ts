@@ -124,6 +124,34 @@ const warrior: ClassStrategy<'momentum'> = {
     };
   },
 };
+const assassin: ClassStrategy<'exploit'> = {
+  reason(action, { state, command, currentResources }) {
+    if (command !== 'shadowstep' && command !== 'assassinate') return unavailable;
+    if (!state.meleeWeapon || state.offense !== 'melee') return 'Assassin skills require a Melee weapon.';
+    if (command === 'shadowstep')
+      return action.stacks > 0n ? null : 'Shadowstep requires at least one Exploit stack.';
+    if (!action.exposed && !state.effects.harm && !state.activeBind)
+      return 'Expose the target with Shadowstep or apply Harm or Bind.';
+    return currentResources > 0 ? null : 'Assassinate requires at least one Resource.';
+  },
+  play(action, { command, heroAttack }) {
+    if (command === 'shadowstep') {
+      const { converted, conversion } = convertStacks(action);
+      return {
+        action: { ...converted, stealthed: true, exposed: true },
+        entry: { kind: 'shadowstep', ...conversion },
+      };
+    }
+    if (command !== 'assassinate') return;
+    const cost = action.currentResources;
+    const extraDice = 2 * cost;
+    heroAttack(extraDice);
+    return {
+      action: { ...action, currentResources: 0, stealthed: false, exposed: false },
+      entry: { kind: 'assassinate', cost, extraDice, currentResources: 0 },
+    };
+  },
+};
 const archer: ClassStrategy<'exploit'> = {
   reason(action, { state, command, currentResources }) {
     if (command !== 'takeCover' && command !== 'pinningShot' && command !== 'piercingShot')
@@ -350,13 +378,17 @@ const cleric: ClassStrategy<'cleric'> = {
   },
 };
 
+function rogueStrategy(action: RogueAction) {
+  if (action.path === 'assassin') return assassin;
+  return action.path === 'archer' ? archer : rogue;
+}
 export function classActionReason(check: Check) {
   const action = check.state.classAction;
   switch (action.kind) {
     case 'momentum':
       return warrior.reason(action, check);
     case 'exploit':
-      return (action.path === 'archer' ? archer : rogue).reason(action, check);
+      return rogueStrategy(action).reason(action, check);
     case 'nuke':
       return wizard.reason(action, check);
     case 'cleric':
@@ -368,7 +400,7 @@ export function playClassAction(action: BattleClassAction, turn: Turn) {
     case 'momentum':
       return warrior.play(action, turn);
     case 'exploit':
-      return (action.path === 'archer' ? archer : rogue).play(action, turn);
+      return rogueStrategy(action).play(action, turn);
     case 'nuke':
       return wizard.play(action, turn);
     case 'cleric':

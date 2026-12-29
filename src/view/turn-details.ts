@@ -109,6 +109,26 @@ const descriptions: TurnVisitor = {
           : 'Pinning Shot dealt no Health damage. No pin.';
     return effect + ' Spent 2 Resources. ' + entry.currentResources + ' remaining.';
   },
+  shadowstep(entry) {
+    return (
+      'Shadowstep: Converted ' +
+      entry.stacks +
+      ' stacks, gained ' +
+      entry.resourceGain +
+      ' Resources, entered Stealth and exposed the enemy.'
+    );
+  },
+  assassinate(entry) {
+    return (
+      'Assassinate: Spent ' +
+      entry.cost +
+      ' Resources for +' +
+      entry.extraDice +
+      ' attack dice. ' +
+      entry.currentResources +
+      ' remaining.'
+    );
+  },
   takeCover(entry) {
     return (
       'Take Cover: Converted ' +

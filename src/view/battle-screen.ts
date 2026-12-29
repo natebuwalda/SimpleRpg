@@ -52,9 +52,18 @@ function wizardFocus(model: BattleViewModel): string {
     <meter aria-label="Concentration level" min="0" max="1" value="${classAction.concentration}"></meter></div>${preparationSummary(model.state)}`;
 }
 
-function roguePreview({ state, mugGold }: BattleViewModel) {
+function roguePreview({ state, mugGold, availability, projectedResources }: BattleViewModel) {
   const action = state.classAction;
   if (action.kind !== 'exploit') return '';
+  if (action.path === 'assassin') {
+    const reason = availability.find((item) => item.action === 'assassinate')?.reason;
+    return (
+      '<div class="battle-class-values"><span>' +
+      (reason ??
+        'Assassinate · +' + 2 * projectedResources + ' dice · Cost ' + projectedResources + ' (all)') +
+      '</span></div>'
+    );
+  }
   if (action.path === 'archer')
     return (
       '<div class="battle-class-values"><span>' +
