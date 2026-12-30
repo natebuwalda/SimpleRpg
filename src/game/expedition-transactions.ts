@@ -1,4 +1,4 @@
-import { validMomentumSettlement } from './consumable-save';
+import { validClassSettlement } from './consumable-save';
 import { Character } from './character';
 import { Consumables, ExplorationItems, type EncounterSettlement } from './consumable-effects';
 import type { ConsumableId } from './consumables';
@@ -261,7 +261,7 @@ function validSettlement(action: FightSettlement, encounterId: string, checkpoin
   const { outcome, hp, currentResources } = action;
   return !(
     !outcome ||
-    !validMomentumSettlement(checkpoint, outcome) ||
+    !validClassSettlement(checkpoint, outcome) ||
     outcome.encounterId !== encounterId ||
     !Array.isArray(outcome.used) ||
     !Number.isSafeInteger(hp) ||
@@ -294,7 +294,7 @@ function settleFight(
   const { bankedMomentum } = outcome;
   let nextRun = {
     ...run,
-    vitals: { hp, currentResources, ...effects, bankedMomentum },
+    vitals: { hp, currentResources, ...effects, army: outcome.army, bankedMomentum },
   };
   const rewards = [...save.rewards];
   if (outcome.result === 'victory') {

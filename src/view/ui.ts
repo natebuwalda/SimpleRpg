@@ -3,7 +3,7 @@ import { canOpenSecret, searchMessage } from '../game/secret-room';
 import { pactMenu } from './pact-menu';
 import { miracleMenu } from './miracle-menu';
 import { mountSubmenu } from './submenu';
-import { studyMenu, dischargeMenu } from './study-menu';
+import { studyMenu, raiseMenu, dischargeMenu } from './study-menu';
 import { pathMenu } from './path-menu';
 import { battleViewModel } from '../presentation/battle-view-model';
 import { capturePanelState, restorePanelFocus } from './panel-focus';
@@ -414,11 +414,12 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
         );
         return;
       }
-      if (action === CombatCommand.Discharge) {
+      if (action === CombatCommand.Discharge || action === CombatCommand.RaiseDead) {
+        const menu = action === 'raiseDead' ? raiseMenu : dischargeMenu;
         submenu.open(
           button,
-          dischargeMenu(currentState.battle, (slot) => {
-            if (!busy && active) handler({ type: 'discharge', slot });
+          menu(currentState.battle, (slot) => {
+            if (!busy && active) handler({ type: action, slot });
           }),
         );
         return;

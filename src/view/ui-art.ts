@@ -64,6 +64,7 @@ const actionIcons: Partial<Record<ActionArt, string>> = {
   meditation: 'study',
   balance: 'study',
   explosion: 'nuke',
+  raiseDead: 'nuke',
   discharge: 'nuke',
   rage: 'harm',
   frenzy: 'melee',

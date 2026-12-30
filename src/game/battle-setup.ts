@@ -1,3 +1,4 @@
+import { muster, UNDEAD, armyCost, type Army } from './undead';
 import { isRoguePath, isClericPath, isWarriorPath, isWizardPath } from './specialization';
 import { emptyPreparations } from './preparation';
 import { Character, wildSenses } from './character';
@@ -98,6 +99,7 @@ interface BattleSetup {
   enemy: EncounterEnemy;
   rng?: RandomSource;
   currentResources?: number;
+  army?: Army;
   bankedMomentum?: string;
   gearActions?: GearActionTiers;
   items?: ConsumableState;
@@ -116,6 +118,19 @@ class BattleFactory {
     return { combatant, rawInitiative, successes: rollPool(dice, this.rng).successes };
   }
 
+  private prepareHost(classAction: BattleClassAction, character: CharacterData, army?: Army) {
+    if (classAction.kind === 'nuke' && classAction.path === 'necromancer') {
+      const host = muster(
+        army ?? [],
+        character,
+        Math.min(classAction.currentResources, classAction.damage),
+        this.rng,
+      );
+      classAction.host = host;
+      classAction.currentResources -= armyCost(host);
+      for (const g of host.groups) classAction.slots[g.kind] = g.units.length * UNDEAD[g.kind].cost;
+    }
+  }
   private enemy(input: EncounterEnemy): BattleEnemy {
     return input.kind === 'boss' ? input : { ...commonMonster(input.species), affixTier: 1, ...input };
   }
@@ -127,6 +142,7 @@ class BattleFactory {
     enemy: inputEnemy,
 
     currentResources,
+    army,
     bankedMomentum,
     gearActions = {},
     items = Consumables.empty(),
@@ -155,6 +171,7 @@ class BattleFactory {
     const initiative = { hero, enemy: enemyOrder };
     const turnOrder = rankRound(initiative);
     const classAction = createClassAction(character, stats, items.warriorCharge, currentResources, mode);
+    this.prepareHost(classAction, character, army);
     if (classAction.kind === 'momentum' && classAction.path === 'spellsword') {
       classAction.stacks = BigInt(bankedMomentum ?? '0');
       classAction.blade = { tier: weapon.tier ?? 1, enchantment: null, unspent: classAction.stacks };

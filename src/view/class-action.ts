@@ -48,6 +48,8 @@ export function classActionDetails(character: CharacterData): string {
     actions
       .map((action) => {
         const { label, description: standard } = CLASS_ACTION_DEFINITIONS[action];
+        if (action === 'study' && character.specialization === 'necromancer')
+          return '<p class="class-action-description"><strong>Study</strong> · Reserve Mana for up to four undead types or Rest. Release a group to dismiss it and reclaim Mana. Survivors keep injuries between encounters.</p>';
         if (action === 'study' && character.specialization === 'evoker')
           return '<p class="class-action-description"><strong>Study</strong> · Reserve Mana for Explosion or Rest. Rest restores 10% Concentration per point each turn.</p>';
         if (action === 'study' && character.specialization === 'abjurer')

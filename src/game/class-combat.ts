@@ -1,3 +1,4 @@
+import { GROUP_LIMIT, UNDEAD, isUndead, isNecromancer, raiseReason } from './undead';
 import { windValue } from './rage';
 import {
   isStudySlot,
@@ -297,6 +298,11 @@ function dischargeReason(action: WizardAction, slot: StudySlot) {
 function studyReason(action: WizardAction, slot: StudySlot, currentResources: number, amount?: number) {
   if (!isStudySlot(slot) || !studySlots(action.path).includes(slot)) return unavailable;
   if (action.slots[slot] > 0) return null;
+  if (isUndead(slot)) {
+    if (!isNecromancer(action) || action.host.groups.length >= GROUP_LIMIT)
+      return 'Release one of your four groups first.';
+    if (!amount || amount % UNDEAD[slot].cost) return 'Reserve Mana for whole servants.';
+  }
   if (currentResources === 0) return 'Study requires available Mana.';
   const remaining = remainingPreparation(action.damage, action.slots);
   if (!remaining) return 'Preparation full. Release a slot to make room.';
@@ -309,6 +315,7 @@ function studyReason(action: WizardAction, slot: StudySlot, currentResources: nu
 }
 const wizard: ClassStrategy<'nuke'> = {
   reason(action, { command, currentResources, amount, slot = 'shield' }) {
+    if (command === 'raiseDead') return raiseReason(action, slot);
     if (command === 'discharge') return dischargeReason(action, slot);
     if (command === 'meditation') {
       if (action.path !== 'archmage') return unavailable;
@@ -323,7 +330,7 @@ const wizard: ClassStrategy<'nuke'> = {
           ? null
           : 'Explosion requires one available Mana.';
     if (command === CombatCommand.Nuke) {
-      if (action.path === 'evoker' || action.path === 'abjurer') return unavailable;
+      if (action.path && action.path !== 'archmage') return unavailable;
       return currentResources > 0 ? null : 'Nuke requires one available Mana.';
     }
     if (command === CombatCommand.Study) return studyReason(action, slot, currentResources, amount);

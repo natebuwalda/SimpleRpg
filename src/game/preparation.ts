@@ -1,5 +1,12 @@
+import { UNDEAD, UNDEAD_KINDS } from './undead';
 import type { WizardPath } from './specialization';
 export const SLOT_NAMES = {
+  skeleton: UNDEAD['skeleton'].name,
+  zombie: UNDEAD['zombie'].name,
+  'skeletal-archer': UNDEAD['skeletal-archer'].name,
+  wraith: UNDEAD['wraith'].name,
+  'death-knight': UNDEAD['death-knight'].name,
+  lich: UNDEAD['lich'].name,
   shield: 'Shield',
   nuke: 'Nuke',
   missile: 'Missile',
@@ -14,6 +21,7 @@ export type StudySlot = keyof typeof SLOT_NAMES;
 export type Preparations = Record<StudySlot, number>;
 
 export function studySlots(path?: WizardPath): readonly StudySlot[] {
+  if (path === 'necromancer') return [...UNDEAD_KINDS, 'rest'];
   if (path === 'evoker') return ['explosion', 'rest'];
   if (path === 'abjurer') return ['enfeeblement', 'retribution', 'immolation', 'celerity', 'rest'];
   return ['shield', 'nuke', 'missile', 'rest'];
@@ -29,6 +37,12 @@ export function isStudySlot(value: string): value is StudySlot {
 
 export function emptyPreparations(): Preparations {
   return {
+    skeleton: 0,
+    zombie: 0,
+    'skeletal-archer': 0,
+    wraith: 0,
+    'death-knight': 0,
+    lich: 0,
     shield: 0,
     nuke: 0,
     missile: 0,

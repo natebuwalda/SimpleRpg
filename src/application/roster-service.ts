@@ -335,10 +335,16 @@ export class RosterService {
         return null;
       const shared = { ...previous.shared, character: { ...character, specialization: command.path } };
       const slot = { ...previous, revision: previous.revision + 1, shared };
-      if (character.specialization === 'spellsword') {
+      if (character.specialization === 'spellsword' || character.specialization === 'necromancer') {
         const reset = structuredClone(slot);
-        if (reset.adventure) delete reset.adventure.checkpoint.bankedMomentum;
-        if (reset.expedition) delete reset.expedition.run.vitals.bankedMomentum;
+        if (reset.adventure) {
+          delete reset.adventure.checkpoint.army;
+          delete reset.adventure.checkpoint.bankedMomentum;
+        }
+        if (reset.expedition) {
+          delete reset.expedition.run.vitals.army;
+          delete reset.expedition.run.vitals.bankedMomentum;
+        }
         return { slot: reset };
       }
       return { slot };

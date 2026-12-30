@@ -1,3 +1,4 @@
+import { isNecromancer, saveArmy } from './undead';
 import { Progression } from './progression';
 import { isCombatCommand } from './combat-actions';
 import { GameStateKind, type BattleCommand, type UiAction, type GameCommand, type GameState } from './types';
@@ -119,6 +120,7 @@ function moveHero(
         enemy,
         rng,
         currentResources: state.checkpoint.currentResources,
+        army: state.checkpoint.army,
         bankedMomentum: state.checkpoint.bankedMomentum,
         gearActions: loadout.actionTiers,
         items: new Consumables(state.checkpoint).snapshot(),
@@ -147,7 +149,7 @@ function battleTransition(
   const command = action.type === 'useItem' ? action : action.type;
   const battle = new Battle(state.battle).resolveTurn(command, {
     rng,
-    slot: action.type === 'study' || action.type === 'discharge' ? action.slot : undefined,
+    slot: 'slot' in action ? action.slot : undefined,
     amount: 'amount' in action ? action.amount : undefined,
     mode,
   });
@@ -165,6 +167,9 @@ function finishBattleTurn(
   const { enemy } = battle;
   const identity = enemy.kind === 'boss' ? { enemyBossId: enemy.bossId } : { enemySpecies: enemy.species };
   const { classAction } = battle;
+  const hostState = isNecromancer(classAction)
+    ? { army: battle.result === 'defeat' ? undefined : saveArmy(classAction.host) }
+    : {};
   const momentum =
     classAction.kind === 'momentum' && classAction.path === 'spellsword'
       ? { bankedMomentum: classAction.stacks.toString() }
@@ -173,6 +178,7 @@ function finishBattleTurn(
     encounterId: state.encounterId,
     result: battle.result,
     used: battle.consumed,
+    ...hostState,
     ...momentum,
   };
   const items = new Consumables(battle.items).finishEncounter(settlement);
@@ -181,6 +187,7 @@ function finishBattleTurn(
     state.checkpoint.warriorCharge > 0 ||
     (battle.result === 'defeat' && state.checkpoint.overextended > 0);
   const resources = {
+    ...hostState,
     ...momentum,
     ...(mode === 'expedition' || classAction.kind === 'cleric' || classAction.kind === 'exploit'
       ? { currentResources: classAction.currentResources }
@@ -225,7 +232,7 @@ function finishBattleTurn(
         position: state.returnPosition,
         hp: battle.heroHp,
       }),
-      ...(changedItems || momentum.bankedMomentum !== undefined || mode === 'expedition'
+      ...(changedItems || hostState.army || momentum.bankedMomentum !== undefined || mode === 'expedition'
         ? { settlement }
         : {}),
       ...(lastTurn ? { lastTurn, ...identity } : {}),

@@ -1,0 +1,142 @@
+import { expect, test } from 'vitest';
+import { Battle, createBattle } from '../src/game/battle';
+import {
+  isNecromancer,
+  saveArmy,
+  validArmy,
+  unitStats,
+  type Army,
+  type UndeadKind,
+} from '../src/game/undead';
+import { spillDamage, attackHost } from '../src/game/undead-combat';
+import type { BattleState } from '../src/game/types';
+import { transition } from '../src/game/session';
+import { makeCheckpoint } from './fixtures';
+import { restartCheckpoint } from '../src/game/world';
+const miss = () => 0,
+  hit = () => 0.8;
+const base = makeCheckpoint().character;
+const hero = {
+  ...base,
+  classId: 'wizard' as const,
+  specialization: 'necromancer' as const,
+  attributes: { cunning: 25, resistance: 5, prowess: 5 },
+  skills: { ...base.skills, arcana: 10 },
+};
+function fight(army: Army = []) {
+  return createBattle({
+    baseCharacter: hero,
+    army,
+    heroHp: 10,
+    enemy: { species: 'slime', stats: { maxHp: 100, attack: 0, defense: 0, initiative: 1, xp: 1 } },
+    rng: miss,
+  });
+}
+function caster(state: BattleState) {
+  if (!isNecromancer(state.classAction)) throw Error('Expected Necromancer');
+  return state.classAction;
+}
+function group(kind: UndeadKind, hp = 1) {
+  return { kind, capacity: 1, health: [hp] };
+}
+test('Study buys whole groups. Raise fills only vacancies next turn and dismissing releases their Mana', () => {
+  const start = new Battle(fight());
+  expect(start.canUse('nuke')).toBe(false);
+  expect(start.canUse('study', 1, 'shield')).toBe(false);
+  expect(start.canUse('study', 3, 'skeleton')).toBe(false);
+  expect(start.canUse('raiseDead', undefined, 'skeleton')).toBe(false);
+  const held = start.resolveTurn('study', { slot: 'skeleton', amount: 6, rng: miss });
+  expect(saveArmy(caster(held).host)).toEqual([{ kind: 'skeleton', capacity: 3, health: [] }]);
+  const raised = new Battle(held).resolveTurn('raiseDead', { slot: 'skeleton', rng: miss });
+  expect(raised.classAction.currentResources).toBe(24);
+  expect(raised.lastTurn).toContainEqual({ kind: 'raiseDead', type: 'skeleton', count: 3, hp: 2 });
+  expect(raised.lastTurn?.some((r) => r.kind === 'servant')).toBe(false);
+  expect(new Battle(raised).canUse('raiseDead', undefined, 'skeleton')).toBe(false);
+  const active = new Battle(raised).resolveTurn('magic', { rng: miss });
+  expect(active.lastTurn?.filter((r) => r.kind === 'servant')).toHaveLength(3);
+  const released = new Battle(active).resolveTurn('study', { slot: 'skeleton', rng: miss });
+  expect(released.classAction.currentResources).toBe(30);
+  expect(caster(released).host.groups).toEqual([]);
+  expect(caster(released).slots.skeleton).toBe(0);
+});
+test('four distinct types, shared Preparation, no extra population ceiling', () => {
+  const setup = fight([group('zombie'), group('wraith'), group('lich'), group('skeleton')]);
+  expect(new Battle(setup).canUse('study', 6, 'death-knight')).toBe(false);
+  expect(new Battle(setup).canUse('study', 3, 'rest')).toBe(true);
+  const large = createBattle({
+    baseCharacter: { ...hero, attributes: { ...hero.attributes, cunning: 220 } },
+    heroHp: 10,
+    enemy: setup.enemy,
+    rng: miss,
+  });
+  expect(new Battle(large).canUse('study', 200, 'skeleton')).toBe(true);
+  expect(unitStats('lich', { ...hero, attributes: { ...hero.attributes, cunning: 5000 } }).attack).toBe(1024);
+});
+test('spillover stops at the group and one surviving injury stays after a replacement', () => {
+  const start = fight([{ kind: 'skeleton', capacity: 4, health: [2, 2, 2, 2] }, group('zombie', 4)]);
+  const host = caster(start).host;
+  const g = host.groups[0]!;
+  expect(spillDamage({ group: g, unit: g.units[2]! }, 7)).toEqual({ damage: 7, fallen: 3 });
+  const next = new Battle(start).resolveTurn('raiseDead', { slot: 'skeleton', rng: miss });
+  expect(saveArmy(caster(next).host)[0]?.health).toEqual([2, 2, 2, 1]);
+  expect(saveArmy(host)[0]?.health).toEqual([1]);
+  expect(spillDamage({ group: g, unit: g.units[3]! }, 99)).toEqual({ damage: 1, fallen: 1 });
+  expect(saveArmy(host)[1]?.health).toEqual([4]);
+});
+test('target weights expose the caster, Interpose redirects and Defense rolls only once', () => {
+  const host = caster(fight([group('death-knight', 6)])).host;
+  expect(attackHost(host, hero, 1, 1, () => 0.44)).toBeUndefined();
+  expect(attackHost(host, hero, 1, 1, () => 0.45)?.type).toBe('death-knight');
+  host.interpose = true;
+  expect(attackHost(host, hero, 1, 1, miss)?.type).toBe('death-knight');
+  expect(host.interpose).toBe(false);
+});
+test('zero Concentration suspends actions. Rest reactivates the host and scales new Health', () => {
+  const state = fight([group('skeleton'), { kind: 'zombie', capacity: 2, health: [] }]);
+  caster(state).concentration = 0;
+  const b = new Battle(state);
+  expect(b.canUse('raiseDead', undefined, 'zombie')).toBe(false);
+  const prepared = b.resolveTurn('study', { slot: 'rest', amount: 3, rng: miss });
+  expect(prepared.lastTurn?.some((r) => r.kind === 'servant')).toBe(false);
+  const next = new Battle(prepared).resolveTurn('raiseDead', { slot: 'zombie', rng: miss });
+  expect(saveArmy(caster(next).host)[1]?.health).toEqual([2, 2]);
+  expect(next.lastTurn?.some((r) => r.kind === 'servant')).toBe(true);
+});
+test('a faster servant can win before hero and enemy, with one normal reward', () => {
+  const battle = fight([group('lich')]);
+  caster(battle).host.groups[0]!.units[0]!.initiative = 99;
+  battle.enemyHp = 1;
+  const checkpoint = { ...makeCheckpoint(), character: hero };
+  const won = transition(
+    { kind: 'battle', checkpoint, battle, encounterId: 'monster-1', returnPosition: checkpoint.position },
+    { type: 'magic' },
+    hit,
+  );
+  if (won.kind !== 'victory') throw Error('expected victory');
+  expect(won.lastTurn).toHaveLength(1);
+  expect(won.lastTurn?.[0]).toMatchObject({ kind: 'servant', move: 'Death Bolt', damage: 1 });
+  expect(won.checkpoint.army).toEqual([group('lich')]);
+  expect(won.award?.encounterId).toBe('monster-1');
+  expect(restartCheckpoint(won.checkpoint, miss).army).toBeUndefined();
+});
+test('a Lich consumes a corpse only once and never treats a newly reserved vacancy as a corpse', () => {
+  const s = fight([group('skeleton'), group('lich')]);
+  const g = caster(s).host.groups[0]!;
+  spillDamage({ group: g, unit: g.units[0]! }, 3);
+  const burst = new Battle(s).resolveTurn('magic', { rng: miss });
+  expect(burst.lastTurn).toContainEqual(expect.objectContaining({ move: 'Corpse Explosion' }));
+  const again = new Battle(burst).resolveTurn('study', { slot: 'zombie', amount: 3, rng: miss });
+  expect(again.lastTurn).toContainEqual(expect.objectContaining({ move: 'Death Bolt' }));
+});
+test('invalid save armies cannot add extra groups, duplicate a type or exceed capacity', () => {
+  const one = group('lich');
+  expect(validArmy([one], 'archmage')).toBe(false);
+  for (const invalid of [
+    [one, one],
+    [{ ...one, capacity: 0 }],
+    [{ ...one, health: [1, 2] }],
+    [group('zombie', -1)],
+    [{ ...one, kind: 'bad' }],
+  ])
+    expect(validArmy(invalid, 'necromancer')).toBe(false);
+});

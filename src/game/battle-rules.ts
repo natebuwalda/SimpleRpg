@@ -107,6 +107,8 @@ export function combatCommandUnavailableReason(
     !action.stacks
   )
     return 'Release the enchantment to Strike.';
+  if (command === 'raiseDead' && !projectHeroStart(state).concentration)
+    return 'Restore Concentration with Rest first.';
   if (command === CombatCommand.Run || command === state.offense) return null;
   const currentResources =
     command === CombatCommand.OpeningPrepare

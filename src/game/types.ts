@@ -1,3 +1,4 @@
+import type { Army, Host, UndeadKind } from './undead';
 import type { SecretSearch } from './secret-room';
 import type { RoomSite } from './room-sites';
 import type { StudySlot, Preparations } from './preparation';
@@ -67,6 +68,7 @@ export type Checkpoint = ConsumableState & {
   position: Position;
   hp: number;
   currentResources?: number;
+  army?: Army;
   bankedMomentum?: string;
   completedEncounterIds: EncounterId[];
   progression: ProgressionData;
@@ -131,6 +133,9 @@ export type TurnRolls = readonly (
   | { kind: 'exploit'; damage: number; stacks: bigint; resourceGain: number; currentResources: number }
   | { kind: 'spellStrike'; enchantment: 'flame' | 'siphon'; amount: number }
   | { kind: 'momentum'; stacks: bigint; cost: number; currentResources: number }
+  | { kind: 'hostHit'; type: UndeadKind; roll: OpposedRoll; damage: number; fallen: number }
+  | { kind: 'servant'; type: UndeadKind; move: string; damage: number; effect?: number; roll?: OpposedRoll }
+  | { kind: 'raiseDead'; type: UndeadKind; count: number; hp: number }
   | { kind: 'meditation'; amount: number; currentResources: number }
   | { kind: 'aura'; slot: 'immolation' | 'celerity' | 'enfeeblement'; amount: number; roll: PoolRoll }
   | { kind: 'arcaneBomb'; added: number; total: number }
@@ -233,6 +238,7 @@ export type BattleClassAction = { currentResources: number; maxResources: number
       damage: number;
       slots: Preparations;
       concentration: number;
+      host?: Host;
       bombs?: number;
     }
   | {
@@ -351,8 +357,8 @@ export type GameState =
       lastTurn?: TurnRolls | null;
     };
 export type BattleCommand =
-  | { type: Exclude<CombatCommand, Pact | 'study' | 'bind' | 'discharge'> }
-  | { type: 'discharge'; slot?: StudySlot }
+  | { type: Exclude<CombatCommand, Pact | 'study' | 'bind' | 'raiseDead' | 'discharge'> }
+  | { type: 'raiseDead' | 'discharge'; slot?: StudySlot }
   | { type: 'study'; slot?: StudySlot; amount?: number }
   | { type: Pact | 'bind'; amount?: number }
   | { type: 'useItem'; item: ConsumableId };

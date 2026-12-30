@@ -8,7 +8,12 @@ const roguePaths = {
   assassin: 'Assassin',
   scout: 'Scout',
 } as const;
-const wizardPaths = { archmage: 'Archmage', evoker: 'Evoker', abjurer: 'Abjurer' } as const;
+const wizardPaths = {
+  archmage: 'Archmage',
+  evoker: 'Evoker',
+  abjurer: 'Abjurer',
+  necromancer: 'Necromancer',
+} as const;
 const clericPaths = {
   hierophant: 'Hierophant',
   paladin: 'Paladin',
@@ -46,7 +51,7 @@ export function pathsFor(classId: ClassId): ClassPath[] {
   if (classId === 'rogue') return ['masterThief', 'archer', 'assassin', 'scout'];
   if (classId === 'warrior') return ['champion', 'berserker', 'spellsword'];
   if (classId === 'cleric') return ['hierophant', 'paladin', 'priest', 'cultist'];
-  if (classId === 'wizard') return ['archmage', 'evoker', 'abjurer'];
+  if (classId === 'wizard') return ['archmage', 'evoker', 'abjurer', 'necromancer'];
   return [];
 }
 export function isPathFor(classId: ClassId, value: unknown): value is ClassPath {

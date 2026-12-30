@@ -1,3 +1,4 @@
+import { UNDEAD } from '../game/undead';
 import { MUG_ITEM_STACKS } from '../game/loot';
 import { SLOT_NAMES } from '../game/preparation';
 import type { TurnRolls } from '../game/types';
@@ -208,6 +209,50 @@ const descriptions: TurnVisitor = {
   momentum(entry, { compact }) {
     if (compact) return 'Momentum: 1 stack gained.';
     return `Momentum: 1 stack gained (${entry.stacks} total). Spent ${entry.cost} Stamina. ${entry.currentResources} remaining.`;
+  },
+  raiseDead({ type, count, hp }) {
+    return count
+      ? 'Raise Dead · ' + UNDEAD[type].name + ' ×' + count + ' at ' + hp + ' Health each.'
+      : 'Raise Dead failed at zero Concentration.';
+  },
+  hostHit({ type, damage, fallen, roll }) {
+    return (
+      'Enemy → ' +
+      UNDEAD[type].name +
+      ' · ' +
+      roll.attack.successes +
+      ' vs ' +
+      roll.defense.successes +
+      ' · ' +
+      damage +
+      ' damage' +
+      (fallen ? ' · ' + fallen + ' destroyed' : '') +
+      '.'
+    );
+  },
+  servant({ type, move, damage, effect, roll }) {
+    const label = UNDEAD[type].name + ' · ' + move;
+    if (move === 'Interpose') return label + ' protects the Necromancer.';
+    if (move === 'Haunt') return label + ' · −' + effect + ' attack dice next attack.';
+    const detail = effect
+      ? ({
+          Vomit: ' · +1 Poison',
+          'Chill Touch': ' · +' + effect + ' Health',
+          'Pinning Shot': ' · −2 initiative',
+        }[move] ?? '')
+      : '';
+    return (
+      label +
+      ' · ' +
+      roll?.attack.successes +
+      ' vs ' +
+      roll?.defense.successes +
+      ' · ' +
+      damage +
+      ' damage' +
+      detail +
+      '.'
+    );
   },
   nuke: describeSpell,
   explosion: describeSpell,
@@ -454,6 +499,14 @@ const descriptions: TurnVisitor = {
 
 // Entries without a dedicated dice rendering use their description and the no-roll label.
 const rolls: Partial<TurnVisitor> = {
+  hostHit({ roll, type }) {
+    return diceText('Enemy', roll.attack) + diceText(UNDEAD[type].name + ' Defense', roll.defense);
+  },
+  servant({ type, roll, move }) {
+    return roll
+      ? diceText(UNDEAD[type].name + ' · ' + move, roll.attack) + diceText('Defense', roll.defense)
+      : move;
+  },
   swarm(entry, context) {
     return (
       '<p>' +

@@ -17,7 +17,7 @@ Progression stays open-ended. Preserve the 1,024-dice pool limit. No additional 
 
 ## Delivery sequence
 
-Iteration 39 brings Scout forward from Iteration 40. Local and Acceptance builds now support 13 of the 16 planned paths. See the [Rogue playtest notes](Rogue-playtest-39.md) for local results and pending Acceptance checks.
+Iteration 39 brings Scout forward from Iteration 40. The Iteration 40 working branch adds Spellsword and Necromancer, bringing the local playtest to 15 of the 16 planned paths. See the [Rogue playtest notes](Rogue-playtest-39.md) for local results and pending Acceptance checks.
 
 Use small, independently tested changes within each iteration. During development, exercise partial choices on disposable Acceptance characters. Keep incomplete menus out of normal play, especially if a decision becomes permanent.
 
@@ -29,9 +29,10 @@ Use small, independently tested changes within each iteration. During developmen
 | 38 · Cleric | Add Balance, then Paladin, Priest and Cultist. Play high, low and hybrid Paladins through ability and gear choices alone. | At empty, midpoint and full Devotion, demonstrate a useful solo turn and a route back toward the other extreme. Test odd capacities, healing and the cost of remaining at minimum. |
 | 39 · Rogue and Adventure | Add Master Thief, Archer, Assassin and Scout, including Wolf Form. Give Navigation a role in Adventure through secret rooms and class sanctuaries. | Check Mug settlement, ranged control, Ambush and Blade Swarm, free form changes and discovery persistence. Compare Scout on trap-heavy maps and in boss fights. |
 | 40 · Spellsword | Carry Momentum between fights and spend it on toggled melee enchantments. Start with accessible offensive and recovery options. | Verify manual buildup, switching off, misses, last-stack use, reload, victory, escape, defeat and Restart in both modes. Demonstrate distinct enchantment choices with starter gear. |
+| 40 · Necromancer | Study and Raise Dead, six types and four simultaneous groups. | Verify independent turns, weighted attacks, Concentration, replacement, overflow and separate saves. |
 | 41 · Open | Scout moved to Iteration 39 and Spellsword to Iteration 40. | Review Spellsword playtesting before setting the next milestone. |
 | 42 · Guardian | First preserve existing duels with ordered actor turns. Then add an AI Squire and Guardian interception, defensive stacks and retaliation. | Test independent initiative, enemy targeting, redirection, incapacitation, return next encounter, interrupted item use and boss scripts. No friendly loot or extra turns after victory or hero defeat. |
-| 43 · Necromancer | Reuse the Squire's actor and targeting support. Reserve Preparation to summon or empower undead while keeping Rest available. | Show how damage to the Wizard affects a servant and how recovery helps. Verify summon timing, replacement, incapacity, reservation release and cleanup on every exit. All sixteen paths now playable in Acceptance. |
+| 43 · Open | Necromancer moved into Iteration 40 ahead of Guardian. | Revisit party formations and summon balance after solo playtesting. |
 | 44 · Equipment and crafting | Close build gaps found during earlier iterations. Add targeted material exchanges or recipes where current gear cannot support a second approach. | Demonstrate two meaningfully different builds for each path at comparable investment. Test material access, atomic crafting, save recovery and weapon availability in both modes. |
 | 45 · Release review | Run the complete choice flow and solo balance matrix. Update player documentation and assess readiness for 0.3. | Migrate representative old rosters, verify all sixteen paths on mobile and desktop, run `npm run verify` and review playtester feedback. Make a separate release decision. |
 

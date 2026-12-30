@@ -1,3 +1,5 @@
+import { isNecromancer, isUndead, raiseGroup, resizeGroup, UNDEAD, unitStats } from './undead';
+import { actorOrder, attackHost, servantTurn } from './undead-combat';
 import { raging, rageDice, windValue } from './rage';
 import {
   emptyPreparations,
@@ -83,8 +85,18 @@ function updateElixirStats(
     const total = limited.currentResources + reservedPoints(slots);
     // If an elixir expires or is replaced, preserve earlier slots first.
     for (const slot of [...studySlots(limited.path)].reverse()) {
-      slots[slot] -= Math.min(slots[slot], Math.max(0, reservedPoints(slots) - limit));
+      const cost = isUndead(slot) ? UNDEAD[slot].cost : 1;
+      slots[slot] -= Math.min(
+        slots[slot],
+        Math.ceil(Math.max(0, reservedPoints(slots) - limit) / cost) * cost,
+      );
+      if (isUndead(slot) && limited.host) resizeGroup(limited.host, slot, slots[slot]);
     }
+    if (limited.host)
+      for (const group of limited.host.groups) {
+        const { maxHp } = unitStats(group.kind, hero);
+        for (const unit of group.units) unit.hp = Math.min(unit.hp, maxHp);
+      }
     classAction = {
       ...limited,
       slots,
@@ -209,6 +221,8 @@ function playRound(
   const inspiration = Math.max(0, presence),
     fear = Math.max(0, -presence);
   let { heroPools, maxHeroHp, items, consumed, heroHp, enemyHp, classAction, initiative } = state;
+  if (isNecromancer(classAction)) classAction = { ...classAction, host: structuredClone(classAction.host) };
+  const caster = () => withElixir(state.baseCharacter, items.activeElixir);
   const effects: BattleEffects = { ...state.effects };
   const hurtEnemy = (incoming: number) => {
     if (incoming <= 0) return 0;
@@ -272,6 +286,16 @@ function playRound(
       pools.attack + bonus + (monsterEffects.frenzied ? affixTier + 1 : 0),
     );
     let reduction = pactPower(classAction, 'dread');
+    if (isNecromancer(classAction)) {
+      const { host, concentration } = classAction;
+      reduction += host.haunt;
+      host.haunt = 0;
+      const hit = attackHost(host, caster(), concentration, Math.max(0, attack - reduction), rng);
+      if (hit) {
+        rolls.push(hit);
+        return;
+      }
+    }
     if (classAction.kind === 'nuke' && classAction.slots.enfeeblement) {
       const roll = rollPool(auraDice(classAction.slots.enfeeblement, classAction.concentration), rng);
       reduction = Math.min(attack, roll.successes);
@@ -471,7 +495,12 @@ function playRound(
     rolls.push({ kind: 'spellStrike', enchantment, amount });
   }
 
+  function performRaise(): void {
+    if (slot && isUndead(slot) && isNecromancer(classAction))
+      rolls.push(raiseGroup(classAction, slot, caster(), rng));
+  }
   function performClassAction() {
+    if (command === 'raiseDead') return performRaise();
     const outcome = playClassAction(classAction, {
       vulnerable: Boolean(effects.poison || effects.harm || state.activeBind),
       turnOrder: state.turnOrder,
@@ -493,6 +522,8 @@ function playRound(
     const { action, entry } = outcome;
     applyAttackConditions(entry);
     classAction = action;
+    if (entry.kind === 'study' && isUndead(entry.slot) && isNecromancer(classAction))
+      resizeGroup(classAction.host, entry.slot, entry.reservedResources);
     if (entry.kind === 'discharge' && entry.slot === 'celerity') priority = true;
     if (entry.kind === 'execute') enemyHp = 0;
     if (entry.kind === 'heal' || entry.kind === 'rally' || entry.kind === 'secondWind')
@@ -794,14 +825,39 @@ function playRound(
   if (!enemyHp && raging(classAction)) return comeDown();
   let result: BattleState['result'] = 'active';
   const order = state.heroPending ? [initiative.hero] : state.turnOrder;
-  for (const { combatant } of order) {
-    const outcome = combatant === 'hero' ? heroTurn() : enemyTurn();
+  const host = !state.heroPending && isNecromancer(classAction) ? classAction.host : undefined;
+  for (const actor of actorOrder(order, host, caster())) {
+    const outcome =
+      actor.combatant === 'ally' ? allyTurn(actor) : actor.combatant === 'hero' ? heroTurn() : enemyTurn();
     if (typeof outcome !== 'string') return outcome;
     result = outcome;
     if (result !== 'active') break;
   }
   return finishRound(result);
 
+  function allyTurn(actor: Parameters<typeof servantTurn>[0]): BattleState['result'] {
+    if (!isNecromancer(classAction)) return 'active';
+    const entry = servantTurn(actor, {
+      host: classAction.host,
+      hero: caster(),
+      focus: classAction.concentration,
+      hp: heroHp,
+      maxHp: maxHeroHp,
+      enemyFirst: initiative.enemy.successes > initiative.hero.successes,
+      rng,
+      defense: targetDefense(),
+      hurt: (damage) => Math.min(enemyHp, hurtEnemy(damage)),
+      poison: () => addPoison(1, 1),
+      pin: () => {
+        initiative = {
+          ...initiative,
+          enemy: { ...initiative.enemy, successes: Math.max(0, initiative.enemy.successes - 2) },
+        };
+      },
+    });
+    if (entry) rolls.push(entry);
+    return enemyHp ? 'active' : 'victory';
+  }
   function resetClassAction(result: BattleState['result']) {
     if (classAction.kind === 'cleric' && classAction.pacts)
       classAction = { ...classAction, pacts: { ...classAction.pacts, ranks: {} } };

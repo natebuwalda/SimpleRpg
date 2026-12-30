@@ -17,7 +17,7 @@ import { adventureFields, type SharedCharacterState } from './roster';
 import { transition } from './session';
 import { GameStateKind, type GameCommand, type Checkpoint, type GameState } from './types';
 
-type ExpeditionVitals = Pick<Checkpoint, 'hp' | 'bankedMomentum'> &
+type ExpeditionVitals = Pick<Checkpoint, 'hp' | 'army' | 'bankedMomentum'> &
   Omit<ConsumableState, 'consumables'> & { currentResources: number };
 type MapProgress = Pick<Checkpoint, 'world' | 'position' | 'completedEncounterIds'>;
 type NodeId = ExpeditionNode['id'];
@@ -153,6 +153,7 @@ export function transitionExpeditionMap(
         activeElixir,
         overextended,
         warriorCharge,
+        ...(next.checkpoint.army && { army: next.checkpoint.army }),
         ...(next.checkpoint.bankedMomentum && { bankedMomentum: next.checkpoint.bankedMomentum }),
       },
       maps: { ...run.maps, [nodeId]: { world, position, completedEncounterIds } },

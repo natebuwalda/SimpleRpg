@@ -24,7 +24,10 @@ export function battleViewModel(state: Extract<GameState, { kind: 'battle' }>) {
       actionState.kind === 'momentum' && !actionState.stacks && actionState.blade?.enchantment === action
         ? 'Release ' + CLASS_ACTION_DEFINITIONS[action].label
         : CLASS_ACTION_DEFINITIONS[action].label,
-    reason: action === 'study' || action === 'discharge' ? null : encounterRules.unavailableReason(action),
+    reason:
+      action === 'raiseDead' || action === 'study' || action === 'discharge'
+        ? null
+        : encounterRules.unavailableReason(action),
   }));
   return {
     state: battle,
@@ -38,7 +41,10 @@ export function battleViewModel(state: Extract<GameState, { kind: 'battle' }>) {
         ? mugReward(actionState.muggedStacks ?? actionState.stacks, state.checkpoint.wave)
         : undefined,
     nukeDamage:
-      actionState.kind === 'nuke' && actionState.path !== 'abjurer' && actionState.path !== 'evoker'
+      actionState.kind === 'nuke' &&
+      actionState.path !== 'necromancer' &&
+      actionState.path !== 'abjurer' &&
+      actionState.path !== 'evoker'
         ? nukePower(
             actionState.damage,
             actionState.slots.nuke > 0,

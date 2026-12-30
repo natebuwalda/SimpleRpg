@@ -42,6 +42,7 @@ export type ClassAction =
   | 'flame'
   | 'siphon'
   | 'momentum'
+  | 'raiseDead'
   | 'discharge'
   | 'meditation'
   | 'explosion'
@@ -68,6 +69,7 @@ export const CombatCommand = {
   Flame: 'flame',
   Siphon: 'siphon',
   Momentum: 'momentum',
+  RaiseDead: 'raiseDead',
   Discharge: 'discharge',
   Meditation: 'meditation',
   Explosion: 'explosion',
@@ -218,6 +220,11 @@ export const CLASS_ACTION_DEFINITIONS = {
       'Attack with one fewer die than Strike, then gain a stack even on a miss. Pay one Stamina per existing stack and earn none from this attack. Each stack adds one die to Strike and Defense.',
   },
   execute: { label: 'Execute', description: 'Defeat a target with less Health than your current Stamina.' },
+  raiseDead: {
+    label: 'Raise Dead',
+    description:
+      'Restore every vacant place in one prepared group. New servants act next round. Concentration scales their starting Health, attack and Defense.',
+  },
   discharge: {
     label: 'Discharge',
     description: 'Spend a prepared aura for a burst of power. Study releases it for a refund instead.',
@@ -397,6 +404,7 @@ export function classActions({
   if (specialization === 'hierophant') return ['heal', 'smite', 'balance'];
   if (specialization === 'archmage') return ['nuke', 'study', 'meditation'];
   if (specialization === 'evoker') return ['explosion', 'study'];
+  if (specialization === 'necromancer') return ['study', 'raiseDead'];
   if (specialization === 'abjurer') return ['study', 'discharge'];
   if (specialization === 'spellsword') return ['momentum', 'flame', 'siphon'];
   if (specialization === 'champion') return ['momentum', 'execute', 'rally'];

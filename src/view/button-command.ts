@@ -45,18 +45,20 @@ function expeditionCommand(command: string, value?: string): ExpeditionUiAction 
   }
 }
 
+function combatSelection(type: CombatCommand, selection: Selection) {
+  if (type === 'raiseDead' || type === CombatCommand.Discharge)
+    return selection.slot ? { type, slot: selection.slot } : null;
+  if (type === CombatCommand.Study) return { type, amount: selection.amount, slot: selection.slot };
+  if (type === CombatCommand.Bind || isPact(type)) return { type, amount: selection.amount };
+  return { type };
+}
 export function buttonCommand(data: Readonly<DOMStringMap>, selection: Selection = {}): UiAction | null {
   if (data.expedition) return expeditionCommand(data.expedition, data.value);
   const key = ACTIVE_SKILLS.find((key) => key === data.rating);
   if (key) return { type: 'spendPoint', rating: { group: 'skills', key } };
   if (isDirection(data.direction)) return { type: 'move', direction: data.direction };
   const type = data.action;
-  if (isCombatCommand(type)) {
-    if (type === CombatCommand.Discharge) return selection.slot ? { type, slot: selection.slot } : null;
-    if (type === CombatCommand.Study) return { type, amount: selection.amount, slot: selection.slot };
-    if (type === CombatCommand.Bind || isPact(type)) return { type, amount: selection.amount };
-    return { type };
-  }
+  if (isCombatCommand(type)) return combatSelection(type, selection);
   switch (type) {
     case 'openShop':
       return isShopKind(data.shop) ? { type, shop: data.shop } : null;

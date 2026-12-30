@@ -378,3 +378,54 @@ test('Explore carries Spellsword stacks in local vitals and clears them on defea
   expect(defeat.play.kind).toBe('defeat');
   expect(defeat.run.vitals.bankedMomentum).toBe('0');
 });
+
+test('Explore keeps injured servants and vacant places without charging twice', () => {
+  const { run } = open();
+  const leader = {
+    ...shared,
+    character: { ...base, classId: 'wizard' as const, specialization: 'necromancer' as const },
+    equipment: { weapon: 'weapon:magic:cunning:4' as const, armor: null },
+  };
+  const saved = {
+    ...run,
+    vitals: {
+      ...run.vitals,
+      currentResources: 9,
+      army: [{ kind: 'zombie' as const, capacity: 2, health: [1] }],
+    },
+  };
+  const play: GameState = { kind: 'exploring', checkpoint: projectExpeditionMap(saved, leader)! };
+  const enter = transitionExpeditionMap(
+    saved,
+    leader,
+    play,
+    { type: 'move', direction: 'right' },
+    zero,
+    zero,
+  )!;
+  if (enter.play.kind !== 'battle') throw Error();
+  expect(enter.play.battle.classAction.currentResources).toBe(3);
+  const raised = transitionExpeditionMap(
+    saved,
+    leader,
+    enter.play,
+    { type: 'raiseDead', slot: 'zombie' },
+    zero,
+    zero,
+  )!;
+  const escaped = transitionExpeditionMap(saved, leader, raised.play, { type: 'run' }, zero, zero)!;
+  expect(escaped.run.vitals.currentResources).toBe(9);
+  expect(escaped.run.vitals.army?.[0]?.health).toEqual([1, 2]);
+  expect(escaped.settlement?.outcome.army).toEqual(escaped.run.vitals.army);
+  expect(escaped.shared).not.toHaveProperty('army');
+  const next = transitionExpeditionMap(
+    escaped.run,
+    leader,
+    escaped.play,
+    { type: 'move', direction: 'right' },
+    zero,
+    zero,
+  )!;
+  if (next.play.kind !== 'battle') throw Error();
+  expect(next.play.battle.classAction.currentResources).toBe(3);
+});

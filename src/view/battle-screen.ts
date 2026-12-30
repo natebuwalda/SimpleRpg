@@ -1,3 +1,4 @@
+import { isNecromancer, living, UNDEAD } from '../game/undead';
 import { raging, rageDice, windValue, feastValue } from '../game/rage';
 import { withElixir } from '../game/consumable-effects';
 import { MUG_ITEM_STACKS } from '../game/loot';
@@ -147,6 +148,48 @@ function enchantmentPreview(
   );
 }
 
+function wizardDetails(
+  action: Extract<BattleViewModel['state']['classAction'], { kind: 'nuke' }>,
+  model: BattleViewModel,
+) {
+  if (isNecromancer(action)) {
+    const groups = action.host.groups.map(
+      (g) => UNDEAD[g.kind].name + ' ' + living(g) + '/' + g.units.length,
+    );
+    return (
+      '<div class="nuke-preview" aria-label="Undead host"><strong>Undead host</strong><span>' +
+      (groups.join(' · ') || 'Study a group, then use Raise Dead.') +
+      '</span></div>'
+    );
+  }
+  if (action.path === 'evoker') {
+    const focus = model.projectedConcentration ?? action.concentration;
+    return `<div class="nuke-preview" role="group" aria-label="Explosion preview"><strong>Explosion · +${action.slots.explosion} prepared</strong><b aria-label="Explosion damage">${explosionPower(action.damage, action.slots.explosion, focus)} before Defense</b><span>${Math.round(focus * 100)}% Concentration · Cost 1</span></div>`;
+  }
+  if (action.path === 'abjurer') {
+    const focus =
+      model.firstCombatant === 'hero'
+        ? (model.projectedConcentration ?? action.concentration)
+        : action.concentration;
+    const { immolation, enfeeblement, retribution, celerity } = action.slots;
+    const effects = [
+      immolation && `${auraDice(immolation, focus)}d10 burn`,
+      enfeeblement && `${auraDice(enfeeblement, focus)}d10 weaken`,
+      retribution && `+${retribution} Arcane Bomb per damaging hit`,
+      celerity && `${auraDice(celerity, focus, model.state.initiative.hero.rawInitiative)}d10 initiative`,
+    ].filter(Boolean);
+    return `<div class="nuke-preview" role="group" aria-label="Aura power"><strong>Auras</strong><span>${effects.join(' · ') || 'Study to sustain an aura'}</span></div>`;
+  }
+  const recovery =
+    action.path === 'archmage'
+      ? meditationRecovery(action.maxResources, model.projectedResources, action.slots)
+      : 0;
+  return `<div class="nuke-preview" role="group" aria-label="Nuke preview">${recovery ? `<span>Meditation +${recovery}</span>` : ''}
+        <strong>Nuke · ${action.slots.nuke ? 'Prepared' : 'Half power'}</strong>
+        <b aria-label="Nuke damage">${model.nukeDamage} before Defense</b>
+        <span>${action.damage} potential${action.slots.nuke ? '' : ' × ½'} × ${Math.round(model.projectedConcentration! * 100)}% Concentration</span>
+      </div>`;
+}
 function classBattleDetails(model: BattleViewModel): string {
   const { classAction: action } = model.state;
   switch (action.kind) {
@@ -162,35 +205,8 @@ function classBattleDetails(model: BattleViewModel): string {
     }
     case 'exploit':
       return roguePreview(model);
-    case 'nuke': {
-      if (action.path === 'evoker') {
-        const focus = model.projectedConcentration ?? action.concentration;
-        return `<div class="nuke-preview" role="group" aria-label="Explosion preview"><strong>Explosion · +${action.slots.explosion} prepared</strong><b aria-label="Explosion damage">${explosionPower(action.damage, action.slots.explosion, focus)} before Defense</b><span>${Math.round(focus * 100)}% Concentration · Cost 1</span></div>`;
-      }
-      if (action.path === 'abjurer') {
-        const focus =
-          model.firstCombatant === 'hero'
-            ? (model.projectedConcentration ?? action.concentration)
-            : action.concentration;
-        const { immolation, enfeeblement, retribution, celerity } = action.slots;
-        const effects = [
-          immolation && `${auraDice(immolation, focus)}d10 burn`,
-          enfeeblement && `${auraDice(enfeeblement, focus)}d10 weaken`,
-          retribution && `+${retribution} Arcane Bomb per damaging hit`,
-          celerity && `${auraDice(celerity, focus, model.state.initiative.hero.rawInitiative)}d10 initiative`,
-        ].filter(Boolean);
-        return `<div class="nuke-preview" role="group" aria-label="Aura power"><strong>Auras</strong><span>${effects.join(' · ') || 'Study to sustain an aura'}</span></div>`;
-      }
-      const recovery =
-        action.path === 'archmage'
-          ? meditationRecovery(action.maxResources, model.projectedResources, action.slots)
-          : 0;
-      return `<div class="nuke-preview" role="group" aria-label="Nuke preview">${recovery ? `<span>Meditation +${recovery}</span>` : ''}
-        <strong>Nuke · ${action.slots.nuke ? 'Prepared' : 'Half power'}</strong>
-        <b aria-label="Nuke damage">${model.nukeDamage} before Defense</b>
-        <span>${action.damage} potential${action.slots.nuke ? '' : ' × ½'} × ${Math.round(model.projectedConcentration! * 100)}% Concentration</span>
-      </div>`;
-    }
+    case 'nuke':
+      return wizardDetails(action, model);
     case 'cleric':
       return '';
   }
@@ -323,7 +339,7 @@ export function battleScreen(
         actionState.kind === 'momentum' && (action === 'flame' || action === 'siphon')
           ? ' aria-pressed="' + (actionState.blade?.enchantment === action) + '"'
           : '';
-      return `<button data-combat-command data-action="${action}"${toggle} ${action === 'study' || action === 'discharge' ? 'aria-haspopup="dialog"' : ''} ${reason ? `disabled data-unavailable aria-describedby="${action}-reason"` : ''}>${actionArtIcon(action)}${label}</button>`;
+      return `<button data-combat-command data-action="${action}"${toggle} ${action === 'raiseDead' || action === 'study' || action === 'discharge' ? 'aria-haspopup="dialog"' : ''} ${reason ? `disabled data-unavailable aria-describedby="${action}-reason"` : ''}>${actionArtIcon(action)}${label}</button>`;
     })
     .join('');
   const actionReasons = availability

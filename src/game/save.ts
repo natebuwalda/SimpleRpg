@@ -1,3 +1,4 @@
+import { validArmy } from './undead';
 import { parseMaterialInventory } from './materials';
 import { parseExpedition, parseExpeditionOffers, parseExpeditionPreview } from './expedition-save';
 import { parseConsumables } from './consumable-save';
@@ -92,6 +93,7 @@ function parseResources(
   items: NonNullable<ReturnType<typeof parseBelongings>>['items'],
 ) {
   if (
+    !validArmy(save.army, character.specialization) ||
     !validMomentum(save.bankedMomentum, character.specialization) ||
     items.warriorCharge > resourceCapacity ||
     (items.warriorCharge > 0 && (character.classId !== 'warrior' || !items.overextended))
@@ -99,7 +101,8 @@ function parseResources(
     return null;
   const { currentResources, bankedMomentum } = save;
   const { classId } = character;
-  const resources: Pick<Checkpoint, 'currentResources' | 'bankedMomentum'> = {};
+  const resources: Pick<Checkpoint, 'currentResources' | 'army' | 'bankedMomentum'> = {};
+  if (save.army) resources.army = save.army;
   if (typeof bankedMomentum === 'string') resources.bankedMomentum = bankedMomentum;
   if (classId === 'cleric' || classId === 'rogue') {
     if (

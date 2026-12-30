@@ -1,3 +1,13 @@
+import {
+  UNDEAD,
+  UNDEAD_KINDS,
+  unitStats,
+  isUndead,
+  isNecromancer,
+  living,
+  type UndeadKind,
+} from '../game/undead';
+import { withElixir } from '../game/consumable-effects';
 import { Battle } from '../game/battle';
 import { explosionPower, auraDice } from '../game/combat-actions';
 import {
@@ -22,6 +32,75 @@ const effects = {
   rest: 'Regain 10% Concentration per point at turn start.',
 };
 
+function reserveChoice(
+  battle: Battle,
+  slot: UndeadKind,
+  available: number,
+  held: number,
+  free: number,
+): Submenu<StudySlot>['choices'][number] {
+  const { name, cost, role } = UNDEAD[slot];
+  const max = Math.floor(available / cost);
+  return {
+    value: slot,
+    label: name,
+    detail: role,
+    status: held ? held + ' Mana · ×' + held / cost : cost + ' Mana each',
+    confirm: (held ? 'Dismiss ' : 'Prepare ') + name,
+    amount: held || !max ? undefined : { label: 'Number of servants', max },
+    preview(n) {
+      const reason = battle.unavailableReason('study', n * cost, slot);
+      const text = held
+        ? 'Dismiss all ' + name + ' units and recover ' + held + ' Mana.'
+        : 'Reserve ' + n * cost + ' Mana · ' + (free - n * cost) + ' free. Use Raise Dead next.';
+      return { reason, text };
+    },
+  };
+}
+export function raiseMenu(
+  state: BattleState,
+  onConfirm: Submenu<StudySlot>['onConfirm'],
+): Submenu<StudySlot> {
+  const a = state.classAction;
+  if (!isNecromancer(a)) throw Error('Only Necromancers can raise servants.');
+  const rules = new Battle(state);
+  const focus = rules.heroStart.concentration ?? a.concentration;
+  const hero = withElixir(state.baseCharacter, state.items.activeElixir);
+  const types = a.host.groups.length ? a.host.groups.map((g) => g.kind) : UNDEAD_KINDS;
+  return {
+    title: 'Raise Dead',
+    summary: Math.round(focus * 100) + '% Concentration · No extra Mana',
+    hint: 'One turn · New servants act next round',
+    onConfirm,
+    choices: types.map((kind) => {
+      const g = a.host.groups.find((group) => group.kind === kind);
+      const count = g ? living(g) : 0;
+      const size = g?.units.length ?? 0;
+      const { name, role } = UNDEAD[kind],
+        stats = unitStats(kind, hero, focus);
+      return {
+        value: kind,
+        label: name,
+        detail: role,
+        status: count + ' / ' + size + ' alive',
+        confirm: 'Raise ' + name,
+        preview: () => ({
+          reason: rules.unavailableReason('raiseDead', undefined, kind),
+          text:
+            'Raise ' +
+            (size - count) +
+            ' at ' +
+            Math.ceil(stats.maxHp * focus) +
+            ' Health each · ' +
+            stats.attack +
+            'd10 attack · ' +
+            stats.defense +
+            'd10 Defense',
+        }),
+      };
+    }),
+  };
+}
 export function studyMenu(
   state: BattleState,
   onConfirm: Submenu<StudySlot>['onConfirm'],
@@ -36,10 +115,15 @@ export function studyMenu(
     title: 'Study',
     summary: `${available} / ${action.maxResources} Mana free · Preparation ${reservedPoints(action.slots)} / ${action.damage}`,
     hint:
-      action.path === 'abjurer' ? 'One turn · Concentration scales aura dice' : 'Confirming uses one turn',
+      action.path === 'necromancer'
+        ? 'Four types · Study first, then Raise Dead'
+        : action.path === 'abjurer'
+          ? 'One turn · Concentration scales aura dice'
+          : 'Confirming uses one turn',
     choices: studySlots(action.path).map((slot) => {
       const label = SLOT_NAMES[slot];
       const held = action.slots[slot];
+      if (isUndead(slot)) return reserveChoice(battle, slot, reservable, held, available);
       return {
         value: slot,
         label,
@@ -72,6 +156,8 @@ export function studyMenu(
       };
     }),
     onConfirm(slot, amount) {
+      if (isUndead(slot))
+        return onConfirm(slot, amount === undefined ? undefined : amount * UNDEAD[slot].cost);
       onConfirm(slot, slot === 'nuke' && !action.slots.nuke ? 1 : amount);
     },
   };
@@ -80,6 +166,16 @@ export function studyMenu(
 export function preparationSummary(state: BattleState): string {
   const action = state.classAction;
   if (action.kind !== 'nuke') return '';
+  if (isNecromancer(action))
+    return (
+      '<div class="prepared-slots" aria-label="Active preparations"><span>' +
+      action.host.groups.length +
+      '/4 groups · ' +
+      reservedPoints(action.slots) +
+      ' Mana reserved' +
+      (action.slots.rest ? ' · Rest ' + action.slots.rest : '') +
+      '</span></div>'
+    );
   const active = studySlots(action.path).filter((slot) => action.slots[slot]);
   if (!active.length) return '';
   return `<div class="prepared-slots" aria-label="Active preparations">${active.map((slot) => `<span>${SLOT_NAMES[slot]} ${action.slots[slot]}</span>`).join(' ')}</div>`;

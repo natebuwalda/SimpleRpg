@@ -65,6 +65,11 @@ const descriptions: Record<ClassPath, { detail: string; preview: string }> = {
       'Keep Smite and Heal. Equilibrium adds up to 25% more dice to both spells and Defense near half Devotion.',
     preview: 'Balance takes one turn to return Devotion to half capacity, rounded up.',
   },
+  necromancer: {
+    detail: 'Command up to four different undead groups. Keep Rest and trade Nuke for Raise Dead.',
+    preview:
+      'Study reserves Mana per servant. Raise Dead fills a group. Survivors and vacancies carry between fights. Concentration powers the army.',
+  },
   archmage: {
     detail: 'Keep Nuke and all four preparations. Meditate to replenish spent Mana.',
     preview:
