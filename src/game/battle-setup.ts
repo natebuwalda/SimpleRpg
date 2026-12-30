@@ -1,6 +1,7 @@
-import { muster, UNDEAD, armyCost, type Army } from './undead';
-import { isRoguePath, isClericPath, isWarriorPath, isWizardPath } from './specialization';
-import { emptyPreparations } from './preparation';
+import { wizardLoadout } from './wizard';
+import type { Army } from './undead';
+import { isRoguePath, isClericPath, isWarriorPath } from './specialization';
+import type { SavedSlots } from './preparation';
 import { Character, wildSenses } from './character';
 import { Consumables, withElixir, type ConsumableState } from './consumable-effects';
 import { type GearActionTiers } from './affixes';
@@ -19,7 +20,6 @@ import { commonMonster } from './monster-rarity';
 import {
   CLASS_DEFINITIONS,
   getClericPool,
-  getNukeDamage,
   getStealthPool,
   startingResources,
   type OffensiveAction,
@@ -33,6 +33,9 @@ function createClassAction(
   warriorCharge: number,
   currentResources: number | undefined,
   mode: 'adventure' | 'expedition',
+  army: Army | undefined,
+  preparations: SavedSlots | undefined,
+  rng: RandomSource,
 ): BattleClassAction {
   const { resourceCapacity: maxResources } = stats;
   switch (character.classId) {
@@ -48,15 +51,12 @@ function createClassAction(
         maxResources,
       };
     case 'wizard':
-      return {
-        kind: 'nuke',
-        ...(isWizardPath(character.specialization) && { path: character.specialization }),
-        damage: getNukeDamage(character),
-        concentration: 1,
-        slots: emptyPreparations(),
-        currentResources: mode === 'expedition' ? (currentResources ?? maxResources) : maxResources,
+      return wizardLoadout(
+        character,
         maxResources,
-      };
+        { army, preparations, currentResources: mode === 'expedition' ? currentResources : undefined },
+        rng,
+      );
     case 'rogue':
       return {
         kind: 'exploit',
@@ -100,6 +100,7 @@ interface BattleSetup {
   rng?: RandomSource;
   currentResources?: number;
   army?: Army;
+  preparations?: SavedSlots;
   bankedMomentum?: string;
   gearActions?: GearActionTiers;
   items?: ConsumableState;
@@ -118,19 +119,6 @@ class BattleFactory {
     return { combatant, rawInitiative, successes: rollPool(dice, this.rng).successes };
   }
 
-  private prepareHost(classAction: BattleClassAction, character: CharacterData, army?: Army) {
-    if (classAction.kind === 'nuke' && classAction.path === 'necromancer') {
-      const host = muster(
-        army ?? [],
-        character,
-        Math.min(classAction.currentResources, classAction.damage),
-        this.rng,
-      );
-      classAction.host = host;
-      classAction.currentResources -= armyCost(host);
-      for (const g of host.groups) classAction.slots[g.kind] = g.units.length * UNDEAD[g.kind].cost;
-    }
-  }
   private enemy(input: EncounterEnemy): BattleEnemy {
     return input.kind === 'boss' ? input : { ...commonMonster(input.species), affixTier: 1, ...input };
   }
@@ -143,6 +131,7 @@ class BattleFactory {
 
     currentResources,
     army,
+    preparations,
     bankedMomentum,
     gearActions = {},
     items = Consumables.empty(),
@@ -170,8 +159,16 @@ class BattleFactory {
     );
     const initiative = { hero, enemy: enemyOrder };
     const turnOrder = rankRound(initiative);
-    const classAction = createClassAction(character, stats, items.warriorCharge, currentResources, mode);
-    this.prepareHost(classAction, character, army);
+    const classAction = createClassAction(
+      character,
+      stats,
+      items.warriorCharge,
+      currentResources,
+      mode,
+      army,
+      preparations,
+      this.rng,
+    );
     if (classAction.kind === 'momentum' && classAction.path === 'spellsword') {
       classAction.stacks = BigInt(bankedMomentum ?? '0');
       classAction.blade = { tier: weapon.tier ?? 1, enchantment: null, unspent: classAction.stacks };

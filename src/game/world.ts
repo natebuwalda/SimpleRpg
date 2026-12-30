@@ -168,6 +168,7 @@ export function restartCheckpoint(
     bossShortcutFromWave: _shortcut,
     blessing: _blessing,
     army: _army,
+    preparations: _preparations,
     bankedMomentum: _momentum,
     ...checkpoint
   }: Checkpoint,

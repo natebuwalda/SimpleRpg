@@ -616,3 +616,65 @@ body:has(.submenu[open]) {
   color: var(--ui-damage-text);
   font-weight: bold;
 }
+
+.map-magic {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-block-start: 4px;
+}
+.map-magic button {
+  flex: 1 1 auto;
+}
+
+@media (orientation: portrait) and (max-height: 660px) {
+  .game-shell[data-mode='exploring'] .context-region:has(.map-magic) {
+    display: flex;
+    flex-direction: column;
+  }
+  .context-region:has(.map-magic) > .description {
+    order: 1;
+    margin-block: 6px 0;
+  }
+}
+
+.host-groups {
+  display: grid;
+  flex: 1 1 100%;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 124px), 1fr));
+  gap: 5px 10px;
+  line-height: 1.2;
+  font-variant-numeric: tabular-nums;
+}
+.host-health {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #e6eedc;
+}
+.host-health .battle-meter {
+  display: block;
+  flex: 1;
+}
+@media (max-width: 380px) {
+  .host-groups {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 8px;
+    font-size: 12px;
+    line-height: 14px;
+  }
+}
+
+.nuke-preview .host-group.empowered > span {
+  color: #ffdb90;
+  font-weight: bold;
+}
+.host-group.empowered .battle-meter::before {
+  background: #ffdb90;
+}
+@media (max-width: 400px) {
+  .game-shell[data-mode='battle'] .four-combat-actions:has([data-action='command']) button:nth-child(n + 3) {
+    font-size: 13px;
+  }
+}

@@ -1,3 +1,4 @@
+import { undeadMenu } from './undead-menu';
 import { sanctuaryPanel } from './sanctuary-panel';
 import { canOpenSecret, searchMessage } from '../game/secret-room';
 import { pactMenu } from './pact-menu';
@@ -37,7 +38,7 @@ import {
   type StatusSide,
 } from './status-chits';
 import { mountCharacterCreation } from './character-creation';
-import { mapHeader } from './map-header';
+import { mapMagic, mapHeader } from './map-header';
 import { mountRoster } from './roster';
 import { mountConfirmation } from './confirmation';
 import type { CharacterId, RosterObservation, RosterSlot } from '../game/roster';
@@ -392,10 +393,31 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
   });
   type AdventureState = Exclude<GameState, { kind: 'title' | 'shopping' }>;
 
+  function openMapMagic(button: HTMLButtonElement) {
+    if (busy || currentState.kind !== GameStateKind.Exploring) return;
+    const raise = button.dataset.action === 'mapRaise';
+    const menu = raise ? raiseMenu : studyMenu;
+    submenu.open(
+      button,
+      menu(currentState.checkpoint, (slot, amount) => {
+        if (!busy && active) handler({ type: 'prepareMagic', slot, amount, raise });
+      }),
+    );
+  }
   const dispatchAction = (button: HTMLButtonElement) => {
     const { action } = button.dataset;
+    if (button.hasAttribute('data-map-magic')) return openMapMagic(button);
     if (currentState.kind === GameStateKind.Battle) {
       if (busy) return;
+      if (action === 'command') {
+        submenu.open(
+          button,
+          undeadMenu(currentState.battle, (order) => {
+            if (!busy && active) handler(order);
+          }),
+        );
+        return;
+      }
       if (action === 'pacts') {
         submenu.open(
           button,
@@ -704,7 +726,7 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
       shopView?.setBusy(busy);
       root
         .querySelectorAll<HTMLButtonElement>(
-          '[data-combat-command],[data-find-command],[data-action="useItem"],[data-action="openChest"],[data-action="useSanctuary"]',
+          '[data-combat-command],[data-map-magic],[data-find-command],[data-action="useItem"],[data-action="openChest"],[data-action="useSanctuary"]',
         )
         .forEach((button) => {
           if (busy && document.activeElement === button) pendingFocus = button.dataset.action!;
@@ -845,7 +867,7 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
             `${biome[0].toUpperCase() + biome.slice(1)} · ${expedition ? 'Effective Wave' : 'Wave'} ${state.checkpoint.wave}`;
           root.querySelector('#screen')!.innerHTML = `
         ${mapHeader(state.checkpoint, maxHp, resourceCapacity, canChange, chitsFor('hero'), expedition)}<div class="context-region"><p class="description"><span aria-label="Monsters remaining">${remainingText}</span><br>${remaining === 0 ? (roomStatus === 'open' ? 'Ordinary monsters defeated.' : canFind ? 'The clearing is peaceful.' : 'There are no higher waves.') : expedition ? 'Clear the encounter to claim its rewards.' : 'Explore the clearing.'}</p>
-        <nav class="dpad" aria-label="Movement"><button data-direction="up" aria-label="Move up" ${movementDisabled}>↑</button><button data-direction="left" aria-label="Move left" ${movementDisabled}>←</button><button data-direction="down" aria-label="Move down" ${movementDisabled}>↓</button><button data-direction="right" aria-label="Move right" ${movementDisabled}>→</button></nav>${bossNotice}${chitDetail('hero')}${expedition ? `<button data-action="retreatExpedition" ${canChange ? '' : 'disabled'}>Retreat</button>` : ''}</div>
+        <nav class="dpad" aria-label="Movement"><button data-direction="up" aria-label="Move up" ${movementDisabled}>↑</button><button data-direction="left" aria-label="Move left" ${movementDisabled}>←</button><button data-direction="down" aria-label="Move down" ${movementDisabled}>↓</button><button data-direction="right" aria-label="Move right" ${movementDisabled}>→</button></nav>${mapMagic(state.checkpoint, canChange)}${bossNotice}${chitDetail('hero')}${expedition ? `<button data-action="retreatExpedition" ${canChange ? '' : 'disabled'}>Retreat</button>` : ''}</div>
         <div class="detail-region"><img class="map-rail-portrait" src="${heroPortrait}" width="128" height="128" alt=""><details class="game-details" data-map-details ${keepMapDetailsOpen ? 'open' : ''}><summary>${uiArtIcon('map-details')}Map Details</summary>
         <div class="detail-content"><p aria-label="World size">${state.checkpoint.world.width} × ${state.checkpoint.world.height} tiles</p>
         ${roomNotice ? `<p>${roomNotice}</p>` : ''}</div></details></div>`;

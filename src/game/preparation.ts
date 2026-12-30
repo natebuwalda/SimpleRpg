@@ -1,4 +1,6 @@
-import { UNDEAD, UNDEAD_KINDS } from './undead';
+import { isWizardPath } from './specialization';
+import type { CharacterData } from './character';
+import { isUndead, UNDEAD, UNDEAD_KINDS } from './undead';
 import type { WizardPath } from './specialization';
 export const SLOT_NAMES = {
   skeleton: UNDEAD['skeleton'].name,
@@ -66,4 +68,24 @@ export function remainingPreparation(spellPower: number, slots: Preparations) {
 
 export function restConcentration(current: number, points: number): number {
   return Math.min(1, (current * 10 + points) / 10);
+}
+
+export type SavedSlots = Partial<Preparations>;
+export function savedSlots(slots: Preparations): SavedSlots | undefined {
+  const held = Object.entries(slots).filter(([key, n]) => n && !isUndead(key));
+  return held.length ? Object.fromEntries(held) : undefined;
+}
+export function validSlots(value: unknown, hero: CharacterData): value is SavedSlots | undefined {
+  if (value === undefined) return true;
+  if (hero.classId !== 'wizard' || !value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const path = isWizardPath(hero.specialization) ? hero.specialization : undefined;
+  return Object.entries(value).every(
+    ([k, n]) =>
+      isStudySlot(k) &&
+      !isUndead(k) &&
+      studySlots(path).includes(k) &&
+      Number.isSafeInteger(n) &&
+      n > 0 &&
+      (k !== 'nuke' || n === 1),
+  );
 }

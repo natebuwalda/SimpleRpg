@@ -1,3 +1,4 @@
+import { prepareMagic } from '../game/wizard';
 import type { RandomSource } from '../game/dice';
 import { canChoosePath, isPathFor, type ClassPath } from '../game/specialization';
 import { clampSavedExpedition } from '../game/expedition-save';
@@ -80,6 +81,7 @@ type SlotCommand =
       awards: readonly VictoryAward[];
       settlements?: readonly EncounterSettlement[];
     }
+  | import('../game/types').MapPreparation
   | { type: 'useItem'; item: ConsumableId }
   | { type: 'restart' }
   | { type: 'respecSkills'; skills: SkillRatings }
@@ -273,6 +275,7 @@ export class RosterService {
         const checkpoint = applyShopTrade(saved, command);
         return checkpoint && { checkpoint, status: 'active' };
       }
+      case 'prepareMagic':
       case 'useItem':
       case 'equip':
       case 'spendPoint': {
@@ -335,14 +338,16 @@ export class RosterService {
         return null;
       const shared = { ...previous.shared, character: { ...character, specialization: command.path } };
       const slot = { ...previous, revision: previous.revision + 1, shared };
-      if (character.specialization === 'spellsword' || character.specialization === 'necromancer') {
+      if (character.specialization === 'spellsword' || character.classId === 'wizard') {
         const reset = structuredClone(slot);
         if (reset.adventure) {
           delete reset.adventure.checkpoint.army;
+          delete reset.adventure.checkpoint.preparations;
           delete reset.adventure.checkpoint.bankedMomentum;
         }
         if (reset.expedition) {
           delete reset.expedition.run.vitals.army;
+          delete reset.expedition.run.vitals.preparations;
           delete reset.expedition.run.vitals.bankedMomentum;
         }
         return { slot: reset };
@@ -372,9 +377,11 @@ function respecSkills(saved: Checkpoint, skills: SkillRatings): Checkpoint {
 
 function changeHero(
   saved: Checkpoint,
-  command: Extract<ActiveCommand, { type: 'useItem' | 'equip' | 'spendPoint' }>,
+  command: Extract<ActiveCommand, { type: 'prepareMagic' | 'useItem' | 'equip' | 'spendPoint' }>,
 ): Checkpoint | null {
   switch (command.type) {
+    case 'prepareMagic':
+      return prepareMagic(saved, command);
     case 'useItem':
       return new ExplorationItems(saved).use(command.item);
     case 'equip': {

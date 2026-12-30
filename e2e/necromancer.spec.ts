@@ -36,12 +36,22 @@ test('Necromancer prepares and raises four groups, keeps them after escape and r
     await expect(page.getByLabel('Character class')).toHaveText('Necromancer');
     await page.reload();
     await button('Resume').click();
+    await expect(button('Raise Dead')).toBeInViewport({ ratio: 1 });
+    await page.screenshot({ path: info.outputPath('map-study.png') });
+    await button('Study').click();
+    await page.getByRole('radio', { name: 'Skeleton', exact: true }).check();
+    await page.getByLabel('Number of servants').fill('3');
+    await button('Prepare Skeleton').click();
+    await button('Raise Dead').click();
+    await button('Raise Skeleton').click();
+    await expect(page.getByText(/Undead ×3/)).toBeVisible();
+    await page.reload();
+    await button('Resume').click();
     await steps(page, 'right');
     await setCombatFaces(page, Array(2500).fill(1));
     await expect(button('Magic')).toBeVisible();
     await expect(button('Nuke')).toHaveCount(0);
     for (const [name, count] of [
-      ['Skeleton', 3],
       ['Zombie', 2],
       ['Skeletal Archer', 1],
       ['Death Knight', 1],
@@ -50,9 +60,12 @@ test('Necromancer prepares and raises four groups, keeps them after escape and r
       await page.getByRole('radio', { name, exact: true }).check();
       await page.getByLabel('Number of servants').fill(String(count));
       await button('Prepare ' + name).click();
+      const health = page.getByRole('meter', { name: name + ' Health' });
+      await expect(health).toHaveAttribute('aria-valuenow', '0');
       await button('Raise Dead').click();
       await page.getByRole('radio', { name, exact: true }).check();
       await button('Raise ' + name).click();
+      await expect(health).toHaveAttribute('aria-valuenow', (await health.getAttribute('aria-valuemax'))!);
       await expect(page.locator('#canvas')).toHaveAttribute(
         'aria-description',
         new RegExp(name + ' ×' + count),
@@ -65,10 +78,26 @@ test('Necromancer prepares and raises four groups, keeps them after escape and r
     ] as const) {
       await page.setViewportSize({ width, height });
       await expect(button('Run')).toBeEnabled();
+      await expect(page.getByLabel('Undead host').getByRole('meter')).toHaveCount(4);
+      await expect(
+        page.getByRole('meter', { name: 'Skeleton Health' }).locator('.battle-meter'),
+      ).toBeVisible();
       await expect(button('Run')).toBeInViewport({ ratio: 1 });
       await expect(page.getByLabel('Undead host')).toContainText('Skeleton 3/3');
       await page.screenshot({ path: info.outputPath('host-' + width + '.png') });
     }
+    await page.setViewportSize({ width: 320, height: 568 });
+    await button('Command').click();
+    await page.getByRole('radio', { name: 'Empower Skeleton', exact: true }).check();
+    await button('Empower Skeleton').click();
+    await expect(page.getByLabel('Undead host')).toContainText('Skeleton 3/3 ↑');
+    await button('Command').click();
+    await page.getByRole('radio', { name: 'Sacrifice Skeleton', exact: true }).check();
+    await button('Sacrifice Skeleton').click();
+    await expect(page.getByLabel('Undead host')).toContainText('Skeleton 2/3');
+    await button('Raise Dead').click();
+    await button('Raise Skeleton').click();
+    await expect(page.getByLabel('Undead host')).toContainText('Skeleton 3/3');
     await button('Run').click();
     await expect(page.getByText(/Undead ×7/)).toBeVisible();
     await page.reload();

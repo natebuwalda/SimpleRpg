@@ -1,3 +1,7 @@
+import { mapWizard } from '../game/wizard';
+import { studyReason } from '../game/class-combat';
+import { raiseReason } from '../game/undead';
+import type { Checkpoint } from '../game/types';
 import {
   UNDEAD,
   UNDEAD_KINDS,
@@ -32,8 +36,30 @@ const effects = {
   rest: 'Regain 10% Concentration per point at turn start.',
 };
 
+function menuContext(state: BattleState | Checkpoint) {
+  if ('classAction' in state) {
+    const battle = new Battle(state);
+    return {
+      action: state.classAction,
+      hero: withElixir(state.baseCharacter, state.items.activeElixir),
+      initiative: state.initiative.hero.rawInitiative,
+      heroStart: battle.heroStart,
+      unavailableReason: battle.unavailableReason.bind(battle),
+      map: false,
+    };
+  }
+  const context = mapWizard(state);
+  const { action } = context;
+  return {
+    ...context,
+    map: true,
+    heroStart: action,
+    unavailableReason: (cmd: string, n?: number, slot: StudySlot = 'shield') =>
+      cmd === 'study' ? studyReason(action, slot, action.currentResources, n) : raiseReason(action, slot),
+  };
+}
 function reserveChoice(
-  battle: Battle,
+  battle: ReturnType<typeof menuContext>,
   slot: UndeadKind,
   available: number,
   held: number,
@@ -58,19 +84,20 @@ function reserveChoice(
   };
 }
 export function raiseMenu(
-  state: BattleState,
+  state: BattleState | Checkpoint,
   onConfirm: Submenu<StudySlot>['onConfirm'],
 ): Submenu<StudySlot> {
-  const a = state.classAction;
+  const rules = menuContext(state);
+  const a = rules.action;
   if (!isNecromancer(a)) throw Error('Only Necromancers can raise servants.');
-  const rules = new Battle(state);
+
   const focus = rules.heroStart.concentration ?? a.concentration;
-  const hero = withElixir(state.baseCharacter, state.items.activeElixir);
+  const hero = rules.hero;
   const types = a.host.groups.length ? a.host.groups.map((g) => g.kind) : UNDEAD_KINDS;
   return {
     title: 'Raise Dead',
     summary: Math.round(focus * 100) + '% Concentration · No extra Mana',
-    hint: 'One turn · New servants act next round',
+    hint: rules.map ? 'Fill vacancies before combat' : 'One turn · New servants act next round',
     onConfirm,
     choices: types.map((kind) => {
       const g = a.host.groups.find((group) => group.kind === kind);
@@ -102,11 +129,11 @@ export function raiseMenu(
   };
 }
 export function studyMenu(
-  state: BattleState,
+  state: BattleState | Checkpoint,
   onConfirm: Submenu<StudySlot>['onConfirm'],
 ): Submenu<StudySlot> {
-  const battle = new Battle(state);
-  const action = state.classAction;
+  const battle = menuContext(state);
+  const action = battle.action;
   if (action.kind !== 'nuke') throw new Error('Only Wizards can Study.');
   const available = battle.heroStart.currentResources;
   const reservable = Math.min(available, remainingPreparation(action.damage, action.slots));
@@ -114,8 +141,9 @@ export function studyMenu(
   return {
     title: 'Study',
     summary: `${available} / ${action.maxResources} Mana free · Preparation ${reservedPoints(action.slots)} / ${action.damage}`,
-    hint:
-      action.path === 'necromancer'
+    hint: battle.map
+      ? 'Free on the map · Preparations carry between fights'
+      : action.path === 'necromancer'
         ? 'Four types · Study first, then Raise Dead'
         : action.path === 'abjurer'
           ? 'One turn · Concentration scales aura dice'
@@ -135,7 +163,7 @@ export function studyMenu(
         preview(value) {
           const reason = battle.unavailableReason('study', value, slot);
           const free = available + held - (held ? 0 : value);
-          const power = auraDice(value, focus, slot === 'celerity' ? state.initiative.hero.rawInitiative : 0);
+          const power = auraDice(value, focus, slot === 'celerity' ? battle.initiative : 0);
           const change = held
             ? `Return ${held} from ${label}`
             : {

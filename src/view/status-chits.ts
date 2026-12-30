@@ -1,3 +1,5 @@
+import { spellPower } from '../game/class-combat';
+import { projectHeroStart } from '../game/battle-rules';
 import { resourceName } from '../game/combat-actions';
 import {
   GAZE_PENALTY,
@@ -167,6 +169,16 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
       add(hero, 'deliverance', 'Deliverance', 'Blocks the next damaging attack this fight.', 'positive');
   }
   if (action.kind === 'momentum') warriorChits(action, hero);
+  if (action.kind === 'nuke' && action.casting) {
+    const power = spellPower(action, projectHeroStart(battle).concentration ?? action.concentration);
+    add(
+      hero,
+      'casting',
+      'Casting: ' + (action.casting === 'nuke' ? 'Nuke' : 'Explosion') + ' · ' + power,
+      'Estimated damage before Defense. Resolves after Rest at the start of your next turn. Incoming damage can lower this forecast.',
+      'positive',
+    );
+  }
   if (action.kind === 'nuke' && action.path === 'abjurer' && action.bombs)
     add(
       hero,

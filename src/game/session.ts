@@ -121,6 +121,7 @@ function moveHero(
         rng,
         currentResources: state.checkpoint.currentResources,
         army: state.checkpoint.army,
+        preparations: state.checkpoint.preparations,
         bankedMomentum: state.checkpoint.bankedMomentum,
         gearActions: loadout.actionTiers,
         items: new Consumables(state.checkpoint).snapshot(),
@@ -167,9 +168,12 @@ function finishBattleTurn(
   const { enemy } = battle;
   const identity = enemy.kind === 'boss' ? { enemyBossId: enemy.bossId } : { enemySpecies: enemy.species };
   const { classAction } = battle;
-  const hostState = isNecromancer(classAction)
-    ? { army: battle.result === 'defeat' ? undefined : saveArmy(classAction.host) }
-    : {};
+  const hostState = {
+    ...(classAction.kind === 'nuke' && { preparations: battle.preparations }),
+    ...(isNecromancer(classAction)
+      ? { army: battle.result === 'defeat' ? undefined : saveArmy(classAction.host) }
+      : {}),
+  };
   const momentum =
     classAction.kind === 'momentum' && classAction.path === 'spellsword'
       ? { bankedMomentum: classAction.stacks.toString() }
@@ -232,7 +236,10 @@ function finishBattleTurn(
         position: state.returnPosition,
         hp: battle.heroHp,
       }),
-      ...(changedItems || hostState.army || momentum.bankedMomentum !== undefined || mode === 'expedition'
+      ...(changedItems ||
+      classAction.kind === 'nuke' ||
+      momentum.bankedMomentum !== undefined ||
+      mode === 'expedition'
         ? { settlement }
         : {}),
       ...(lastTurn ? { lastTurn, ...identity } : {}),

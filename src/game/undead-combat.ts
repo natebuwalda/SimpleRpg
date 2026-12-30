@@ -1,3 +1,4 @@
+import { empoweredDice } from './undead-commands';
 import { rollOpposed, rollPool, type RandomSource } from './dice';
 import { UNDEAD, unitStats, type Host, type Company, type Servant, type UndeadKind } from './undead';
 import type { CharacterData, InitiativeResult, TurnRolls } from './types';
@@ -132,9 +133,21 @@ export function servantTurn({ unit, index, group }: AllyTurn, c: Context): TurnR
     host.haunt = rollPool(attack, rng).successes;
     return { kind: 'servant', type, move: 'Haunt', damage: 0, effect: host.haunt };
   }
+  return servantAttack(unit, type, attack, maxHp, c);
+}
+function servantAttack(
+  unit: Servant,
+  type: UndeadKind,
+  attack: number,
+  maxHp: number,
+  c: Context,
+): TurnRolls[number] {
+  const { rng } = c;
   const bonus = type === 'lich' ? claimCorpse(c) : 0;
   const move = bonus ? 'Corpse Explosion' : attackChoice(type, c);
-  const roll = rollOpposed(attack + bonus, c.defense, rng);
+  const empowered = unit.empowered ? empoweredDice(attack) : 0;
+  if (unit.empowered) unit.empowered--;
+  const roll = rollOpposed(attack + empowered + bonus, c.defense, rng);
   const damage = c.hurt(roll.damage);
   let effect = 0;
   if (move === 'Vomit' && roll.attack.successes) {
@@ -149,5 +162,5 @@ export function servantTurn({ unit, index, group }: AllyTurn, c: Context): TurnR
     effect = Math.min(maxHp - unit.hp, damage);
     unit.hp += effect;
   }
-  return { kind: 'servant', type, move, roll, damage, effect };
+  return { kind: 'servant', type, move, roll, damage, effect, ...(empowered && { empowered }) };
 }

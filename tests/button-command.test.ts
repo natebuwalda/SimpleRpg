@@ -9,7 +9,11 @@ test('every combat button produces the matching command and only Study, Pacts an
       ? { type: action, amount: 2 }
       : { type: action };
     expect(buttonCommand({ action }, { amount: 2, slot: 'immolation' })).toStrictEqual(
-      action === 'study' || action === 'discharge' || action === 'raiseDead'
+      action === 'study' ||
+        action === 'discharge' ||
+        action === 'raiseDead' ||
+        action === 'empower' ||
+        action === 'sacrifice'
         ? { ...expected, slot: 'immolation' }
         : expected,
     );

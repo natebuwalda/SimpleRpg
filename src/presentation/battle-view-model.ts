@@ -1,3 +1,4 @@
+import { isHostCommand } from '../game/undead-commands';
 import { raging, rageActions } from '../game/rage';
 import { mugReward } from '../game/loot';
 import { pactPower } from '../game/cultist';
@@ -18,17 +19,19 @@ export function battleViewModel(state: Extract<GameState, { kind: 'battle' }>) {
         (command) => wolf === (isWolfAttack(command) || command === 'humanForm'),
       );
   const { currentResources: projectedResources, concentration } = encounterRules.heroStart;
-  const availability = actions.map((action) => ({
-    action,
-    label:
-      actionState.kind === 'momentum' && !actionState.stacks && actionState.blade?.enchantment === action
-        ? 'Release ' + CLASS_ACTION_DEFINITIONS[action].label
-        : CLASS_ACTION_DEFINITIONS[action].label,
-    reason:
-      action === 'raiseDead' || action === 'study' || action === 'discharge'
-        ? null
-        : encounterRules.unavailableReason(action),
-  }));
+  const availability = actions
+    .filter((action) => !isHostCommand(action))
+    .map((action) => ({
+      action,
+      label:
+        actionState.kind === 'momentum' && !actionState.stacks && actionState.blade?.enchantment === action
+          ? 'Release ' + CLASS_ACTION_DEFINITIONS[action].label
+          : CLASS_ACTION_DEFINITIONS[action].label,
+      reason:
+        action === 'raiseDead' || action === 'study' || action === 'discharge'
+          ? null
+          : encounterRules.unavailableReason(action),
+    }));
   return {
     state: battle,
     wolf,

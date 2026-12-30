@@ -1,3 +1,4 @@
+import { validSlots } from './preparation';
 import { validArmy } from './undead';
 import { validMomentum } from './specialization';
 import { Character } from './character';
@@ -342,11 +343,17 @@ function validNodes(route: ExpeditionRun['route']): boolean {
   return true;
 }
 
+function validClassVitals({ vitals }: RawExpedition['run'], { character }: SharedCharacterState) {
+  return (
+    validSlots(vitals.preparations, character) &&
+    validArmy(vitals.army, character.specialization) &&
+    validMomentum(vitals.bankedMomentum, character.specialization)
+  );
+}
 function validVitals(value: RawExpedition, typed: ExpeditionProgress, shared: SharedCharacterState): boolean {
   const { route, vitals, maps } = value.run;
   if (
-    !validArmy(vitals.army, shared.character.specialization) ||
-    !validMomentum(vitals.bankedMomentum, shared.character.specialization) ||
+    !validClassVitals(value.run, shared) ||
     !natural(vitals.hp) ||
     !natural(vitals.currentResources) ||
     !parseConsumables({ ...vitals, consumables: shared.consumables }) ||

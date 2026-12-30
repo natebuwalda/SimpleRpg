@@ -42,6 +42,8 @@ export type ClassAction =
   | 'flame'
   | 'siphon'
   | 'momentum'
+  | 'empower'
+  | 'sacrifice'
   | 'raiseDead'
   | 'discharge'
   | 'meditation'
@@ -69,6 +71,8 @@ export const CombatCommand = {
   Flame: 'flame',
   Siphon: 'siphon',
   Momentum: 'momentum',
+  Empower: 'empower',
+  Sacrifice: 'sacrifice',
   RaiseDead: 'raiseDead',
   Discharge: 'discharge',
   Meditation: 'meditation',
@@ -220,6 +224,16 @@ export const CLASS_ACTION_DEFINITIONS = {
       'Attack with one fewer die than Strike, then gain a stack even on a miss. Pay one Stamina per existing stack and earn none from this attack. Each stack adds one die to Strike and Defense.',
   },
   execute: { label: 'Execute', description: 'Defeat a target with less Health than your current Stamina.' },
+  empower: {
+    label: 'Empower',
+    description:
+      'Spend 2 Mana. Each living servant in the group adds 50% more dice to its next two attacks, rounded up. Recasting refreshes the effect.',
+  },
+  sacrifice: {
+    label: 'Sacrifice',
+    description:
+      'Consume the weakest servant in a group. Recover up to its Mana cost and 25 percentage points of Concentration. Its place stays reserved.',
+  },
   raiseDead: {
     label: 'Raise Dead',
     description:
@@ -237,12 +251,12 @@ export const CLASS_ACTION_DEFINITIONS = {
   explosion: {
     label: 'Explosion',
     description:
-      'Spend one Mana. Start at half of (Cunning + Arcana). Each point reserved for Explosion adds 1 damage. Concentration scales damage before Defense.',
+      'Spend one Mana to cast. Resolves next turn after Rest. Start at half of (Cunning + Arcana). Each point reserved for Explosion adds 1 damage. Concentration scales damage before Defense.',
   },
   nuke: {
     label: 'Nuke',
     description:
-      'Spend one Mana. Nuke uses half of Cunning + Arcana unless Nuke is prepared. Concentration scales damage before Defense.',
+      'Spend one Mana to cast. Resolves next turn after Rest. Nuke uses half of Cunning + Arcana unless Nuke is prepared. Concentration scales damage before Defense.',
   },
   study: {
     label: 'Study',
@@ -404,7 +418,7 @@ export function classActions({
   if (specialization === 'hierophant') return ['heal', 'smite', 'balance'];
   if (specialization === 'archmage') return ['nuke', 'study', 'meditation'];
   if (specialization === 'evoker') return ['explosion', 'study'];
-  if (specialization === 'necromancer') return ['study', 'raiseDead'];
+  if (specialization === 'necromancer') return ['study', 'raiseDead', 'empower', 'sacrifice'];
   if (specialization === 'abjurer') return ['study', 'discharge'];
   if (specialization === 'spellsword') return ['momentum', 'flame', 'siphon'];
   if (specialization === 'champion') return ['momentum', 'execute', 'rally'];

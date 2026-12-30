@@ -578,6 +578,7 @@ export class LocalGameService implements GameService {
       case 'useItem':
         if (this.state.kind !== GameStateKind.Exploring) return this.playTurn(action);
         return this.commands.update(action, this.commandContext());
+      case 'prepareMagic':
       case 'findMoreMonsters':
       case 'findInNextBiome':
       case 'findAndSpawnBoss':

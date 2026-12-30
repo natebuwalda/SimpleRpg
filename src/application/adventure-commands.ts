@@ -13,13 +13,24 @@ type ShopAction = Extract<
 
 type AdventureUpdate = Extract<
   UiAction,
-  { type: 'findMoreMonsters' | 'findInNextBiome' | 'findAndSpawnBoss' | 'spendPoint' | 'equip' | 'useItem' }
+  {
+    type:
+      | 'findMoreMonsters'
+      | 'findInNextBiome'
+      | 'findAndSpawnBoss'
+      | 'spendPoint'
+      | 'equip'
+      | 'prepareMagic'
+      | 'useItem';
+  }
 >;
 
 function adventureNotice(action: AdventureUpdate, checkpoint: Checkpoint): SaveNotice {
   switch (action.type) {
     case 'equip':
       return { kind: 'equipped' };
+    case 'prepareMagic':
+      return { kind: 'magicPrepared' };
     case 'useItem':
       return { kind: 'itemUsed' };
     case 'findAndSpawnBoss':

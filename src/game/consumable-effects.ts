@@ -18,6 +18,7 @@ export type EncounterSettlement = {
   encounterId: EncounterId;
   result: 'victory' | 'escaped' | 'defeat';
   used: readonly ConsumableId[];
+  preparations?: Checkpoint['preparations'];
   army?: import('./undead').Army;
   bankedMomentum?: string;
 };

@@ -130,23 +130,24 @@ test('Study reserves a chosen amount, shields every hit, and releases at zero av
     ],
   });
   const nukeRound = [...Array(11).fill(1), ...incoming];
-  const once = new Battle(shield).resolveTurn('nuke', { rng: scriptedFaces(...nukeRound) });
+  const once = new Battle(shield).resolveTurn('nuke', { rng: scriptedFaces(...incoming) });
   const twice = new Battle(once).resolveTurn('nuke', { rng: scriptedFaces(...nukeRound) });
   expect(twice).toMatchObject({
     heroHp: 5,
-    enemyHp: 7,
+    enemyHp: 9,
     classAction: { currentResources: 0, slots: { shield: 3 } },
     lastTurn: [
-      { kind: 'nuke', damage: 2, currentResources: 0 },
+      { kind: 'nuke', damage: 2, currentResources: 1 },
+      { kind: 'casting', currentResources: 0 },
       { attacker: 'enemy', absorbed: 3 },
     ],
   });
   expect(new Battle(twice).resolveTurn('nuke', { rng })).toBe(twice);
-  const released = new Battle(twice).resolveTurn('study', { rng: scriptedFaces(...incoming) });
+  const released = new Battle(twice).resolveTurn('study', { rng: scriptedFaces(...nukeRound) });
   expect(released).toMatchObject({
     heroHp: 2,
     classAction: { currentResources: 3, slots: { shield: 0 } },
-    lastTurn: [{ kind: 'study', reservedResources: 0 }, { attacker: 'enemy' }],
+    lastTurn: [{ kind: 'nuke', damage: 2 }, { kind: 'study', reservedResources: 0 }, { attacker: 'enemy' }],
   });
 });
 

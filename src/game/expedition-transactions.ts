@@ -1,3 +1,4 @@
+import { prepareMagic } from './wizard';
 import { validClassSettlement } from './consumable-save';
 import { Character } from './character';
 import { Consumables, ExplorationItems, type EncounterSettlement } from './consumable-effects';
@@ -36,6 +37,7 @@ export type ExpeditionStoreAction =
       | { type: 'bypass' | 'cancelBypass' | 'confirmBypass' | 'advance' | 'retreat' }
       | { type: 'enter'; node: number; seed: number }
       | { type: 'move'; direction: Direction; seed: number }
+      | import('./types').MapPreparation
       | { type: 'useItem'; item: ConsumableId }
       | { type: 'gear'; loadout: GearLoadout }
       | { type: 'spend'; rating: Rating }
@@ -205,6 +207,18 @@ function updateHeroOrRoute(
 ): ExpeditionChange | null {
   const { run } = active;
   switch (action.type) {
+    case 'prepareMagic': {
+      const checkpoint = projectExpeditionMap(run, shared);
+      const next = checkpoint && prepareMagic(checkpoint, action);
+      if (!next) return null;
+      return {
+        shared,
+        expedition: {
+          ...active,
+          run: { ...run, vitals: { ...run.vitals, army: next.army, preparations: next.preparations } },
+        },
+      };
+    }
     case 'useItem': {
       const checkpoint = projectExpeditionMap(run, shared);
       const used = checkpoint && new ExplorationItems(checkpoint, true).use(action.item);
@@ -294,7 +308,14 @@ function settleFight(
   const { bankedMomentum } = outcome;
   let nextRun = {
     ...run,
-    vitals: { hp, currentResources, ...effects, army: outcome.army, bankedMomentum },
+    vitals: {
+      hp,
+      currentResources,
+      ...effects,
+      preparations: outcome.preparations,
+      army: outcome.army,
+      bankedMomentum,
+    },
   };
   const rewards = [...save.rewards];
   if (outcome.result === 'victory') {

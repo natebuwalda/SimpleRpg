@@ -1,3 +1,4 @@
+import { commandReason, isHostCommand } from './undead-commands';
 import { GROUP_LIMIT, UNDEAD, isUndead, isNecromancer, raiseReason } from './undead';
 import { windValue } from './rage';
 import {
@@ -295,7 +296,26 @@ function dischargeReason(action: WizardAction, slot: StudySlot) {
   if (!action.slots[slot]) return 'Prepare this aura first.';
   return slot === 'retribution' && !action.bombs ? 'Take a damaging hit to charge Arcane Bomb.' : null;
 }
-function studyReason(action: WizardAction, slot: StudySlot, currentResources: number, amount?: number) {
+export function study(action: WizardAction, slot: StudySlot, amount?: number) {
+  const released = action.slots[slot];
+  const reservedResources = released > 0 ? 0 : amount!;
+  const currentResources = action.currentResources + released - reservedResources;
+  return {
+    action: {
+      ...action,
+      slots: { ...action.slots, [slot]: reservedResources },
+      ...(slot === 'retribution' && { bombs: 0 }),
+      currentResources,
+    },
+    entry: { kind: 'study' as const, slot, reservedResources, released, currentResources },
+  };
+}
+export function studyReason(
+  action: WizardAction,
+  slot: StudySlot,
+  currentResources: number,
+  amount?: number,
+) {
   if (!isStudySlot(slot) || !studySlots(action.path).includes(slot)) return unavailable;
   if (action.slots[slot] > 0) return null;
   if (isUndead(slot)) {
@@ -315,6 +335,7 @@ function studyReason(action: WizardAction, slot: StudySlot, currentResources: nu
 }
 const wizard: ClassStrategy<'nuke'> = {
   reason(action, { command, currentResources, amount, slot = 'shield' }) {
+    if (isHostCommand(command)) return commandReason(action, command, slot, currentResources);
     if (command === 'raiseDead') return raiseReason(action, slot);
     if (command === 'discharge') return dischargeReason(action, slot);
     if (command === 'meditation') {
@@ -338,20 +359,9 @@ const wizard: ClassStrategy<'nuke'> = {
   },
   play(action, turn) {
     if (turn.command === 'discharge') return discharge(action, turn);
-    const { command, amount, slot = 'shield', defense: enemyDefense, rng, hurtEnemy } = turn;
+    const { command, amount, slot = 'shield' } = turn;
     if (command === CombatCommand.Study) {
-      const released = action.slots[slot];
-      const reservedResources = released > 0 ? 0 : amount!;
-      const currentResources = action.currentResources + released - reservedResources;
-      return {
-        action: {
-          ...action,
-          slots: { ...action.slots, [slot]: reservedResources },
-          ...(slot === 'retribution' && { bombs: 0 }),
-          currentResources,
-        },
-        entry: { kind: 'study', slot, reservedResources, released, currentResources },
-      };
+      return study(action, slot, amount);
     }
     if (command === 'meditation') {
       const amount = meditationRecovery(action.maxResources, action.currentResources, action.slots);
@@ -362,25 +372,18 @@ const wizard: ClassStrategy<'nuke'> = {
       };
     }
     if (command !== CombatCommand.Nuke && command !== 'explosion') return;
-    const baseDamage =
-      command === 'explosion'
-        ? explosionPower(action.damage, action.slots.explosion, action.concentration)
-        : nukePower(action.damage, action.slots.nuke > 0, action.concentration);
-    const defense = rollPool(enemyDefense(), rng);
-    const damage = hurtEnemy(Math.max(0, baseDamage - defense.successes));
     const currentResources = action.currentResources - 1;
     return {
-      action: { ...action, currentResources },
-      entry: {
-        kind: command,
-        baseDamage,
-        defense,
-        damage,
-        currentResources,
-      },
+      action: { ...action, casting: command, currentResources },
+      entry: { kind: 'casting', spell: command, currentResources },
     };
   },
 };
+export function spellPower(action: WizardAction, focus: number) {
+  return action.casting === 'explosion'
+    ? explosionPower(action.damage, action.slots.explosion, focus)
+    : nukePower(action.damage, action.slots.nuke > 0, focus);
+}
 const cleric: ClassStrategy<'cleric'> = {
   reason(action, { command, currentResources, state, amount }) {
     const { maxResources } = action;

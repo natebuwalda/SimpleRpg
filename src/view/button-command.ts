@@ -46,7 +46,7 @@ function expeditionCommand(command: string, value?: string): ExpeditionUiAction 
 }
 
 function combatSelection(type: CombatCommand, selection: Selection) {
-  if (type === 'raiseDead' || type === CombatCommand.Discharge)
+  if (type === 'empower' || type === 'sacrifice' || type === 'raiseDead' || type === CombatCommand.Discharge)
     return selection.slot ? { type, slot: selection.slot } : null;
   if (type === CombatCommand.Study) return { type, amount: selection.amount, slot: selection.slot };
   if (type === CombatCommand.Bind || isPact(type)) return { type, amount: selection.amount };

@@ -241,8 +241,8 @@ test('clearing the last monster on a revisited map resumes the same route node',
   expect(cleared.run.vitals.hp).toBe(progressed.vitals.hp);
 });
 
-test('a Wizard carries available Resources into the next expedition fight', () => {
-  const { run } = open();
+test('a Wizard carries prepared and free Mana into the next expedition fight', () => {
+  const { run } = open('00000000-0000-4000-8000-000000000003');
   const wizard = { ...shared, character: { ...base, classId: 'wizard' as const } };
   const spent = { ...run, vitals: { ...run.vitals, currentResources: 2 } };
   const play: GameState = { kind: 'exploring', checkpoint: projectExpeditionMap(spent, wizard)! };
@@ -268,6 +268,39 @@ test('a Wizard carries available Resources into the next expedition fight', () =
   )!;
   const escaped = transitionExpeditionMap(spent, wizard, studied.play, { type: 'run' }, zero, zero)!;
   expect(escaped.run.vitals.currentResources).toBe(2);
+  expect(escaped.run.vitals.preparations).toEqual({ shield: 1 });
+  const save = {
+    kind: 'run' as const,
+    run: escaped.run,
+    mapSeeds: {},
+    pendingFight: null,
+    lastScouting: null,
+    rewards: [],
+  };
+  const prepare = {
+    type: 'prepareMagic' as const,
+    runId: spent.route.runId,
+    slot: 'nuke' as const,
+    amount: 1,
+  };
+  const prepared = changeExpedition(save, wizard, prepare)!.expedition!;
+  expect(prepared.run.vitals).toMatchObject({ currentResources: 2, preparations: { shield: 1, nuke: 1 } });
+  expect(changeExpedition(prepared, wizard, { ...prepare, slot: 'rest' })).toBeNull();
+  const reloaded = JSON.parse(JSON.stringify(prepared.run));
+  const again = transitionExpeditionMap(
+    reloaded,
+    wizard,
+    { kind: 'exploring', checkpoint: projectExpeditionMap(reloaded, wizard)! },
+    { type: 'move', direction: 'right' },
+    zero,
+    zero,
+  )!;
+  expect(again.play).toMatchObject({
+    battle: { classAction: { currentResources: 0, slots: { shield: 1, nuke: 1 } } },
+  });
+  const released = changeExpedition(prepared, wizard, { ...prepare, slot: 'shield' })!.expedition!;
+  expect(released.run.vitals).toMatchObject({ currentResources: 2, preparations: { nuke: 1 } });
+  expect(released.run.vitals.preparations).not.toHaveProperty('shield');
 });
 
 test('all Swamp and Badlands layouts are reachable and deterministic through the Wave cap', () => {

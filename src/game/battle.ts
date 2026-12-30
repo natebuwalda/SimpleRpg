@@ -1,8 +1,10 @@
+import { commandHost, isHostCommand } from './undead-commands';
 import { isNecromancer, isUndead, raiseGroup, resizeGroup, UNDEAD, unitStats } from './undead';
 import { actorOrder, attackHost, servantTurn } from './undead-combat';
 import { raging, rageDice, windValue } from './rage';
 import {
   emptyPreparations,
+  savedSlots,
   reservedPoints,
   restConcentration,
   studySlots,
@@ -11,7 +13,7 @@ import {
 import { isPact, pactPower, settlePacts } from './cultist';
 import { priestProtection } from './priest';
 import { roundPresence, isPaladinStrike } from './paladin';
-import { prepareRogue, playClassAction } from './class-combat';
+import { spellPower, prepareRogue, playClassAction } from './class-combat';
 import { Character } from './character';
 import { readConsumable, type ConsumableId } from './consumables';
 import { Consumables, withElixir, type ConsumableState } from './consumable-effects';
@@ -495,12 +497,13 @@ function playRound(
     rolls.push({ kind: 'spellStrike', enchantment, amount });
   }
 
-  function performRaise(): void {
-    if (slot && isUndead(slot) && isNecromancer(classAction))
-      rolls.push(raiseGroup(classAction, slot, caster(), rng));
+  function performHostAction(): void {
+    if (!slot || !isUndead(slot) || !isNecromancer(classAction)) return;
+    if (isHostCommand(command)) rolls.push(commandHost(classAction, command, slot));
+    else rolls.push(raiseGroup(classAction, slot, caster(), rng));
   }
   function performClassAction() {
-    if (command === 'raiseDead') return performRaise();
+    if (command === 'raiseDead' || isHostCommand(command)) return performHostAction();
     const outcome = playClassAction(classAction, {
       vulnerable: Boolean(effects.poison || effects.harm || state.activeBind),
       turnOrder: state.turnOrder,
@@ -802,8 +805,19 @@ function playRound(
     return heroHp === 0 ? 'defeat' : 'active';
   }
 
+  function resolveSpell() {
+    if (classAction.kind !== 'nuke' || !classAction.casting) return false;
+    const kind = classAction.casting;
+    const baseDamage = spellPower(classAction, classAction.concentration);
+    const defense = rollPool(bossCombatPools({ enemy: state.enemy, bossEffects }).defense, rng);
+    const damage = hurtEnemy(Math.max(0, baseDamage - defense.successes));
+    rolls.push({ kind, baseDamage, defense, damage, currentResources: classAction.currentResources });
+    classAction = { ...classAction, casting: undefined };
+    return enemyHp === 0;
+  }
   function heroTurn(): BattleState['result'] | BattleState {
     if (startHeroTurn()) return 'defeat';
+    if (resolveSpell()) return 'victory';
     if (classAction.kind === 'cleric' && classAction.pacts) {
       const payment = settlePacts(classAction, classAction.pacts, command, amount, heroHp, rolls);
       classAction = payment.action;
@@ -888,6 +902,7 @@ function playRound(
       classAction = {
         ...classAction,
         currentResources: classAction.currentResources + reservedPoints(classAction.slots),
+        casting: undefined,
         slots: emptyPreparations(),
         ...(classAction.path === 'abjurer' && { bombs: 0 }),
       };
@@ -913,6 +928,10 @@ function playRound(
       tickAid();
       result = 'active';
     }
+    const preparations =
+      classAction.kind === 'nuke' && (result === 'victory' || result === 'escaped')
+        ? savedSlots(classAction.slots)
+        : undefined;
     if (result !== 'active') resetClassAction(result);
     const active = result === 'active';
     if (active && state.activeBind) rolls.push({ kind: 'bindExpired' });
@@ -935,6 +954,7 @@ function playRound(
       items,
       consumed,
       heroPending: false,
+      preparations,
       classAction,
       initiative,
       turnOrder,

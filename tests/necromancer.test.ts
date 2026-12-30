@@ -140,3 +140,51 @@ test('invalid save armies cannot add extra groups, duplicate a type or exceed ca
   ])
     expect(validArmy(invalid, 'necromancer')).toBe(false);
 });
+
+test('Empower follows each servant for two attacks even if one already acted', () => {
+  const start = fight([{ kind: 'skeleton', capacity: 2, health: [2, 2] }]);
+  caster(start).host.groups[0]!.units[0]!.initiative = 99;
+  const first = new Battle(start).resolveTurn('empower', { slot: 'skeleton', rng: miss });
+  expect(caster(first).currentResources).toBe(24);
+  expect(caster(start).currentResources).toBe(26);
+  const pools = (state: BattleState) =>
+    state.lastTurn?.flatMap((r) => (r.kind === 'servant' ? [r.roll?.attack.original.length] : []));
+  expect(pools(first)).toEqual([14, 21]);
+  const second = new Battle(first).resolveTurn('magic', { rng: miss });
+  expect(pools(second)).toEqual([21, 21]);
+  const third = new Battle(second).resolveTurn('magic', { rng: miss });
+  expect(pools(third)).toEqual([21, 14]);
+  expect(pools(new Battle(third).resolveTurn('magic', { rng: miss }))).toEqual([14, 14]);
+});
+test('Sacrifice consumes the weakest servant, fuels a Lich and leaves a reserved vacancy', () => {
+  const s = fight([{ kind: 'skeleton', capacity: 2, health: [2, 1] }, group('lich')]);
+  caster(s).currentResources = 13;
+  caster(s).concentration = 0.5;
+  const paid = new Battle(s).resolveTurn('sacrifice', { slot: 'skeleton', rng: miss });
+  expect(caster(paid)).toMatchObject({ currentResources: 15, concentration: 0.75, slots: { skeleton: 4 } });
+  expect(saveArmy(caster(paid).host)[0]).toEqual({ kind: 'skeleton', capacity: 2, health: [2] });
+  expect(paid.lastTurn).toContainEqual(expect.objectContaining({ move: 'Corpse Explosion' }));
+  const raised = new Battle(paid).resolveTurn('raiseDead', { slot: 'skeleton', rng: miss });
+  expect(saveArmy(caster(raised).host)[0]?.health).toEqual([2, 2]);
+  expect(caster(raised).currentResources).toBe(15);
+});
+test('Sacrifice respects free capacity and works at zero Concentration', () => {
+  const s = fight([group('lich')]);
+  caster(s).concentration = 0;
+  const paid = new Battle(s).resolveTurn('sacrifice', { slot: 'lich', rng: miss });
+  expect(caster(paid)).toMatchObject({ currentResources: 20, concentration: 0.25 });
+  expect(new Battle(paid).canUse('sacrifice', undefined, 'lich')).toBe(false);
+  expect(new Battle(paid).canUse('empower', undefined, 'lich')).toBe(false);
+  expect(new Battle(paid).canUse('raiseDead', undefined, 'lich')).toBe(true);
+});
+test('an earlier enemy kill cancels Empower without spending Mana', () => {
+  const s = fight([group('skeleton')]);
+  s.initiative.enemy.successes = 100;
+  s.turnOrder = [s.initiative.enemy, s.initiative.hero];
+  s.enemy.stats.attack = 3;
+  const lost = new Battle(s).resolveTurn('empower', { slot: 'skeleton', rng: hit });
+  expect(lost.lastTurn).toContainEqual({ kind: 'lostGroup', type: 'skeleton' });
+  expect(caster(lost).currentResources).toBe(28);
+  caster(s).currentResources = 1;
+  expect(new Battle(s).canUse('empower', undefined, 'skeleton')).toBe(false);
+});

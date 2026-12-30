@@ -67,7 +67,7 @@ class TurnFormat {
 }
 
 function describeSpell(entry: Entries['nuke'], { health, enemyName }: TurnFormat) {
-  return `${CLASS_ACTION_DEFINITIONS[entry.kind].label}: ${health('player-damage', entry.damage, `${entry.damage} damage`)}. ${enemyName} blocked ${Math.min(entry.baseDamage, entry.defense.successes)} of ${entry.baseDamage} with Defense. Spent 1 Mana. ${entry.currentResources} remaining.`;
+  return `${CLASS_ACTION_DEFINITIONS[entry.kind].label}: ${health('player-damage', entry.damage, `${entry.damage} damage`)}. ${enemyName} blocked ${Math.min(entry.baseDamage, entry.defense.successes)} of ${entry.baseDamage} with Defense.`;
 }
 function spellRoll(entry: Entries['nuke'], context: TurnFormat) {
   return (
@@ -210,6 +210,31 @@ const descriptions: TurnVisitor = {
     if (compact) return 'Momentum: 1 stack gained.';
     return `Momentum: 1 stack gained (${entry.stacks} total). Spent ${entry.cost} Stamina. ${entry.currentResources} remaining.`;
   },
+  empower({ type, count, cost }) {
+    return (
+      'Empower · ' +
+      UNDEAD[type].name +
+      ' ×' +
+      count +
+      ' · +50% dice for two attacks each. Spent ' +
+      cost +
+      ' Mana.'
+    );
+  },
+  servantSacrifice({ type, mana, focus }) {
+    return (
+      'Sacrificed one ' +
+      UNDEAD[type].name +
+      ' · +' +
+      mana +
+      ' Mana · +' +
+      Math.round(focus * 100) +
+      '% Concentration.'
+    );
+  },
+  lostGroup({ type }) {
+    return UNDEAD[type].name + ' group fell before your command. No Mana spent.';
+  },
   raiseDead({ type, count, hp }) {
     return count
       ? 'Raise Dead · ' + UNDEAD[type].name + ' ×' + count + ' at ' + hp + ' Health each.'
@@ -230,8 +255,8 @@ const descriptions: TurnVisitor = {
       '.'
     );
   },
-  servant({ type, move, damage, effect, roll }) {
-    const label = UNDEAD[type].name + ' · ' + move;
+  servant({ type, move, damage, effect, roll, empowered }) {
+    const label = UNDEAD[type].name + ' · ' + move + (empowered ? ' · Empower +' + empowered + 'd10' : '');
     if (move === 'Interpose') return label + ' protects the Necromancer.';
     if (move === 'Haunt') return label + ' · −' + effect + ' attack dice next attack.';
     const detail = effect
@@ -254,6 +279,12 @@ const descriptions: TurnVisitor = {
       '.'
     );
   },
+  casting: ({ spell, currentResources }) =>
+    'Casting ' +
+    CLASS_ACTION_DEFINITIONS[spell].label +
+    ' · Spent 1 Mana. ' +
+    currentResources +
+    ' remaining. Resolves next turn.',
   nuke: describeSpell,
   explosion: describeSpell,
   arcaneBomb(entry) {
