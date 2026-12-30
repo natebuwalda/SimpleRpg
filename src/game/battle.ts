@@ -1,3 +1,4 @@
+import { raging, rageDice, windValue } from './rage';
 import {
   emptyPreparations,
   reservedPoints,
@@ -111,6 +112,9 @@ interface TurnOptions {
   mode?: 'adventure' | 'expedition';
 }
 
+function isRageAttack(command: string) {
+  return command === 'frenzy' || command === 'recklessBlow' || command === 'rampage';
+}
 export class Battle {
   constructor(readonly state: Readonly<BattleState>) {}
 
@@ -153,7 +157,18 @@ export class Battle {
         : !this.canUse(command, amount, slot)
     )
       return state;
-    if ((command === 'wolfForm' || command === 'humanForm') && state.classAction.kind === 'exploit') {
+    if (
+      (command === 'flame' || command === 'siphon') &&
+      state.classAction.kind === 'momentum' &&
+      state.classAction.blade
+    ) {
+      const { blade } = state.classAction;
+      const enchantment = blade.enchantment === command ? null : command;
+      return { ...state, classAction: { ...state.classAction, blade: { ...blade, enchantment } } };
+    }
+    if (command === 'rage' && state.classAction.kind === 'momentum')
+      return { ...state, classAction: { ...state.classAction, debt: 0 } };
+    if (['wolfForm', 'humanForm'].includes(command) && state.classAction.kind === 'exploit') {
       return { ...state, classAction: { ...state.classAction, wolf: command === 'wolfForm' } };
     }
     if (command === CombatCommand.OpeningPrepare && state.classAction.kind === 'exploit') {
@@ -241,7 +256,11 @@ function playRound(
           maxHeroHp,
         ),
       };
-    heroHp = Math.max(0, heroHp - hit.damage);
+    if (raging(classAction) && hit.damage) {
+      const total = classAction.debt + hit.damage;
+      rolls.push({ kind: 'rageDebt', added: hit.damage, total });
+      classAction = { ...classAction, debt: total };
+    } else heroHp = Math.max(0, heroHp - hit.damage);
     if (hit.resourceGain)
       classAction = { ...classAction, currentResources: classAction.currentResources + hit.resourceGain };
     return hit;
@@ -260,7 +279,9 @@ function playRound(
     }
     const roll = rollOpposed(
       Math.max(0, attack - reduction - fear),
-      getBattlePools({ heroPools, classAction, offense: state.offense }).defense + inspiration,
+      command === 'recklessBlow'
+        ? 0
+        : getBattlePools({ heroPools, classAction, offense: state.offense }).defense + inspiration,
       rng,
       0,
       state.baseCharacter.specialization === 'champion' ? 'defense' : undefined,
@@ -290,12 +311,22 @@ function playRound(
   };
   if (classAction.kind === 'exploit' && classAction.openingPrepareAvailable)
     classAction = { ...classAction, openingPrepareAvailable: false };
+  function recover(amount: number) {
+    const paid = raging(classAction) ? Math.min(amount, classAction.debt) : 0;
+    if (raging(classAction)) classAction = { ...classAction, debt: classAction.debt - paid };
+    const restored = Math.min(amount - paid, Math.max(0, maxHeroHp - heroHp));
+    heroHp += restored;
+    return restored + paid;
+  }
+  function tickAid() {
+    if (effects.aid) tick('aid', recover(effects.aid.tier));
+  }
   function startHeroTurn() {
     if (!state.heroPending) {
       const projected = projectHeroStart({ heroHp, maxHeroHp, classAction, effects });
-      if (effects.aid) tick('aid', projected.aid);
+      tickAid();
       if (effects.growth) tick('growth', projected.currentResources - classAction.currentResources);
-      heroHp = projected.hp;
+
       classAction = { ...classAction, currentResources: projected.currentResources };
       if (bossEffects.venomTicks) {
         const hit = hurtHero(1, false);
@@ -322,14 +353,17 @@ function playRound(
         pactPower(classAction, 'corruption'),
     );
   }
+  function attackDice(pools: BattleState['heroPools'], extraDice: number) {
+    return raging(classAction)
+      ? rageDice(command, pools.attack, pools.defense, classAction.stacks)
+      : pools.attack + inspiration + extraDice;
+  }
   function heroAttack(extraDice = 0) {
     const pools = getBattlePools({ heroPools, classAction, offense: state.offense, bossEffects });
     const missileDice =
       classAction.kind === 'nuke' && command === CombatCommand.Magic ? classAction.slots.missile : 0;
     const roll = rollOpposed(
-      command === CombatCommand.Momentum
-        ? momentumAttackDice(pools.attack)
-        : pools.attack + inspiration + extraDice,
+      command === CombatCommand.Momentum ? momentumAttackDice(pools.attack) : attackDice(pools, extraDice),
       command === CombatCommand.PiercingShot ? 0 : targetDefense(),
       rng,
       missileDice,
@@ -413,6 +447,30 @@ function playRound(
       effects.harm = { tier: entry.tier, remaining: aidAndHarmDuration };
   }
 
+  function spellStrike({ successes, damage }: ReturnType<typeof heroAttack>) {
+    if (command !== 'melee' || !state.meleeWeapon || classAction.kind !== 'momentum' || !classAction.blade)
+      return;
+    const { blade } = classAction;
+    const { tier, enchantment, unspent } = blade;
+    if (!enchantment) return;
+    const stacks = classAction.stacks - 1n;
+    classAction = {
+      ...classAction,
+      stacks,
+      blade: { ...blade, unspent: unspent ? unspent - 1n : 0n },
+    };
+    let amount = 0;
+    if (enchantment === 'flame' && successes > 0) {
+      amount = Math.max(tier, effects.harm?.tier ?? 0);
+      effects.harm = { tier: amount, remaining: aidAndHarmDuration };
+    }
+    if (enchantment === 'siphon') {
+      amount = Math.min(tier, damage, Math.max(0, maxHeroHp - heroHp));
+      heroHp += amount;
+    }
+    rolls.push({ kind: 'spellStrike', enchantment, amount });
+  }
+
   function performClassAction() {
     const outcome = playClassAction(classAction, {
       vulnerable: Boolean(effects.poison || effects.harm || state.activeBind),
@@ -429,7 +487,7 @@ function playRound(
       hurtEnemy,
     });
     if (!outcome) {
-      heroAttack();
+      spellStrike(heroAttack());
       return;
     }
     const { action, entry } = outcome;
@@ -455,7 +513,7 @@ function playRound(
 
   function useItem(item: NonNullable<ReturnType<typeof readConsumable>>): BattleState | undefined {
     const use = new Consumables(items).use(item, {
-      hp: heroHp,
+      hp: heroHp - (raging(classAction) ? classAction.debt : 0),
       maxHp: maxHeroHp,
       currentResources: classAction.currentResources,
       availableCapacity: availableCapacity(classAction),
@@ -477,7 +535,7 @@ function playRound(
     }
     items = use.items;
     consumed = [...consumed, item.id];
-    if (item.kind === 'health-potion') heroHp += use.amount;
+    if (item.kind === 'health-potion') recover(use.amount);
     else if (item.kind === 'resource-potion')
       classAction = { ...classAction, currentResources: classAction.currentResources + use.amount };
     else {
@@ -506,9 +564,55 @@ function playRound(
     classAction = { ...classAction, currentResources: classAction.currentResources - cost };
     rolls.push({ kind: 'affixCast', affix: command, cost, duration });
   }
+  function settleDebt() {
+    if (!raging(classAction)) return;
+    const { debt, ...normal } = classAction;
+    heroHp = Math.max(0, heroHp - debt);
+    classAction = { ...normal, stacks: 0n };
+    rolls.push({ kind: 'rageEnd', debt, deathByVictory: !heroHp && !enemyHp });
+  }
+  function feast() {
+    if (!effects.harm) return;
+    const { tier, remaining } = effects.harm;
+    delete effects.harm;
+    rolls.push({ kind: 'bloodFeast', amount: recover(tier * remaining) });
+  }
+  function comeDown() {
+    if (command === 'secondWind' && raging(classAction)) {
+      const amount = recover(windValue(maxHeroHp, classAction.stacks));
+      rolls.push({ kind: 'secondWind', amount });
+    } else if (command === 'bloodFeast') feast();
+    else if (command === 'useItem' && item) useItem(item);
+    settleDebt();
+    return finishRound(heroHp ? 'victory' : 'defeat');
+  }
+  function rageAttack(attack: 'frenzy' | 'recklessBlow' | 'rampage') {
+    if (!raging(classAction)) return;
+    if (attack === 'recklessBlow')
+      classAction = { ...classAction, currentResources: classAction.currentResources - 1 };
+    let damage = heroAttack().damage;
+    if (attack === 'frenzy' && enemyHp) damage += heroAttack().damage;
+    const gained = attack !== 'rampage' && damage > 0;
+    rolls.push({ kind: 'rageAttack', command: attack, gained });
+    if (attack === 'rampage') settleDebt();
+    else
+      classAction = {
+        ...classAction,
+        stacks: classAction.stacks + (gained ? 1n : 0n),
+        currentResources: Math.min(classAction.maxResources, classAction.currentResources + 1),
+      };
+  }
   function performHeroAction(): BattleState | undefined {
     if (isPact(command) || command === 'bloodOffering' || command === 'absolution') return;
     if (command === 'useItem' && item) return useItem(item);
+    if (command === 'bloodFeast') {
+      feast();
+      return;
+    }
+    if (isRageAttack(command)) {
+      rageAttack(command);
+      return;
+    }
     if (isGearAffix(command)) castAffix(command);
     else {
       const before = classAction;
@@ -522,6 +626,7 @@ function playRound(
     const attacked =
       isWolfAttack(command) ||
       isPaladinStrike(command) ||
+      isRageAttack(command) ||
       command === CombatCommand.Envenom ||
       command === CombatCommand.Assassinate ||
       command === CombatCommand.PinningShot ||
@@ -532,6 +637,7 @@ function playRound(
     if (
       classAction.kind === 'momentum' &&
       classAction.path === 'berserker' &&
+      classAction.debt === undefined &&
       classAction.stacks > 0n &&
       !attacked
     ) {
@@ -676,6 +782,7 @@ function playRound(
     if (command === CombatCommand.Run) return 'escaped';
     const pending = performHeroAction();
     if (pending) return pending;
+    if (!heroHp) return 'defeat';
     const torment = pactPower(classAction, 'torment');
     if (torment && enemyHp > 0) {
       const roll = rollOpposed(torment, targetDefense(), rng);
@@ -684,6 +791,7 @@ function playRound(
     if (finishHeroTurn()) return 'defeat';
     return enemyHp === 0 ? 'victory' : 'active';
   }
+  if (!enemyHp && raging(classAction)) return comeDown();
   let result: BattleState['result'] = 'active';
   const order = state.heroPending ? [initiative.hero] : state.turnOrder;
   for (const { combatant } of order) {
@@ -694,7 +802,7 @@ function playRound(
   }
   return finishRound(result);
 
-  function resetClassAction() {
+  function resetClassAction(result: BattleState['result']) {
     if (classAction.kind === 'cleric' && classAction.pacts)
       classAction = { ...classAction, pacts: { ...classAction.pacts, ranks: {} } };
     if (classAction.kind === 'cleric' && classAction.path === 'priest')
@@ -702,7 +810,13 @@ function playRound(
     if (classAction.kind === 'momentum')
       classAction = {
         ...classAction,
-        stacks: 0n,
+        stacks:
+          classAction.blade && result !== 'defeat'
+            ? result === 'escaped'
+              ? classAction.blade.unspent
+              : classAction.stacks
+            : 0n,
+        ...(classAction.blade && { blade: undefined }),
         currentResources: mode === 'expedition' ? classAction.currentResources : 0,
       };
     if (classAction.kind === 'exploit')
@@ -738,7 +852,12 @@ function playRound(
       : state.turnOrder;
   }
   function finishRound(result: BattleState['result']): BattleState {
-    if (result !== 'active') resetClassAction();
+    // A defeated enemy cannot act again. Hold rewards until the debt is settled.
+    if (result === 'victory' && raging(classAction)) {
+      tickAid();
+      result = 'active';
+    }
+    if (result !== 'active') resetClassAction(result);
     const active = result === 'active';
     if (active && state.activeBind) rolls.push({ kind: 'bindExpired' });
     if (active && bossEffects.gazeActive) rolls.push({ kind: 'bossGazeExpired' });

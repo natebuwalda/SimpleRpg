@@ -24,7 +24,7 @@ export function mapHeader(
 ${expedition ? `<div class="map-route"><span>${expedition.routeName}</span><h1>${expedition.node}</h1><strong aria-label="Fortitude">${uiArtIcon('fortitude')}${expedition.fortitude} / ${expedition.maximumFortitude} Fortitude</strong></div>` : ''}
 <div class="map-summary">
 <div class="map-heading"><div class="map-identity"><strong data-hero-name role="heading" aria-level="${expedition ? 2 : 1}"></strong><span>${classLabel(character)} · Level ${progression.level}</span></div>${canChange ? skillPointIndicator(progression, true) : ''}</div>
-<div class="map-position">Position <strong aria-label="Position">${position.x}, ${position.y}</strong></div>
+<div class="map-position">${character.specialization === 'spellsword' ? '<strong>Momentum ×' + (checkpoint.bankedMomentum ?? '0') + '</strong> · ' : ''}Position <strong aria-label="Position">${position.x}, ${position.y}</strong></div>
 <div class="map-vital">${uiArtIcon('health')}<strong aria-label="Hero health">${hp} / ${maxHp} Health</strong>${battleMeter(hp, maxHp, 'health')}</div>
 <div class="map-vital">${uiArtIcon('resources')}<strong aria-label="${resource}">${balance} / ${capacity} ${resource}</strong>${battleMeter(balance, capacity, 'resources')}</div>
 </div>${effects}</div>`;

@@ -120,6 +120,36 @@ function rogueChits(
     );
 }
 
+function warriorChits(action: Extract<BattleState['classAction'], { kind: 'momentum' }>, hero: StatusChit[]) {
+  if (action.stacks > 0n)
+    add(
+      hero,
+      'momentum',
+      `Momentum ×${action.stacks}`,
+      action.blade
+        ? 'Each enchanted Strike spends one Momentum. Escape keeps only unspent starting stacks.'
+        : action.path === 'berserker'
+          ? action.debt !== undefined
+            ? 'Each stack adds three attack dice during Rage. Rampage doubles this bonus.'
+            : 'Each stack adds two Strike dice. Attack or use Momentum to keep stacks.'
+          : 'Each stack adds one die to Strike and Defense. Momentum clears when the fight ends.',
+      'positive',
+    );
+  if (action.blade?.enchantment) {
+    const { enchantment, tier } = action.blade;
+    add(
+      hero,
+      'enchantment',
+      enchantment === 'flame' ? 'Flame active' : 'Siphon active',
+      (enchantment === 'flame'
+        ? 'Any attack success applies Harm ' + tier + '.'
+        : 'Heal up to ' + tier + ' Health from damage dealt.') +
+        ' Select the active enchantment to release it for free.',
+      'positive',
+    );
+  }
+}
+
 export function combatStatusChits(battle: BattleState): Record<StatusSide, StatusChit[]> {
   const hero: StatusChit[] = [],
     enemy: StatusChit[] = [];
@@ -136,16 +166,7 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
     if (action.ward)
       add(hero, 'deliverance', 'Deliverance', 'Blocks the next damaging attack this fight.', 'positive');
   }
-  if (action.kind === 'momentum' && action.stacks > 0n)
-    add(
-      hero,
-      'momentum',
-      `Momentum ×${action.stacks}`,
-      action.path === 'berserker'
-        ? 'Each stack adds two Strike dice. Attack or use Momentum to keep stacks.'
-        : 'Each stack adds one die to Strike and Defense. Momentum clears when the fight ends.',
-      'positive',
-    );
+  if (action.kind === 'momentum') warriorChits(action, hero);
   if (action.kind === 'nuke' && action.path === 'abjurer' && action.bombs)
     add(
       hero,

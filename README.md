@@ -14,7 +14,7 @@ A small browser RPG. Create a character, explore eight biomes, collect gear, and
 2. Tap the movement controls or use arrows/WASD. Step onto a monster to fight it. The first map is a Forest tutorial with three Slimes and an optional boss.
 3. Use **Character** to equip gear or spend Skill points. Check side paths for treasure and visit shops to buy supplies or sell spare gear.
 
-### Iteration 39 path playtest
+### Iteration 40 path playtest
 
 In local development (`npm run dev`) and Acceptance, open **Your adventures → View → Playtest console** on a saved character. Choose the level and Adventure wave independently. The defaults are level 10 and Wave 16. **Create test copy** uses a spare roster slot and opens the copy for path selection. The original character, Adventure and Exploration runs stay intact.
 
@@ -51,10 +51,14 @@ At level 10 or later, open **Your adventures → View → Choose Wizard path**. 
 
 Open **Your adventures → View → Choose Warrior path** at level 10 or later. Cancel to keep playing as a Warrior. Use **Switch Warrior path** from the same screen to compare builds between fights. The choice applies to Adventure and Explore. Look for the new portrait, walking frames and battle stance after choosing or switching paths. Existing characters start undecided. The test uses an optional field in the shared character record and keeps the v29 save key.
 
-Both paths gain Stamina on Strike and when taking damage. Both keep the Momentum action. These values are provisional.
+All three Warrior paths gain Stamina on Strike and when taking damage. They keep the Momentum action. These values are provisional.
 
 - **Champion** keeps Execute and balanced Momentum. Each 10 on a hero attack or Defense roll adds two dice, including bonus tens, up to 1,024 total dice in that roll. Rally spends a turn and all stacks to recover 5% of maximum Health per stack, rounding the total up.
 - **Berserker** replaces Execute with Bloodlust and Second Wind. Bloodlust requires a melee weapon, Momentum and at least one Stamina. It spends all Stamina even on a miss. One or more Strike successes refresh Harm for two enemy turns at the current stack count, then grant one Momentum, even if Defense blocks all damage. Each stack adds two Strike dice and no Defense. Attacking or using Momentum preserves stacks. Second Wind spends a turn and all stacks to recover 10% of maximum Health per stack, rounding the total up. Other completed turns cost half the stacks, rounded up.
+  - **Rage** is a free Melee form. Keep Defense, gain three attack dice per Momentum and defer incoming damage as uncapped Damage Debt. Healing pays Debt first. Gear still works. No escape, ordinary items or stack decay in Rage.
+  - **Frenzy** attacks twice at 75% of the pool (round down). **Reckless Blow** spends one Stamina and adds Defense to attack, leaving zero Defense for the entire round. Either action earns one Stamina and at most one Momentum, which requires Health damage. **Bloodlust** still works. **Blood Feast** consumes Harm to recover its tier times remaining ticks.
+  - **Rampage** strikes with six bonus dice per stack and clears all stacks. Debt settles immediately, even on a miss or killing blow. Other wins in Rage grant one **Come Down** turn. Active Aid ticks, then choose Second Wind, Blood Feast, a Health potion or Accept the Pain. Fatal Debt means defeat without rewards.
+- **Spellsword** replaces Execute and passive Momentum dice with two melee enchantments. Strike earns Stamina only. Use Momentum to build one stack even on a miss. It costs one Stamina per existing stack, so the first stack is free. Select Flame or Siphon for free, switch directly or select the active enchantment again to turn it off. Each enchanted Strike spends one stack, even on a miss. Flame applies weapon-tier Harm for two enemy turns on any attack success, even if blocked. Siphon heals actual Health damage up to weapon tier. After spending the last stack, select Release Flame or Release Siphon for free before using Strike or Momentum again. Victory banks all remaining stacks. Escape keeps only unspent starting stacks, which are spent first. Each fight starts unenchanted. Adventure and Explore keep separate balances. Defeat, Restart and switching away clear the relevant stacks.
 
 Choose **Explore** to take a character on expeditions through Fernwood Trail, Reedwater Reach, and Redstone Pass. Your character shares equipment, supplies, and progression across modes. Your Adventure keeps its own health, position, and defeated monsters.
 

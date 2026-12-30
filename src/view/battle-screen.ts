@@ -1,3 +1,4 @@
+import { raging, rageDice, windValue, feastValue } from '../game/rage';
 import { withElixir } from '../game/consumable-effects';
 import { MUG_ITEM_STACKS } from '../game/loot';
 import { isPact } from '../game/cultist';
@@ -26,6 +27,8 @@ import { turnResult } from './turn-details';
 
 function turnOrderDetails(model: BattleViewModel, enemyName: string, heroPortrait: string): string {
   const battle = model.state;
+  if (!battle.enemyHp && raging(battle.classAction))
+    return '<section class="turn-order"><h2>Come Down</h2><p>One action before Debt settles.</p></section>';
   const { turnOrder } = battle;
   const first = model.firstCombatant;
   const afterOpening = model.openingOrder;
@@ -122,16 +125,40 @@ function roguePreview({ state, mugGold, enemyDefense, projectedResources }: Batt
   return '<div class="battle-class-values"><span aria-label="Mug reward">Mug · ' + text + '</span></div>';
 }
 
+function enchantmentPreview(
+  blade: NonNullable<Extract<BattleViewModel['state']['classAction'], { kind: 'momentum' }>['blade']>,
+  stacks: bigint,
+) {
+  const { tier, enchantment, unspent } = blade;
+  const effect =
+    enchantment === 'flame'
+      ? 'Flame · Harm ' + tier + ' on any success'
+      : enchantment === 'siphon'
+        ? 'Siphon · Heal up to ' + tier + ' Health from damage dealt'
+        : 'Strike builds Stamina · Momentum costs ' + stacks + ' Stamina';
+  return (
+    '<div class="battle-class-values"><span>' +
+    effect +
+    '</span><span>Momentum ×' +
+    stacks +
+    ' · ' +
+    unspent +
+    ' kept on escape</span><span>Toggle freely. Enchanted Strikes spend 1 stack even on a miss.</span></div>'
+  );
+}
+
 function classBattleDetails(model: BattleViewModel): string {
   const { classAction: action } = model.state;
   switch (action.kind) {
     case 'momentum': {
       const pools = model.pools;
       const attack = OFFENSIVE_ACTIONS[model.state.offense].label;
+
+      if (action.blade) return enchantmentPreview(action.blade, action.stacks);
       const bloodlust = model.availability.find(({ action }) => action === 'bloodlust');
       return `<div class="battle-class-values"><span aria-label="Momentum cost">Momentum${model.state.meleeWeapon ? ' ' + momentumAttackDice(pools.attack) + 'd10' : ''} · Cost ${action.stacks}</span>
         <span aria-label="Battle ${attack} and Defense">${attack} ${pools.attack}d10 · Defense ${pools.defense}d10</span>
-        ${bloodlust ? `<span>Bloodlust · ${bloodlust.reason ?? `Harm ${action.stacks} · Cost ${model.projectedResources} (all)`}</span>` : `<span aria-label="Execute threshold">Execute requires target Health below ${model.projectedResources}</span>`}</div>`;
+        ${bloodlust ? `<span>Rage is free. Gain 3 attack dice per stack. Delay damage until Rampage or one recovery turn after victory. No items or escape during Rage.</span><span>Bloodlust · ${bloodlust.reason ?? `Harm ${action.stacks} · Cost ${model.projectedResources} (all)`}</span>` : `<span aria-label="Execute threshold">Execute requires target Health below ${model.projectedResources}</span>`}</div>`;
     }
     case 'exploit':
       return roguePreview(model);
@@ -200,7 +227,56 @@ function openingForecast({ state, enemyDefense, pools, wolf }: BattleViewModel) 
   return recon + (wolf ? ' Wolf attacks cost 1.' : '');
 }
 
-function battleControls({ wolf, state, pools }: BattleViewModel) {
+function debtMeter({ state }: BattleViewModel) {
+  const a = state.classAction;
+  if (!raging(a)) return '';
+  const left = state.heroHp - a.debt;
+  const forecast =
+    left > 0 ? left + ' Health after release' : 'Fatal on release · Recover ' + (1 - left) + ' to survive';
+  return (
+    '<div class="rage-debt" data-fatal="' +
+    (left <= 0) +
+    '"><strong>Rage · Debt ' +
+    a.debt +
+    '</strong> · ' +
+    forecast +
+    '<meter aria-label="Damage Debt" min="0" max="' +
+    Math.max(a.debt, state.heroHp) +
+    '" value="' +
+    a.debt +
+    '"></meter></div>'
+  );
+}
+function rageInfo(state: BattleViewModel['state'], pools: BattleViewModel['pools']) {
+  const a = state.classAction;
+  if (!raging(a)) return '';
+  const feast = 'Blood Feast consumes Harm for up to ' + feastValue(state) + ' recovery.';
+  if (!state.enemyHp)
+    return (
+      '<h2>Come Down</h2><p>Second Wind recovers up to ' +
+      windValue(state.maxHeroHp, a.stacks) +
+      '. ' +
+      feast +
+      ' Use a Health potion from Items or accept the remaining Debt. Healing pays Debt first.</p>'
+    );
+  const dice = (c: 'frenzy' | 'recklessBlow' | 'rampage') =>
+    rageDice(c, pools.attack, pools.defense, a.stacks) + 'd10';
+  return (
+    '<h2>Rage</h2><p>Frenzy 2 × ' +
+    dice('frenzy') +
+    ' · Reckless Blow ' +
+    dice('recklessBlow') +
+    ' costs 1 Stamina and leaves 0 Defense this round. Each earns 1 Stamina even on a miss. Deal Health damage to gain 1 Momentum per action.</p><p>Bloodlust spends all Stamina for Harm ' +
+    a.stacks +
+    ' on any success. ' +
+    feast +
+    '</p><p>Rampage ' +
+    dice('rampage') +
+    ' spends all stacks and settles Debt immediately, even on victory. Any other victory grants one recovery turn.</p>'
+  );
+}
+function battleControls({ wolf, state, pools, attackReason }: BattleViewModel) {
+  if (raging(state.classAction)) return { basic: '', run: '', info: rageInfo(state, pools) };
   if (wolf)
     return {
       basic: '',
@@ -211,12 +287,20 @@ function battleControls({ wolf, state, pools }: BattleViewModel) {
   const attack = actionArtIcon(offense) + OFFENSIVE_ACTIONS[offense].label;
   return {
     basic:
-      '<button class="primary" data-combat-command data-action="' + offense + '">' + attack + '</button>',
+      '<button class="primary" data-combat-command data-action="' +
+      offense +
+      '"' +
+      (attackReason ? ' disabled data-unavailable aria-describedby="attack-reason"' : '') +
+      '>' +
+      attack +
+      '</button>',
     run: '<button data-combat-command data-action="run">' + actionArtIcon('run') + 'Run</button>',
     info:
       '<div class="basic-attack"><h2>' +
       attack +
-      '</h2><p>Attack pool <strong>' +
+      '</h2>' +
+      (attackReason ? '<p id="attack-reason">' + attackReason + '</p>' : '') +
+      '<p>Attack pool <strong>' +
       pools.attack +
       'd10</strong> · ' +
       resourceName(state.baseCharacter) +
@@ -235,7 +319,11 @@ export function battleScreen(
   const availability = model.availability.filter(({ action }) => !isMiracle(action) && !isPact(action));
   const actionButtons = availability
     .map(({ action, reason, label }) => {
-      return `<button data-combat-command data-action="${action}" ${action === 'study' || action === 'discharge' ? 'aria-haspopup="dialog"' : ''} ${reason ? `disabled data-unavailable aria-describedby="${action}-reason"` : ''}>${actionArtIcon(action)}${label}</button>`;
+      const toggle =
+        actionState.kind === 'momentum' && (action === 'flame' || action === 'siphon')
+          ? ' aria-pressed="' + (actionState.blade?.enchantment === action) + '"'
+          : '';
+      return `<button data-combat-command data-action="${action}"${toggle} ${action === 'study' || action === 'discharge' ? 'aria-haspopup="dialog"' : ''} ${reason ? `disabled data-unavailable aria-describedby="${action}-reason"` : ''}>${actionArtIcon(action)}${label}</button>`;
     })
     .join('');
   const actionReasons = availability
@@ -260,7 +348,7 @@ export function battleScreen(
       <div class="battle-vital">${uiArtIcon('resources')}<p class="combatant-meta" aria-label="${resourceName(character)}">${actionState.currentResources} / ${actionState.maxResources} ${resourceName(character)}</p>
       ${actionState.kind === 'cleric' ? '' : battleMeter(actionState.currentResources, actionState.maxResources, 'resources')}</div>
       ${devotionMeter(actionState)}
-      ${wizardFocus(model)}
+      ${wizardFocus(model)}${debtMeter(model)}
       ${heroStatus}
     </section>
     <section class="combatant combat-enemy" aria-labelledby="combat-enemy-name" ${model.firstCombatant === 'enemy' ? 'data-acts-first' : ''}>
@@ -270,7 +358,7 @@ export function battleScreen(
       ${battleMeter(battle.enemyHp, battle.enemy.stats.maxHp, 'health')}</div>
       ${enemyStatus}
     </section>
-  </div>${encounter.cue ?? ''}${turnOrderDetails(model, enemyName, heroPortrait)}
+  </div>${battle.enemyHp ? (encounter.cue ?? '') : ''}${turnOrderDetails(model, enemyName, heroPortrait)}
   <p class="battle-location"><strong>${state.checkpoint.world.tileset}</strong><span>${waveLabel}</span></p>
   <p class="battle-nameplate" data-hero-name aria-hidden="true"></p></div>
   <div class="context-region">${devotionPreview(model)}${actionState.kind === 'nuke' ? classBattleDetails(model) : ''}<div class="actions four-combat-actions">${controls.basic}
@@ -282,7 +370,7 @@ export function battleScreen(
   </dialog>
   <div class="combat-command-info"><div class="combat-command-options">${controls.info}
   ${actionReasons}</div></div></div></div>
-  <div class="detail-region"><div class="battle-extra">${encounter.mechanics}${actionState.kind !== 'nuke' ? classBattleDetails(model) : ''}
+  <div class="detail-region"><div class="battle-extra">${battle.enemyHp ? encounter.mechanics : ''}${actionState.kind !== 'nuke' && !raging(actionState) ? classBattleDetails(model) : ''}
   ${battle.heroPending ? '<p class="action-reason">Choose another action to finish this turn.</p>' : ''}
-  ${model.wolf ? '' : gearActionsPanel(battle, bindDraft, enemyName)}</div></div>`;
+  ${model.wolf || !battle.enemyHp ? '' : gearActionsPanel(battle, bindDraft, enemyName)}</div></div>`;
 }

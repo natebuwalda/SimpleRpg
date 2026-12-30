@@ -1,7 +1,7 @@
 import type { ClassId } from './combat-actions';
 
 const SPECIALIZATION_LEVEL = 10;
-const WARRIOR_PATHS = { champion: 'Champion', berserker: 'Berserker' } as const;
+const WARRIOR_PATHS = { champion: 'Champion', berserker: 'Berserker', spellsword: 'Spellsword' } as const;
 const roguePaths = {
   masterThief: 'Master Thief',
   archer: 'Archer',
@@ -25,6 +25,14 @@ export type RoguePath = keyof typeof roguePaths;
 export type WizardPath = keyof typeof wizardPaths;
 export type ClassPath = keyof typeof PATH_NAMES;
 
+// Combat uses bigint. Store decimal text so saves round-trip without a numeric cap.
+export function validMomentum(value: unknown, path?: ClassPath) {
+  return (
+    value === undefined ||
+    (path === 'spellsword' && typeof value === 'string' && /^(0|[1-9][0-9]*)$/.test(value))
+  );
+}
+
 export function isWarriorPath(value: unknown): value is WarriorPath {
   return typeof value === 'string' && Object.hasOwn(WARRIOR_PATHS, value);
 }
@@ -36,7 +44,7 @@ export function isWizardPath(value: unknown): value is WizardPath {
 }
 export function pathsFor(classId: ClassId): ClassPath[] {
   if (classId === 'rogue') return ['masterThief', 'archer', 'assassin', 'scout'];
-  if (classId === 'warrior') return ['champion', 'berserker'];
+  if (classId === 'warrior') return ['champion', 'berserker', 'spellsword'];
   if (classId === 'cleric') return ['hierophant', 'paladin', 'priest', 'cultist'];
   if (classId === 'wizard') return ['archmage', 'evoker', 'abjurer'];
   return [];

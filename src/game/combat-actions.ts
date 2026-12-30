@@ -32,7 +32,15 @@ export type ClassAction =
   | PaladinStrike
   | 'rally'
   | 'secondWind'
+  | 'rage'
+  | 'frenzy'
+  | 'recklessBlow'
+  | 'bloodFeast'
+  | 'rampage'
+  | 'acceptPain'
   | 'bloodlust'
+  | 'flame'
+  | 'siphon'
   | 'momentum'
   | 'discharge'
   | 'meditation'
@@ -57,6 +65,8 @@ export const CombatCommand = {
   Melee: 'melee',
   Magic: 'magic',
   Ranged: 'ranged',
+  Flame: 'flame',
+  Siphon: 'siphon',
   Momentum: 'momentum',
   Discharge: 'discharge',
   Meditation: 'meditation',
@@ -98,6 +108,12 @@ export const CombatCommand = {
   Smite: 'smite',
   Execute: 'execute',
   Rally: 'rally',
+  Rage: 'rage',
+  Frenzy: 'frenzy',
+  RecklessBlow: 'recklessBlow',
+  BloodFeast: 'bloodFeast',
+  Rampage: 'rampage',
+  AcceptPain: 'acceptPain',
   Bloodlust: 'bloodlust',
   SecondWind: 'secondWind',
   Prepare: 'prepare',
@@ -156,6 +172,27 @@ export const CLASS_ACTION_DEFINITIONS = {
     label: 'Rally',
     description: 'Spend all Momentum to restore 5% of max Health per stack, rounded up.',
   },
+  rage: {
+    label: 'Rage',
+    description:
+      'Enter freely with a Melee weapon. Each stack adds three attack dice. Defer damage as Debt. Healing pays Debt first. Rampage to leave, or win for one recovery turn.',
+  },
+  frenzy: {
+    label: 'Frenzy',
+    description: 'Two attacks at 75% dice each. Gain one Momentum if either damages Health.',
+  },
+  recklessBlow: {
+    label: 'Reckless Blow',
+    description:
+      'Spend one Stamina. Add Defense to attack and lose Defense this round. Gain one Momentum on Health damage.',
+  },
+  bloodFeast: { label: 'Blood Feast', description: 'Consume remaining Harm to recover its total value.' },
+  rampage: {
+    label: 'Rampage',
+    description:
+      'Strike with six bonus dice per Momentum. Spend all stacks and settle Debt immediately, even on victory.',
+  },
+  acceptPain: { label: 'Accept the Pain', description: 'Settle Damage Debt without healing.' },
   bloodlust: {
     label: 'Bloodlust',
     description:
@@ -164,6 +201,16 @@ export const CLASS_ACTION_DEFINITIONS = {
   secondWind: {
     label: 'Second Wind',
     description: 'Spend all Momentum to restore 10% of max Health per stack, rounded up.',
+  },
+  flame: {
+    label: 'Flame',
+    description:
+      'Toggle freely. Each Strike spends one Momentum, even on a miss. Any attack success applies weapon-tier Harm for two enemy turns, even if blocked.',
+  },
+  siphon: {
+    label: 'Siphon',
+    description:
+      'Toggle freely. Each Strike spends one Momentum, even on a miss. Recover Health equal to Health damage dealt, up to weapon tier.',
   },
   momentum: {
     label: 'Momentum',
@@ -351,8 +398,9 @@ export function classActions({
   if (specialization === 'archmage') return ['nuke', 'study', 'meditation'];
   if (specialization === 'evoker') return ['explosion', 'study'];
   if (specialization === 'abjurer') return ['study', 'discharge'];
+  if (specialization === 'spellsword') return ['momentum', 'flame', 'siphon'];
   if (specialization === 'champion') return ['momentum', 'execute', 'rally'];
-  if (specialization === 'berserker') return ['momentum', 'bloodlust', 'secondWind'];
+  if (specialization === 'berserker') return ['momentum', 'bloodlust', 'secondWind', 'rage'];
   return CLASS_DEFINITIONS[classId].classActions;
 }
 

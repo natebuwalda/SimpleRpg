@@ -70,7 +70,7 @@ export interface Ui {
 export function mountUi(root: HTMLElement, acceptance = false, testing = acceptance): Ui {
   root.innerHTML = `
     <main class="game-shell" data-mode="title">
-      <header><span class="wordmark">SIMPLE RPG</span><span class="map-mode-title"></span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 39</span></header>
+      <header><span class="wordmark">SIMPLE RPG</span><span class="map-mode-title"></span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 40</span></header>
       <p id="combat-announcement" class="sr-only" role="status" aria-label="Combat result" aria-atomic="true"></p>
       <section class="play-area">
         <div class="world-frame scene-region"><p class="map-scene-caption" aria-hidden="true"></p><div id="canvas" role="img" aria-label="Forest overworld"></div></div>
@@ -739,6 +739,9 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
                 itemFallback ??
                 root.querySelector<HTMLButtonElement>('[data-direction="up"]:not(:disabled)') ??
                 root.querySelector<HTMLButtonElement>('.four-combat-actions .primary:not(:disabled)') ??
+                root.querySelector<HTMLButtonElement>(
+                  '.four-combat-actions [aria-pressed="true"]:not(:disabled)',
+                ) ??
                 root.querySelector<HTMLButtonElement>('#screen button:not(:disabled)'));
           next?.focus({ preventScroll: true });
         }

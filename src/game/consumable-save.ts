@@ -1,3 +1,4 @@
+import { validMomentum } from './specialization';
 import { addMugItem, type VictoryAward } from './loot';
 import { BossRoomAccess } from './boss-room';
 import { parseConsumableInventory, readConsumable } from './consumables';
@@ -44,6 +45,13 @@ function sameState(previous: ConsumableState, next: ConsumableState): boolean {
   );
 }
 
+export function validMomentumSettlement(previous: Checkpoint, outcome: EncounterSettlement) {
+  const value = outcome.bankedMomentum;
+  if (!validMomentum(value, previous.character.specialization)) return false;
+  if (outcome.result === 'escaped') return BigInt(value ?? 0) <= BigInt(previous.bankedMomentum ?? 0);
+  return outcome.result !== 'defeat' || BigInt(value ?? 0) === 0n;
+}
+
 function validWithoutJournal(
   previous: Checkpoint,
   next: Checkpoint,
@@ -51,6 +59,7 @@ function validWithoutJournal(
   status: 'active' | 'defeated',
 ): boolean {
   return (
+    previous.bankedMomentum === next.bankedMomentum &&
     sameState(previous, next) &&
     (!defeated.length || (!previous.overextended && !previous.activeElixir && !previous.warriorCharge)) &&
     (status !== 'defeated' || (!previous.overextended && !previous.warriorCharge))
@@ -74,9 +83,10 @@ export function validateSettlements(
   );
   if (new BossRoomAccess(previous).status === 'open') living.add('boss');
   let items: ConsumableState = previous;
+  let bankedMomentum = previous.bankedMomentum;
   let wins = 0;
   let lost = false;
-  for (const outcome of settlements) {
+  for (const outcome of settlements as readonly EncounterSettlement[]) {
     if (
       !outcome ||
       lost ||
@@ -85,6 +95,8 @@ export function validateSettlements(
       (outcome.result !== 'escaped' && outcome.result !== 'victory' && outcome.result !== 'defeat')
     )
       return false;
+    if (!validMomentumSettlement({ ...previous, bankedMomentum }, outcome)) return false;
+    bankedMomentum = outcome.bankedMomentum;
     const replayed = new Consumables(items).replay(outcome);
     if (!replayed) return false;
     items = replayed;
@@ -96,5 +108,10 @@ export function validateSettlements(
     }
     lost = outcome.result === 'defeat';
   }
-  return wins === defeated.length && lost === (status === 'defeated') && sameState(items, next);
+  return (
+    bankedMomentum === next.bankedMomentum &&
+    wins === defeated.length &&
+    lost === (status === 'defeated') &&
+    sameState(items, next)
+  );
 }

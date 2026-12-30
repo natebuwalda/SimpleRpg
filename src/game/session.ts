@@ -119,6 +119,7 @@ function moveHero(
         enemy,
         rng,
         currentResources: state.checkpoint.currentResources,
+        bankedMomentum: state.checkpoint.bankedMomentum,
         gearActions: loadout.actionTiers,
         items: new Consumables(state.checkpoint).snapshot(),
         weapon: {
@@ -163,21 +164,28 @@ function finishBattleTurn(
   if (battle.result === 'active') return { ...state, battle };
   const { enemy } = battle;
   const identity = enemy.kind === 'boss' ? { enemyBossId: enemy.bossId } : { enemySpecies: enemy.species };
+  const { classAction } = battle;
+  const momentum =
+    classAction.kind === 'momentum' && classAction.path === 'spellsword'
+      ? { bankedMomentum: classAction.stacks.toString() }
+      : {};
   const settlement: EncounterSettlement = {
     encounterId: state.encounterId,
     result: battle.result,
     used: battle.consumed,
+    ...momentum,
   };
   const items = new Consumables(battle.items).finishEncounter(settlement);
   const changedItems =
     battle.consumed.length > 0 ||
     state.checkpoint.warriorCharge > 0 ||
     (battle.result === 'defeat' && state.checkpoint.overextended > 0);
-  const { classAction } = battle;
-  const resources =
-    mode === 'expedition' || classAction.kind === 'cleric' || classAction.kind === 'exploit'
+  const resources = {
+    ...momentum,
+    ...(mode === 'expedition' || classAction.kind === 'cleric' || classAction.kind === 'exploit'
       ? { currentResources: classAction.currentResources }
-      : {};
+      : {}),
+  };
   if (battle.result === 'escaped') return escapeBattle();
   if (battle.result === 'victory') return winBattle();
   return {
@@ -217,7 +225,9 @@ function finishBattleTurn(
         position: state.returnPosition,
         hp: battle.heroHp,
       }),
-      ...(changedItems || mode === 'expedition' ? { settlement } : {}),
+      ...(changedItems || momentum.bankedMomentum !== undefined || mode === 'expedition'
+        ? { settlement }
+        : {}),
       ...(lastTurn ? { lastTurn, ...identity } : {}),
     };
   }

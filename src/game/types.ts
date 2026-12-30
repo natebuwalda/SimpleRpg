@@ -67,6 +67,7 @@ export type Checkpoint = ConsumableState & {
   position: Position;
   hp: number;
   currentResources?: number;
+  bankedMomentum?: string;
   completedEncounterIds: EncounterId[];
   progression: ProgressionData;
   initialWorld: WorldDefinition;
@@ -128,6 +129,7 @@ export type TurnRolls = readonly (
       currentResources: number;
     }
   | { kind: 'exploit'; damage: number; stacks: bigint; resourceGain: number; currentResources: number }
+  | { kind: 'spellStrike'; enchantment: 'flame' | 'siphon'; amount: number }
   | { kind: 'momentum'; stacks: bigint; cost: number; currentResources: number }
   | { kind: 'meditation'; amount: number; currentResources: number }
   | { kind: 'aura'; slot: 'immolation' | 'celerity' | 'enfeeblement'; amount: number; roll: PoolRoll }
@@ -182,6 +184,10 @@ export type TurnRolls = readonly (
   | { kind: 'execute' }
   | { kind: 'rally' | 'secondWind'; amount: number }
   | { kind: 'bloodlust'; cost: number; tier: number }
+  | { kind: 'rageDebt'; added: number; total: number }
+  | { kind: 'rageEnd'; debt: number; deathByVictory: boolean }
+  | { kind: 'rageAttack'; command: 'frenzy' | 'recklessBlow' | 'rampage'; gained: boolean }
+  | { kind: 'bloodFeast'; amount: number }
   | { kind: 'momentumLost'; stacks: bigint }
   | { kind: 'affixCast'; affix: GearAffix; cost: number; duration: number }
   | { kind: 'affixTick'; affix: TimedAffix; amount: number; remaining: number }
@@ -214,7 +220,13 @@ export type TurnRolls = readonly (
   | ({ kind: 'smite' } & ResourceActionRoll)
 )[];
 export type BattleClassAction = { currentResources: number; maxResources: number } & (
-  | { kind: 'momentum'; stacks: bigint; path?: import('./specialization').WarriorPath }
+  | {
+      kind: 'momentum';
+      stacks: bigint;
+      path?: import('./specialization').WarriorPath;
+      debt?: number;
+      blade?: { tier: number; enchantment: 'flame' | 'siphon' | null; unspent: bigint };
+    }
   | {
       kind: 'nuke';
       path?: import('./specialization').WizardPath;

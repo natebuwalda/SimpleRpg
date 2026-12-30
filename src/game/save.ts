@@ -10,7 +10,7 @@ import { isBiomeCapstone, parseBiomeRotation } from './biome-rotation';
 import type { Checkpoint } from './types';
 import { decodeRecord, parsePlacedProgress, parseInitialWorld } from './save-validation';
 import { Character, createStarterCharacter, isValidCharacter, isValidLegacyCharacter } from './character';
-import { canChoosePath } from './specialization';
+import { canChoosePath, validMomentum } from './specialization';
 import { migrateEquipment } from './legacy-equipment';
 import { Equipment, parseGearInventory, parseGearLoadout } from './gear';
 import { CURRENT_ROSTER_VERSION, type PreviousRosterVersion } from './save-keys';
@@ -86,17 +86,21 @@ function parseBelongings(
 }
 
 function parseResources(
-  currentResources: unknown,
-  classId: Checkpoint['character']['classId'],
+  save: RawSave,
+  character: Checkpoint['character'],
   resourceCapacity: number,
   items: NonNullable<ReturnType<typeof parseBelongings>>['items'],
 ) {
   if (
+    !validMomentum(save.bankedMomentum, character.specialization) ||
     items.warriorCharge > resourceCapacity ||
-    (items.warriorCharge > 0 && (classId !== 'warrior' || !items.overextended))
+    (items.warriorCharge > 0 && (character.classId !== 'warrior' || !items.overextended))
   )
     return null;
-  let resources: Pick<Checkpoint, 'currentResources'> = {};
+  const { currentResources, bankedMomentum } = save;
+  const { classId } = character;
+  const resources: Pick<Checkpoint, 'currentResources' | 'bankedMomentum'> = {};
+  if (typeof bankedMomentum === 'string') resources.bankedMomentum = bankedMomentum;
   if (classId === 'cleric' || classId === 'rogue') {
     if (
       typeof currentResources !== 'number' ||
@@ -105,7 +109,7 @@ function parseResources(
       currentResources > resourceCapacity
     )
       return null;
-    resources = { currentResources };
+    resources.currentResources = currentResources;
   } else if (currentResources !== undefined) return null;
   return resources;
 }
@@ -291,7 +295,7 @@ function parseHeroState(v: RawSave, version: SaveVersion) {
   const { maxHp, resourceCapacity } = new Character(
     legacy ? savedHero : withElixir(new Equipment(equipment).applyTo(savedHero), items.activeElixir),
   ).stats;
-  const resources = parseResources(v.currentResources, classId, resourceCapacity, items);
+  const resources = parseResources(v, character, resourceCapacity, items);
   if (!resources) return null;
   return {
     character,
@@ -381,6 +385,7 @@ function parseVersionedCheckpoint(
     ...(initialSecretSearch && { initialSecretSearch }),
     ...(typeof initialChestOpened === 'boolean' ? { initialChestOpened } : {}),
     ...(blessing && { blessing }),
+    ...resources,
     hp: Math.min(progress.hp, limits.maxHp + blessing),
     ...(resources.currentResources === undefined
       ? {}

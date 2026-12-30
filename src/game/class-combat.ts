@@ -1,3 +1,4 @@
+import { windValue } from './rage';
 import {
   isStudySlot,
   meditationRecovery,
@@ -78,10 +79,29 @@ interface ClassStrategy<K extends BattleClassAction['kind']> {
   play(action: Extract<BattleClassAction, { kind: K }>, turn: Turn): Outcome | undefined;
 }
 const unavailable = 'This action is unavailable for your class.';
+function momentumReason(
+  action: Extract<BattleClassAction, { kind: 'momentum' }>,
+  state: BattleState,
+  currentResources: number,
+) {
+  if (!state.meleeWeapon) return 'Momentum requires a Melee weapon.';
+  if (action.blade?.enchantment && !action.stacks) return 'Release the enchantment before building Momentum.';
+  const cost = action.stacks;
+  if (cost <= BigInt(currentResources)) return null;
+  return action.blade
+    ? 'Momentum requires ' + cost + ' Stamina. Strike to gain Stamina.'
+    : 'Momentum costs one Stamina per current stack.';
+}
+
 const warrior: ClassStrategy<'momentum'> = {
   reason(action, { state, command, currentResources }) {
     if (!classActions(state.baseCharacter).some((available) => available === command)) return unavailable;
-    if (command === 'rally' || command === 'secondWind') {
+    if (command === 'rage') return state.meleeWeapon ? null : 'Requires a Melee weapon.';
+    if (command === 'flame' || command === 'siphon') {
+      if (!state.meleeWeapon || !action.blade) return 'Requires a Melee weapon.';
+      return action.blade.enchantment === command || action.stacks > 0n ? null : 'Requires Momentum.';
+    }
+    if (['rally', 'secondWind'].includes(command)) {
       if (state.heroHp >= state.maxHeroHp) return 'Requires missing Health.';
       return action.stacks ? null : 'Requires Momentum.';
     }
@@ -90,12 +110,7 @@ const warrior: ClassStrategy<'momentum'> = {
       if (!action.stacks) return 'Requires Momentum.';
       return currentResources > 0 ? null : 'Bloodlust requires at least one Stamina.';
     }
-    if (command === CombatCommand.Momentum) {
-      if (!state.meleeWeapon) return 'Momentum requires a Melee weapon.';
-      return action.stacks <= BigInt(currentResources)
-        ? null
-        : 'Momentum costs one Stamina per current stack.';
-    }
+    if (command === CombatCommand.Momentum) return momentumReason(action, state, currentResources);
     if (command === CombatCommand.Execute)
       return state.enemyHp < currentResources
         ? null
@@ -111,8 +126,10 @@ const warrior: ClassStrategy<'momentum'> = {
       };
     }
     if (command === 'rally' || command === 'secondWind') {
-      const percent = command === 'rally' ? 5 : 10;
-      const recovery = Math.ceil((maxHeroHp * percent * Number(action.stacks)) / 100);
+      const recovery =
+        command === 'secondWind'
+          ? windValue(maxHeroHp, action.stacks)
+          : Math.ceil((maxHeroHp * Number(action.stacks)) / 20);
       const amount = Math.min(maxHeroHp - heroHp, recovery);
       return { action: { ...action, stacks: 0n }, entry: { kind: command, amount } };
     }

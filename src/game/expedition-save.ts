@@ -1,3 +1,4 @@
+import { validMomentum } from './specialization';
 import { Character } from './character';
 import { withElixir } from './consumable-effects';
 import { parseConsumables } from './consumable-save';
@@ -343,6 +344,7 @@ function validNodes(route: ExpeditionRun['route']): boolean {
 function validVitals(value: RawExpedition, typed: ExpeditionProgress, shared: SharedCharacterState): boolean {
   const { route, vitals, maps } = value.run;
   if (
+    !validMomentum(vitals.bankedMomentum, shared.character.specialization) ||
     !natural(vitals.hp) ||
     !natural(vitals.currentResources) ||
     !parseConsumables({ ...vitals, consumables: shared.consumables }) ||

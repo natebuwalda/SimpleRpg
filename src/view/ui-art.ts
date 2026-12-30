@@ -29,6 +29,8 @@ export function itemArtIcon(kind: ItemArtKind) {
 type ActionArt = CombatCommand | 'shield' | 'stealth' | 'releaseShield';
 
 const actionIcons: Partial<Record<ActionArt, string>> = {
+  flame: 'harm',
+  siphon: 'heal',
   prowl: 'stealth',
   wolfForm: 'exploit',
   humanForm: 'prepare',
@@ -63,6 +65,12 @@ const actionIcons: Partial<Record<ActionArt, string>> = {
   balance: 'study',
   explosion: 'nuke',
   discharge: 'nuke',
+  rage: 'harm',
+  frenzy: 'melee',
+  recklessBlow: 'melee',
+  bloodFeast: 'heal',
+  rampage: 'execute',
+  acceptPain: 'harm',
   bloodlust: 'harm',
   rally: 'heal',
   secondWind: 'heal',

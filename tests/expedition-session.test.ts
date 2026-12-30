@@ -344,3 +344,37 @@ test('a Master Thief earns a single Mug bonus at the effective wave tier in an e
   expect(saved?.shared).toEqual(won.shared);
   expect(changeExpedition(saved!.expedition, saved!.shared, action)).toBeNull();
 });
+test('Explore carries Spellsword stacks in local vitals and clears them on defeat', () => {
+  const { run } = open();
+  const leader = {
+    ...shared,
+    character: { ...base, specialization: 'spellsword' as const },
+    equipment: { weapon: 'weapon:melee:prowess:1' as const, armor: null },
+  };
+  const charged = { ...run, vitals: { ...run.vitals, bankedMomentum: '3' } };
+  const play: GameState = { kind: 'exploring', checkpoint: projectExpeditionMap(charged, leader)! };
+  const attempt = transitionExpeditionMap(
+    charged,
+    leader,
+    play,
+    { type: 'move', direction: 'right' },
+    zero,
+    zero,
+  )!;
+  if (attempt.play.kind !== 'battle') throw new Error('Expected battle');
+  const step = (input: Parameters<typeof transitionExpeditionMap>[2], type: 'flame' | 'melee' | 'run') =>
+    transitionExpeditionMap(charged, leader, input, { type }, zero, zero)!;
+  const flame = step(attempt.play, 'flame');
+  const spent = step(flame.play, 'melee');
+  const escaped = step(spent.play, 'run');
+  expect(escaped.run.vitals.bankedMomentum).toBe('2');
+  expect(escaped.settlement?.outcome.bankedMomentum).toBe('2');
+  expect(escaped.shared).not.toHaveProperty('bankedMomentum');
+  const lethal = {
+    ...attempt.play,
+    battle: { ...attempt.play.battle, heroHp: 1, heroPools: { attack: 0, defense: 0 } },
+  };
+  const defeat = transitionExpeditionMap(charged, leader, lethal, { type: 'melee' }, success, zero)!;
+  expect(defeat.play.kind).toBe('defeat');
+  expect(defeat.run.vitals.bankedMomentum).toBe('0');
+});

@@ -164,7 +164,12 @@ export function createCheckpoint(
 }
 
 export function restartCheckpoint(
-  { bossShortcutFromWave: _shortcut, blessing: _blessing, ...checkpoint }: Checkpoint,
+  {
+    bossShortcutFromWave: _shortcut,
+    blessing: _blessing,
+    bankedMomentum: _momentum,
+    ...checkpoint
+  }: Checkpoint,
   rng = Math.random,
 ): Checkpoint {
   const stats = new Character(equippedCharacter(checkpoint)).stats;

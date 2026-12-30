@@ -58,10 +58,11 @@ export function outcomeScreen(state: Outcome, options: OutcomeOptions): string {
     saveStatus,
   } = options;
   const won = state.kind === GameStateKind.Victory;
+  const mutual = state.lastTurn?.some((e) => e.kind === 'rageEnd' && e.deathByVictory);
   const collected = !won && debtCollected(state.lastTurn);
   const outcomeStatus =
-    () => `<div class="hero-region outcome-status"><img class="battle-hero-portrait" src="${heroPortrait}" width="128" height="128" alt=""><div class="outcome-heading"><h1 tabindex="-1">${won ? 'Victory!' : 'Defeated'}</h1>
-    ${collected ? '<p class="description"><strong>Your debts have been collected.</strong> The demon accepted payment in full.</p>' : won || state.enemyBossId || state.enemySpecies ? `<p class="description">${won ? `${enemyName} defeated.<br> ${remainingText}` : `Defeated by ${enemyName}.`}</p>` : ''}
+    () => `<div class="hero-region outcome-status"><img class="battle-hero-portrait" src="${heroPortrait}" width="128" height="128" alt=""><div class="outcome-heading"><h1 tabindex="-1">${won ? 'Victory!' : mutual ? 'Death by Victory' : 'Defeated'}</h1>
+    ${mutual ? '<p class="description">The battlefield falls silent.<br>Your enemies lie defeated.<br>Your rage subsides.<br><br>Unfortunately, you were also dead.</p>' : collected ? '<p class="description"><strong>Your debts have been collected.</strong> The demon accepted payment in full.</p>' : won || state.enemyBossId || state.enemySpecies ? `<p class="description">${won ? `${enemyName} defeated.<br> ${remainingText}` : `Defeated by ${enemyName}.`}</p>` : ''}
     </div><div class="outcome-vitals"><strong data-hero-name></strong><p aria-label="Hero health">${uiArtIcon('health')}${won ? state.checkpoint.hp : 0} / ${maxHp} Health</p>${won ? checkpointResources : ''}</div></div>
     <div class="result-region" role="region" aria-label="Current turn" ${state.lastTurn?.length ? 'tabindex="0"' : 'hidden'}><h2 class="current-turn-title">Current turn</h2>${state.lastTurn ? turnResult(state.lastTurn, enemyName, resourceName(state.checkpoint.character)) : ''}</div>`;
   return `${outcomeStatus()}

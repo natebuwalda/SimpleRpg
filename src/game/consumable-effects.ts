@@ -18,6 +18,7 @@ export type EncounterSettlement = {
   encounterId: EncounterId;
   result: 'victory' | 'escaped' | 'defeat';
   used: readonly ConsumableId[];
+  bankedMomentum?: string;
 };
 
 export function withElixir(character: CharacterData, elixir: ActiveElixir | null): CharacterData {

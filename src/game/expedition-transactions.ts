@@ -1,3 +1,4 @@
+import { validMomentumSettlement } from './consumable-save';
 import { Character } from './character';
 import { Consumables, ExplorationItems, type EncounterSettlement } from './consumable-effects';
 import type { ConsumableId } from './consumables';
@@ -23,7 +24,7 @@ import { monsterThreat } from './monster-rarity';
 import { Progression, type Rating } from './progression';
 import type { KitTier, SharedCharacterState } from './roster';
 import { STEP_OFFSETS } from './terrain';
-import { GameStateKind, type Direction, type GameState } from './types';
+import { GameStateKind, type Direction, type GameState, type Checkpoint } from './types';
 import { Wave } from './waves';
 
 export type ExpeditionStoreAction =
@@ -216,6 +217,7 @@ function updateHeroOrRoute(
           run: {
             ...run,
             vitals: {
+              ...run.vitals,
               hp,
               currentResources: currentResources ?? 0,
               activeElixir,
@@ -255,10 +257,11 @@ function updateHeroOrRoute(
 
 type FightSettlement = Extract<ExpeditionStoreAction, { type: 'settle' }>;
 
-function validSettlement(action: FightSettlement, encounterId: string) {
+function validSettlement(action: FightSettlement, encounterId: string, checkpoint: Checkpoint) {
   const { outcome, hp, currentResources } = action;
   return !(
     !outcome ||
+    !validMomentumSettlement(checkpoint, outcome) ||
     outcome.encounterId !== encounterId ||
     !Array.isArray(outcome.used) ||
     !Number.isSafeInteger(hp) ||
@@ -278,7 +281,8 @@ function settleFight(
   const { run, pendingFight } = save;
   const { outcome, hp, currentResources, loot } = action;
   const checkpoint = projectExpeditionMap(run, shared);
-  if (!pendingFight || !checkpoint || !validSettlement(action, pendingFight.encounterId)) return null;
+  if (!pendingFight || !checkpoint || !validSettlement(action, pendingFight.encounterId, checkpoint))
+    return null;
   const node = run.route.nodes[run.route.mapNode!];
   const encounter = checkpoint.world.encounters.find((monster) => monster.id === outcome.encounterId);
   if (!encounter || checkpoint.completedEncounterIds.includes(encounter.id)) return null;
@@ -287,7 +291,11 @@ function settleFight(
   if (!finished) return null;
   const { consumables, ...effects } = finished;
   let nextShared = { ...shared, consumables };
-  let nextRun = { ...run, vitals: { hp, currentResources, ...effects } };
+  const { bankedMomentum } = outcome;
+  let nextRun = {
+    ...run,
+    vitals: { hp, currentResources, ...effects, bankedMomentum },
+  };
   const rewards = [...save.rewards];
   if (outcome.result === 'victory') {
     if (

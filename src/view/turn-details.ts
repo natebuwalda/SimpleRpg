@@ -350,12 +350,39 @@ const descriptions: TurnVisitor = {
   rally(entry) {
     return `Rally: Restored ${entry.amount} Health. Spent all Momentum.`;
   },
+  rageDebt({ added, total }) {
+    return 'Deferred ' + added + ' damage. Debt ' + total + '.';
+  },
+  rageEnd({ debt }) {
+    return 'Rage ended. Paid ' + debt + ' Health in Damage Debt.';
+  },
+  bloodFeast({ amount }) {
+    return 'Blood Feast consumed Harm. Recovered ' + amount + '.';
+  },
+  rageAttack({ command, gained }) {
+    return (
+      (command === 'rampage'
+        ? 'Rampage spent all Momentum.'
+        : command === 'frenzy'
+          ? 'Frenzy.'
+          : 'Reckless Blow spent 1 Stamina.') + (gained ? ' +1 Momentum.' : '')
+    );
+  },
   secondWind(entry) {
     return `Second Wind: Restored ${entry.amount} Health. Spent all Momentum.`;
   },
   bloodlust(entry) {
     const outcome = entry.tier ? `Harm tier ${entry.tier}. +1 Momentum.` : 'Miss.';
     return `Bloodlust: ${outcome} Spent ${entry.cost} Stamina.`;
+  },
+  spellStrike({ enchantment, amount }) {
+    const effect =
+      enchantment === 'siphon'
+        ? 'Siphon restored ' + amount + ' Health.'
+        : amount
+          ? 'Flame applied tier ' + amount + ' Harm.'
+          : 'Flame missed.';
+    return effect + ' Spent 1 Momentum.';
   },
   momentumLost(entry) {
     return `Lost ${entry.stacks} Momentum.`;

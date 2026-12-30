@@ -98,6 +98,7 @@ interface BattleSetup {
   enemy: EncounterEnemy;
   rng?: RandomSource;
   currentResources?: number;
+  bankedMomentum?: string;
   gearActions?: GearActionTiers;
   items?: ConsumableState;
   weapon?: { tier?: number; offense: OffensiveAction; meleeWeapon: boolean };
@@ -126,6 +127,7 @@ class BattleFactory {
     enemy: inputEnemy,
 
     currentResources,
+    bankedMomentum,
     gearActions = {},
     items = Consumables.empty(),
     weapon = {
@@ -153,6 +155,10 @@ class BattleFactory {
     const initiative = { hero, enemy: enemyOrder };
     const turnOrder = rankRound(initiative);
     const classAction = createClassAction(character, stats, items.warriorCharge, currentResources, mode);
+    if (classAction.kind === 'momentum' && classAction.path === 'spellsword') {
+      classAction.stacks = BigInt(bankedMomentum ?? '0');
+      classAction.blade = { tier: weapon.tier ?? 1, enchantment: null, unspent: classAction.stacks };
+    }
     if (classAction.kind === 'exploit' && classAction.path === 'assassin') {
       classAction.stealthed = turnOrder[0].combatant === 'hero';
       classAction.toxinTier = Math.ceil(level / 4);
