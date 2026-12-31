@@ -130,7 +130,6 @@ export class GameScene extends Phaser.Scene {
     this.load.image('battle-scout-wolf', path + 'classes/scout-wolf-battle.png');
     for (const classId of [...Object.keys(CLASS_DEFINITIONS), ...Object.keys(PATH_NAMES)]) {
       this.load.image(`battle-${classId}`, `${path}classes/${classId}-battle.png`);
-      if (classId === 'necromancer') continue;
       this.load.spritesheet(`walk-${classId}`, `${path}classes/${classId}.png`, {
         frameWidth: MAP_FRAME_SIZE,
         frameHeight: MAP_FRAME_SIZE,

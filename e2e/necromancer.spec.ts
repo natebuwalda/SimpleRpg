@@ -34,8 +34,14 @@ test('Necromancer prepares and raises four groups, keeps them after escape and r
     await page.getByRole('radio', { name: 'Necromancer' }).check();
     await button('Choose Necromancer').click();
     await expect(page.getByLabel('Character class')).toHaveText('Necromancer');
+    const portrait = '/SimpleRpg/acceptance/sprites/classes/necromancer-portrait.png';
+    await expect(page.locator('.character-portrait')).toHaveAttribute('src', portrait);
+    const atlas = page.waitForResponse('**/sprites/classes/necromancer.png');
     await page.reload();
+    await expect(page.locator('.class-sprite')).toHaveAttribute('src', portrait);
     await button('Resume').click();
+    await expect(page.locator('.map-rail-portrait')).toHaveAttribute('src', portrait);
+    expect((await atlas).ok()).toBe(true);
     await expect(button('Raise Dead')).toBeInViewport({ ratio: 1 });
     await page.screenshot({ path: info.outputPath('map-study.png') });
     await button('Study').click();
@@ -48,6 +54,7 @@ test('Necromancer prepares and raises four groups, keeps them after escape and r
     await page.reload();
     await button('Resume').click();
     await steps(page, 'right');
+    await expect(page.locator('.battle-hero-portrait')).toHaveAttribute('src', portrait);
     await setCombatFaces(page, Array(2500).fill(1));
     await expect(button('Magic')).toBeVisible();
     await expect(button('Nuke')).toHaveCount(0);
