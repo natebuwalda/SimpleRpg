@@ -54,7 +54,7 @@ const BATTLE_HERO_SIZE = 32;
 const BATTLE_ENEMY_SIZE = 48;
 const HERO_BATTLE_FEET = 62 / RENDER_SCALE;
 const MONSTER_BATTLE_FEET = 91 / RENDER_SCALE;
-const BOSS_BATTLE_FEET: Record<BossId, number> = {
+const BOSS_BATTLE_FEET = {
   'bandit-lord': 106,
   'black-dragon': 120,
   'cave-bear': 122,
@@ -64,7 +64,10 @@ const BOSS_BATTLE_FEET: Record<BossId, number> = {
   slymok: 74,
   'stone-basilisk': 122,
   'toxic-scorpion': 106,
-};
+  sly: 74,
+  mok: 74,
+  'cave-bear-spirit': 90, // Virtual ground, seven pixels below the wisp.
+} satisfies Record<BossId | 'sly' | 'mok' | 'cave-bear-spirit', number>;
 const GLOW_PADDING = 2;
 
 function drawFallbackShop(g: Phaser.GameObjects.Graphics, kind: ShopKind, x: number, y: number) {
@@ -136,10 +139,10 @@ export class GameScene extends Phaser.Scene {
       });
     }
     for (const kind of Object.keys(SHOP_LABELS)) this.load.image(`shop-${kind}`, `${path}shops/${kind}.png`);
-    for (const boss of Object.keys(BOSSES)) {
+    for (const boss of Object.keys(BOSSES))
       this.load.image(`boss-map-${boss}`, `${path}bosses/${boss}-map.png`);
+    for (const boss of Object.keys(BOSS_BATTLE_FEET))
       this.load.image(`boss-battle-${boss}`, `${path}bosses/${boss}-battle.png`);
-    }
     for (const species of Object.keys(BESTIARY)) {
       this.load.image(`monster-map-${species}`, `${path}monsters/${species}-map.png`);
       this.load.image(`monster-battle-${species}`, `${path}monsters/${species}-battle.png`);
