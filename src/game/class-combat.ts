@@ -1,3 +1,6 @@
+import { commandReason, isHostCommand } from './undead-commands';
+import { GROUP_LIMIT, UNDEAD, isUndead, isNecromancer, raiseReason } from './undead';
+import { windValue } from './rage';
 import {
   isStudySlot,
   meditationRecovery,
@@ -78,10 +81,52 @@ interface ClassStrategy<K extends BattleClassAction['kind']> {
   play(action: Extract<BattleClassAction, { kind: K }>, turn: Turn): Outcome | undefined;
 }
 const unavailable = 'This action is unavailable for your class.';
+function momentumReason(
+  action: Extract<BattleClassAction, { kind: 'momentum' }>,
+  state: BattleState,
+  currentResources: number,
+) {
+  if (!state.meleeWeapon) return 'Momentum requires a Melee weapon.';
+  if (action.blade?.enchantment && !action.stacks) return 'Release the enchantment before building Momentum.';
+  const cost = action.stacks;
+  if (cost <= BigInt(currentResources)) return null;
+  return action.blade
+    ? 'Momentum requires ' + cost + ' Stamina. Strike to gain Stamina.'
+    : 'Momentum costs one Stamina per current stack.';
+}
+
+function enchantmentReason(
+  action: Extract<BattleClassAction, { kind: 'momentum' }>,
+  state: BattleState,
+  command: 'flame' | 'siphon',
+) {
+  if (!state.meleeWeapon || !action.blade) return 'Requires a Melee weapon.';
+  return action.blade.enchantment === command || action.stacks > 0n ? null : 'Requires Momentum.';
+}
+function guardianReason(
+  state: BattleState,
+  action: Extract<BattleClassAction, { kind: 'momentum' }>,
+  command: string,
+) {
+  const s = action.squire;
+  if (command === 'standFirm' && s?.hp === 0)
+    return action.stacks >= 3n ? null : 'Reviving your Squire requires three Momentum.';
+  if (command === 'interpose') {
+    if (!s?.hp) return 'Squire incapacitated.';
+    if (s.interpose) return 'Already protecting your Squire.';
+    return action.stacks ? null : 'Requires one Momentum.';
+  }
+  if (!action.stacks) return 'Requires Momentum.';
+  if (command === 'reprisal') return state.meleeWeapon ? null : 'Requires a Melee weapon.';
+  return state.heroHp < state.maxHeroHp || (s?.hp && s.hp < s.maxHp) ? null : 'Requires missing Health.';
+}
 const warrior: ClassStrategy<'momentum'> = {
   reason(action, { state, command, currentResources }) {
     if (!classActions(state.baseCharacter).some((available) => available === command)) return unavailable;
-    if (command === 'rally' || command === 'secondWind') {
+    if (action.path === 'guardian' && command !== 'momentum') return guardianReason(state, action, command);
+    if (command === 'rage') return state.meleeWeapon ? null : 'Requires a Melee weapon.';
+    if (command === 'flame' || command === 'siphon') return enchantmentReason(action, state, command);
+    if (['rally', 'secondWind'].includes(command)) {
       if (state.heroHp >= state.maxHeroHp) return 'Requires missing Health.';
       return action.stacks ? null : 'Requires Momentum.';
     }
@@ -90,12 +135,7 @@ const warrior: ClassStrategy<'momentum'> = {
       if (!action.stacks) return 'Requires Momentum.';
       return currentResources > 0 ? null : 'Bloodlust requires at least one Stamina.';
     }
-    if (command === CombatCommand.Momentum) {
-      if (!state.meleeWeapon) return 'Momentum requires a Melee weapon.';
-      return action.stacks <= BigInt(currentResources)
-        ? null
-        : 'Momentum costs one Stamina per current stack.';
-    }
+    if (command === CombatCommand.Momentum) return momentumReason(action, state, currentResources);
     if (command === CombatCommand.Execute)
       return state.enemyHp < currentResources
         ? null
@@ -111,8 +151,10 @@ const warrior: ClassStrategy<'momentum'> = {
       };
     }
     if (command === 'rally' || command === 'secondWind') {
-      const percent = command === 'rally' ? 5 : 10;
-      const recovery = Math.ceil((maxHeroHp * percent * Number(action.stacks)) / 100);
+      const recovery =
+        command === 'secondWind'
+          ? windValue(maxHeroHp, action.stacks)
+          : Math.ceil((maxHeroHp * Number(action.stacks)) / 20);
       const amount = Math.min(maxHeroHp - heroHp, recovery);
       return { action: { ...action, stacks: 0n }, entry: { kind: command, amount } };
     }
@@ -277,9 +319,36 @@ function dischargeReason(action: WizardAction, slot: StudySlot) {
   if (!action.slots[slot]) return 'Prepare this aura first.';
   return slot === 'retribution' && !action.bombs ? 'Take a damaging hit to charge Arcane Bomb.' : null;
 }
-function studyReason(action: WizardAction, slot: StudySlot, currentResources: number, amount?: number) {
+function heldGroup(action: WizardAction, slot: StudySlot) {
+  return isNecromancer(action) && action.host.groups.some((g) => g.kind === slot);
+}
+export function study(action: WizardAction, slot: StudySlot, amount?: number) {
+  const released = action.slots[slot];
+  const reservedResources = released > 0 || heldGroup(action, slot) ? 0 : amount!;
+  const currentResources = action.currentResources + released - reservedResources;
+  return {
+    action: {
+      ...action,
+      slots: { ...action.slots, [slot]: reservedResources },
+      ...(slot === 'retribution' && { bombs: 0 }),
+      currentResources,
+    },
+    entry: { kind: 'study' as const, slot, reservedResources, released, currentResources },
+  };
+}
+export function studyReason(
+  action: WizardAction,
+  slot: StudySlot,
+  currentResources: number,
+  amount?: number,
+) {
   if (!isStudySlot(slot) || !studySlots(action.path).includes(slot)) return unavailable;
-  if (action.slots[slot] > 0) return null;
+  if (action.slots[slot] > 0 || heldGroup(action, slot)) return null;
+  if (isUndead(slot)) {
+    if (!isNecromancer(action) || action.host.groups.length >= GROUP_LIMIT)
+      return 'Release one of your four groups first.';
+    if (!amount || amount % UNDEAD[slot].cost) return 'Reserve Mana for whole servants.';
+  }
   if (currentResources === 0) return 'Study requires available Mana.';
   const remaining = remainingPreparation(action.damage, action.slots);
   if (!remaining) return 'Preparation full. Release a slot to make room.';
@@ -292,6 +361,8 @@ function studyReason(action: WizardAction, slot: StudySlot, currentResources: nu
 }
 const wizard: ClassStrategy<'nuke'> = {
   reason(action, { command, currentResources, amount, slot = 'shield' }) {
+    if (isHostCommand(command)) return commandReason(action, command, slot, currentResources);
+    if (command === 'raiseDead') return raiseReason(action, slot);
     if (command === 'discharge') return dischargeReason(action, slot);
     if (command === 'meditation') {
       if (action.path !== 'archmage') return unavailable;
@@ -306,7 +377,7 @@ const wizard: ClassStrategy<'nuke'> = {
           ? null
           : 'Explosion requires one available Mana.';
     if (command === CombatCommand.Nuke) {
-      if (action.path === 'evoker' || action.path === 'abjurer') return unavailable;
+      if (action.path && action.path !== 'archmage') return unavailable;
       return currentResources > 0 ? null : 'Nuke requires one available Mana.';
     }
     if (command === CombatCommand.Study) return studyReason(action, slot, currentResources, amount);
@@ -314,20 +385,9 @@ const wizard: ClassStrategy<'nuke'> = {
   },
   play(action, turn) {
     if (turn.command === 'discharge') return discharge(action, turn);
-    const { command, amount, slot = 'shield', defense: enemyDefense, rng, hurtEnemy } = turn;
+    const { command, amount, slot = 'shield' } = turn;
     if (command === CombatCommand.Study) {
-      const released = action.slots[slot];
-      const reservedResources = released > 0 ? 0 : amount!;
-      const currentResources = action.currentResources + released - reservedResources;
-      return {
-        action: {
-          ...action,
-          slots: { ...action.slots, [slot]: reservedResources },
-          ...(slot === 'retribution' && { bombs: 0 }),
-          currentResources,
-        },
-        entry: { kind: 'study', slot, reservedResources, released, currentResources },
-      };
+      return study(action, slot, amount);
     }
     if (command === 'meditation') {
       const amount = meditationRecovery(action.maxResources, action.currentResources, action.slots);
@@ -338,25 +398,18 @@ const wizard: ClassStrategy<'nuke'> = {
       };
     }
     if (command !== CombatCommand.Nuke && command !== 'explosion') return;
-    const baseDamage =
-      command === 'explosion'
-        ? explosionPower(action.damage, action.slots.explosion, action.concentration)
-        : nukePower(action.damage, action.slots.nuke > 0, action.concentration);
-    const defense = rollPool(enemyDefense(), rng);
-    const damage = hurtEnemy(Math.max(0, baseDamage - defense.successes));
     const currentResources = action.currentResources - 1;
     return {
-      action: { ...action, currentResources },
-      entry: {
-        kind: command,
-        baseDamage,
-        defense,
-        damage,
-        currentResources,
-      },
+      action: { ...action, casting: command, currentResources },
+      entry: { kind: 'casting', spell: command, currentResources },
     };
   },
 };
+export function spellPower(action: WizardAction, focus: number) {
+  return action.casting === 'explosion'
+    ? explosionPower(action.damage, action.slots.explosion, focus)
+    : nukePower(action.damage, action.slots.nuke > 0, focus);
+}
 const cleric: ClassStrategy<'cleric'> = {
   reason(action, { command, currentResources, state, amount }) {
     const { maxResources } = action;

@@ -231,7 +231,10 @@ test('each enemy contributes its own attack, Defense, initiative, and Stealth de
     attacker: 'hero',
     roll: { defense: { original: misses(13) } },
   });
-  expect(new Battle(wizard).resolveTurn('nuke', { rng: miss }).lastTurn?.[0]).toMatchObject({
+  expect(
+    new Battle(new Battle(wizard).resolveTurn('nuke', { rng: miss })).resolveTurn('magic', { rng: miss })
+      .lastTurn?.[0],
+  ).toMatchObject({
     kind: 'nuke',
     defense: { original: misses(13) },
   });

@@ -1,3 +1,4 @@
+import { raging, rageReason } from './rage';
 import { pactPower, upkeep } from './cultist';
 import { devotionPool } from './devotion';
 import { reservedPoints, restConcentration, type StudySlot } from './preparation';
@@ -92,8 +93,23 @@ export function combatCommandUnavailableReason(
     command !== 'humanForm'
   )
     return 'Return to Human Form first.';
-  if (command === CombatCommand.Run || command === state.offense) return null;
   const action = state.classAction;
+  if (raging(action)) {
+    const stamina = projectHeroStart(state).currentResources;
+    return state.enemyHp && isGearAffix(command)
+      ? gearActionReason(state, command, stamina, amount)
+      : rageReason(state, command, stamina);
+  }
+  if (
+    command === CombatCommand.Melee &&
+    action.kind === 'momentum' &&
+    action.blade?.enchantment &&
+    !action.stacks
+  )
+    return 'Release the enchantment to Strike.';
+  if (command === 'raiseDead' && !projectHeroStart(state).concentration)
+    return 'Restore Concentration with Rest first.';
+  if (command === CombatCommand.Run || command === state.offense) return null;
   const currentResources =
     command === CombatCommand.OpeningPrepare
       ? action.currentResources
@@ -131,6 +147,17 @@ export function previewOpeningPrepare(state: BattleState): TurnOrder | null {
   return rankRound({ hero: { ...hero, successes: hero.successes + 1 }, enemy });
 }
 
+function defensePool(action: BattleClassAction, base: number, bonus: number) {
+  if (action.kind === 'cleric') return devotionPool(action, base);
+  if (action.kind === 'momentum' && action.path === 'guardian') {
+    const defense = Math.min(base + 2 * bonus, MAX_COMBAT_POOL);
+    return action.squire?.hp === 0 ? Math.floor(defense / 2) : defense;
+  }
+  return Math.min(
+    base + (action.kind === 'momentum' && action.path === 'berserker' ? 0 : bonus),
+    MAX_COMBAT_POOL,
+  );
+}
 export function getBattlePools({
   heroPools,
   classAction,
@@ -139,23 +166,25 @@ export function getBattlePools({
 }: Pick<BattleState, 'heroPools' | 'classAction' | 'offense'> &
   Partial<Pick<BattleState, 'bossEffects'>>): BattleState['heroPools'] {
   const ceiling = BigInt(MAX_COMBAT_POOL);
+  const guardian = classAction.kind === 'momentum' && classAction.path === 'guardian';
   const berserker = classAction.kind === 'momentum' && classAction.path === 'berserker';
   const bonus =
-    classAction.kind === 'momentum' ? Number(classAction.stacks < ceiling ? classAction.stacks : ceiling) : 0;
-  const attackBonus = berserker
-    ? offense === CombatCommand.Melee
-      ? 2 * bonus
-      : 0
-    : bonus + (offense === 'magic' ? pactPower(classAction, 'ruin') : 0);
+    classAction.kind === 'momentum' && classAction.path !== 'spellsword'
+      ? Number(classAction.stacks < ceiling ? classAction.stacks : ceiling)
+      : 0;
+  const attackBonus = guardian
+    ? 0
+    : berserker
+      ? offense === CombatCommand.Melee
+        ? (raging(classAction) ? 3 : 2) * bonus
+        : 0
+      : bonus + (offense === 'magic' ? pactPower(classAction, 'ruin') : 0);
   return {
     attack: Math.max(
       0,
       Math.min(heroPools.attack + attackBonus, MAX_COMBAT_POOL) - (bossEffects?.fog ? MURK_PENALTY : 0),
     ),
-    defense:
-      classAction.kind === 'cleric'
-        ? devotionPool(classAction, heroPools.defense)
-        : Math.min(heroPools.defense + (berserker ? 0 : bonus), MAX_COMBAT_POOL),
+    defense: defensePool(classAction, heroPools.defense, bonus),
   };
 }
 
@@ -166,6 +195,17 @@ export function availableCapacity(action: BattleClassAction): number {
 export function itemUnavailableReason(state: BattleState, id: ConsumableId): string | null {
   if (state.result !== 'active') return 'The encounter has ended.';
   if (state.classAction.kind === 'exploit' && state.classAction.wolf) return 'Return to Human Form first.';
+  const action = state.classAction;
+  if (raging(action)) {
+    if (state.enemyHp || readConsumable(id)?.kind !== 'health-potion')
+      return 'Only Health potions during Come Down.';
+    return new Consumables(state.items).unavailableReason(readConsumable(id), {
+      hp: state.heroHp - action.debt,
+      maxHp: state.maxHeroHp,
+      currentResources: action.currentResources,
+      availableCapacity: action.maxResources,
+    });
+  }
   const projected = projectHeroStart(state);
   const book = state.classAction.kind === 'cleric' && state.classAction.pacts;
   return new Consumables(state.items).unavailableReason(readConsumable(id), {

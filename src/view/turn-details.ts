@@ -1,3 +1,4 @@
+import { UNDEAD } from '../game/undead';
 import { MUG_ITEM_STACKS } from '../game/loot';
 import { SLOT_NAMES } from '../game/preparation';
 import type { TurnRolls } from '../game/types';
@@ -66,7 +67,7 @@ class TurnFormat {
 }
 
 function describeSpell(entry: Entries['nuke'], { health, enemyName }: TurnFormat) {
-  return `${CLASS_ACTION_DEFINITIONS[entry.kind].label}: ${health('player-damage', entry.damage, `${entry.damage} damage`)}. ${enemyName} blocked ${Math.min(entry.baseDamage, entry.defense.successes)} of ${entry.baseDamage} with Defense. Spent 1 Mana. ${entry.currentResources} remaining.`;
+  return `${CLASS_ACTION_DEFINITIONS[entry.kind].label}: ${health('player-damage', entry.damage, `${entry.damage} damage`)}. ${enemyName} blocked ${Math.min(entry.baseDamage, entry.defense.successes)} of ${entry.baseDamage} with Defense.`;
 }
 function spellRoll(entry: Entries['nuke'], context: TurnFormat) {
   return (
@@ -209,6 +210,130 @@ const descriptions: TurnVisitor = {
     if (compact) return 'Momentum: 1 stack gained.';
     return `Momentum: 1 stack gained (${entry.stacks} total). Spent ${entry.cost} Stamina. ${entry.currentResources} remaining.`;
   },
+  empower({ type, count, cost }) {
+    return (
+      'Empower · ' +
+      UNDEAD[type].name +
+      ' ×' +
+      count +
+      ' · +50% dice for two attacks each. Spent ' +
+      cost +
+      ' Mana.'
+    );
+  },
+  servantSacrifice({ type, mana, focus }) {
+    return (
+      'Sacrificed one ' +
+      UNDEAD[type].name +
+      ' · +' +
+      mana +
+      ' Mana · +' +
+      Math.round(focus * 100) +
+      '% Concentration.'
+    );
+  },
+  lostGroup({ type }) {
+    return UNDEAD[type].name + ' group fell before your command. No Mana spent.';
+  },
+  cower() {
+    return 'Squire · Cower · “I’m guarding your back!” Hides behind you instead of attacking. 25% chance to be targeted next.';
+  },
+  squireAttack({ roll, damage, bravery }) {
+    return (
+      (bravery
+        ? 'Squire · Bravery · “I’ve got this!” Charges with double dice. 75% chance to be targeted next. '
+        : 'Squire · ') +
+      roll.attack.successes +
+      ' vs ' +
+      roll.defense.successes +
+      ' · ' +
+      damage +
+      ' damage.'
+    );
+  },
+  squireHit({ roll, damage, fallen }) {
+    return (
+      'Enemy → Squire · ' +
+      roll.attack.successes +
+      ' vs ' +
+      roll.defense.successes +
+      ' · ' +
+      damage +
+      ' damage.' +
+      (fallen ? ' Squire incapacitated. Wounded Distraction halves your Defense dice.' : '')
+    );
+  },
+  squireHeal({ amount }) {
+    return 'Squire restored ' + amount + ' Health to you.';
+  },
+  intercept() {
+    return 'Interpose · Took the attack for your Squire.';
+  },
+  reprisal({ stacks }) {
+    return 'Reprisal · Spent ' + stacks + ' Momentum.';
+  },
+  squireRevived({ hp }) {
+    return 'Stand Firm · Spent 3 Momentum. Squire revived at ' + hp + ' Health. Wounded Distraction ended.';
+  },
+  standFirm({ hero, squire }) {
+    return (
+      'Stand Firm · Spent one Momentum. You recovered ' +
+      hero +
+      ' Health and your Squire recovered ' +
+      squire +
+      '.'
+    );
+  },
+  raiseDead({ type, count, hp }) {
+    return count
+      ? 'Raise Dead · ' + UNDEAD[type].name + ' ×' + count + ' at ' + hp + ' Health each.'
+      : 'Raise Dead failed at zero Concentration.';
+  },
+  hostHit({ type, damage, fallen, roll }) {
+    return (
+      'Enemy → ' +
+      UNDEAD[type].name +
+      ' · ' +
+      roll.attack.successes +
+      ' vs ' +
+      roll.defense.successes +
+      ' · ' +
+      damage +
+      ' damage' +
+      (fallen ? ' · ' + fallen + ' destroyed' : '') +
+      '.'
+    );
+  },
+  servant({ type, move, damage, effect, roll, empowered }) {
+    const label = UNDEAD[type].name + ' · ' + move + (empowered ? ' · Empower +' + empowered + 'd10' : '');
+    if (move === 'Interpose') return label + ' protects the Necromancer.';
+    if (move === 'Haunt') return label + ' · −' + effect + ' attack dice next attack.';
+    const detail = effect
+      ? ({
+          Vomit: ' · +1 Poison',
+          'Chill Touch': ' · +' + effect + ' Health',
+          'Pinning Shot': ' · −2 initiative',
+        }[move] ?? '')
+      : '';
+    return (
+      label +
+      ' · ' +
+      roll?.attack.successes +
+      ' vs ' +
+      roll?.defense.successes +
+      ' · ' +
+      damage +
+      ' damage' +
+      detail +
+      '.'
+    );
+  },
+  casting: ({ spell, currentResources }) =>
+    'Casting ' +
+    CLASS_ACTION_DEFINITIONS[spell].label +
+    ' · Spent 1 Mana. ' +
+    currentResources +
+    ' remaining. Resolves next turn.',
   nuke: describeSpell,
   explosion: describeSpell,
   arcaneBomb(entry) {
@@ -350,12 +475,39 @@ const descriptions: TurnVisitor = {
   rally(entry) {
     return `Rally: Restored ${entry.amount} Health. Spent all Momentum.`;
   },
+  rageDebt({ added, total }) {
+    return 'Deferred ' + added + ' damage. Debt ' + total + '.';
+  },
+  rageEnd({ debt }) {
+    return 'Rage ended. Paid ' + debt + ' Health in Damage Debt.';
+  },
+  bloodFeast({ amount }) {
+    return 'Blood Feast consumed Harm. Recovered ' + amount + '.';
+  },
+  rageAttack({ command, gained }) {
+    return (
+      (command === 'rampage'
+        ? 'Rampage spent all Momentum.'
+        : command === 'frenzy'
+          ? 'Frenzy.'
+          : 'Reckless Blow spent 1 Stamina.') + (gained ? ' +1 Momentum.' : '')
+    );
+  },
   secondWind(entry) {
     return `Second Wind: Restored ${entry.amount} Health. Spent all Momentum.`;
   },
   bloodlust(entry) {
     const outcome = entry.tier ? `Harm tier ${entry.tier}. +1 Momentum.` : 'Miss.';
     return `Bloodlust: ${outcome} Spent ${entry.cost} Stamina.`;
+  },
+  spellStrike({ enchantment, amount }) {
+    const effect =
+      enchantment === 'siphon'
+        ? 'Siphon restored ' + amount + ' Health.'
+        : amount
+          ? 'Flame applied tier ' + amount + ' Harm.'
+          : 'Flame missed.';
+    return effect + ' Spent 1 Momentum.';
   },
   momentumLost(entry) {
     return `Lost ${entry.stacks} Momentum.`;
@@ -371,6 +523,8 @@ const descriptions: TurnVisitor = {
     return `Stealth: ${entry.cunning.successes} vs ${entry.detection.successes}. ${outcome}`;
   },
   study(entry) {
+    if (!entry.released && !entry.reservedResources)
+      return 'Study · Dismissed suppressed ' + SLOT_NAMES[entry.slot] + '. No Mana reserved.';
     const count = entry.released || entry.reservedResources;
 
     const change = entry.released ? `Released ${count} Mana from` : `Reserved ${count} Mana for`;
@@ -427,6 +581,20 @@ const descriptions: TurnVisitor = {
 
 // Entries without a dedicated dice rendering use their description and the no-roll label.
 const rolls: Partial<TurnVisitor> = {
+  squireAttack({ roll, bravery }) {
+    return diceText(bravery ? 'Squire · Bravery' : 'Squire', roll.attack) + diceText('Defense', roll.defense);
+  },
+  squireHit({ roll }) {
+    return diceText('Enemy', roll.attack) + diceText('Squire Defense', roll.defense);
+  },
+  hostHit({ roll, type }) {
+    return diceText('Enemy', roll.attack) + diceText(UNDEAD[type].name + ' Defense', roll.defense);
+  },
+  servant({ type, roll, move }) {
+    return roll
+      ? diceText(UNDEAD[type].name + ' · ' + move, roll.attack) + diceText('Defense', roll.defense)
+      : move;
+  },
   swarm(entry, context) {
     return (
       '<p>' +

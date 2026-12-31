@@ -31,9 +31,23 @@ export type ClassAction =
   | PriestAction
   | PaladinStrike
   | 'rally'
+  | 'interpose'
+  | 'reprisal'
+  | 'standFirm'
   | 'secondWind'
+  | 'rage'
+  | 'frenzy'
+  | 'recklessBlow'
+  | 'bloodFeast'
+  | 'rampage'
+  | 'acceptPain'
   | 'bloodlust'
+  | 'flame'
+  | 'siphon'
   | 'momentum'
+  | 'empower'
+  | 'sacrifice'
+  | 'raiseDead'
   | 'discharge'
   | 'meditation'
   | 'explosion'
@@ -57,7 +71,12 @@ export const CombatCommand = {
   Melee: 'melee',
   Magic: 'magic',
   Ranged: 'ranged',
+  Flame: 'flame',
+  Siphon: 'siphon',
   Momentum: 'momentum',
+  Empower: 'empower',
+  Sacrifice: 'sacrifice',
+  RaiseDead: 'raiseDead',
   Discharge: 'discharge',
   Meditation: 'meditation',
   Explosion: 'explosion',
@@ -98,7 +117,16 @@ export const CombatCommand = {
   Smite: 'smite',
   Execute: 'execute',
   Rally: 'rally',
+  Rage: 'rage',
+  Frenzy: 'frenzy',
+  RecklessBlow: 'recklessBlow',
+  BloodFeast: 'bloodFeast',
+  Rampage: 'rampage',
+  AcceptPain: 'acceptPain',
   Bloodlust: 'bloodlust',
+  Interpose: 'interpose',
+  Reprisal: 'reprisal',
+  StandFirm: 'standFirm',
   SecondWind: 'secondWind',
   Prepare: 'prepare',
   Study: 'study',
@@ -156,14 +184,58 @@ export const CLASS_ACTION_DEFINITIONS = {
     label: 'Rally',
     description: 'Spend all Momentum to restore 5% of max Health per stack, rounded up.',
   },
+  rage: {
+    label: 'Rage',
+    description:
+      'Enter freely with a Melee weapon. Each stack adds three attack dice. Defer damage as Debt. Healing pays Debt first. Rampage to leave, or win for one recovery turn.',
+  },
+  frenzy: {
+    label: 'Frenzy',
+    description: 'Two attacks at 75% dice each. Gain one Momentum if either damages Health.',
+  },
+  recklessBlow: {
+    label: 'Reckless Blow',
+    description:
+      'Spend one Stamina. Add Defense to attack and lose Defense this round. Gain one Momentum on Health damage.',
+  },
+  bloodFeast: { label: 'Blood Feast', description: 'Consume remaining Harm to recover its total value.' },
+  rampage: {
+    label: 'Rampage',
+    description:
+      'Strike with six bonus dice per Momentum. Spend all stacks and settle Debt immediately, even on victory.',
+  },
+  acceptPain: { label: 'Accept the Pain', description: 'Settle Damage Debt without healing.' },
   bloodlust: {
     label: 'Bloodlust',
     description:
       'Spend all Stamina (minimum one) to Strike with at least one Momentum. On any attack success, even if blocked, apply Harm at your current stack count for two enemy turns, then gain one Momentum.',
   },
+  interpose: {
+    label: 'Interpose',
+    description: 'Free action. Spend one Momentum to take the next ordinary attack aimed at your Squire.',
+  },
+  reprisal: {
+    label: 'Reprisal',
+    description: 'Spend all Momentum for a melee attack with two extra dice per stack.',
+  },
+  standFirm: {
+    label: 'Stand Firm',
+    description:
+      'Spend one Momentum to heal both allies for 15% of maximum Health. A fallen Squire halves your Defense. Spend three instead to revive them at 25% Health and end Wounded Distraction.',
+  },
   secondWind: {
     label: 'Second Wind',
     description: 'Spend all Momentum to restore 10% of max Health per stack, rounded up.',
+  },
+  flame: {
+    label: 'Flame',
+    description:
+      'Toggle freely. Each Strike spends one Momentum, even on a miss. Any attack success applies weapon-tier Harm for two enemy turns, even if blocked.',
+  },
+  siphon: {
+    label: 'Siphon',
+    description:
+      'Toggle freely. Each Strike spends one Momentum, even on a miss. Recover Health equal to Health damage dealt, up to weapon tier.',
   },
   momentum: {
     label: 'Momentum',
@@ -171,6 +243,21 @@ export const CLASS_ACTION_DEFINITIONS = {
       'Attack with one fewer die than Strike, then gain a stack even on a miss. Pay one Stamina per existing stack and earn none from this attack. Each stack adds one die to Strike and Defense.',
   },
   execute: { label: 'Execute', description: 'Defeat a target with less Health than your current Stamina.' },
+  empower: {
+    label: 'Empower',
+    description:
+      'Spend 2 Mana. Each living servant in the group adds 50% more dice to its next two attacks, rounded up. Recasting refreshes the effect.',
+  },
+  sacrifice: {
+    label: 'Sacrifice',
+    description:
+      'Consume the weakest servant in a group. Recover up to its Mana cost and 25 percentage points of Concentration. Its place stays reserved.',
+  },
+  raiseDead: {
+    label: 'Raise Dead',
+    description:
+      'Restore every vacant place in one prepared group. New servants act next round. Concentration scales their starting Health, attack and Defense.',
+  },
   discharge: {
     label: 'Discharge',
     description: 'Spend a prepared aura for a burst of power. Study releases it for a refund instead.',
@@ -183,12 +270,12 @@ export const CLASS_ACTION_DEFINITIONS = {
   explosion: {
     label: 'Explosion',
     description:
-      'Spend one Mana. Start at half of (Cunning + Arcana). Each point reserved for Explosion adds 1 damage. Concentration scales damage before Defense.',
+      'Spend one Mana to cast. Resolves next turn after Rest. Start at half of (Cunning + Arcana). Each point reserved for Explosion adds 1 damage. Concentration scales damage before Defense.',
   },
   nuke: {
     label: 'Nuke',
     description:
-      'Spend one Mana. Nuke uses half of Cunning + Arcana unless Nuke is prepared. Concentration scales damage before Defense.',
+      'Spend one Mana to cast. Resolves next turn after Rest. Nuke uses half of Cunning + Arcana unless Nuke is prepared. Concentration scales damage before Defense.',
   },
   study: {
     label: 'Study',
@@ -350,9 +437,12 @@ export function classActions({
   if (specialization === 'hierophant') return ['heal', 'smite', 'balance'];
   if (specialization === 'archmage') return ['nuke', 'study', 'meditation'];
   if (specialization === 'evoker') return ['explosion', 'study'];
+  if (specialization === 'necromancer') return ['study', 'raiseDead', 'empower', 'sacrifice'];
   if (specialization === 'abjurer') return ['study', 'discharge'];
+  if (specialization === 'spellsword') return ['momentum', 'flame', 'siphon'];
   if (specialization === 'champion') return ['momentum', 'execute', 'rally'];
-  if (specialization === 'berserker') return ['momentum', 'bloodlust', 'secondWind'];
+  if (specialization === 'guardian') return ['momentum', 'interpose', 'reprisal', 'standFirm'];
+  if (specialization === 'berserker') return ['momentum', 'bloodlust', 'secondWind', 'rage'];
   return CLASS_DEFINITIONS[classId].classActions;
 }
 

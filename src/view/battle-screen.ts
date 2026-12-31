@@ -1,3 +1,5 @@
+import { isNecromancer, living, UNDEAD, unitStats } from '../game/undead';
+import { raging, rageDice, windValue, feastValue } from '../game/rage';
 import { withElixir } from '../game/consumable-effects';
 import { MUG_ITEM_STACKS } from '../game/loot';
 import { isPact } from '../game/cultist';
@@ -26,6 +28,8 @@ import { turnResult } from './turn-details';
 
 function turnOrderDetails(model: BattleViewModel, enemyName: string, heroPortrait: string): string {
   const battle = model.state;
+  if (!battle.enemyHp && raging(battle.classAction))
+    return '<section class="turn-order"><h2>Come Down</h2><p>One action before Debt settles.</p></section>';
   const { turnOrder } = battle;
   const first = model.firstCombatant;
   const afterOpening = model.openingOrder;
@@ -122,48 +126,118 @@ function roguePreview({ state, mugGold, enemyDefense, projectedResources }: Batt
   return '<div class="battle-class-values"><span aria-label="Mug reward">Mug · ' + text + '</span></div>';
 }
 
+function enchantmentPreview(
+  blade: NonNullable<Extract<BattleViewModel['state']['classAction'], { kind: 'momentum' }>['blade']>,
+  stacks: bigint,
+) {
+  const { tier, enchantment, unspent } = blade;
+  const effect =
+    enchantment === 'flame'
+      ? 'Flame · Harm ' + tier + ' on any success'
+      : enchantment === 'siphon'
+        ? 'Siphon · Heal up to ' + tier + ' Health from damage dealt'
+        : 'Strike builds Stamina · Momentum costs ' + stacks + ' Stamina';
+  return (
+    '<div class="battle-class-values"><span>' +
+    effect +
+    '</span><span>Momentum ×' +
+    stacks +
+    ' · ' +
+    unspent +
+    ' kept on escape</span><span>Toggle freely. Enchanted Strikes spend 1 stack even on a miss.</span></div>'
+  );
+}
+
+function squirePanel(model: BattleViewModel) {
+  const { classAction } = model.state;
+  if (classAction.kind !== 'momentum' || !classAction.squire) return '';
+  const s = classAction.squire;
+  if (!s.hp) return '<div class="squire-panel">Squire down · Stand Firm costs 3 Momentum</div>';
+  const status =
+    (s.stance ? ' · ' + s.stance : '') + (s.interpose ? ' · Guarded' : '') + (s.healed ? ' · Heal used' : '');
+  return (
+    '<div class="squire-panel"><strong>Squire · ' +
+    s.hp +
+    '/' +
+    s.maxHp +
+    ' HP</strong> · Initiative ' +
+    s.successes +
+    status +
+    battleMeter(s.hp, s.maxHp, 'health') +
+    '</div>'
+  );
+}
+function wizardDetails(
+  action: Extract<BattleViewModel['state']['classAction'], { kind: 'nuke' }>,
+  model: BattleViewModel,
+) {
+  if (isNecromancer(action)) {
+    const hero = withElixir(model.state.baseCharacter, model.state.items.activeElixir);
+    const groups = action.host.groups.map((g) => {
+      const name = UNDEAD[g.kind].name;
+      if (!g.units.length) return '<div class="host-group">' + name + ' · Suppressed</div>';
+      const boosted = g.units.some((u) => u.hp && u.empowered);
+      const hp = g.units.reduce((total, unit) => total + unit.hp, 0);
+      const max = unitStats(g.kind, hero).maxHp * g.units.length;
+      return `<div class="host-group${boosted ? ' empowered' : ''}"><span>${name} ${living(g)}/${g.units.length}${boosted ? ' ↑' : ''}</span><div class="host-health" role="meter" aria-label="${name} Health" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${hp}">${battleMeter(hp, max, 'health')}${hp}/${max} HP</div></div>`;
+    });
+    return `<div class="nuke-preview" role="group" aria-label="Undead host"><strong>Undead host</strong>${groups.length ? '<div class="host-groups">' + groups.join('') + '</div>' : '<span>Study a group, then use Raise Dead.</span>'}</div>`;
+  }
+  if (action.path === 'evoker') {
+    const focus = model.projectedConcentration ?? action.concentration;
+    return `<div class="nuke-preview" role="group" aria-label="Explosion preview"><strong>Explosion · Next turn · +${action.slots.explosion} prepared</strong><b aria-label="Explosion damage">${explosionPower(action.damage, action.slots.explosion, focus)} before Defense</b><span>${Math.round(focus * 100)}% Concentration · Cost 1</span></div>`;
+  }
+  if (action.path === 'abjurer') {
+    const focus =
+      model.firstCombatant === 'hero'
+        ? (model.projectedConcentration ?? action.concentration)
+        : action.concentration;
+    const { immolation, enfeeblement, retribution, celerity } = action.slots;
+    const effects = [
+      immolation && `${auraDice(immolation, focus)}d10 burn`,
+      enfeeblement && `${auraDice(enfeeblement, focus)}d10 weaken`,
+      retribution && `+${retribution} Arcane Bomb per damaging hit`,
+      celerity && `${auraDice(celerity, focus, model.state.initiative.hero.rawInitiative)}d10 initiative`,
+    ].filter(Boolean);
+    return `<div class="nuke-preview" role="group" aria-label="Aura power"><strong>Auras</strong><span>${effects.join(' · ') || 'Study to sustain an aura'}</span></div>`;
+  }
+  const recovery =
+    action.path === 'archmage'
+      ? meditationRecovery(action.maxResources, model.projectedResources, action.slots)
+      : 0;
+  return `<div class="nuke-preview" role="group" aria-label="Nuke preview">${recovery ? `<span>Meditation +${recovery}</span>` : ''}
+        <strong>Nuke · ${action.slots.nuke ? 'Prepared' : 'Half power'} · Next turn</strong>
+        <b aria-label="Nuke damage">${model.nukeDamage} before Defense</b>
+        <span>${action.damage} potential${action.slots.nuke ? '' : ' × ½'} × ${Math.round(model.projectedConcentration! * 100)}% Concentration</span>
+      </div>`;
+}
 function classBattleDetails(model: BattleViewModel): string {
   const { classAction: action } = model.state;
   switch (action.kind) {
     case 'momentum': {
       const pools = model.pools;
       const attack = OFFENSIVE_ACTIONS[model.state.offense].label;
+
+      if (action.squire)
+        return (
+          '<div class="battle-class-values">Momentum · Cost ' +
+          action.stacks +
+          ' · +2 Defense per stack. Interpose spends one stack without taking a turn to guard your Squire until targeted. Reprisal spends all stacks for +2 attack dice each. ' +
+          (action.squire.hp
+            ? 'Stand Firm spends one stack to heal both allies by 15%.'
+            : 'Defense halved. Stand Firm spends 3 stacks to revive your Squire at 25% Health and restore full Defense.') +
+          '</div>'
+        );
+      if (action.blade) return enchantmentPreview(action.blade, action.stacks);
       const bloodlust = model.availability.find(({ action }) => action === 'bloodlust');
       return `<div class="battle-class-values"><span aria-label="Momentum cost">Momentum${model.state.meleeWeapon ? ' ' + momentumAttackDice(pools.attack) + 'd10' : ''} · Cost ${action.stacks}</span>
         <span aria-label="Battle ${attack} and Defense">${attack} ${pools.attack}d10 · Defense ${pools.defense}d10</span>
-        ${bloodlust ? `<span>Bloodlust · ${bloodlust.reason ?? `Harm ${action.stacks} · Cost ${model.projectedResources} (all)`}</span>` : `<span aria-label="Execute threshold">Execute requires target Health below ${model.projectedResources}</span>`}</div>`;
+        ${bloodlust ? `<span>Rage is free. Gain 3 attack dice per stack. Delay damage until Rampage or one recovery turn after victory. No items or escape during Rage.</span><span>Bloodlust · ${bloodlust.reason ?? `Harm ${action.stacks} · Cost ${model.projectedResources} (all)`}</span>` : `<span aria-label="Execute threshold">Execute requires target Health below ${model.projectedResources}</span>`}</div>`;
     }
     case 'exploit':
       return roguePreview(model);
-    case 'nuke': {
-      if (action.path === 'evoker') {
-        const focus = model.projectedConcentration ?? action.concentration;
-        return `<div class="nuke-preview" role="group" aria-label="Explosion preview"><strong>Explosion · +${action.slots.explosion} prepared</strong><b aria-label="Explosion damage">${explosionPower(action.damage, action.slots.explosion, focus)} before Defense</b><span>${Math.round(focus * 100)}% Concentration · Cost 1</span></div>`;
-      }
-      if (action.path === 'abjurer') {
-        const focus =
-          model.firstCombatant === 'hero'
-            ? (model.projectedConcentration ?? action.concentration)
-            : action.concentration;
-        const { immolation, enfeeblement, retribution, celerity } = action.slots;
-        const effects = [
-          immolation && `${auraDice(immolation, focus)}d10 burn`,
-          enfeeblement && `${auraDice(enfeeblement, focus)}d10 weaken`,
-          retribution && `+${retribution} Arcane Bomb per damaging hit`,
-          celerity && `${auraDice(celerity, focus, model.state.initiative.hero.rawInitiative)}d10 initiative`,
-        ].filter(Boolean);
-        return `<div class="nuke-preview" role="group" aria-label="Aura power"><strong>Auras</strong><span>${effects.join(' · ') || 'Study to sustain an aura'}</span></div>`;
-      }
-      const recovery =
-        action.path === 'archmage'
-          ? meditationRecovery(action.maxResources, model.projectedResources, action.slots)
-          : 0;
-      return `<div class="nuke-preview" role="group" aria-label="Nuke preview">${recovery ? `<span>Meditation +${recovery}</span>` : ''}
-        <strong>Nuke · ${action.slots.nuke ? 'Prepared' : 'Half power'}</strong>
-        <b aria-label="Nuke damage">${model.nukeDamage} before Defense</b>
-        <span>${action.damage} potential${action.slots.nuke ? '' : ' × ½'} × ${Math.round(model.projectedConcentration! * 100)}% Concentration</span>
-      </div>`;
-    }
+    case 'nuke':
+      return wizardDetails(action, model);
     case 'cleric':
       return '';
   }
@@ -200,7 +274,56 @@ function openingForecast({ state, enemyDefense, pools, wolf }: BattleViewModel) 
   return recon + (wolf ? ' Wolf attacks cost 1.' : '');
 }
 
-function battleControls({ wolf, state, pools }: BattleViewModel) {
+function debtMeter({ state }: BattleViewModel) {
+  const a = state.classAction;
+  if (!raging(a)) return '';
+  const left = state.heroHp - a.debt;
+  const forecast =
+    left > 0 ? left + ' Health after release' : 'Fatal on release · Recover ' + (1 - left) + ' to survive';
+  return (
+    '<div class="rage-debt" data-fatal="' +
+    (left <= 0) +
+    '"><strong>Rage · Debt ' +
+    a.debt +
+    '</strong> · ' +
+    forecast +
+    '<meter aria-label="Damage Debt" min="0" max="' +
+    Math.max(a.debt, state.heroHp) +
+    '" value="' +
+    a.debt +
+    '"></meter></div>'
+  );
+}
+function rageInfo(state: BattleViewModel['state'], pools: BattleViewModel['pools']) {
+  const a = state.classAction;
+  if (!raging(a)) return '';
+  const feast = 'Blood Feast consumes Harm for up to ' + feastValue(state) + ' recovery.';
+  if (!state.enemyHp)
+    return (
+      '<h2>Come Down</h2><p>Second Wind recovers up to ' +
+      windValue(state.maxHeroHp, a.stacks) +
+      '. ' +
+      feast +
+      ' Use a Health potion from Items or accept the remaining Debt. Healing pays Debt first.</p>'
+    );
+  const dice = (c: 'frenzy' | 'recklessBlow' | 'rampage') =>
+    rageDice(c, pools.attack, pools.defense, a.stacks) + 'd10';
+  return (
+    '<h2>Rage</h2><p>Frenzy 2 × ' +
+    dice('frenzy') +
+    ' · Reckless Blow ' +
+    dice('recklessBlow') +
+    ' costs 1 Stamina and leaves 0 Defense this round. Each earns 1 Stamina even on a miss. Deal Health damage to gain 1 Momentum per action.</p><p>Bloodlust spends all Stamina for Harm ' +
+    a.stacks +
+    ' on any success. ' +
+    feast +
+    '</p><p>Rampage ' +
+    dice('rampage') +
+    ' spends all stacks and settles Debt immediately, even on victory. Any other victory grants one recovery turn.</p>'
+  );
+}
+function battleControls({ wolf, state, pools, attackReason }: BattleViewModel) {
+  if (raging(state.classAction)) return { basic: '', run: '', info: rageInfo(state, pools) };
   if (wolf)
     return {
       basic: '',
@@ -211,12 +334,20 @@ function battleControls({ wolf, state, pools }: BattleViewModel) {
   const attack = actionArtIcon(offense) + OFFENSIVE_ACTIONS[offense].label;
   return {
     basic:
-      '<button class="primary" data-combat-command data-action="' + offense + '">' + attack + '</button>',
+      '<button class="primary" data-combat-command data-action="' +
+      offense +
+      '"' +
+      (attackReason ? ' disabled data-unavailable aria-describedby="attack-reason"' : '') +
+      '>' +
+      attack +
+      '</button>',
     run: '<button data-combat-command data-action="run">' + actionArtIcon('run') + 'Run</button>',
     info:
       '<div class="basic-attack"><h2>' +
       attack +
-      '</h2><p>Attack pool <strong>' +
+      '</h2>' +
+      (attackReason ? '<p id="attack-reason">' + attackReason + '</p>' : '') +
+      '<p>Attack pool <strong>' +
       pools.attack +
       'd10</strong> · ' +
       resourceName(state.baseCharacter) +
@@ -235,7 +366,11 @@ export function battleScreen(
   const availability = model.availability.filter(({ action }) => !isMiracle(action) && !isPact(action));
   const actionButtons = availability
     .map(({ action, reason, label }) => {
-      return `<button data-combat-command data-action="${action}" ${action === 'study' || action === 'discharge' ? 'aria-haspopup="dialog"' : ''} ${reason ? `disabled data-unavailable aria-describedby="${action}-reason"` : ''}>${actionArtIcon(action)}${label}</button>`;
+      const toggle =
+        actionState.kind === 'momentum' && (action === 'flame' || action === 'siphon')
+          ? ' aria-pressed="' + (actionState.blade?.enchantment === action) + '"'
+          : '';
+      return `<button data-combat-command data-action="${action}"${toggle} ${action === 'raiseDead' || action === 'study' || action === 'discharge' ? 'aria-haspopup="dialog"' : ''} ${reason ? `disabled data-unavailable aria-describedby="${action}-reason"` : ''}>${actionArtIcon(action)}${label}</button>`;
     })
     .join('');
   const actionReasons = availability
@@ -260,7 +395,7 @@ export function battleScreen(
       <div class="battle-vital">${uiArtIcon('resources')}<p class="combatant-meta" aria-label="${resourceName(character)}">${actionState.currentResources} / ${actionState.maxResources} ${resourceName(character)}</p>
       ${actionState.kind === 'cleric' ? '' : battleMeter(actionState.currentResources, actionState.maxResources, 'resources')}</div>
       ${devotionMeter(actionState)}
-      ${wizardFocus(model)}
+      ${wizardFocus(model)}${debtMeter(model)}
       ${heroStatus}
     </section>
     <section class="combatant combat-enemy" aria-labelledby="combat-enemy-name" ${model.firstCombatant === 'enemy' ? 'data-acts-first' : ''}>
@@ -270,11 +405,11 @@ export function battleScreen(
       ${battleMeter(battle.enemyHp, battle.enemy.stats.maxHp, 'health')}</div>
       ${enemyStatus}
     </section>
-  </div>${encounter.cue ?? ''}${turnOrderDetails(model, enemyName, heroPortrait)}
+  </div>${battle.enemyHp ? (encounter.cue ?? '') : ''}${turnOrderDetails(model, enemyName, heroPortrait)}
   <p class="battle-location"><strong>${state.checkpoint.world.tileset}</strong><span>${waveLabel}</span></p>
   <p class="battle-nameplate" data-hero-name aria-hidden="true"></p></div>
-  <div class="context-region">${devotionPreview(model)}${actionState.kind === 'nuke' ? classBattleDetails(model) : ''}<div class="actions four-combat-actions">${controls.basic}
-    ${actionButtons}${character.specialization === 'cultist' ? '<button data-combat-command data-action="pacts" aria-haspopup="dialog">' + actionArtIcon('harm') + 'Pacts</button>' : ''}${character.specialization === 'priest' ? '<button data-combat-command data-action="miracles" aria-haspopup="dialog">' + actionArtIcon('shield') + 'Miracles</button>' : ''}${controls.run}</div>
+  <div class="context-region">${squirePanel(model)}${devotionPreview(model)}${actionState.kind === 'nuke' ? classBattleDetails(model) : ''}<div class="actions four-combat-actions">${controls.basic}
+    ${actionButtons}${isNecromancer(actionState) ? '<button data-combat-command data-action="command" aria-haspopup="dialog" ' + (actionState.host.groups.some((g) => living(g)) ? '' : 'disabled data-unavailable') + '>Command</button>' : ''}${character.specialization === 'cultist' ? '<button data-combat-command data-action="pacts" aria-haspopup="dialog">' + actionArtIcon('harm') + 'Pacts</button>' : ''}${character.specialization === 'priest' ? '<button data-combat-command data-action="miracles" aria-haspopup="dialog">' + actionArtIcon('shield') + 'Miracles</button>' : ''}${controls.run}</div>
   <div class="phone-combat-tools"><button type="button" data-open-phone-log aria-haspopup="dialog" aria-controls="phone-combat-log">Log &amp; rolls</button></div>
   <dialog id="phone-combat-log" class="phone-combat-log" aria-labelledby="phone-log-title">
     <div class="phone-log-header"><h2 id="phone-log-title">Combat log</h2><form method="dialog"><button autofocus>Close</button></form></div>
@@ -282,7 +417,7 @@ export function battleScreen(
   </dialog>
   <div class="combat-command-info"><div class="combat-command-options">${controls.info}
   ${actionReasons}</div></div></div></div>
-  <div class="detail-region"><div class="battle-extra">${encounter.mechanics}${actionState.kind !== 'nuke' ? classBattleDetails(model) : ''}
+  <div class="detail-region"><div class="battle-extra">${battle.enemyHp ? encounter.mechanics : ''}${actionState.kind !== 'nuke' && !raging(actionState) ? classBattleDetails(model) : ''}
   ${battle.heroPending ? '<p class="action-reason">Choose another action to finish this turn.</p>' : ''}
-  ${model.wolf ? '' : gearActionsPanel(battle, bindDraft, enemyName)}</div></div>`;
+  ${model.wolf || !battle.enemyHp ? '' : gearActionsPanel(battle, bindDraft, enemyName)}</div></div>`;
 }

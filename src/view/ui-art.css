@@ -989,10 +989,14 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
     padding-block: 0;
     margin-top: 1px;
   }
-  .game-shell[data-mode='battle'] .play-area:has(.opening-prepare, [data-action='pinningShot']) {
+  .game-shell[data-mode='battle']
+    .play-area:has(.opening-prepare, [data-action='pinningShot'], [data-action='flame'], .squire-panel) {
     .world-frame {
       width: min(100%, 35svh);
       justify-self: center;
+    }
+    .squire-panel {
+      font-size: 0.75rem;
     }
     .opening-prepare {
       grid-template-columns: 1fr 2fr;
@@ -1479,6 +1483,12 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
   }
 }
 
+.four-combat-actions button[aria-pressed='true'] {
+  outline: 2px solid #ffd786;
+  outline-offset: -5px;
+  color: #ffe8aa;
+}
+
 .map-hero {
   container-type: inline-size;
   color: var(--ui-muted);
@@ -1626,5 +1636,120 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
   .map-summary .skill-point-shortcut {
     font-size: 12px;
     padding-inline: 6px;
+  }
+}
+
+.rage-debt {
+  grid-column: 1/-1;
+  color: #ffda8d;
+  font-size: 0.88rem;
+}
+.rage-debt[data-fatal='true'] {
+  color: #ffafa5;
+}
+.rage-debt meter {
+  display: block;
+  width: 100%;
+  height: 0.65rem;
+}
+.rage-debt meter::-webkit-meter-optimum-value {
+  background: #df6953;
+}
+@media (max-width: 979px), (max-height: 600px) {
+  .game-shell[data-mode='battle']
+    .four-combat-actions:has(:is([data-action='rage'], [data-action='interpose'])) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .four-combat-actions:has(:is([data-action='rage'], [data-action='interpose'])) button,
+  .four-combat-actions:has([data-action='frenzy']) button {
+    padding-inline: 1px;
+    font-size: 0.8rem;
+    line-height: 1.05;
+  }
+  .four-combat-actions:has(:is([data-action='rage'], [data-action='interpose'])) button img,
+  .four-combat-actions:has([data-action='frenzy']) button img {
+    display: none;
+  }
+}
+
+.squire-panel {
+  grid-column: 1/-1;
+  font-size: 0.85rem;
+  color: #e8e4ce;
+}
+.squire-panel .battle-meter {
+  display: block;
+}
+
+/* Keep the companion's full command set above the fold with a populated turn log. */
+@media (orientation: portrait) and (max-height: 660px), (orientation: landscape) and (max-height: 440px) {
+  .game-shell[data-mode='battle'] .play-area:has(.host-groups, .squire-panel) {
+    .turn-order h2,
+    .nuke-preview:has(.host-groups) > strong {
+      display: none;
+    }
+    .combatant {
+      gap: 1px;
+    }
+    .combatant-health {
+      font-size: 0.85rem;
+    }
+    .combatant-meta {
+      font-size: 12px;
+    }
+    .four-combat-actions {
+      row-gap: 3px;
+    }
+    .turn-order {
+      margin-block: 0;
+      padding-block: 1px;
+    }
+  }
+}
+@media (orientation: portrait) and (max-height: 660px) {
+  .game-shell[data-mode='battle'] .play-area:has(.host-groups) {
+    .result-region {
+      max-height: 2.4rem;
+    }
+    .prepared-slots {
+      font-size: 11px;
+    }
+    .combatant-name {
+      font-size: 16px;
+    }
+  }
+}
+@media (min-width: 980px) and (min-height: 601px) {
+  .game-shell[data-mode='battle'] .context-region:has(.squire-panel) {
+    grid-template-columns: minmax(260px, 1fr) minmax(0, 1.6fr);
+    .four-combat-actions {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .four-combat-actions button {
+      font-size: 1rem;
+      padding-inline: 4px;
+      text-align: center;
+    }
+    .four-combat-actions button img {
+      display: none;
+    }
+  }
+}
+
+@media (orientation: landscape) and (max-height: 440px) {
+  .game-shell[data-mode='battle']:has(.host-groups, .squire-panel) {
+    padding-top: max(4px, env(safe-area-inset-top));
+    > header {
+      margin-bottom: 4px;
+    }
+    .combatant-name {
+      font-size: 18px;
+    }
+    .host-groups {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 2px 8px;
+      line-height: 14px;
+      font-size: 12px;
+    }
   }
 }

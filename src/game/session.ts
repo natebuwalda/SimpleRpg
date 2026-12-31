@@ -1,3 +1,4 @@
+import { isNecromancer, saveArmy } from './undead';
 import { Progression } from './progression';
 import { isCombatCommand } from './combat-actions';
 import { GameStateKind, type BattleCommand, type UiAction, type GameCommand, type GameState } from './types';
@@ -119,6 +120,9 @@ function moveHero(
         enemy,
         rng,
         currentResources: state.checkpoint.currentResources,
+        army: state.checkpoint.army,
+        preparations: state.checkpoint.preparations,
+        bankedMomentum: state.checkpoint.bankedMomentum,
         gearActions: loadout.actionTiers,
         items: new Consumables(state.checkpoint).snapshot(),
         weapon: {
@@ -146,7 +150,7 @@ function battleTransition(
   const command = action.type === 'useItem' ? action : action.type;
   const battle = new Battle(state.battle).resolveTurn(command, {
     rng,
-    slot: action.type === 'study' || action.type === 'discharge' ? action.slot : undefined,
+    slot: 'slot' in action ? action.slot : undefined,
     amount: 'amount' in action ? action.amount : undefined,
     mode,
   });
@@ -163,21 +167,36 @@ function finishBattleTurn(
   if (battle.result === 'active') return { ...state, battle };
   const { enemy } = battle;
   const identity = enemy.kind === 'boss' ? { enemyBossId: enemy.bossId } : { enemySpecies: enemy.species };
+  const { classAction } = battle;
+  const hostState = {
+    ...(classAction.kind === 'nuke' && { preparations: battle.preparations }),
+    ...(isNecromancer(classAction)
+      ? { army: battle.result === 'defeat' ? undefined : saveArmy(classAction.host) }
+      : {}),
+  };
+  const momentum =
+    classAction.kind === 'momentum' && classAction.path === 'spellsword'
+      ? { bankedMomentum: classAction.stacks.toString() }
+      : {};
   const settlement: EncounterSettlement = {
     encounterId: state.encounterId,
     result: battle.result,
     used: battle.consumed,
+    ...hostState,
+    ...momentum,
   };
   const items = new Consumables(battle.items).finishEncounter(settlement);
   const changedItems =
     battle.consumed.length > 0 ||
     state.checkpoint.warriorCharge > 0 ||
     (battle.result === 'defeat' && state.checkpoint.overextended > 0);
-  const { classAction } = battle;
-  const resources =
-    mode === 'expedition' || classAction.kind === 'cleric' || classAction.kind === 'exploit'
+  const resources = {
+    ...hostState,
+    ...momentum,
+    ...(mode === 'expedition' || classAction.kind === 'cleric' || classAction.kind === 'exploit'
       ? { currentResources: classAction.currentResources }
-      : {};
+      : {}),
+  };
   if (battle.result === 'escaped') return escapeBattle();
   if (battle.result === 'victory') return winBattle();
   return {
@@ -217,7 +236,12 @@ function finishBattleTurn(
         position: state.returnPosition,
         hp: battle.heroHp,
       }),
-      ...(changedItems || mode === 'expedition' ? { settlement } : {}),
+      ...(changedItems ||
+      classAction.kind === 'nuke' ||
+      momentum.bankedMomentum !== undefined ||
+      mode === 'expedition'
+        ? { settlement }
+        : {}),
       ...(lastTurn ? { lastTurn, ...identity } : {}),
     };
   }

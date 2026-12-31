@@ -175,14 +175,14 @@ test('Wizard reserves a chosen amount, shields hits, and can release at zero ava
   await expect(blocked).toContainText('no damage');
   await expect(blocked.locator('.monster-damage')).toHaveCount(0);
   const nukeRound = [...Array(10).fill(1), ...incoming];
-  await commandWithDice(page, 'Nuke', nukeRound);
+  await commandWithDice(page, 'Nuke', incoming);
   await commandWithDice(page, 'Nuke', nukeRound);
   await expect(button(page, 'Nuke')).toBeDisabled();
   await expect(resources(page)).toHaveText('0 / 5 Mana');
   await openStudy(page, 'Rest');
   await expect(button(page, 'Prepare Rest')).toBeDisabled();
   await page.getByRole('radio', { name: 'Shield', exact: true }).check();
-  await commandWithDice(page, 'Release Shield', incoming);
+  await commandWithDice(page, 'Release Shield', nukeRound);
   await expect(resources(page)).toHaveText('3 / 5 Mana');
   await expect(page.getByLabel('Concentration', { exact: true })).toHaveText('Concentration 40%');
   await expect(page.getByLabel('Hero health')).toHaveText('2 / 5 Health');

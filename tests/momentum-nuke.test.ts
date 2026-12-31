@@ -114,7 +114,9 @@ test("a lethal Nuke with no defense successes rolls only the target's defense di
     amount: 1,
     rng: miss,
   });
-  const result = new Battle(prepared).resolveTurn('nuke', { rng });
+  const casting = new Battle(prepared).resolveTurn('nuke', { rng: miss });
+  expect(casting).toMatchObject({ enemyHp: 3, classAction: { casting: 'nuke', currentResources: 3 } });
+  const result = new Battle(casting).resolveTurn('magic', { rng });
   expect(result).toMatchObject({
     result: 'victory',
     enemyHp: 0,
@@ -129,7 +131,7 @@ test('defense successes reduce Nuke damage, including a full block that still co
     amount: 1,
     rng: miss,
   });
-  const partial = new Battle(battle).resolveTurn('nuke', {
+  const partial = new Battle(new Battle(battle).resolveTurn('nuke', { rng: miss })).resolveTurn('nuke', {
     rng: scriptedFaces(10, 1, 1, 8, 1, 1, 1, 1, 1, 1, 1),
   });
   expect(partial).toMatchObject({
@@ -142,10 +144,11 @@ test('defense successes reduce Nuke damage, including a full block that still co
         damage: 2,
         currentResources: 3,
       },
+      { kind: 'casting', spell: 'nuke' },
       { kind: 'attack', attacker: 'enemy' },
     ],
   });
-  const blocked = new Battle(battle).resolveTurn('nuke', {
+  const blocked = new Battle(new Battle(battle).resolveTurn('nuke', { rng: miss })).resolveTurn('nuke', {
     rng: scriptedFaces(10, 10, 8, 8, 8, 1, 1, 1, 1, 1, 1, 1),
   });
   expect(blocked).toMatchObject({
@@ -153,6 +156,7 @@ test('defense successes reduce Nuke damage, including a full block that still co
     enemyHp: 3,
     lastTurn: [
       { kind: 'nuke', defense: { successes: 5 }, damage: 0, currentResources: 3 },
+      { kind: 'casting', spell: 'nuke' },
       { kind: 'attack', attacker: 'enemy' },
     ],
   });
@@ -160,13 +164,16 @@ test('defense successes reduce Nuke damage, including a full block that still co
 
 test('a surviving slime attacks once and an earlier defeat cancels Nuke', () => {
   const rng = vi.fn(scriptedFaces(1, 1, 1, 1, 1, 8, 1, 1, 1, 1, 1, 1, 1, 1));
-  const result = new Battle(createBattle(5, wizard, 3, miss)).resolveTurn('nuke', { rng });
+  const result = new Battle(
+    new Battle(createBattle(5, wizard, 3, miss)).resolveTurn('nuke', { rng: miss }),
+  ).resolveTurn('nuke', { rng });
   expect(result).toMatchObject({
     result: 'active',
     enemyHp: 3,
     heroHp: 4,
     lastTurn: [
       { kind: 'nuke', damage: 2 },
+      { kind: 'casting', spell: 'nuke' },
       { kind: 'attack', attacker: 'enemy' },
     ],
   });
@@ -184,7 +191,7 @@ test('a surviving slime attacks once and an earlier defeat cancels Nuke', () => 
     result: 'active',
     lastTurn: [
       { kind: 'attack', attacker: 'enemy' },
-      { kind: 'nuke', damage: 1 },
+      { kind: 'casting', spell: 'nuke' },
     ],
   });
 });
@@ -203,7 +210,13 @@ test('advanced Cunning and Lore raise Nuke damage and victory credits XP and car
   checkpoint.progression.investments.skills.arcana = 2;
   const battle = transition({ kind: 'exploring', checkpoint }, moveRight, miss);
   const prepared = transition(battle, { type: 'study', slot: 'nuke', amount: 1 }, miss);
-  expect(transition(prepared, { type: 'nuke' }, scriptedFaces(1, 1, 1, 1, 1, 1))).toMatchObject({
+  expect(
+    transition(
+      transition(prepared, { type: 'nuke' }, miss),
+      { type: 'run' },
+      scriptedFaces(1, 1, 1, 1, 1, 1),
+    ),
+  ).toMatchObject({
     kind: 'victory',
     xpAwarded: 4,
     lastTurn: [{ kind: 'nuke', damage: 7 }],

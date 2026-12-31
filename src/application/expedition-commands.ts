@@ -58,6 +58,7 @@ export class ExpeditionCommands {
         direction: action.direction,
         seed: this.expeditionSeed(),
       };
+    if (action.type === 'prepareMagic') return { ...action, runId };
     if (action.type === 'equip') return { type: 'gear', runId, loadout: action.loadout };
     if (action.type === 'useItem') return { type: 'useItem', runId, item: action.item };
     if (action.type === 'retreatExpedition') return { type: 'retreat', runId };

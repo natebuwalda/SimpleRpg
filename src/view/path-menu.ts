@@ -26,15 +26,28 @@ const descriptions: Record<ClassPath, { detail: string; preview: string }> = {
     preview:
       'Act first. Damage earns stacks × wave tier in gold, plus a consumable at 3+ stacks. Paid once on victory.',
   },
+  spellsword: {
+    detail:
+      'Trade Execute and passive Momentum dice for melee enchantments. Carry Momentum between victories.',
+    preview:
+      'Strike builds Stamina. Your first Momentum stack is free. Flame burns enemies and Siphon restores Health.',
+  },
   champion: {
     detail:
       'Keep Execute and balanced Momentum. Every 10 on attack or Defense rolls two more dice, even on bonus rolls.',
     preview: 'Rally spends all Momentum to restore 5% of max Health per stack.',
   },
-  berserker: {
-    detail: 'Trade Execute for Bloodlust and Second Wind. Each stack adds two Strike dice and no Defense.',
+  guardian: {
+    detail:
+      'Fight alongside a Squire. Each Momentum stack grants two Defense dice. Interpose spends one Momentum to protect your Squire without taking a turn.',
     preview:
-      'Bloodlust spends all Stamina to inflict Harm on any attack success, even if blocked. Second Wind trades all stacks for 10% Health each. Interruptions halve stacks.',
+      'Trade Execute for Reprisal and Stand Firm. Spend Momentum on a heavy melee attack or heal both of you. A fallen Squire halves Defense until revived for three Momentum.',
+  },
+  berserker: {
+    detail:
+      'Trade Execute for Rage, Bloodlust and Second Wind. Each stack adds two Strike dice and no Defense.',
+    preview:
+      'Bloodlust spends all Stamina to inflict Harm on any attack success, even if blocked. Second Wind trades all stacks for 10% Health each. Interruptions halve stacks outside Rage. Rage defers damage until Rampage or one final recovery turn after victory.',
   },
   paladin: {
     detail:
@@ -57,6 +70,11 @@ const descriptions: Record<ClassPath, { detail: string; preview: string }> = {
     detail:
       'Keep Smite and Heal. Equilibrium adds up to 25% more dice to both spells and Defense near half Devotion.',
     preview: 'Balance takes one turn to return Devotion to half capacity, rounded up.',
+  },
+  necromancer: {
+    detail: 'Command up to four different undead groups. Keep Rest and trade Nuke for Raise Dead.',
+    preview:
+      'Study reserves Mana per servant. Raise Dead fills a group. Survivors and vacancies carry between fights. Concentration powers the army.',
   },
   archmage: {
     detail: 'Keep Nuke and all four preparations. Meditate to replenish spent Mana.',

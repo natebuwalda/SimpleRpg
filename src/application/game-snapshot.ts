@@ -26,6 +26,7 @@ export type SaveNotice = {
         | 'purchased'
         | 'sold'
         | 'equipped'
+        | 'magicPrepared'
         | 'itemUsed'
         | 'bossUnlocked'
         | 'monstersFound';

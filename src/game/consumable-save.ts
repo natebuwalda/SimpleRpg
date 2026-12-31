@@ -1,3 +1,6 @@
+import { validSlots } from './preparation';
+import { validArmy } from './undead';
+import { validMomentum } from './specialization';
 import { addMugItem, type VictoryAward } from './loot';
 import { BossRoomAccess } from './boss-room';
 import { parseConsumableInventory, readConsumable } from './consumables';
@@ -44,6 +47,32 @@ function sameState(previous: ConsumableState, next: ConsumableState): boolean {
   );
 }
 
+export function validClassSettlement(previous: Checkpoint, outcome: EncounterSettlement) {
+  if (
+    !validSlots(outcome.preparations, previous.character) ||
+    (outcome.result === 'defeat' && outcome.preparations) ||
+    !validArmy(outcome.army, previous.character.specialization) ||
+    (outcome.result === 'defeat' && outcome.army?.length)
+  )
+    return false;
+  const value = outcome.bankedMomentum;
+  if (!validMomentum(value, previous.character.specialization)) return false;
+  if (outcome.result === 'escaped') return BigInt(value ?? 0) <= BigInt(previous.bankedMomentum ?? 0);
+  return outcome.result !== 'defeat' || BigInt(value ?? 0) === 0n;
+}
+
+function sameClassState(
+  next: Checkpoint,
+  army: Checkpoint['army'],
+  slots: Checkpoint['preparations'],
+  momentum?: string,
+) {
+  return (
+    JSON.stringify(next.preparations) === JSON.stringify(slots) &&
+    momentum === next.bankedMomentum &&
+    JSON.stringify(next.army) === JSON.stringify(army)
+  );
+}
 function validWithoutJournal(
   previous: Checkpoint,
   next: Checkpoint,
@@ -51,6 +80,7 @@ function validWithoutJournal(
   status: 'active' | 'defeated',
 ): boolean {
   return (
+    sameClassState(next, previous.army, previous.preparations, previous.bankedMomentum) &&
     sameState(previous, next) &&
     (!defeated.length || (!previous.overextended && !previous.activeElixir && !previous.warriorCharge)) &&
     (status !== 'defeated' || (!previous.overextended && !previous.warriorCharge))
@@ -74,9 +104,12 @@ export function validateSettlements(
   );
   if (new BossRoomAccess(previous).status === 'open') living.add('boss');
   let items: ConsumableState = previous;
+  let army = previous.army;
+  let slots = previous.preparations;
+  let bankedMomentum = previous.bankedMomentum;
   let wins = 0;
   let lost = false;
-  for (const outcome of settlements) {
+  for (const outcome of settlements as readonly EncounterSettlement[]) {
     if (
       !outcome ||
       lost ||
@@ -85,6 +118,10 @@ export function validateSettlements(
       (outcome.result !== 'escaped' && outcome.result !== 'victory' && outcome.result !== 'defeat')
     )
       return false;
+    if (!validClassSettlement({ ...previous, bankedMomentum }, outcome)) return false;
+    army = outcome.army;
+    slots = outcome.preparations;
+    bankedMomentum = outcome.bankedMomentum;
     const replayed = new Consumables(items).replay(outcome);
     if (!replayed) return false;
     items = replayed;
@@ -96,5 +133,10 @@ export function validateSettlements(
     }
     lost = outcome.result === 'defeat';
   }
-  return wins === defeated.length && lost === (status === 'defeated') && sameState(items, next);
+  return (
+    sameClassState(next, army, slots, bankedMomentum) &&
+    wins === defeated.length &&
+    lost === (status === 'defeated') &&
+    sameState(items, next)
+  );
 }

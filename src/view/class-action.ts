@@ -48,10 +48,16 @@ export function classActionDetails(character: CharacterData): string {
     actions
       .map((action) => {
         const { label, description: standard } = CLASS_ACTION_DEFINITIONS[action];
+        if (action === 'study' && character.specialization === 'necromancer')
+          return '<p class="class-action-description"><strong>Study</strong> · Reserve Mana for up to four undead types or Rest. Release a group to dismiss it and reclaim Mana. Survivors keep injuries between encounters.</p>';
         if (action === 'study' && character.specialization === 'evoker')
           return '<p class="class-action-description"><strong>Study</strong> · Reserve Mana for Explosion or Rest. Rest restores 10% Concentration per point each turn.</p>';
         if (action === 'study' && character.specialization === 'abjurer')
           return '<p class="class-action-description"><strong>Study</strong> · Sustain Enfeeblement, Retribution, Immolation and Celerity. Rest restores Concentration. Release an aura to recover its points.</p>';
+        if (action === 'momentum' && character.specialization === 'guardian')
+          return '<p class="class-action-description"><strong>Momentum</strong> · Attack with one fewer die to gain a stack. Each stack adds two Defense dice. Pay one Stamina per current stack.</p>';
+        if (action === 'momentum' && character.specialization === 'spellsword')
+          return '<p class="class-action-description"><strong>Momentum</strong> · Attack with one fewer die. Strike to build Stamina. Momentum builds a stack even on a miss. It costs one Stamina per existing stack, so the first is free. Release an empty enchantment for free to Strike again.</p>';
         const description =
           action === 'momentum' && character.specialization === 'berserker'
             ? 'Attack with one fewer die than Strike, then gain a stack even on a miss. Pay one Stamina per existing stack and earn none from this attack. Each stack adds two Strike dice and no Defense. Attack or use Momentum to avoid losing half your stacks, rounded up.'

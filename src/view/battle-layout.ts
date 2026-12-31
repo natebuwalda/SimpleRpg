@@ -86,10 +86,20 @@ export function mountBattleLayout(root: HTMLElement, inBattle: () => boolean) {
     },
     true,
   );
+  // A portrait scroll offset can put commands above the viewport after rotating.
+  const layout = () => (desktopCombat.matches ? 'desktop' : portraitCombat.matches ? 'portrait' : 'compact');
+  let previousLayout = layout();
   window.addEventListener('resize', () => {
+    const changed = previousLayout !== layout();
+    previousLayout = layout();
     arrangeBattleDetails();
     const inspection = root.querySelector<HTMLDetailsElement>('.combat-inspection[open]');
     if (inspection) fitTurnAboveInspection(inspection);
+    else if (changed && inBattle() && !root.querySelector('dialog[open]')) {
+      requestAnimationFrame(() =>
+        root.querySelector('.four-combat-actions')?.scrollIntoView({ block: 'nearest' }),
+      );
+    }
   });
   return { arrangeBattleDetails, portraitCombat, revealNewHeroStatus };
 }

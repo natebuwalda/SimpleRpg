@@ -1,3 +1,4 @@
+import type { Army, Host, UndeadKind } from './undead';
 import type { SecretSearch } from './secret-room';
 import type { RoomSite } from './room-sites';
 import type { StudySlot, Preparations } from './preparation';
@@ -67,6 +68,9 @@ export type Checkpoint = ConsumableState & {
   position: Position;
   hp: number;
   currentResources?: number;
+  preparations?: Partial<Preparations>;
+  army?: Army;
+  bankedMomentum?: string;
   completedEncounterIds: EncounterId[];
   progression: ProgressionData;
   initialWorld: WorldDefinition;
@@ -128,7 +132,30 @@ export type TurnRolls = readonly (
       currentResources: number;
     }
   | { kind: 'exploit'; damage: number; stacks: bigint; resourceGain: number; currentResources: number }
+  | { kind: 'spellStrike'; enchantment: 'flame' | 'siphon'; amount: number }
   | { kind: 'momentum'; stacks: bigint; cost: number; currentResources: number }
+  | { kind: 'cower' }
+  | { kind: 'squireAttack'; bravery: boolean; roll: OpposedRoll; damage: number }
+  | { kind: 'squireHit'; roll: OpposedRoll; damage: number; fallen?: boolean }
+  | { kind: 'intercept' }
+  | { kind: 'reprisal'; stacks: bigint }
+  | { kind: 'squireRevived'; hp: number }
+  | { kind: 'standFirm'; hero: number; squire: number }
+  | { kind: 'squireHeal'; amount: number }
+  | { kind: 'hostHit'; type: UndeadKind; roll: OpposedRoll; damage: number; fallen: number }
+  | {
+      kind: 'servant';
+      type: UndeadKind;
+      move: string;
+      empowered?: number;
+      damage: number;
+      effect?: number;
+      roll?: OpposedRoll;
+    }
+  | { kind: 'empower'; type: UndeadKind; count: number; cost: number }
+  | { kind: 'servantSacrifice'; type: UndeadKind; mana: number; focus: number }
+  | { kind: 'lostGroup'; type: UndeadKind }
+  | { kind: 'raiseDead'; type: UndeadKind; count: number; hp: number }
   | { kind: 'meditation'; amount: number; currentResources: number }
   | { kind: 'aura'; slot: 'immolation' | 'celerity' | 'enfeeblement'; amount: number; roll: PoolRoll }
   | { kind: 'arcaneBomb'; added: number; total: number }
@@ -182,6 +209,10 @@ export type TurnRolls = readonly (
   | { kind: 'execute' }
   | { kind: 'rally' | 'secondWind'; amount: number }
   | { kind: 'bloodlust'; cost: number; tier: number }
+  | { kind: 'rageDebt'; added: number; total: number }
+  | { kind: 'rageEnd'; debt: number; deathByVictory: boolean }
+  | { kind: 'rageAttack'; command: 'frenzy' | 'recklessBlow' | 'rampage'; gained: boolean }
+  | { kind: 'bloodFeast'; amount: number }
   | { kind: 'momentumLost'; stacks: bigint }
   | { kind: 'affixCast'; affix: GearAffix; cost: number; duration: number }
   | { kind: 'affixTick'; affix: TimedAffix; amount: number; remaining: number }
@@ -189,6 +220,7 @@ export type TurnRolls = readonly (
   | { kind: 'itemUsed'; item: ConsumableId; amount: number }
   | { kind: 'prepare' | 'openingPrepare'; successes: number; currentResources: number }
   | { kind: 'stealth'; cunning: PoolRoll; detection: PoolRoll; detected: boolean }
+  | { kind: 'casting'; spell: 'nuke' | 'explosion'; currentResources: number }
   | { kind: 'study'; slot: StudySlot; reservedResources: number; released: number; currentResources: number }
   | { kind: 'presence'; effect: 'Inspiration' | 'Fear'; roll: PoolRoll }
   | { kind: 'paladinStrike'; command: PaladinStrike; currentResources: number; healing: number }
@@ -214,13 +246,22 @@ export type TurnRolls = readonly (
   | ({ kind: 'smite' } & ResourceActionRoll)
 )[];
 export type BattleClassAction = { currentResources: number; maxResources: number } & (
-  | { kind: 'momentum'; stacks: bigint; path?: import('./specialization').WarriorPath }
+  | {
+      kind: 'momentum';
+      stacks: bigint;
+      path?: import('./specialization').WarriorPath;
+      squire?: import('./companions').Squire;
+      debt?: number;
+      blade?: { tier: number; enchantment: 'flame' | 'siphon' | null; unspent: bigint };
+    }
   | {
       kind: 'nuke';
       path?: import('./specialization').WizardPath;
       damage: number;
       slots: Preparations;
       concentration: number;
+      host?: Host;
+      casting?: 'nuke' | 'explosion';
       bombs?: number;
     }
   | {
@@ -257,6 +298,7 @@ type MonsterBattleEffects = {
   regeneration: 'waiting' | 0 | 1 | 2;
 };
 export type BattleState = {
+  preparations?: Checkpoint['preparations'];
   baseCharacter: CharacterData;
   items: ConsumableState;
   consumed: ConsumableId[];
@@ -339,8 +381,13 @@ export type GameState =
       lastTurn?: TurnRolls | null;
     };
 export type BattleCommand =
-  | { type: Exclude<CombatCommand, Pact | 'study' | 'bind' | 'discharge'> }
-  | { type: 'discharge'; slot?: StudySlot }
+  | {
+      type: Exclude<
+        CombatCommand,
+        Pact | 'study' | 'bind' | 'empower' | 'sacrifice' | 'raiseDead' | 'discharge'
+      >;
+    }
+  | { type: 'empower' | 'sacrifice' | 'raiseDead' | 'discharge'; slot?: StudySlot }
   | { type: 'study'; slot?: StudySlot; amount?: number }
   | { type: Pact | 'bind'; amount?: number }
   | { type: 'useItem'; item: ConsumableId };
@@ -373,7 +420,9 @@ export type TestCharacterCommand = {
   level: number;
 };
 
+export type MapPreparation = { type: 'prepareMagic'; slot: StudySlot; amount?: number; raise?: boolean };
 export type UiAction =
+  | MapPreparation
   | TestCharacterCommand
   | {
       type: 'choosePath';

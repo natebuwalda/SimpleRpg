@@ -76,6 +76,10 @@ test('a slime can defend against Nuke and the later Wizard victory persists', as
   await expect(page.getByLabel('Nuke damage', { exact: true })).toHaveText('4 before Defense');
   const nuke = page.getByRole('button', { name: 'Nuke', exact: true });
   const result = page.getByRole('status', { name: 'Combat result' });
+  await setCombatFaces(page, Array(7).fill(1));
+  await nuke.tap();
+  await expect(page.getByRole('button', { name: /Casting: Nuke/ })).toBeVisible();
+  await expect(page.getByLabel('Enemy health')).toHaveText('4 / 4 Health');
   await setCombatFaces(page, [10, 1, 1, 1, 8, ...Array(7).fill(1)]);
   await nuke.tap();
   await expect(result).toContainText('Nuke: 2 damage. Slime blocked 2 of 4 with Defense.');
@@ -93,6 +97,7 @@ test('a slime can defend against Nuke and the later Wizard victory persists', as
   expect((await readRoster(page)).version).toBe(29);
   expect(stored).toMatchObject({
     ...checkpoint,
+    preparations: { nuke: 1 },
     inventory: expect.any(Object),
     gold: '1',
     position: adjacent,
@@ -169,7 +174,10 @@ for (const viewport of [
       await expect(page.getByRole('status', { name: 'Combat result' })).toHaveText(/^Turn 1\./);
       if (name === 'Momentum')
         await expect(page.getByRole('button', { name: /^Momentum ×/ })).toHaveAccessibleName('Momentum ×1');
-      else await expect(page.getByLabel('Enemy health')).toHaveText('3 / 5 Health');
+      else {
+        await expect(page.getByLabel('Enemy health')).toHaveText('5 / 5 Health');
+        await expect(page.getByRole('button', { name: /Casting: Nuke/ })).toBeVisible();
+      }
     });
   }
 }

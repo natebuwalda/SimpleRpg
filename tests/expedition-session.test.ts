@@ -241,8 +241,8 @@ test('clearing the last monster on a revisited map resumes the same route node',
   expect(cleared.run.vitals.hp).toBe(progressed.vitals.hp);
 });
 
-test('a Wizard carries available Resources into the next expedition fight', () => {
-  const { run } = open();
+test('a Wizard carries prepared and free Mana into the next expedition fight', () => {
+  const { run } = open('00000000-0000-4000-8000-000000000003');
   const wizard = { ...shared, character: { ...base, classId: 'wizard' as const } };
   const spent = { ...run, vitals: { ...run.vitals, currentResources: 2 } };
   const play: GameState = { kind: 'exploring', checkpoint: projectExpeditionMap(spent, wizard)! };
@@ -268,6 +268,39 @@ test('a Wizard carries available Resources into the next expedition fight', () =
   )!;
   const escaped = transitionExpeditionMap(spent, wizard, studied.play, { type: 'run' }, zero, zero)!;
   expect(escaped.run.vitals.currentResources).toBe(2);
+  expect(escaped.run.vitals.preparations).toEqual({ shield: 1 });
+  const save = {
+    kind: 'run' as const,
+    run: escaped.run,
+    mapSeeds: {},
+    pendingFight: null,
+    lastScouting: null,
+    rewards: [],
+  };
+  const prepare = {
+    type: 'prepareMagic' as const,
+    runId: spent.route.runId,
+    slot: 'nuke' as const,
+    amount: 1,
+  };
+  const prepared = changeExpedition(save, wizard, prepare)!.expedition!;
+  expect(prepared.run.vitals).toMatchObject({ currentResources: 2, preparations: { shield: 1, nuke: 1 } });
+  expect(changeExpedition(prepared, wizard, { ...prepare, slot: 'rest' })).toBeNull();
+  const reloaded = JSON.parse(JSON.stringify(prepared.run));
+  const again = transitionExpeditionMap(
+    reloaded,
+    wizard,
+    { kind: 'exploring', checkpoint: projectExpeditionMap(reloaded, wizard)! },
+    { type: 'move', direction: 'right' },
+    zero,
+    zero,
+  )!;
+  expect(again.play).toMatchObject({
+    battle: { classAction: { currentResources: 0, slots: { shield: 1, nuke: 1 } } },
+  });
+  const released = changeExpedition(prepared, wizard, { ...prepare, slot: 'shield' })!.expedition!;
+  expect(released.run.vitals).toMatchObject({ currentResources: 2, preparations: { nuke: 1 } });
+  expect(released.run.vitals.preparations).not.toHaveProperty('shield');
 });
 
 test('all Swamp and Badlands layouts are reachable and deterministic through the Wave cap', () => {
@@ -343,4 +376,89 @@ test('a Master Thief earns a single Mug bonus at the effective wave tier in an e
   );
   expect(saved?.shared).toEqual(won.shared);
   expect(changeExpedition(saved!.expedition, saved!.shared, action)).toBeNull();
+});
+test('Explore carries Spellsword stacks in local vitals and clears them on defeat', () => {
+  const { run } = open();
+  const leader = {
+    ...shared,
+    character: { ...base, specialization: 'spellsword' as const },
+    equipment: { weapon: 'weapon:melee:prowess:1' as const, armor: null },
+  };
+  const charged = { ...run, vitals: { ...run.vitals, bankedMomentum: '3' } };
+  const play: GameState = { kind: 'exploring', checkpoint: projectExpeditionMap(charged, leader)! };
+  const attempt = transitionExpeditionMap(
+    charged,
+    leader,
+    play,
+    { type: 'move', direction: 'right' },
+    zero,
+    zero,
+  )!;
+  if (attempt.play.kind !== 'battle') throw new Error('Expected battle');
+  const step = (input: Parameters<typeof transitionExpeditionMap>[2], type: 'flame' | 'melee' | 'run') =>
+    transitionExpeditionMap(charged, leader, input, { type }, zero, zero)!;
+  const flame = step(attempt.play, 'flame');
+  const spent = step(flame.play, 'melee');
+  const escaped = step(spent.play, 'run');
+  expect(escaped.run.vitals.bankedMomentum).toBe('2');
+  expect(escaped.settlement?.outcome.bankedMomentum).toBe('2');
+  expect(escaped.shared).not.toHaveProperty('bankedMomentum');
+  const lethal = {
+    ...attempt.play,
+    battle: { ...attempt.play.battle, heroHp: 1, heroPools: { attack: 0, defense: 0 } },
+  };
+  const defeat = transitionExpeditionMap(charged, leader, lethal, { type: 'melee' }, success, zero)!;
+  expect(defeat.play.kind).toBe('defeat');
+  expect(defeat.run.vitals.bankedMomentum).toBe('0');
+});
+
+test('Explore keeps injured servants and vacant places without charging twice', () => {
+  const { run } = open();
+  const leader = {
+    ...shared,
+    character: { ...base, classId: 'wizard' as const, specialization: 'necromancer' as const },
+    equipment: { weapon: 'weapon:magic:cunning:4' as const, armor: null },
+  };
+  const saved = {
+    ...run,
+    vitals: {
+      ...run.vitals,
+      currentResources: 9,
+      army: [{ kind: 'zombie' as const, capacity: 2, health: [1] }],
+    },
+  };
+  const play: GameState = { kind: 'exploring', checkpoint: projectExpeditionMap(saved, leader)! };
+  const enter = transitionExpeditionMap(
+    saved,
+    leader,
+    play,
+    { type: 'move', direction: 'right' },
+    zero,
+    zero,
+  )!;
+  if (enter.play.kind !== 'battle') throw Error();
+  expect(enter.play.battle.classAction.currentResources).toBe(3);
+  const raised = transitionExpeditionMap(
+    saved,
+    leader,
+    enter.play,
+    { type: 'raiseDead', slot: 'zombie' },
+    zero,
+    zero,
+  )!;
+  const escaped = transitionExpeditionMap(saved, leader, raised.play, { type: 'run' }, zero, zero)!;
+  expect(escaped.run.vitals.currentResources).toBe(9);
+  expect(escaped.run.vitals.army?.[0]?.health).toEqual([1, 2]);
+  expect(escaped.settlement?.outcome.army).toEqual(escaped.run.vitals.army);
+  expect(escaped.shared).not.toHaveProperty('army');
+  const next = transitionExpeditionMap(
+    escaped.run,
+    leader,
+    escaped.play,
+    { type: 'move', direction: 'right' },
+    zero,
+    zero,
+  )!;
+  if (next.play.kind !== 'battle') throw Error();
+  expect(next.play.battle.classAction.currentResources).toBe(3);
 });

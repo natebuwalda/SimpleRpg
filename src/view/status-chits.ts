@@ -1,3 +1,5 @@
+import { spellPower } from '../game/class-combat';
+import { projectHeroStart } from '../game/battle-rules';
 import { resourceName } from '../game/combat-actions';
 import {
   GAZE_PENALTY,
@@ -120,6 +122,46 @@ function rogueChits(
     );
 }
 
+function warriorChits(action: Extract<BattleState['classAction'], { kind: 'momentum' }>, hero: StatusChit[]) {
+  if (action.squire?.hp === 0)
+    add(
+      hero,
+      'wounded-distraction',
+      'Wounded Distraction',
+      'Your Squire is down. Total Defense dice are halved, rounded down. Use Stand Firm for 3 Momentum to revive your Squire at 25% Health and restore full Defense.',
+      'negative',
+    );
+  if (action.stacks > 0n)
+    add(
+      hero,
+      'momentum',
+      `Momentum ×${action.stacks}`,
+      action.blade
+        ? 'Each enchanted Strike spends one Momentum. Escape keeps only unspent starting stacks.'
+        : action.path === 'guardian'
+          ? 'Each stack adds two Defense dice.'
+          : action.path === 'berserker'
+            ? action.debt !== undefined
+              ? 'Each stack adds three attack dice during Rage. Rampage doubles this bonus.'
+              : 'Each stack adds two Strike dice. Attack or use Momentum to keep stacks.'
+            : 'Each stack adds one die to Strike and Defense. Momentum clears when the fight ends.',
+      'positive',
+    );
+  if (action.blade?.enchantment) {
+    const { enchantment, tier } = action.blade;
+    add(
+      hero,
+      'enchantment',
+      enchantment === 'flame' ? 'Flame active' : 'Siphon active',
+      (enchantment === 'flame'
+        ? 'Any attack success applies Harm ' + tier + '.'
+        : 'Heal up to ' + tier + ' Health from damage dealt.') +
+        ' Select the active enchantment to release it for free.',
+      'positive',
+    );
+  }
+}
+
 export function combatStatusChits(battle: BattleState): Record<StatusSide, StatusChit[]> {
   const hero: StatusChit[] = [],
     enemy: StatusChit[] = [];
@@ -136,16 +178,17 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
     if (action.ward)
       add(hero, 'deliverance', 'Deliverance', 'Blocks the next damaging attack this fight.', 'positive');
   }
-  if (action.kind === 'momentum' && action.stacks > 0n)
+  if (action.kind === 'momentum') warriorChits(action, hero);
+  if (action.kind === 'nuke' && action.casting) {
+    const power = spellPower(action, projectHeroStart(battle).concentration ?? action.concentration);
     add(
       hero,
-      'momentum',
-      `Momentum ×${action.stacks}`,
-      action.path === 'berserker'
-        ? 'Each stack adds two Strike dice. Attack or use Momentum to keep stacks.'
-        : 'Each stack adds one die to Strike and Defense. Momentum clears when the fight ends.',
+      'casting',
+      'Casting: ' + (action.casting === 'nuke' ? 'Nuke' : 'Explosion') + ' · ' + power,
+      'Estimated damage before Defense. Resolves after Rest at the start of your next turn. Incoming damage can lower this forecast.',
       'positive',
     );
+  }
   if (action.kind === 'nuke' && action.path === 'abjurer' && action.bombs)
     add(
       hero,

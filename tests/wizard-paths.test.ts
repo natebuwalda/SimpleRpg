@@ -63,14 +63,16 @@ test('Explosion scales with reservations and Rest before Defense, then spends a 
   });
   const rested = new Battle(prepared).resolveTurn('study', { slot: 'rest', amount: 1, rng: miss });
   const cast = new Battle(rested).resolveTurn('explosion', { rng: miss });
-  expect(cast.lastTurn?.[0]).toMatchObject({
+  expect(cast.classAction).toMatchObject({ casting: 'explosion', currentResources: 0 });
+  const resolved = new Battle(cast).resolveTurn('magic', { rng: miss });
+  expect(resolved.lastTurn?.[0]).toMatchObject({
     kind: 'explosion',
-    baseDamage: 3,
-    damage: 3,
+    baseDamage: 4,
+    damage: 4,
     currentResources: 0,
   });
   expect(new Battle(cast).canUse('explosion')).toBe(false);
-  const escaped = new Battle(cast).resolveTurn('run', { mode: 'expedition' });
+  const escaped = new Battle(resolved).resolveTurn('run', { mode: 'expedition', rng: miss });
   expect(escaped.classAction.currentResources).toBe(4);
 });
 
@@ -210,14 +212,15 @@ test('Replacing Cunning with Resistance releases only excess Preparation and res
 test('Explosion retains reservations, rounds once after Concentration and costs one on a full block', () => {
   const state = encounter('evoker', 1);
   const prepared = new Battle(state).resolveTurn('study', { slot: 'explosion', amount: 1, rng: miss });
-  const blocked = new Battle(prepared).resolveTurn('explosion', { rng: hit });
+  const first = new Battle(prepared).resolveTurn('explosion', { rng: miss });
+  const blocked = new Battle(first).resolveTurn('explosion', { rng: hit });
   expect(blocked.lastTurn?.[0]).toMatchObject({
     kind: 'explosion',
     baseDamage: 3,
     damage: 0,
     currentResources: 3,
   });
-  const cast = new Battle(blocked).resolveTurn('explosion', { rng: miss });
+  const cast = new Battle(blocked).resolveTurn('magic', { rng: miss });
   expect(cast.classAction).toMatchObject({ currentResources: 2, slots: { explosion: 1 } });
   expect(cast.enemyHp).toBe(37);
 });

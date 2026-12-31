@@ -30,6 +30,7 @@ const messages = {
   purchased: 'Item purchased.',
   sold: 'Item sold.',
   equipped: 'Equipment saved.',
+  magicPrepared: 'Preparations saved.',
   itemUsed: 'Potion or elixir used.',
   bossUnlocked: 'Boss room unlocked.',
   monstersFound: 'More monsters appeared.',

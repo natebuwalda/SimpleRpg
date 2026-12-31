@@ -1,3 +1,6 @@
+import { validSlots } from './preparation';
+import { validArmy } from './undead';
+import { validMomentum } from './specialization';
 import { Character } from './character';
 import { withElixir } from './consumable-effects';
 import { parseConsumables } from './consumable-save';
@@ -340,9 +343,17 @@ function validNodes(route: ExpeditionRun['route']): boolean {
   return true;
 }
 
+function validClassVitals({ vitals }: RawExpedition['run'], { character }: SharedCharacterState) {
+  return (
+    validSlots(vitals.preparations, character) &&
+    validArmy(vitals.army, character.specialization) &&
+    validMomentum(vitals.bankedMomentum, character.specialization)
+  );
+}
 function validVitals(value: RawExpedition, typed: ExpeditionProgress, shared: SharedCharacterState): boolean {
   const { route, vitals, maps } = value.run;
   if (
+    !validClassVitals(value.run, shared) ||
     !natural(vitals.hp) ||
     !natural(vitals.currentResources) ||
     !parseConsumables({ ...vitals, consumables: shared.consumables }) ||

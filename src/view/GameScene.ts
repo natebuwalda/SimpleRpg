@@ -1,3 +1,4 @@
+import { UNDEAD_KINDS, UNDEAD, living, isNecromancer, GROUP_LIMIT } from '../game/undead';
 import { revealedRoom, revealedSanctuary, SANCTUARIES, roomFrame } from '../game/secret-room';
 import Phaser from 'phaser';
 import { debtCollected } from '../game/cultist';
@@ -90,6 +91,7 @@ export class GameScene extends Phaser.Scene {
   private drawing?: Phaser.GameObjects.Graphics;
   private collector?: Graphics;
   private collection?: { elapsed: number; stage: Stage; ground: Position };
+  private servants: { sprite: Phaser.GameObjects.Image; count: Phaser.GameObjects.Text }[] = [];
   private heroSprite?: Phaser.GameObjects.Image;
   private bossSprite?: Phaser.GameObjects.Image;
   private gatePending = false;
@@ -122,6 +124,9 @@ export class GameScene extends Phaser.Scene {
         frameHeight: MAP_FRAME_SIZE,
       });
     }
+    for (const kind of UNDEAD_KINDS)
+      this.load.image('servant-' + kind, path + 'classes/necromancer-' + kind + '-battle.png');
+    this.load.image('squire', path + 'classes/squire-battle.png');
     this.load.image('battle-scout-wolf', path + 'classes/scout-wolf-battle.png');
     for (const classId of [...Object.keys(CLASS_DEFINITIONS), ...Object.keys(PATH_NAMES)]) {
       this.load.image(`battle-${classId}`, `${path}classes/${classId}-battle.png`);
@@ -163,6 +168,20 @@ export class GameScene extends Phaser.Scene {
       this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false),
     );
     this.bossSprite = this.add.image(0, 0, '__MISSING').setOrigin(0).setVisible(false);
+    this.servants = Array.from({ length: GROUP_LIMIT }, () => ({
+      sprite: this.add.image(0, 0, '__MISSING').setOrigin(0.5, 1).setVisible(false),
+      count: this.add
+        .text(0, 0, '', {
+          fontFamily: 'Arial',
+          fontStyle: 'bold',
+          fontSize: '24px',
+          color: '#ffedbe',
+          backgroundColor: '#081329',
+          padding: { x: 5, y: 1 },
+        })
+        .setOrigin(0.5, 0)
+        .setVisible(false),
+    }));
     this.collector = this.add.graphics().setScale(RENDER_SCALE);
     const resizeBattle = () => {
       if (
@@ -297,6 +316,7 @@ export class GameScene extends Phaser.Scene {
     this.collector?.clear();
     if (state.kind !== GameStateKind.Defeat) this.collection = undefined;
     this.battleBackground?.setVisible(false);
+    this.hideServants();
     this.heroSprite?.setVisible(false);
     this.bossSprite?.setVisible(false);
     for (const sprite of [...this.monsterSprites, ...this.merchantSprites]) sprite.setVisible(false);
@@ -314,7 +334,8 @@ export class GameScene extends Phaser.Scene {
       canvas?.setAttribute('aria-description', 'Battle scene.');
       this.drawBattleBackground(g, state, layout);
       this.drawBattleEnemy(g, state, layout.ground.enemy, canvas);
-      this.drawBattleHero(g, layout.ground.hero, battleHeroArtId(state));
+      const ground = this.drawHost(state, layout.stage, layout.ground.hero, canvas);
+      this.drawBattleHero(g, ground, battleHeroArtId(state));
       this.renderCollection(state, layout.ground.hero, layout.stage, canvas);
       return;
     }
@@ -486,6 +507,64 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private hideServants() {
+    for (const { sprite, count } of this.servants) {
+      sprite.setVisible(false);
+      count.setVisible(false);
+    }
+  }
+  private drawHost(state: BattleSceneState, stage: Stage, ground: Position, canvas: HTMLElement | null) {
+    if (
+      state.kind === 'battle' &&
+      state.battle.classAction.kind === 'momentum' &&
+      state.battle.classAction.squire?.hp
+    ) {
+      const x = stage.width === WIDE_BATTLE_STAGE.width ? ground.x - 39 : 20;
+      this.servants
+        .at(0)
+        ?.sprite.setTexture('squire')
+        .setDisplaySize(42 * RENDER_SCALE, 42 * RENDER_SCALE)
+        .setPosition(x * RENDER_SCALE, (ground.y - 4) * RENDER_SCALE)
+        .setVisible(true);
+      canvas?.setAttribute('aria-description', 'Guardian and Squire');
+      return { x: ground.x + 10, y: ground.y };
+    }
+    return this.drawUndead(state, stage, ground, canvas);
+  }
+  private drawUndead(state: BattleSceneState, stage: Stage, ground: Position, canvas: HTMLElement | null) {
+    if (state.kind !== 'battle' || !isNecromancer(state.battle.classAction)) return ground;
+    const groups = state.battle.classAction.host.groups.filter((g) => living(g));
+    if (!groups.length) return ground;
+    const wide = stage.width === WIDE_BATTLE_STAGE.width;
+    const size = wide ? 26 : 27;
+    const descriptions: string[] = [];
+    let front = 0,
+      back = 0;
+    const sorted = groups.slice().sort((a, b) => UNDEAD[b.kind].weight - UNDEAD[a.kind].weight);
+    for (const [i, group] of sorted.entries()) {
+      const ranged = ['lich', 'wraith', 'skeletal-archer'].includes(group.kind);
+      const forward = back === 2 || (!ranged && front < 2);
+      const row = forward ? front++ : back++;
+      const x = wide ? (forward ? 134 : 91) : forward ? 78 : 47;
+      const y = ground.y - (row === 0 ? 35 : 0);
+      const display = this.servants.at(i);
+      if (!display) break;
+      const { sprite, count } = display;
+      sprite
+        .setTexture('servant-' + group.kind)
+        .setDisplaySize(size * RENDER_SCALE, size * RENDER_SCALE)
+        .setPosition(x * RENDER_SCALE, y * RENDER_SCALE)
+        .setVisible(true);
+      count
+        .setText('×' + living(group))
+        .setScale(Math.min(0.5, 50 / count.width))
+        .setPosition(x * RENDER_SCALE, (y - 1) * RENDER_SCALE)
+        .setVisible(true);
+      descriptions.push(UNDEAD[group.kind].name + ' ×' + living(group));
+    }
+    canvas?.setAttribute('aria-description', 'Undead host · ' + descriptions.join(', '));
+    return { x: wide ? 43 : 17, y: ground.y - 10 };
+  }
   private drawBattleHero(g: Graphics, heroGround: Position, classId: string) {
     const { x, y } = battleSpriteOrigin(heroGround, BATTLE_HERO_SIZE, HERO_BATTLE_FEET);
     g.fillStyle(0x152c29, 0.55).fillEllipse(heroGround.x, heroGround.y - 2, 27, 6);

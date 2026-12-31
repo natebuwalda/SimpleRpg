@@ -1,5 +1,8 @@
-import { isRoguePath, isClericPath, isWarriorPath, isWizardPath } from './specialization';
-import { emptyPreparations } from './preparation';
+import { createSquire } from './companions';
+import { wizardLoadout } from './wizard';
+import type { Army } from './undead';
+import { isRoguePath, isClericPath, isWarriorPath } from './specialization';
+import type { SavedSlots } from './preparation';
 import { Character, wildSenses } from './character';
 import { Consumables, withElixir, type ConsumableState } from './consumable-effects';
 import { type GearActionTiers } from './affixes';
@@ -18,7 +21,6 @@ import { commonMonster } from './monster-rarity';
 import {
   CLASS_DEFINITIONS,
   getClericPool,
-  getNukeDamage,
   getStealthPool,
   startingResources,
   type OffensiveAction,
@@ -32,6 +34,9 @@ function createClassAction(
   warriorCharge: number,
   currentResources: number | undefined,
   mode: 'adventure' | 'expedition',
+  army: Army | undefined,
+  preparations: SavedSlots | undefined,
+  rng: RandomSource,
 ): BattleClassAction {
   const { resourceCapacity: maxResources } = stats;
   switch (character.classId) {
@@ -47,15 +52,12 @@ function createClassAction(
         maxResources,
       };
     case 'wizard':
-      return {
-        kind: 'nuke',
-        ...(isWizardPath(character.specialization) && { path: character.specialization }),
-        damage: getNukeDamage(character),
-        concentration: 1,
-        slots: emptyPreparations(),
-        currentResources: mode === 'expedition' ? (currentResources ?? maxResources) : maxResources,
+      return wizardLoadout(
+        character,
         maxResources,
-      };
+        { army, preparations, currentResources: mode === 'expedition' ? currentResources : undefined },
+        rng,
+      );
     case 'rogue':
       return {
         kind: 'exploit',
@@ -98,6 +100,9 @@ interface BattleSetup {
   enemy: EncounterEnemy;
   rng?: RandomSource;
   currentResources?: number;
+  army?: Army;
+  preparations?: SavedSlots;
+  bankedMomentum?: string;
   gearActions?: GearActionTiers;
   items?: ConsumableState;
   weapon?: { tier?: number; offense: OffensiveAction; meleeWeapon: boolean };
@@ -126,6 +131,9 @@ class BattleFactory {
     enemy: inputEnemy,
 
     currentResources,
+    army,
+    preparations,
+    bankedMomentum,
     gearActions = {},
     items = Consumables.empty(),
     weapon = {
@@ -152,7 +160,24 @@ class BattleFactory {
     );
     const initiative = { hero, enemy: enemyOrder };
     const turnOrder = rankRound(initiative);
-    const classAction = createClassAction(character, stats, items.warriorCharge, currentResources, mode);
+    const classAction = createClassAction(
+      character,
+      stats,
+      items.warriorCharge,
+      currentResources,
+      mode,
+      army,
+      preparations,
+      this.rng,
+    );
+    if (classAction.kind === 'momentum') {
+      if (classAction.path === 'guardian')
+        classAction.squire = createSquire(stats.maxHp, attack, defense, rawInitiative, this.rng);
+      if (classAction.path === 'spellsword') {
+        classAction.stacks = BigInt(bankedMomentum ?? '0');
+        classAction.blade = { tier: weapon.tier ?? 1, enchantment: null, unspent: classAction.stacks };
+      }
+    }
     if (classAction.kind === 'exploit' && classAction.path === 'assassin') {
       classAction.stealthed = turnOrder[0].combatant === 'hero';
       classAction.toxinTier = Math.ceil(level / 4);

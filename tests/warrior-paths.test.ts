@@ -170,3 +170,13 @@ test('a lethal Momentum attack skips retaliation and ends the encounter', () => 
   ]);
   expect(next.classAction).toMatchObject({ stacks: 0n });
 });
+
+test('Spellsword Momentum fuels enchantments without passive dice or Execute', () => {
+  const fresh = new Battle(warrior('spellsword', 0n));
+  const charged = new Battle(warrior('spellsword', 20n));
+  expect(charged.pools).toEqual(fresh.state.heroPools);
+  expect(charged.canUse('execute')).toBe(false);
+  expect(charged.canUse('bloodlust')).toBe(false);
+  expect(charged.canUse('rally')).toBe(false);
+  expect(fresh.resolveTurn('momentum', { rng: () => 0 }).classAction).toMatchObject({ stacks: 1n });
+});
