@@ -14,7 +14,9 @@ A small browser RPG. Create a character, explore eight biomes, collect gear, and
 2. Tap the movement controls or use arrows/WASD. Step onto a monster to fight it. The first map is a Forest tutorial with three Slimes and an optional boss.
 3. Use **Character** to equip gear or spend Skill points. Check side paths for treasure and visit shops to buy supplies or sell spare gear.
 
-### Iteration 40 path playtest
+### Iteration 41 solo playtest
+
+Your weapon determines the row shown on your combat card. Melee and unarmed heroes stand in front. Ranged and Magic weapons put you in back. A lone opponent remains reachable from either row.
 
 In local development (`npm run dev`) and Acceptance, open **Your adventures → View → Playtest console** on a saved character. Choose the level and Adventure wave independently. The defaults are level 10 and Wave 16. **Create test copy** uses a spare roster slot and opens the copy for path selection. The original character, Adventure and Exploration runs stay intact.
 

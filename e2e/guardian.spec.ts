@@ -36,6 +36,7 @@ test('Guardian brings a Squire into battle', async ({ page }, info) => {
     await button('Resume').click();
     await setCombatFaces(page, Array(2500).fill(1));
     await steps(page, 'right');
+    await expect(page.locator('.hero-row')).toHaveText('Front row');
     await expect(page.locator('.squire-panel')).toContainText('Squire');
     for (const [width, height] of [
       [320, 568],

@@ -389,7 +389,7 @@ export function battleScreen(
     <section class="combatant combat-hero" aria-labelledby="combat-hero-name" ${model.firstCombatant === 'hero' ? 'data-acts-first' : ''}>
       <img class="battle-hero-portrait" src="${heroPortrait}" width="128" height="128" alt="">
       <h2 id="combat-hero-name" class="combatant-name" data-hero-name></h2>
-      <p class="combatant-meta">${classLabel(character)} · Level ${progression.level}</p>
+      <p class="combatant-meta">${classLabel(character)} · Level ${progression.level} · <span class="hero-row">${model.heroRow === 'front' ? 'Front' : 'Back'} row</span></p>
       <div class="battle-vital">${uiArtIcon('health')}<strong class="combatant-health" aria-label="Hero health">${battle.heroHp} / ${battle.maxHeroHp} Health</strong>
       ${battleMeter(battle.heroHp, battle.maxHeroHp, 'health')}</div>
       <div class="battle-vital">${uiArtIcon('resources')}<p class="combatant-meta" aria-label="${resourceName(character)}">${actionState.currentResources} / ${actionState.maxResources} ${resourceName(character)}</p>

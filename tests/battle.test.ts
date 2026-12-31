@@ -42,6 +42,14 @@ it('lethal attacks clamp slime Health and never roll a counterattack', () => {
   expect(new Battle(victory).resolveTurn('run', { rng: noRoll })).toBe(victory);
   expect(new Battle(victory).resolveTurn('melee', { rng: noRoll })).toBe(victory);
 });
+it('can Strike an exposed back-row enemy without changing weapons', () => {
+  const state = battle();
+  state.enemy.row = 'back';
+  const turn = new Battle(state).resolveTurn('melee', { rng: scriptedFaces(8, 8, 8, 8, 8, 1, 1, 1) });
+  expect(turn.result).toBe('victory');
+  expect(turn.enemy.row).toBe('back');
+});
+
 it('run succeeds without rolling', () => {
   expect(new Battle(battle()).resolveTurn('run', { rng: noRoll })).toMatchObject({
     heroHp: 5,

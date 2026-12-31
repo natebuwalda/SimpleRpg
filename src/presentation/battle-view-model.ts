@@ -1,3 +1,4 @@
+import { heroPosition } from '../game/formation';
 import { isHostCommand } from '../game/undead-commands';
 import { raging, rageActions } from '../game/rage';
 import { mugReward } from '../game/loot';
@@ -34,6 +35,7 @@ export function battleViewModel(state: Extract<GameState, { kind: 'battle' }>) {
     }));
   return {
     state: battle,
+    heroRow: heroPosition(battle).row,
     wolf,
     availability,
     attackReason: encounterRules.unavailableReason(battle.offense),
