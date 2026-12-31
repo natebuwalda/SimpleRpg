@@ -19,6 +19,7 @@ import {
 async function expectSprite(page: Page, file: string, frame?: number) {
   let origin = battleSpritePixelOrigin(page, 'hero', 64, 62);
   if (frame === undefined) {
+    await expect(page.locator('#canvas canvas')).not.toHaveAttribute('data-motion', /.+/);
     await expect(page.locator('#canvas')).toHaveAttribute('aria-description', 'Battle scene.');
   } else {
     const [x, y] = (await page.getByLabel('Position', { exact: true }).innerText()).split(', ').map(Number);

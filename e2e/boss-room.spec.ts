@@ -201,6 +201,7 @@ test('a phone player can fight Slymok after the three Slimes and earn one Tier 1
   await expect(targets.getByRole('button', { name: /Sly/ })).toBeEnabled();
   await expect(targets).toBeInViewport();
   await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('#canvas canvas')).not.toHaveAttribute('data-motion', /.+/);
   await page.screenshot({ path: test.info().outputPath('split.png') });
   await attack(page, [...Array(16).fill(8), ...Array(20).fill(1)]);
   await expect(targets.getByRole('button', { name: /Mok/ })).toHaveAttribute('aria-pressed', 'true');
@@ -223,6 +224,45 @@ test('a phone player can fight Slymok after the three Slimes and earn one Tier 1
     .filter(([, gained]) => gained > 0);
   expect(bossLoot).toEqual([[expect.stringMatching(/:1:rare:[^,]+$/), 1]]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('combat motion plays a split, respects speed settings and skips replays', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 640 });
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  const ready = slymokTutorial();
+  const start = async () => {
+    await seed(page, { ...ready, completedEncounterIds: ready.world.encounters.map((e) => e.id) });
+    await steps(page, 'right', 3);
+  };
+  await start();
+  const speed = page.getByLabel('Combat animations');
+  await expect(speed).toHaveValue('Normal');
+  const canvas = page.locator('#canvas canvas');
+  await canvas.evaluate((el) => {
+    const record = () =>
+      el.setAttribute(
+        'data-seen',
+        (el.getAttribute('data-seen') ?? '') + ' ' + (el.getAttribute('data-motion') ?? ''),
+      );
+    new MutationObserver(record).observe(el, { attributes: true, attributeFilter: ['data-motion'] });
+  });
+  await attack(page, [...Array(16).fill(8), ...Array(20).fill(1)]);
+  await expect(canvas).toHaveAttribute('data-seen', /melee.*split/);
+  await expect(canvas).not.toHaveAttribute('data-motion', /.+/);
+  await speed.selectOption('Fast');
+  await start();
+  await expect(speed).toHaveValue('Fast');
+  await speed.selectOption('Off');
+  await attack(page, [...Array(16).fill(8), ...Array(20).fill(1)]);
+  await expect(canvas).not.toHaveAttribute('data-motion', /.+/);
+  await speed.selectOption('Normal');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await start();
+  expect(errors).toEqual([]);
+  await expect(speed).toBeDisabled();
+  await expect(speed).toHaveValue('Off');
 });
 
 test('a ranged hero can freely choose Mok before Sly', async ({ page }) => {

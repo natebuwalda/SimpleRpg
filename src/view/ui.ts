@@ -1,3 +1,4 @@
+import { setSpeed } from './motion-settings';
 import { undeadMenu } from './undead-menu';
 import { sanctuaryPanel } from './sanctuary-panel';
 import { canOpenSecret, searchMessage } from '../game/secret-room';
@@ -314,6 +315,10 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
       reason ?? bindPreviewText(battle, valueAsNumber, battleEnemyName(battle));
   });
   root.addEventListener('change', (event) => {
+    if (event.target instanceof HTMLSelectElement && event.target.hasAttribute('data-motion-speed')) {
+      setSpeed(event.target.value);
+      return;
+    }
     if (event.target instanceof HTMLSelectElement && event.target.hasAttribute('data-item-choice')) {
       chosenItem = readConsumable(event.target.value)?.id;
       updateItemControls();

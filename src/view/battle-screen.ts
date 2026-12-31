@@ -1,3 +1,4 @@
+import { motionControl } from './motion-settings';
 import { isNecromancer, living, UNDEAD, unitStats } from '../game/undead';
 import { raging, rageDice, windValue, feastValue } from '../game/rage';
 import { withElixir } from '../game/consumable-effects';
@@ -467,5 +468,5 @@ export function battleScreen(
   ${actionReasons}</div></div></div></div>
   <div class="detail-region"><div class="battle-extra">${battle.enemyHp ? encounter.mechanics : ''}${actionState.kind !== 'nuke' && !raging(actionState) ? classBattleDetails(model) : ''}
   ${battle.heroPending ? '<p class="action-reason">Choose another action to finish this turn.</p>' : ''}
-  ${model.wolf || !battle.enemyHp ? '' : gearActionsPanel(battle, bindDraft, enemyName)}</div></div>`;
+  ${model.wolf || !battle.enemyHp ? '' : gearActionsPanel(battle, bindDraft, enemyName)}</div>${motionControl()}</div>`;
 }

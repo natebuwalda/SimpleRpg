@@ -16,6 +16,8 @@ A small browser RPG. Create a character, explore eight biomes, collect gear, and
 
 ### Iteration 41 solo playtest
 
+In combat, use **Combat animations** below the action details to choose Normal, Fast or Off. The setting stays on this device. Reduced motion turns playback off automatically. Taking another action skips the rest of the animation. Rolls, Health and rewards update immediately.
+
 Your weapon determines the row shown on your combat card. Melee and unarmed heroes stand in front. Ranged and Magic weapons put you in back. A lone opponent remains reachable from either row.
 
 In local development (`npm run dev`) and Acceptance, open **Your adventures → View → Playtest console** on a saved character. Choose the level and Adventure wave independently. The defaults are level 10 and Wave 16. **Create test copy** uses a spare roster slot and opens the copy for path selection. The original character, Adventure and Exploration runs stay intact.

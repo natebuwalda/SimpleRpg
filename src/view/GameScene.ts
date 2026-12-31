@@ -1,3 +1,6 @@
+import { BattlePlayback } from './battle-playback';
+import { motionSpeed } from './motion-settings';
+import { combatMotion, type Actor, type Cue } from './combat-motion';
 import { opponents } from '../game/opponents';
 import { UNDEAD_KINDS, UNDEAD, living, isNecromancer, GROUP_LIMIT } from '../game/undead';
 import { revealedRoom, revealedSanctuary, SANCTUARIES, roomFrame } from '../game/secret-room';
@@ -94,6 +97,7 @@ export class GameScene extends Phaser.Scene {
   private battleBackground?: Phaser.GameObjects.Image;
   private drawing?: Phaser.GameObjects.Graphics;
   private collector?: Graphics;
+  private playback?: BattlePlayback;
   private collection?: { elapsed: number; stage: Stage; ground: Position };
   private servants: { sprite: Phaser.GameObjects.Image; count: Phaser.GameObjects.Text }[] = [];
   private heroSprite?: Phaser.GameObjects.Image;
@@ -187,6 +191,7 @@ export class GameScene extends Phaser.Scene {
         .setVisible(false),
     }));
     this.collector = this.add.graphics().setScale(RENDER_SCALE);
+    this.playback = new BattlePlayback(this);
     const resizeBattle = () => {
       if (
         this.current.kind === GameStateKind.Battle ||
@@ -299,6 +304,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number) {
+    if (this.playback?.tick(delta)) this.paintState(this.current);
     const effect = this.collection;
     if (!effect || effect.elapsed >= CHOMP_DURATION || !this.collector || !this.heroSprite) return;
     effect.elapsed += delta;
@@ -310,8 +316,58 @@ export class GameScene extends Phaser.Scene {
       drawDebtCollector(this.collector, this.heroSprite, effect.ground, effect.stage, effect.elapsed);
   }
   renderState(state: GameState, gatePending = false): void {
+    const before = this.current;
     this.current = state;
     this.gatePending = gatePending;
+    this.playback?.stop();
+    if (
+      before.kind === 'battle' &&
+      (state.kind === 'battle' || state.kind === 'victory' || state.kind === 'defeat') &&
+      this.animateTurn(before, state)
+    )
+      return;
+    this.paintState(state);
+  }
+
+  private animateTurn(before: Extract<GameState, { kind: 'battle' }>, next: BattleSceneState) {
+    if (!this.playback || motionSpeed() === 'Off') return false;
+    const turn = next.kind === 'battle' ? next.battle.lastTurn : next.lastTurn;
+    if (next.kind === 'defeat' && debtCollected(turn)) return false;
+    const cues = combatMotion(before.battle, turn);
+    if (!cues.length) return false;
+    this.appendDefeats(cues, before, next);
+    this.paintState(before);
+    return this.playback.start(cues, this.actorSprites());
+  }
+
+  private appendDefeats(cues: Cue[], before: Extract<GameState, { kind: 'battle' }>, next: BattleSceneState) {
+    if (next.kind === 'defeat') return;
+    const alive = next.kind === 'battle' ? opponents(next.battle).filter((o) => o.hp) : [];
+    for (const target of opponents(before.battle)) {
+      if (!target.hp || alive.some((o) => o.id === target.id)) continue;
+      const id = target.enemy.kind === 'boss' ? 'enemy' : (target.enemy.child ?? 'enemy');
+      cues.push({ kind: 'death', from: id, to: id, label: '' });
+    }
+  }
+
+  private actorSprites() {
+    const actors = new Map<Actor, Phaser.GameObjects.Image>();
+    if (this.heroSprite) actors.set('hero', this.heroSprite);
+    if (this.bossSprite?.visible) actors.set('enemy', this.bossSprite);
+    for (const sprite of this.monsterSprites) {
+      if (!sprite.visible) continue;
+      const key = sprite.texture.key;
+      actors.set(key === 'boss-battle-sly' ? 'Sly' : key === 'boss-battle-mok' ? 'Mok' : 'enemy', sprite);
+    }
+    for (const { sprite } of this.servants) {
+      if (!sprite.visible) continue;
+      const unit = UNDEAD_KINDS.find((kind) => sprite.texture.key === 'servant-' + kind);
+      actors.set(unit ?? 'squire', sprite);
+    }
+    return actors;
+  }
+
+  private paintState(state: GameState) {
     if (state.kind === GameStateKind.Shopping) return;
     if (state.kind === GameStateKind.Exploring) this.updateWalkFrame(state.checkpoint.position);
     const g = this.drawing;
@@ -321,7 +377,7 @@ export class GameScene extends Phaser.Scene {
     if (state.kind !== GameStateKind.Defeat) this.collection = undefined;
     this.battleBackground?.setVisible(false);
     this.hideServants();
-    this.heroSprite?.setVisible(false);
+    this.heroSprite?.setAlpha(1).setVisible(false);
     this.bossSprite?.setVisible(false);
     for (const sprite of [...this.monsterSprites, ...this.merchantSprites]) sprite.setVisible(false);
     const canvas = document.querySelector<HTMLElement>('#canvas');
@@ -340,12 +396,21 @@ export class GameScene extends Phaser.Scene {
       this.drawOpponents(g, state, layout.ground.enemy, canvas);
       const ground = this.drawHost(state, layout.stage, layout.ground.hero, canvas);
       this.drawBattleHero(g, ground, battleHeroArtId(state));
+      this.showHeroStatus(state);
       this.renderCollection(state, layout.ground.hero, layout.stage, canvas);
       return;
     }
     this.drawOverworld(g, state, canvas);
   }
 
+  private showHeroStatus(state: BattleSceneState) {
+    if (
+      state.kind === 'battle' &&
+      state.battle.classAction.kind === 'exploit' &&
+      state.battle.classAction.stealthed
+    )
+      this.heroSprite?.setAlpha(0.55);
+  }
   private renderCollection(
     state: BattleSceneState,
     ground: Position,
