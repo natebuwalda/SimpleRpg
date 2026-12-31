@@ -123,6 +123,14 @@ function rogueChits(
 }
 
 function warriorChits(action: Extract<BattleState['classAction'], { kind: 'momentum' }>, hero: StatusChit[]) {
+  if (action.squire?.hp === 0)
+    add(
+      hero,
+      'wounded-distraction',
+      'Wounded Distraction',
+      'Your Squire is down. Total Defense dice are halved, rounded down. Use Stand Firm for 3 Momentum to revive your Squire at 25% Health and restore full Defense.',
+      'negative',
+    );
   if (action.stacks > 0n)
     add(
       hero,
@@ -130,11 +138,13 @@ function warriorChits(action: Extract<BattleState['classAction'], { kind: 'momen
       `Momentum ×${action.stacks}`,
       action.blade
         ? 'Each enchanted Strike spends one Momentum. Escape keeps only unspent starting stacks.'
-        : action.path === 'berserker'
-          ? action.debt !== undefined
-            ? 'Each stack adds three attack dice during Rage. Rampage doubles this bonus.'
-            : 'Each stack adds two Strike dice. Attack or use Momentum to keep stacks.'
-          : 'Each stack adds one die to Strike and Defense. Momentum clears when the fight ends.',
+        : action.path === 'guardian'
+          ? 'Each stack adds two Defense dice.'
+          : action.path === 'berserker'
+            ? action.debt !== undefined
+              ? 'Each stack adds three attack dice during Rage. Rampage doubles this bonus.'
+              : 'Each stack adds two Strike dice. Attack or use Momentum to keep stacks.'
+            : 'Each stack adds one die to Strike and Defense. Momentum clears when the fight ends.',
       'positive',
     );
   if (action.blade?.enchantment) {

@@ -1,3 +1,4 @@
+import { createSquire } from './companions';
 import { wizardLoadout } from './wizard';
 import type { Army } from './undead';
 import { isRoguePath, isClericPath, isWarriorPath } from './specialization';
@@ -169,9 +170,13 @@ class BattleFactory {
       preparations,
       this.rng,
     );
-    if (classAction.kind === 'momentum' && classAction.path === 'spellsword') {
-      classAction.stacks = BigInt(bankedMomentum ?? '0');
-      classAction.blade = { tier: weapon.tier ?? 1, enchantment: null, unspent: classAction.stacks };
+    if (classAction.kind === 'momentum') {
+      if (classAction.path === 'guardian')
+        classAction.squire = createSquire(stats.maxHp, attack, defense, rawInitiative, this.rng);
+      if (classAction.path === 'spellsword') {
+        classAction.stacks = BigInt(bankedMomentum ?? '0');
+        classAction.blade = { tier: weapon.tier ?? 1, enchantment: null, unspent: classAction.stacks };
+      }
     }
     if (classAction.kind === 'exploit' && classAction.path === 'assassin') {
       classAction.stealthed = turnOrder[0].combatant === 'hero';

@@ -95,14 +95,37 @@ function momentumReason(
     : 'Momentum costs one Stamina per current stack.';
 }
 
+function enchantmentReason(
+  action: Extract<BattleClassAction, { kind: 'momentum' }>,
+  state: BattleState,
+  command: 'flame' | 'siphon',
+) {
+  if (!state.meleeWeapon || !action.blade) return 'Requires a Melee weapon.';
+  return action.blade.enchantment === command || action.stacks > 0n ? null : 'Requires Momentum.';
+}
+function guardianReason(
+  state: BattleState,
+  action: Extract<BattleClassAction, { kind: 'momentum' }>,
+  command: string,
+) {
+  const s = action.squire;
+  if (command === 'standFirm' && s?.hp === 0)
+    return action.stacks >= 3n ? null : 'Reviving your Squire requires three Momentum.';
+  if (command === 'interpose') {
+    if (!s?.hp) return 'Squire incapacitated.';
+    if (s.interpose) return 'Already protecting your Squire.';
+    return action.stacks ? null : 'Requires one Momentum.';
+  }
+  if (!action.stacks) return 'Requires Momentum.';
+  if (command === 'reprisal') return state.meleeWeapon ? null : 'Requires a Melee weapon.';
+  return state.heroHp < state.maxHeroHp || (s?.hp && s.hp < s.maxHp) ? null : 'Requires missing Health.';
+}
 const warrior: ClassStrategy<'momentum'> = {
   reason(action, { state, command, currentResources }) {
     if (!classActions(state.baseCharacter).some((available) => available === command)) return unavailable;
+    if (action.path === 'guardian' && command !== 'momentum') return guardianReason(state, action, command);
     if (command === 'rage') return state.meleeWeapon ? null : 'Requires a Melee weapon.';
-    if (command === 'flame' || command === 'siphon') {
-      if (!state.meleeWeapon || !action.blade) return 'Requires a Melee weapon.';
-      return action.blade.enchantment === command || action.stacks > 0n ? null : 'Requires Momentum.';
-    }
+    if (command === 'flame' || command === 'siphon') return enchantmentReason(action, state, command);
     if (['rally', 'secondWind'].includes(command)) {
       if (state.heroHp >= state.maxHeroHp) return 'Requires missing Health.';
       return action.stacks ? null : 'Requires Momentum.';

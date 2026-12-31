@@ -1,34 +1,8 @@
+import type { AllyTurn } from './companions';
 import { empoweredDice } from './undead-commands';
 import { rollOpposed, rollPool, type RandomSource } from './dice';
 import { UNDEAD, unitStats, type Host, type Company, type Servant, type UndeadKind } from './undead';
-import type { CharacterData, InitiativeResult, TurnRolls } from './types';
-
-type AllyTurn = {
-  combatant: 'ally';
-  group: Company;
-  unit: Servant;
-  index: number;
-  successes: number;
-  rawInitiative: number;
-};
-export function actorOrder(order: readonly InitiativeResult[], host: Host | undefined, hero: CharacterData) {
-  if (!host) return order;
-  const actors: (InitiativeResult | AllyTurn)[] = [...order];
-  for (const group of host.groups) {
-    const { speed } = unitStats(group.kind, hero);
-    for (const [index, unit] of group.units.entries())
-      if (unit.hp > 0)
-        actors.push({
-          combatant: 'ally',
-          unit,
-          index,
-          group,
-          successes: unit.initiative,
-          rawInitiative: speed,
-        });
-  }
-  return actors.sort((a, b) => b.successes - a.successes || b.rawInitiative - a.rawInitiative);
-}
+import type { CharacterData, TurnRolls } from './types';
 
 type Target = { group: Company; unit: Servant };
 function chooseTarget(host: Host, focus: number, rng: RandomSource): Target | undefined {

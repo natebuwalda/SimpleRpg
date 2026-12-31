@@ -134,6 +134,14 @@ export type TurnRolls = readonly (
   | { kind: 'exploit'; damage: number; stacks: bigint; resourceGain: number; currentResources: number }
   | { kind: 'spellStrike'; enchantment: 'flame' | 'siphon'; amount: number }
   | { kind: 'momentum'; stacks: bigint; cost: number; currentResources: number }
+  | { kind: 'cower' }
+  | { kind: 'squireAttack'; bravery: boolean; roll: OpposedRoll; damage: number }
+  | { kind: 'squireHit'; roll: OpposedRoll; damage: number; fallen?: boolean }
+  | { kind: 'intercept' }
+  | { kind: 'reprisal'; stacks: bigint }
+  | { kind: 'squireRevived'; hp: number }
+  | { kind: 'standFirm'; hero: number; squire: number }
+  | { kind: 'squireHeal'; amount: number }
   | { kind: 'hostHit'; type: UndeadKind; roll: OpposedRoll; damage: number; fallen: number }
   | {
       kind: 'servant';
@@ -242,6 +250,7 @@ export type BattleClassAction = { currentResources: number; maxResources: number
       kind: 'momentum';
       stacks: bigint;
       path?: import('./specialization').WarriorPath;
+      squire?: import('./companions').Squire;
       debt?: number;
       blade?: { tier: number; enchantment: 'flame' | 'siphon' | null; unspent: bigint };
     }

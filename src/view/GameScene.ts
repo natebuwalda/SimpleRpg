@@ -126,6 +126,7 @@ export class GameScene extends Phaser.Scene {
     }
     for (const kind of UNDEAD_KINDS)
       this.load.image('servant-' + kind, path + 'classes/necromancer-' + kind + '-battle.png');
+    this.load.image('squire', path + 'classes/squire-battle.png');
     this.load.image('battle-scout-wolf', path + 'classes/scout-wolf-battle.png');
     for (const classId of [...Object.keys(CLASS_DEFINITIONS), ...Object.keys(PATH_NAMES)]) {
       this.load.image(`battle-${classId}`, `${path}classes/${classId}-battle.png`);
@@ -514,6 +515,24 @@ export class GameScene extends Phaser.Scene {
     }
   }
   private drawHost(state: BattleSceneState, stage: Stage, ground: Position, canvas: HTMLElement | null) {
+    if (
+      state.kind === 'battle' &&
+      state.battle.classAction.kind === 'momentum' &&
+      state.battle.classAction.squire?.hp
+    ) {
+      const x = stage.width === WIDE_BATTLE_STAGE.width ? ground.x - 39 : 20;
+      this.servants
+        .at(0)
+        ?.sprite.setTexture('squire')
+        .setDisplaySize(42 * RENDER_SCALE, 42 * RENDER_SCALE)
+        .setPosition(x * RENDER_SCALE, (ground.y - 4) * RENDER_SCALE)
+        .setVisible(true);
+      canvas?.setAttribute('aria-description', 'Guardian and Squire');
+      return { x: ground.x + 10, y: ground.y };
+    }
+    return this.drawUndead(state, stage, ground, canvas);
+  }
+  private drawUndead(state: BattleSceneState, stage: Stage, ground: Position, canvas: HTMLElement | null) {
     if (state.kind !== 'battle' || !isNecromancer(state.battle.classAction)) return ground;
     const groups = state.battle.classAction.host.groups.filter((g) => living(g));
     if (!groups.length) return ground;

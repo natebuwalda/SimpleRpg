@@ -54,6 +54,8 @@ export function classActionDetails(character: CharacterData): string {
           return '<p class="class-action-description"><strong>Study</strong> · Reserve Mana for Explosion or Rest. Rest restores 10% Concentration per point each turn.</p>';
         if (action === 'study' && character.specialization === 'abjurer')
           return '<p class="class-action-description"><strong>Study</strong> · Sustain Enfeeblement, Retribution, Immolation and Celerity. Rest restores Concentration. Release an aura to recover its points.</p>';
+        if (action === 'momentum' && character.specialization === 'guardian')
+          return '<p class="class-action-description"><strong>Momentum</strong> · Attack with one fewer die to gain a stack. Each stack adds two Defense dice. Pay one Stamina per current stack.</p>';
         if (action === 'momentum' && character.specialization === 'spellsword')
           return '<p class="class-action-description"><strong>Momentum</strong> · Attack with one fewer die. Strike to build Stamina. Momentum builds a stack even on a miss. It costs one Stamina per existing stack, so the first is free. Release an empty enchantment for free to Strike again.</p>';
         const description =

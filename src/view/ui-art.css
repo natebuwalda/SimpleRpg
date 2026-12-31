@@ -1653,17 +1653,27 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
   background: #df6953;
 }
 @media (max-width: 979px), (max-height: 600px) {
-  .game-shell[data-mode='battle'] .four-combat-actions:has([data-action='rage']) {
+  .game-shell[data-mode='battle']
+    .four-combat-actions:has(:is([data-action='rage'], [data-action='interpose'])) {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .four-combat-actions:has([data-action='rage']) button,
+  .four-combat-actions:has(:is([data-action='rage'], [data-action='interpose'])) button,
   .four-combat-actions:has([data-action='frenzy']) button {
     padding-inline: 1px;
     font-size: 0.8rem;
     line-height: 1.05;
   }
-  .four-combat-actions:has([data-action='rage']) button img,
+  .four-combat-actions:has(:is([data-action='rage'], [data-action='interpose'])) button img,
   .four-combat-actions:has([data-action='frenzy']) button img {
     display: none;
   }
+}
+
+.squire-panel {
+  grid-column: 1/-1;
+  font-size: 0.85rem;
+  color: #e8e4ce;
+}
+.squire-panel .battle-meter {
+  display: block;
 }

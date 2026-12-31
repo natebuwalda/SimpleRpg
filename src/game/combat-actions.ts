@@ -31,6 +31,9 @@ export type ClassAction =
   | PriestAction
   | PaladinStrike
   | 'rally'
+  | 'interpose'
+  | 'reprisal'
+  | 'standFirm'
   | 'secondWind'
   | 'rage'
   | 'frenzy'
@@ -121,6 +124,9 @@ export const CombatCommand = {
   Rampage: 'rampage',
   AcceptPain: 'acceptPain',
   Bloodlust: 'bloodlust',
+  Interpose: 'interpose',
+  Reprisal: 'reprisal',
+  StandFirm: 'standFirm',
   SecondWind: 'secondWind',
   Prepare: 'prepare',
   Study: 'study',
@@ -203,6 +209,19 @@ export const CLASS_ACTION_DEFINITIONS = {
     label: 'Bloodlust',
     description:
       'Spend all Stamina (minimum one) to Strike with at least one Momentum. On any attack success, even if blocked, apply Harm at your current stack count for two enemy turns, then gain one Momentum.',
+  },
+  interpose: {
+    label: 'Interpose',
+    description: 'Free action. Spend one Momentum to take the next ordinary attack aimed at your Squire.',
+  },
+  reprisal: {
+    label: 'Reprisal',
+    description: 'Spend all Momentum for a melee attack with two extra dice per stack.',
+  },
+  standFirm: {
+    label: 'Stand Firm',
+    description:
+      'Spend one Momentum to heal both allies for 15% of maximum Health. A fallen Squire halves your Defense. Spend three instead to revive them at 25% Health and end Wounded Distraction.',
   },
   secondWind: {
     label: 'Second Wind',
@@ -422,6 +441,7 @@ export function classActions({
   if (specialization === 'abjurer') return ['study', 'discharge'];
   if (specialization === 'spellsword') return ['momentum', 'flame', 'siphon'];
   if (specialization === 'champion') return ['momentum', 'execute', 'rally'];
+  if (specialization === 'guardian') return ['momentum', 'interpose', 'reprisal', 'standFirm'];
   if (specialization === 'berserker') return ['momentum', 'bloodlust', 'secondWind', 'rage'];
   return CLASS_DEFINITIONS[classId].classActions;
 }

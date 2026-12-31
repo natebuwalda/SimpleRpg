@@ -235,6 +235,55 @@ const descriptions: TurnVisitor = {
   lostGroup({ type }) {
     return UNDEAD[type].name + ' group fell before your command. No Mana spent.';
   },
+  cower() {
+    return 'Squire · Cower · “I’m guarding your back!” Hides behind you instead of attacking. 25% chance to be targeted next.';
+  },
+  squireAttack({ roll, damage, bravery }) {
+    return (
+      (bravery
+        ? 'Squire · Bravery · “I’ve got this!” Charges with double dice. 75% chance to be targeted next. '
+        : 'Squire · ') +
+      roll.attack.successes +
+      ' vs ' +
+      roll.defense.successes +
+      ' · ' +
+      damage +
+      ' damage.'
+    );
+  },
+  squireHit({ roll, damage, fallen }) {
+    return (
+      'Enemy → Squire · ' +
+      roll.attack.successes +
+      ' vs ' +
+      roll.defense.successes +
+      ' · ' +
+      damage +
+      ' damage.' +
+      (fallen ? ' Squire incapacitated. Wounded Distraction halves your Defense dice.' : '')
+    );
+  },
+  squireHeal({ amount }) {
+    return 'Squire restored ' + amount + ' Health to you.';
+  },
+  intercept() {
+    return 'Interpose · Took the attack for your Squire.';
+  },
+  reprisal({ stacks }) {
+    return 'Reprisal · Spent ' + stacks + ' Momentum.';
+  },
+  squireRevived({ hp }) {
+    return 'Stand Firm · Spent 3 Momentum. Squire revived at ' + hp + ' Health. Wounded Distraction ended.';
+  },
+  standFirm({ hero, squire }) {
+    return (
+      'Stand Firm · Spent one Momentum. You recovered ' +
+      hero +
+      ' Health and your Squire recovered ' +
+      squire +
+      '.'
+    );
+  },
   raiseDead({ type, count, hp }) {
     return count
       ? 'Raise Dead · ' + UNDEAD[type].name + ' ×' + count + ' at ' + hp + ' Health each.'
@@ -530,6 +579,12 @@ const descriptions: TurnVisitor = {
 
 // Entries without a dedicated dice rendering use their description and the no-roll label.
 const rolls: Partial<TurnVisitor> = {
+  squireAttack({ roll, bravery }) {
+    return diceText(bravery ? 'Squire · Bravery' : 'Squire', roll.attack) + diceText('Defense', roll.defense);
+  },
+  squireHit({ roll }) {
+    return diceText('Enemy', roll.attack) + diceText('Squire Defense', roll.defense);
+  },
   hostHit({ roll, type }) {
     return diceText('Enemy', roll.attack) + diceText(UNDEAD[type].name + ' Defense', roll.defense);
   },

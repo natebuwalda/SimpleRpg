@@ -147,6 +147,17 @@ export function previewOpeningPrepare(state: BattleState): TurnOrder | null {
   return rankRound({ hero: { ...hero, successes: hero.successes + 1 }, enemy });
 }
 
+function defensePool(action: BattleClassAction, base: number, bonus: number) {
+  if (action.kind === 'cleric') return devotionPool(action, base);
+  if (action.kind === 'momentum' && action.path === 'guardian') {
+    const defense = Math.min(base + 2 * bonus, MAX_COMBAT_POOL);
+    return action.squire?.hp === 0 ? Math.floor(defense / 2) : defense;
+  }
+  return Math.min(
+    base + (action.kind === 'momentum' && action.path === 'berserker' ? 0 : bonus),
+    MAX_COMBAT_POOL,
+  );
+}
 export function getBattlePools({
   heroPools,
   classAction,
@@ -155,25 +166,25 @@ export function getBattlePools({
 }: Pick<BattleState, 'heroPools' | 'classAction' | 'offense'> &
   Partial<Pick<BattleState, 'bossEffects'>>): BattleState['heroPools'] {
   const ceiling = BigInt(MAX_COMBAT_POOL);
+  const guardian = classAction.kind === 'momentum' && classAction.path === 'guardian';
   const berserker = classAction.kind === 'momentum' && classAction.path === 'berserker';
   const bonus =
     classAction.kind === 'momentum' && classAction.path !== 'spellsword'
       ? Number(classAction.stacks < ceiling ? classAction.stacks : ceiling)
       : 0;
-  const attackBonus = berserker
-    ? offense === CombatCommand.Melee
-      ? (raging(classAction) ? 3 : 2) * bonus
-      : 0
-    : bonus + (offense === 'magic' ? pactPower(classAction, 'ruin') : 0);
+  const attackBonus = guardian
+    ? 0
+    : berserker
+      ? offense === CombatCommand.Melee
+        ? (raging(classAction) ? 3 : 2) * bonus
+        : 0
+      : bonus + (offense === 'magic' ? pactPower(classAction, 'ruin') : 0);
   return {
     attack: Math.max(
       0,
       Math.min(heroPools.attack + attackBonus, MAX_COMBAT_POOL) - (bossEffects?.fog ? MURK_PENALTY : 0),
     ),
-    defense:
-      classAction.kind === 'cleric'
-        ? devotionPool(classAction, heroPools.defense)
-        : Math.min(heroPools.defense + (berserker ? 0 : bonus), MAX_COMBAT_POOL),
+    defense: defensePool(classAction, heroPools.defense, bonus),
   };
 }
 

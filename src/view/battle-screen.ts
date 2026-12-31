@@ -148,6 +148,25 @@ function enchantmentPreview(
   );
 }
 
+function squirePanel(model: BattleViewModel) {
+  const { classAction } = model.state;
+  if (classAction.kind !== 'momentum' || !classAction.squire) return '';
+  const s = classAction.squire;
+  if (!s.hp) return '<div class="squire-panel">Squire down · Stand Firm costs 3 Momentum</div>';
+  const status =
+    (s.stance ? ' · ' + s.stance : '') + (s.interpose ? ' · Guarded' : '') + (s.healed ? ' · Heal used' : '');
+  return (
+    '<div class="squire-panel"><strong>Squire · ' +
+    s.hp +
+    '/' +
+    s.maxHp +
+    ' HP</strong> · Initiative ' +
+    s.successes +
+    status +
+    battleMeter(s.hp, s.maxHp, 'health') +
+    '</div>'
+  );
+}
 function wizardDetails(
   action: Extract<BattleViewModel['state']['classAction'], { kind: 'nuke' }>,
   model: BattleViewModel,
@@ -198,6 +217,16 @@ function classBattleDetails(model: BattleViewModel): string {
       const pools = model.pools;
       const attack = OFFENSIVE_ACTIONS[model.state.offense].label;
 
+      if (action.squire)
+        return (
+          '<div class="battle-class-values">Momentum · Cost ' +
+          action.stacks +
+          ' · +2 Defense per stack. Interpose spends one stack without taking a turn to guard your Squire until targeted. Reprisal spends all stacks for +2 attack dice each. ' +
+          (action.squire.hp
+            ? 'Stand Firm spends one stack to heal both allies by 15%.'
+            : 'Defense halved. Stand Firm spends 3 stacks to revive your Squire at 25% Health and restore full Defense.') +
+          '</div>'
+        );
       if (action.blade) return enchantmentPreview(action.blade, action.stacks);
       const bloodlust = model.availability.find(({ action }) => action === 'bloodlust');
       return `<div class="battle-class-values"><span aria-label="Momentum cost">Momentum${model.state.meleeWeapon ? ' ' + momentumAttackDice(pools.attack) + 'd10' : ''} · Cost ${action.stacks}</span>
@@ -378,7 +407,7 @@ export function battleScreen(
   </div>${battle.enemyHp ? (encounter.cue ?? '') : ''}${turnOrderDetails(model, enemyName, heroPortrait)}
   <p class="battle-location"><strong>${state.checkpoint.world.tileset}</strong><span>${waveLabel}</span></p>
   <p class="battle-nameplate" data-hero-name aria-hidden="true"></p></div>
-  <div class="context-region">${devotionPreview(model)}${actionState.kind === 'nuke' ? classBattleDetails(model) : ''}<div class="actions four-combat-actions">${controls.basic}
+  <div class="context-region">${squirePanel(model)}${devotionPreview(model)}${actionState.kind === 'nuke' ? classBattleDetails(model) : ''}<div class="actions four-combat-actions">${controls.basic}
     ${actionButtons}${isNecromancer(actionState) ? '<button data-combat-command data-action="command" aria-haspopup="dialog" ' + (actionState.host.groups.some((g) => living(g)) ? '' : 'disabled data-unavailable') + '>Command</button>' : ''}${character.specialization === 'cultist' ? '<button data-combat-command data-action="pacts" aria-haspopup="dialog">' + actionArtIcon('harm') + 'Pacts</button>' : ''}${character.specialization === 'priest' ? '<button data-combat-command data-action="miracles" aria-haspopup="dialog">' + actionArtIcon('shield') + 'Miracles</button>' : ''}${controls.run}</div>
   <div class="phone-combat-tools"><button type="button" data-open-phone-log aria-haspopup="dialog" aria-controls="phone-combat-log">Log &amp; rolls</button></div>
   <dialog id="phone-combat-log" class="phone-combat-log" aria-labelledby="phone-log-title">

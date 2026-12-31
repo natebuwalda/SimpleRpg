@@ -37,6 +37,12 @@ const descriptions: Record<ClassPath, { detail: string; preview: string }> = {
       'Keep Execute and balanced Momentum. Every 10 on attack or Defense rolls two more dice, even on bonus rolls.',
     preview: 'Rally spends all Momentum to restore 5% of max Health per stack.',
   },
+  guardian: {
+    detail:
+      'Fight alongside a Squire. Each Momentum stack grants two Defense dice. Interpose spends one Momentum to protect your Squire without taking a turn.',
+    preview:
+      'Trade Execute for Reprisal and Stand Firm. Spend Momentum on a heavy melee attack or heal both of you. A fallen Squire halves Defense until revived for three Momentum.',
+  },
   berserker: {
     detail:
       'Trade Execute for Rage, Bloodlust and Second Wind. Each stack adds two Strike dice and no Defense.',

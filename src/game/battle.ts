@@ -1,6 +1,7 @@
 import { commandHost, isHostCommand } from './undead-commands';
 import { isNecromancer, isUndead, raiseGroup, resizeGroup, UNDEAD, unitStats } from './undead';
-import { actorOrder, attackHost, servantTurn } from './undead-combat';
+import { actorOrder, chooseSquireMove, targetsSquire } from './companions';
+import { attackHost, servantTurn } from './undead-combat';
 import { raging, rageDice, windValue } from './rage';
 import {
   emptyPreparations,
@@ -171,17 +172,8 @@ export class Battle {
         : !this.canUse(command, amount, slot)
     )
       return state;
-    if (
-      (command === 'flame' || command === 'siphon') &&
-      state.classAction.kind === 'momentum' &&
-      state.classAction.blade
-    ) {
-      const { blade } = state.classAction;
-      const enchantment = blade.enchantment === command ? null : command;
-      return { ...state, classAction: { ...state.classAction, blade: { ...blade, enchantment } } };
-    }
-    if (command === 'rage' && state.classAction.kind === 'momentum')
-      return { ...state, classAction: { ...state.classAction, debt: 0 } };
+    const freeAction = freeWarriorAction(state, command);
+    if (freeAction) return freeAction;
     if (['wolfForm', 'humanForm'].includes(command) && state.classAction.kind === 'exploit') {
       return { ...state, classAction: { ...state.classAction, wolf: command === 'wolfForm' } };
     }
@@ -202,6 +194,27 @@ export class Battle {
   }
 }
 
+function freeWarriorAction(state: BattleState, command: CombatCommand | 'useItem') {
+  if (
+    (command === 'flame' || command === 'siphon') &&
+    state.classAction.kind === 'momentum' &&
+    state.classAction.blade
+  ) {
+    const { blade } = state.classAction;
+    const enchantment = blade.enchantment === command ? null : command;
+    return { ...state, classAction: { ...state.classAction, blade: { ...blade, enchantment } } };
+  }
+  if (command === 'interpose') return armInterpose(state);
+  if (command === 'rage' && state.classAction.kind === 'momentum')
+    return { ...state, classAction: { ...state.classAction, debt: 0 } };
+  return undefined;
+}
+
+function armInterpose(state: BattleState): BattleState {
+  const a = state.classAction;
+  if (a.kind !== 'momentum' || !a.squire) return state;
+  return { ...state, classAction: { ...a, stacks: a.stacks - 1n, squire: { ...a.squire, interpose: true } } };
+}
 function playRound(
   state: BattleState,
   command: CombatCommand | 'useItem',
@@ -223,6 +236,9 @@ function playRound(
   const inspiration = Math.max(0, presence),
     fear = Math.max(0, -presence);
   let { heroPools, maxHeroHp, items, consumed, heroHp, enemyHp, classAction, initiative } = state;
+  const squire =
+    classAction.kind === 'momentum' && classAction.squire ? { ...classAction.squire } : undefined;
+  if (classAction.kind === 'momentum' && squire) classAction = { ...classAction, squire };
   if (isNecromancer(classAction)) classAction = { ...classAction, host: structuredClone(classAction.host) };
   const caster = () => withElixir(state.baseCharacter, items.activeElixir);
   const effects: BattleEffects = { ...state.effects };
@@ -281,12 +297,26 @@ function playRound(
       classAction = { ...classAction, currentResources: classAction.currentResources + hit.resourceGain };
     return hit;
   };
-  const enemyAttack = (bonus = 0) => {
+  function targetSquire(attack: number) {
+    if (!squire?.hp || !targetsSquire(squire, rng)) return false;
+    if (squire.interpose) {
+      squire.interpose = false;
+      rolls.push({ kind: 'intercept' });
+      return false;
+    }
+    const roll = rollOpposed(attack, squire.defense, rng);
+    const damage = Math.min(squire.hp, roll.damage);
+    squire.hp -= damage;
+    rolls.push({ kind: 'squireHit', roll, damage, fallen: !squire.hp });
+    return true;
+  }
+  const enemyAttack = (bonus = 0, scripted = false) => {
     const pools = bossCombatPools({ enemy: state.enemy, bossEffects });
     const attack = Math.min(
       MAX_COMBAT_POOL,
       pools.attack + bonus + (monsterEffects.frenzied ? affixTier + 1 : 0),
     );
+    if (!scripted && targetSquire(attack)) return;
     let reduction = pactPower(classAction, 'dread');
     if (isNecromancer(classAction)) {
       const { host, concentration } = classAction;
@@ -502,7 +532,36 @@ function playRound(
     if (isHostCommand(command)) rolls.push(commandHost(classAction, command, slot));
     else rolls.push(raiseGroup(classAction, slot, caster(), rng));
   }
+  function guardianMove() {
+    if (classAction.kind !== 'momentum' || !squire) return false;
+    switch (command) {
+      case 'reprisal': {
+        const stacks = classAction.stacks;
+        classAction = { ...classAction, stacks: 0n };
+        rolls.push({ kind: 'reprisal', stacks });
+        heroAttack(Math.min(MAX_COMBAT_POOL, Number(stacks) * 2));
+        return true;
+      }
+      case 'standFirm': {
+        // Lock the cost at selection. A faster enemy can drop the Squire before this heal resolves.
+        if (state.classAction.kind === 'momentum' && state.classAction.squire?.hp === 0) {
+          classAction = { ...classAction, stacks: classAction.stacks - 3n };
+          squire.hp = Math.ceil(squire.maxHp / 4);
+          rolls.push({ kind: 'squireRevived', hp: squire.hp });
+          return true;
+        }
+        classAction = { ...classAction, stacks: classAction.stacks - 1n };
+        const healing = squire.hp ? Math.min(squire.maxHp - squire.hp, Math.ceil(squire.maxHp * 0.15)) : 0;
+        squire.hp += healing;
+        rolls.push({ kind: 'standFirm', hero: recover(Math.ceil(maxHeroHp * 0.15)), squire: healing });
+        return true;
+      }
+      default:
+        return false;
+    }
+  }
   function performClassAction() {
+    if (guardianMove()) return;
     if (command === 'raiseDead' || isHostCommand(command)) return performHostAction();
     const outcome = playClassAction(classAction, {
       vulnerable: Boolean(effects.poison || effects.harm || state.activeBind),
@@ -661,13 +720,16 @@ function playRound(
       isWolfAttack(command) ||
       isPaladinStrike(command) ||
       isRageAttack(command) ||
-      command === CombatCommand.Envenom ||
-      command === CombatCommand.Assassinate ||
-      command === CombatCommand.PinningShot ||
-      command === CombatCommand.PiercingShot ||
-      command === state.offense ||
-      command === CombatCommand.Momentum ||
-      command === CombatCommand.Bloodlust;
+      [
+        'reprisal',
+        'envenom',
+        'assassinate',
+        'pinningShot',
+        'piercingShot',
+        state.offense,
+        'momentum',
+        'bloodlust',
+      ].includes(command);
     if (
       classAction.kind === 'momentum' &&
       classAction.path === 'berserker' &&
@@ -691,7 +753,7 @@ function playRound(
       bossEffects.parry = false;
       if (attacked && enemyHp > 0) {
         rolls.push({ kind: 'bossCounter' });
-        enemyAttack();
+        enemyAttack(0, true);
         return heroHp === 0;
       }
     }
@@ -801,7 +863,10 @@ function playRound(
         rolls.push({ kind: 'bossCharge', bonus: BOAR_CHARGE_DICE });
         break;
     }
-    enemyAttack(bossAction === 'charge' ? BOAR_CHARGE_DICE : bossAction === 'maul' ? MAUL_DICE : 0);
+    enemyAttack(
+      bossAction === 'charge' ? BOAR_CHARGE_DICE : bossAction === 'maul' ? MAUL_DICE : 0,
+      !!bossAction && bossAction !== 'attack',
+    );
     return heroHp === 0 ? 'defeat' : 'active';
   }
 
@@ -838,17 +903,44 @@ function playRound(
   }
   if (!enemyHp && raging(classAction)) return comeDown();
   let result: BattleState['result'] = 'active';
-  const order = state.heroPending ? [initiative.hero] : state.turnOrder;
-  const host = !state.heroPending && isNecromancer(classAction) ? classAction.host : undefined;
-  for (const actor of actorOrder(order, host, caster())) {
-    const outcome =
-      actor.combatant === 'ally' ? allyTurn(actor) : actor.combatant === 'hero' ? heroTurn() : enemyTurn();
+  for (const actor of actorOrder(state.turnOrder, classAction, caster(), state.heroPending)) {
+    const outcome = takeTurn(actor);
     if (typeof outcome !== 'string') return outcome;
     result = outcome;
     if (result !== 'active') break;
   }
   return finishRound(result);
 
+  function takeTurn(actor: ReturnType<typeof actorOrder>[number]) {
+    switch (actor.combatant) {
+      case 'ally':
+        return allyTurn(actor);
+      case 'squire':
+        return squireTurn();
+      case 'hero':
+        return heroTurn();
+      case 'enemy':
+        return enemyTurn();
+    }
+  }
+  function squireTurn(): BattleState['result'] {
+    if (!squire?.hp) return 'active';
+    if (!squire.healed && heroHp * 2 < maxHeroHp) {
+      squire.healed = true;
+      rolls.push({ kind: 'squireHeal', amount: recover(Math.ceil(maxHeroHp / 5)) });
+      return 'active';
+    }
+    const move = chooseSquireMove(squire, rng);
+    if (move === 'Cower') {
+      rolls.push({ kind: 'cower' });
+      return 'active';
+    }
+    const bravery = move === 'Bravery';
+    const roll = rollOpposed(bravery ? squire.attack * 2 : squire.attack, targetDefense(), rng);
+    const damage = Math.min(enemyHp, hurtEnemy(roll.damage));
+    rolls.push({ kind: 'squireAttack', roll, damage, bravery });
+    return enemyHp ? 'active' : 'victory';
+  }
   function allyTurn(actor: Parameters<typeof servantTurn>[0]): BattleState['result'] {
     if (!isNecromancer(classAction)) return 'active';
     const entry = servantTurn(actor, {
