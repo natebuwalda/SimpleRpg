@@ -523,6 +523,8 @@ const descriptions: TurnVisitor = {
     return `Stealth: ${entry.cunning.successes} vs ${entry.detection.successes}. ${outcome}`;
   },
   study(entry) {
+    if (!entry.released && !entry.reservedResources)
+      return 'Study · Dismissed suppressed ' + SLOT_NAMES[entry.slot] + '. No Mana reserved.';
     const count = entry.released || entry.reservedResources;
 
     const change = entry.released ? `Released ${count} Mana from` : `Reserved ${count} Mana for`;

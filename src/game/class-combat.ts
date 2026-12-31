@@ -319,9 +319,12 @@ function dischargeReason(action: WizardAction, slot: StudySlot) {
   if (!action.slots[slot]) return 'Prepare this aura first.';
   return slot === 'retribution' && !action.bombs ? 'Take a damaging hit to charge Arcane Bomb.' : null;
 }
+function heldGroup(action: WizardAction, slot: StudySlot) {
+  return isNecromancer(action) && action.host.groups.some((g) => g.kind === slot);
+}
 export function study(action: WizardAction, slot: StudySlot, amount?: number) {
   const released = action.slots[slot];
-  const reservedResources = released > 0 ? 0 : amount!;
+  const reservedResources = released > 0 || heldGroup(action, slot) ? 0 : amount!;
   const currentResources = action.currentResources + released - reservedResources;
   return {
     action: {
@@ -340,7 +343,7 @@ export function studyReason(
   amount?: number,
 ) {
   if (!isStudySlot(slot) || !studySlots(action.path).includes(slot)) return unavailable;
-  if (action.slots[slot] > 0) return null;
+  if (action.slots[slot] > 0 || heldGroup(action, slot)) return null;
   if (isUndead(slot)) {
     if (!isNecromancer(action) || action.host.groups.length >= GROUP_LIMIT)
       return 'Release one of your four groups first.';

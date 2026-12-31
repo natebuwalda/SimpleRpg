@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { prepareMagic } from '../src/game/wizard';
 import { Battle, createBattle } from '../src/game/battle';
 import {
   isNecromancer,
@@ -187,4 +188,40 @@ test('an earlier enemy kill cancels Empower without spending Mana', () => {
   expect(caster(lost).currentResources).toBe(28);
   caster(s).currentResources = 1;
   expect(new Battle(s).canUse('empower', undefined, 'skeleton')).toBe(false);
+});
+
+test('suppressed servants survive Study and combat without attacking or refunding inactive Mana', () => {
+  const army: Army = [{ kind: 'skeleton', capacity: 6, health: [2, 1, 2, 1, 2, 1] }, group('lich', 3)];
+  const start = createBattle({
+    baseCharacter: hero,
+    heroHp: 10,
+    currentResources: 7,
+    mode: 'expedition',
+    army,
+    enemy: fight().enemy,
+    rng: miss,
+  });
+  const after = new Battle(start).resolveTurn('study', { slot: 'rest', amount: 1, rng: miss });
+  expect(after.lastTurn?.filter((e) => e.kind === 'servant')).toHaveLength(3);
+  expect(saveArmy(caster(after).host)).toEqual(army);
+  expect(caster(after).currentResources).toBe(0);
+  expect(new Battle(after).canUse('raiseDead', undefined, 'lich')).toBe(false);
+  const dismissed = new Battle(after).resolveTurn('study', { slot: 'lich', rng: miss });
+  expect(caster(dismissed).currentResources).toBe(0);
+  expect(saveArmy(caster(dismissed).host)).toEqual(army.slice(0, 1));
+  const released = new Battle(dismissed).resolveTurn('study', { slot: 'skeleton', rng: miss });
+  expect(caster(released).currentResources).toBe(6);
+  expect(saveArmy(caster(released).host)).toEqual([]);
+  const restored = caster(fight(saveArmy(caster(after).host)));
+  expect(restored.host.groups[0]?.units).toHaveLength(6);
+  expect(saveArmy(restored.host)).toEqual(army);
+});
+
+test('map Study retains suppressed groups and explicit dismissal removes the entire group', () => {
+  const army: Army = [{ kind: 'skeleton', capacity: 6, health: [1, 1, 1, 2] }, group('lich', 2)];
+  const checkpoint = { ...makeCheckpoint(), character: hero, currentResources: 7, army };
+  const prepared = prepareMagic(checkpoint, { type: 'prepareMagic', slot: 'rest', amount: 1 });
+  expect(prepared?.army).toEqual(army);
+  expect(prepareMagic(prepared!, { type: 'prepareMagic', slot: 'lich' })?.army).toEqual(army.slice(0, 1));
+  expect(prepareMagic(prepared!, { type: 'prepareMagic', slot: 'skeleton' })?.army).toEqual(army.slice(1));
 });

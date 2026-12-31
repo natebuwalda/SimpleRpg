@@ -67,17 +67,30 @@ function reserveChoice(
 ): Submenu<StudySlot>['choices'][number] {
   const { name, cost, role } = UNDEAD[slot];
   const max = Math.floor(available / cost);
+  const suppressed = isNecromancer(battle.action)
+    ? battle.action.host.groups.find((g) => g.kind === slot)?.suppressed?.capacity
+    : undefined;
+  const dismiss = Boolean(held || suppressed);
+
   return {
     value: slot,
     label: name,
     detail: role,
-    status: held ? held + ' Mana · ×' + held / cost : cost + ' Mana each',
-    confirm: (held ? 'Dismiss ' : 'Prepare ') + name,
-    amount: held || !max ? undefined : { label: 'Number of servants', max },
+    status: dismiss
+      ? held + ' Mana · ×' + held / cost + (suppressed ? ' · ' + suppressed + ' suppressed' : '')
+      : cost + ' Mana each',
+    confirm: (dismiss ? 'Dismiss ' : 'Prepare ') + name,
+    amount: dismiss || !max ? undefined : { label: 'Number of servants', max },
     preview(n) {
       const reason = battle.unavailableReason('study', n * cost, slot);
-      const text = held
-        ? 'Dismiss all ' + name + ' units and recover ' + held + ' Mana.'
+      const text = dismiss
+        ? 'Dismiss all ' +
+          name +
+          ' units' +
+          (suppressed ? ' including suppressed servants' : '') +
+          ' and recover ' +
+          held +
+          ' Mana.'
         : 'Reserve ' + n * cost + ' Mana · ' + (free - n * cost) + ' free. Use Raise Dead next.';
       return { reason, text };
     },
@@ -109,7 +122,7 @@ export function raiseMenu(
         value: kind,
         label: name,
         detail: role,
-        status: count + ' / ' + size + ' alive',
+        status: size ? count + ' / ' + size + ' alive' : 'Suppressed',
         confirm: 'Raise ' + name,
         preview: () => ({
           reason: rules.unavailableReason('raiseDead', undefined, kind),

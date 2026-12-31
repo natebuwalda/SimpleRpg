@@ -974,15 +974,6 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
   .game-shell[data-mode='battle'] .play-area:has(.combat-sidebar) {
     row-gap: 3px;
   }
-  /* The numbered turn order already shows who acts first. Keep room for Squire status. */
-  .game-shell[data-mode='battle'] .play-area:has(.squire-panel) {
-    .turn-order h2 {
-      display: none;
-    }
-    .combatant {
-      gap: 1px;
-    }
-  }
   /* Leave space for wrapped boss warnings and status effects above the first attack. */
   .game-shell[data-mode='battle'] .play-area:has(.hero-region > .boss-notice) .world-frame {
     width: min(100%, 40svh);
@@ -1688,4 +1679,77 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
 }
 .squire-panel .battle-meter {
   display: block;
+}
+
+/* Keep the companion's full command set above the fold with a populated turn log. */
+@media (orientation: portrait) and (max-height: 660px), (orientation: landscape) and (max-height: 440px) {
+  .game-shell[data-mode='battle'] .play-area:has(.host-groups, .squire-panel) {
+    .turn-order h2,
+    .nuke-preview:has(.host-groups) > strong {
+      display: none;
+    }
+    .combatant {
+      gap: 1px;
+    }
+    .combatant-health {
+      font-size: 0.85rem;
+    }
+    .combatant-meta {
+      font-size: 12px;
+    }
+    .four-combat-actions {
+      row-gap: 3px;
+    }
+    .turn-order {
+      margin-block: 0;
+      padding-block: 1px;
+    }
+  }
+}
+@media (orientation: portrait) and (max-height: 660px) {
+  .game-shell[data-mode='battle'] .play-area:has(.host-groups) {
+    .result-region {
+      max-height: 2.4rem;
+    }
+    .prepared-slots {
+      font-size: 11px;
+    }
+    .combatant-name {
+      font-size: 16px;
+    }
+  }
+}
+@media (min-width: 980px) and (min-height: 601px) {
+  .game-shell[data-mode='battle'] .context-region:has(.squire-panel) {
+    grid-template-columns: minmax(260px, 1fr) minmax(0, 1.6fr);
+    .four-combat-actions {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .four-combat-actions button {
+      font-size: 1rem;
+      padding-inline: 4px;
+      text-align: center;
+    }
+    .four-combat-actions button img {
+      display: none;
+    }
+  }
+}
+
+@media (orientation: landscape) and (max-height: 440px) {
+  .game-shell[data-mode='battle']:has(.host-groups, .squire-panel) {
+    padding-top: max(4px, env(safe-area-inset-top));
+    > header {
+      margin-bottom: 4px;
+    }
+    .combatant-name {
+      font-size: 18px;
+    }
+    .host-groups {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 2px 8px;
+      line-height: 14px;
+      font-size: 12px;
+    }
+  }
 }

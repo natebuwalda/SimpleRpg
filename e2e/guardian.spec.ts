@@ -69,10 +69,22 @@ test('Guardian brings a Squire into battle', async ({ page }, info) => {
     await button('Momentum').click();
     await expect(button('Stand Firm')).toBeDisabled();
     await button('Momentum').click();
-    await page.setViewportSize({ width: 320, height: 568 });
-    await page.evaluate(() => window.scrollTo(0, 0));
-    await expect(button('Stand Firm')).toBeInViewport({ ratio: 0.95 });
-    await page.screenshot({ path: info.outputPath('wounded.png') });
+    await expect(button('Stand Firm')).toBeEnabled();
+    for (const [width, height] of [
+      [320, 568],
+      [844, 390],
+      [1280, 800],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(async () => {
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      });
+      await page.screenshot({ path: info.outputPath('wounded-' + width + '.png') });
+      for (const action of ['Stand Firm', 'Run'])
+        await expect.soft(button(action)).toBeInViewport({ ratio: 1, timeout: 1500 });
+    }
     await button('Stand Firm').click();
     await expect(page.locator('.squire-panel')).toContainText('3/12 HP');
     await expect(button('Interpose')).toBeDisabled();

@@ -1,5 +1,13 @@
 import { commandHost, isHostCommand } from './undead-commands';
-import { isNecromancer, isUndead, raiseGroup, resizeGroup, UNDEAD, unitStats } from './undead';
+import {
+  isNecromancer,
+  isUndead,
+  raiseGroup,
+  resizeGroup,
+  suppressExcess,
+  UNDEAD,
+  unitStats,
+} from './undead';
 import { actorOrder, chooseSquireMove, targetsSquire } from './companions';
 import { attackHost, servantTurn } from './undead-combat';
 import { raging, rageDice, windValue } from './rage';
@@ -93,7 +101,7 @@ function updateElixirStats(
         slots[slot],
         Math.ceil(Math.max(0, reservedPoints(slots) - limit) / cost) * cost,
       );
-      if (isUndead(slot) && limited.host) resizeGroup(limited.host, slot, slots[slot]);
+      if (isUndead(slot) && limited.host) suppressExcess(limited.host, slot, slots[slot]);
     }
     if (limited.host)
       for (const group of limited.host.groups) {

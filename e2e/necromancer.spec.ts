@@ -85,11 +85,17 @@ test('Necromancer prepares and raises four groups, keeps them after escape and r
     ] as const) {
       await page.setViewportSize({ width, height });
       await expect(button('Run')).toBeEnabled();
+      await page.evaluate(async () => {
+        await new Promise(requestAnimationFrame);
+        await new Promise(requestAnimationFrame);
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      });
       await expect(page.getByLabel('Undead host').getByRole('meter')).toHaveCount(4);
       await expect(
         page.getByRole('meter', { name: 'Skeleton Health' }).locator('.battle-meter'),
       ).toBeVisible();
-      await expect(button('Run')).toBeInViewport({ ratio: 1 });
+      for (const action of ['Raise Dead', 'Command', 'Run'])
+        await expect.soft(button(action)).toBeInViewport({ ratio: 1, timeout: 1500 });
       await expect(page.getByLabel('Undead host')).toContainText('Skeleton 3/3');
       await page.screenshot({ path: info.outputPath('host-' + width + '.png') });
     }

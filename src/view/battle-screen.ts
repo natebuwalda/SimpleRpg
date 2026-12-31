@@ -175,6 +175,7 @@ function wizardDetails(
     const hero = withElixir(model.state.baseCharacter, model.state.items.activeElixir);
     const groups = action.host.groups.map((g) => {
       const name = UNDEAD[g.kind].name;
+      if (!g.units.length) return '<div class="host-group">' + name + ' · Suppressed</div>';
       const boosted = g.units.some((u) => u.hp && u.empowered);
       const hp = g.units.reduce((total, unit) => total + unit.hp, 0);
       const max = unitStats(g.kind, hero).maxHp * g.units.length;

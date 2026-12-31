@@ -70,7 +70,11 @@ export const GROUP_LIMIT = 4;
 type ArmyGroup = { kind: UndeadKind; capacity: number; health: number[] };
 export type Army = ArmyGroup[];
 export type Servant = { hp: number; initiative: number; corpse: boolean; empowered?: number };
-export type Company = { kind: UndeadKind; units: Servant[] };
+export type Company = {
+  kind: UndeadKind;
+  units: Servant[];
+  suppressed?: Pick<ArmyGroup, 'capacity' | 'health'>;
+};
 export type Host = { groups: Company[]; haunt: number; interpose: boolean };
 export type Necromancer = Extract<BattleClassAction, { kind: 'nuke' }> & { host: Host };
 export function isNecromancer(a: BattleClassAction): a is Necromancer {
@@ -112,10 +116,13 @@ export function validArmy(value: unknown, path?: string): value is Army | undefi
   return true;
 }
 export function saveArmy(host: Host): Army {
-  return host.groups.map(({ kind, units }) => ({
+  return host.groups.map(({ kind, units, suppressed }) => ({
     kind,
-    capacity: units.length,
-    health: units.filter((u) => u.hp > 0).map((u) => u.hp),
+    capacity: units.length + (suppressed?.capacity ?? 0),
+    health: units
+      .filter((u) => u.hp > 0)
+      .map((u) => u.hp)
+      .concat(suppressed?.health ?? []),
   }));
 }
 function recruit(kind: UndeadKind, hero: CharacterData, rng: RandomSource, hp: number): Servant {
@@ -131,16 +138,34 @@ export function muster(army: Army, hero: CharacterData, budget: number, rng: Ran
   for (const group of army) {
     const { kind, capacity, health } = group;
     const size = Math.min(capacity, Math.floor(budget / UNDEAD[kind].cost));
-    if (!size) continue;
     budget -= size * UNDEAD[kind].cost;
     const units = Array.from({ length: size }, (_, i) => recruit(kind, hero, rng, health[i] ?? 0));
-    groups.push({ kind, units });
+    groups.push({
+      kind,
+      units,
+      ...(size < capacity && { suppressed: { capacity: capacity - size, health: health.slice(size) } }),
+    });
   }
   return { groups, haunt: 0, interpose: false };
 }
 
 export function isUndead(kind: string): kind is UndeadKind {
   return Object.hasOwn(UNDEAD, kind);
+}
+// Capacity loss benches servants without creating corpses or releasing their group.
+export function suppressExcess(host: Host, kind: UndeadKind, cost: number) {
+  const group = host.groups.find((g) => g.kind === kind);
+  const size = cost / UNDEAD[kind].cost;
+  if (!group || group.units.length <= size) return;
+  const removed = group.units.splice(size);
+  group.suppressed = {
+    capacity: removed.length + (group.suppressed?.capacity ?? 0),
+    health: removed
+      .filter((unit) => unit.hp)
+      .map((unit) => unit.hp)
+      .concat(group.suppressed?.health ?? []),
+  };
+  if (!size && kind === 'death-knight') host.interpose = false;
 }
 export function resizeGroup(host: Host, kind: UndeadKind, cost: number) {
   const size = cost / UNDEAD[kind].cost;
@@ -159,6 +184,7 @@ export function raiseReason(action: BattleClassAction, slot: string) {
   if (!isNecromancer(action) || !isUndead(slot)) return 'Select a prepared group.';
   const g = action.host.groups.find((group) => group.kind === slot);
   if (!g) return 'Study this group first.';
+  if (!g.units.length) return 'Restore Mana or Preparation capacity to activate this group.';
   if (living(g) === g.units.length) return 'Group is full.';
   return null;
 }
