@@ -1753,3 +1753,28 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
     }
   }
 }
+
+.game-shell[data-mode='battle'] .battle-targets {
+  display: flex;
+  gap: 6px;
+  padding: 3px;
+}
+.battle-targets button {
+  flex: 1;
+  min-width: 0;
+  min-height: 44px;
+  padding: 4px;
+  line-height: 1.15;
+}
+.battle-targets small {
+  display: block;
+  font-size: 0.75rem;
+}
+.battle-targets button[data-unavailable] {
+  opacity: 1;
+  color: #d3cad2;
+}
+.battle-targets button[aria-pressed='true'] {
+  color: #ffdc91;
+  box-shadow: inset 0 0 0 2px currentColor;
+}

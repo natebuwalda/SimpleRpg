@@ -93,7 +93,9 @@ export type BattleEffects = Partial<Record<TimedAffix, { tier: number; remaining
   poison?: { tier: number; remaining: number; stacks: number };
 };
 type ResourceActionRoll = { roll: PoolRoll; amount: number; currentResources: number };
-export type TurnRolls = readonly (
+export type TurnRolls = readonly ({ opponent?: 'Slymok' | 'Sly' | 'Mok' } & (
+  | { kind: 'split' }
+  | { kind: 'mendSly' }
   | {
       kind: 'attack';
       attacker: Combatant;
@@ -244,7 +246,7 @@ export type TurnRolls = readonly (
   | { kind: 'balance'; currentResources: number }
   | ({ kind: 'heal' } & ResourceActionRoll)
   | ({ kind: 'smite' } & ResourceActionRoll)
-)[];
+))[];
 export type BattleClassAction = { currentResources: number; maxResources: number } & (
   | {
       kind: 'momentum';
@@ -289,7 +291,12 @@ export type BattleClassAction = { currentResources: number; maxResources: number
       maxHp: number;
     }
 );
-export type BattleMonster = MonsterVariant & { kind?: 'monster'; stats: MonsterStats; affixTier: 1 | 2 | 3 };
+export type BattleMonster = MonsterVariant & {
+  kind?: 'monster';
+  child?: 'Sly' | 'Mok';
+  stats: MonsterStats;
+  affixTier: 1 | 2 | 3;
+};
 export type BattleBoss = { kind: 'boss'; bossId: BossId; stats: MonsterStats };
 export type BattleEnemy = (BattleMonster | BattleBoss) & { row?: import('./formation').Row };
 type MonsterBattleEffects = {
@@ -298,6 +305,7 @@ type MonsterBattleEffects = {
   regeneration: 'waiting' | 0 | 1 | 2;
 };
 export type BattleState = {
+  formation?: import('./opponents').EnemyFormation;
   preparations?: Checkpoint['preparations'];
   baseCharacter: CharacterData;
   items: ConsumableState;
@@ -381,6 +389,7 @@ export type GameState =
       lastTurn?: TurnRolls | null;
     };
 export type BattleCommand =
+  | { type: 'selectTarget'; id: number }
   | {
       type: Exclude<
         CombatCommand,

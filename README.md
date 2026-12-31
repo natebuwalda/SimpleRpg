@@ -208,7 +208,7 @@ Each biome has a boss room on its third map. Clear the regular monsters to open 
 
 Meet the Dire Boar in the Forest, Black Dragon in the Swamp, Bandit Lord in the Grassland, Cave Bear in the Cave, Toxic Scorpion in the Desert, Stone Basilisk in the Badlands, Flesh Golem in the Crypt, and Ogre Hulk in the Dungeon.
 
-On a newly created tutorial map, defeating the three Slimes opens **Slymok**'s optional room. Defeat him for 1 XP, 1–3 gold, and a Tier 1 Rare item, or take **Find in next biome** to continue. Older tutorials keep their original layout.
+On a newly created tutorial map, defeating the three Slimes opens **Slymok**'s optional room. When Slymok falls, Sly guards the front and Mok can heal Sly once from the back. Tap a reachable target to switch for free. A ranged or Magic weapon lets you attack Mok immediately. Melee heroes can reach Mok after Sly falls or while using Assassin Stealth. Defeat both for 1 XP, 1–3 gold, and a Tier 1 Rare item, or take **Find in next biome** to continue. Older tutorials keep their original layout.
 
 Read **Next boss action** before choosing your move. Active effect chits under each combatant's HP show stacks or time remaining. Tap a chit for details or open **Roll details** to review the full turn.
 

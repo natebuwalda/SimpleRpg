@@ -1,3 +1,4 @@
+import { opponents } from '../game/opponents';
 import { UNDEAD_KINDS, UNDEAD, living, isNecromancer, GROUP_LIMIT } from '../game/undead';
 import { revealedRoom, revealedSanctuary, SANCTUARIES, roomFrame } from '../game/secret-room';
 import Phaser from 'phaser';
@@ -336,7 +337,7 @@ export class GameScene extends Phaser.Scene {
       canvas?.setAttribute('aria-label', 'Battle stage');
       canvas?.setAttribute('aria-description', 'Battle scene.');
       this.drawBattleBackground(g, state, layout);
-      this.drawBattleEnemy(g, state, layout.ground.enemy, canvas);
+      this.drawOpponents(g, state, layout.ground.enemy, canvas);
       const ground = this.drawHost(state, layout.stage, layout.ground.hero, canvas);
       this.drawBattleHero(g, ground, battleHeroArtId(state));
       this.renderCollection(state, layout.ground.hero, layout.stage, canvas);
@@ -458,6 +459,26 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private drawOpponents(g: Graphics, state: BattleSceneState, ground: Position, canvas: HTMLElement | null) {
+    if (state.kind === 'battle' && state.battle.formation) this.drawSplit(g, state.battle, ground);
+    else this.drawBattleEnemy(g, state, ground, canvas);
+  }
+  private drawSplit(
+    g: Graphics,
+    battle: Extract<GameState, { kind: 'battle' }>['battle'],
+    enemyGround: Position,
+  ) {
+    for (const target of opponents(battle)) {
+      if (!target.hp || target.enemy.kind === 'boss' || !target.enemy.child) continue;
+      const id = target.enemy.child === 'Sly' ? 'sly' : 'mok';
+      const x = enemyGround.x + (id === 'sly' ? -17 : 17);
+      const y = enemyGround.y - (id === 'sly' ? 0 : 10);
+      g.fillStyle(0x152c29, 0.55).fillEllipse(x, y - 1, 23, 4);
+      if (target.id === battle.formation?.selected) g.lineStyle(1, 0xffd579).strokeEllipse(x, y - 1, 28, 6);
+      const origin = battleSpriteOrigin({ x, y }, 80 / RENDER_SCALE, BOSS_BATTLE_FEET[id] / RENDER_SCALE);
+      this.showSprite(this.monsterSprites[target.id], 'boss-battle-' + id, origin.x, origin.y);
+    }
+  }
   private drawBattleEnemy(
     g: Graphics,
     state: BattleSceneState,

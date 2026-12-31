@@ -38,8 +38,8 @@ export function waveMonsters(checkpoint: Checkpoint, open: boolean): string {
     <div class="detail-content"><ul>${monsters.join('')}</ul></div></details>`;
 }
 
-export function battleEnemyName({ enemy }: BattleState): string {
-  return enemy.kind === 'boss' ? BOSSES[enemy.bossId].name : BESTIARY[enemy.species].name;
+export function battleEnemyName({ enemy }: Pick<BattleState, 'enemy'>): string {
+  return enemy.kind === 'boss' ? BOSSES[enemy.bossId].name : (enemy.child ?? BESTIARY[enemy.species].name);
 }
 
 const bossCues: Record<BossAction, string> = {
@@ -65,6 +65,8 @@ export function enemyDetails(battle: BattleState): {
   mechanics: string;
 } {
   const { enemy } = battle;
+  if (enemy.kind !== 'boss' && enemy.child)
+    return { classification: enemy.row === 'front' ? 'Front row' : 'Back row', mechanics: '' };
   if (enemy.kind === 'boss') {
     const { venomApplied, venomTicks, gazeQueued, stitchDamage, stitchUsed, chainsBroken } =
       battle.bossEffects;

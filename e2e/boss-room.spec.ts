@@ -134,10 +134,11 @@ async function expectBackdrop(page: Page, biome: string) {
 }
 
 function slymokTutorial() {
-  const encounters = checkpoint.world.encounters.map((entry, index) => ({
-    ...entry,
-    position: positions[index],
-  }));
+  const encounters = checkpoint.world.encounters.map((entry, index) => {
+    const position = positions[index];
+    if (!position) throw Error('Missing tutorial encounter position');
+    return { ...entry, position };
+  });
   return {
     ...checkpoint,
     waveRules: 'rarity' as const,
@@ -194,6 +195,16 @@ test('a phone player can fight Slymok after the three Slimes and earn one Tier 1
   await attack(page, Array(40).fill(1));
   await expect(page.getByLabel('Boss mechanics')).toContainText('1d10');
   await attack(page, [...Array(16).fill(8), ...Array(10).fill(1)]);
+  const targets = page.getByRole('group', { name: 'Choose target' });
+  await expect(targets.getByRole('button', { name: /Sly/ })).toHaveAttribute('aria-pressed', 'true');
+  await expect(targets.getByRole('button', { name: /Mok/ })).toBeDisabled();
+  await expect(targets.getByRole('button', { name: /Sly/ })).toBeEnabled();
+  await expect(targets).toBeInViewport();
+  await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: test.info().outputPath('split.png') });
+  await attack(page, [...Array(16).fill(8), ...Array(20).fill(1)]);
+  await expect(targets.getByRole('button', { name: /Mok/ })).toHaveAttribute('aria-pressed', 'true');
+  await attack(page, [...Array(16).fill(8), ...Array(20).fill(1)]);
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
   await expect(page.locator('.combat-result').getByRole('listitem').locator('.player-damage')).toHaveText(
     /\d+ damage/,
@@ -212,6 +223,26 @@ test('a phone player can fight Slymok after the three Slimes and earn one Tier 1
     .filter(([, gained]) => gained > 0);
   expect(bossLoot).toEqual([[expect.stringMatching(/:1:rare:[^,]+$/), 1]]);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test('a ranged hero can freely choose Mok before Sly', async ({ page }) => {
+  const ready = slymokTutorial();
+  await seed(page, {
+    ...ready,
+    equipment: { weapon: 'weapon:ranged:prowess:3', armor: null },
+    completedEncounterIds: ready.world.encounters.map((e) => e.id),
+  });
+  await steps(page, 'right', 3);
+  await attack(page, [...Array(11).fill(8), ...Array(25).fill(1)]);
+  const targets = page.getByRole('group', { name: 'Choose target' });
+  const order = page.getByLabel('Turn Order', { exact: true });
+  const before = await order.innerText();
+  await targets.getByRole('button', { name: /Mok/ }).click();
+  await expect(page.getByRole('heading', { name: 'Mok', exact: true })).toBeVisible();
+  expect(await order.innerText()).toEqual(before);
+  await attack(page, [...Array(11).fill(8), ...Array(25).fill(1)]);
+  await expect(targets.getByRole('button', { name: /Mok/ })).toHaveCount(0);
+  await expect(targets.getByRole('button', { name: /Sly/ })).toHaveAttribute('aria-pressed', 'true');
 });
 
 test('Slymok’s warning, Momentum result, and full Strike button fit at 320×568', async ({ page }) => {

@@ -82,7 +82,12 @@ export function previewBind(state: BattleState, amount: number): TurnOrder | nul
 
 function weaponAttackReason(state: BattleState) {
   const target = { row: state.enemy.row ?? 'front', hp: state.enemyHp };
-  return reachableTargets(heroPosition(state), state.offense, [target]).length ? null : 'No target in reach.';
+  return reachableTargets(heroPosition(state), state.offense, [
+    target,
+    ...(state.formation?.others ?? []),
+  ]).includes(target)
+    ? null
+    : 'No target in reach.';
 }
 
 export function combatCommandUnavailableReason(

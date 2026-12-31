@@ -23,13 +23,61 @@ import {
 } from '../game/combat-actions';
 import { gearActionsPanel } from './gear-actions';
 import { battleMeter } from './class-action';
-import { enemyDetails } from './enemy-details';
+import { actorOrder } from '../game/companions';
+import { opponents, enemyTurns } from '../game/opponents';
+import { heroPosition, reachableTargets } from '../game/formation';
+import { battleEnemyName, enemyDetails } from './enemy-details';
 import { turnResult } from './turn-details';
 
+function targetPicker(battle: BattleViewModel['state']) {
+  if (!battle.formation) return '';
+  const living = opponents(battle).filter((o) => o.hp);
+  const allowed = reachableTargets(heroPosition(battle), battle.offense, living);
+  return (
+    '<div role="group" aria-label="Choose target" class="boss-notice battle-targets">' +
+    living
+      .map((o) => {
+        const blocked = !allowed.includes(o);
+        return `<button data-combat-command data-action="selectTarget" data-target="${o.id}" aria-pressed="${o.id === battle.formation?.selected}" ${blocked ? 'disabled data-unavailable' : ''}>${battleEnemyName(o)} · ${o.hp} HP<small>${o.row === 'front' ? 'Front' : 'Back'}${blocked ? ' · Protected' : ''}</small></button>`;
+      })
+      .join('') +
+    '</div>'
+  );
+}
+function formationOrder(battle: BattleViewModel['state']) {
+  const foes = opponents(battle);
+  const order = actorOrder(
+    battle.turnOrder,
+    battle.classAction,
+    battle.baseCharacter,
+    battle.heroPending,
+    enemyTurns(foes),
+  );
+  const turns = order.flatMap((actor) => {
+    if (actor.combatant === 'hero') return [{ name: 'You', successes: actor.successes }];
+    if (actor.combatant !== 'enemy') return [];
+    const target = foes.find((o) => o.id === actor.targetId)!;
+    return [{ name: battleEnemyName(target), successes: actor.successes }];
+  });
+  const first = turns.at(0)?.name;
+  return (
+    '<section class="turn-order"><h2>' +
+    (first === 'You' ? 'Your Turn' : first + '’s Turn') +
+    '</h2><ol aria-label="Turn Order">' +
+    turns
+      .map(
+        ({ name, successes }, index) =>
+          '<li' + (index === 0 ? ' aria-current="step"' : '') + '>' + name + ' · ' + successes + '</li>',
+      )
+      .join('') +
+    '</ol></section>'
+  );
+}
 function turnOrderDetails(model: BattleViewModel, enemyName: string, heroPortrait: string): string {
   const battle = model.state;
   if (!battle.enemyHp && raging(battle.classAction))
     return '<section class="turn-order"><h2>Come Down</h2><p>One action before Debt settles.</p></section>';
+  if (battle.formation) return formationOrder(battle);
   const { turnOrder } = battle;
   const first = model.firstCombatant;
   const afterOpening = model.openingOrder;
@@ -405,7 +453,7 @@ export function battleScreen(
       ${battleMeter(battle.enemyHp, battle.enemy.stats.maxHp, 'health')}</div>
       ${enemyStatus}
     </section>
-  </div>${battle.enemyHp ? (encounter.cue ?? '') : ''}${turnOrderDetails(model, enemyName, heroPortrait)}
+  </div>${battle.enemyHp ? (encounter.cue ?? targetPicker(battle)) : ''}${turnOrderDetails(model, enemyName, heroPortrait)}
   <p class="battle-location"><strong>${state.checkpoint.world.tileset}</strong><span>${waveLabel}</span></p>
   <p class="battle-nameplate" data-hero-name aria-hidden="true"></p></div>
   <div class="context-region">${squirePanel(model)}${devotionPreview(model)}${actionState.kind === 'nuke' ? classBattleDetails(model) : ''}<div class="actions four-combat-actions">${controls.basic}

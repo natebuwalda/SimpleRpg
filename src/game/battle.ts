@@ -1,3 +1,4 @@
+import { enemyTurns, checkFocus, opponents, targetAction, splitSlymok, mendSly } from './opponents';
 import { commandHost, isHostCommand } from './undead-commands';
 import {
   isNecromancer,
@@ -232,44 +233,55 @@ function playRound(
   mode: 'adventure' | 'expedition',
   slot?: StudySlot,
 ): BattleState {
-  const enemy = state.enemy.stats;
-  const affixTier = state.enemy.kind === 'boss' ? 1 : state.enemy.affixTier;
-  const affixes = state.enemy.kind === 'boss' ? [] : state.enemy.affixes;
-  let bossTurns = state.bossTurns;
-  const bossEffects = { ...state.bossEffects };
-  const bossId = state.enemy.kind === 'boss' ? state.enemy.bossId : null;
-  const monsterEffects = { ...state.monsterEffects };
+  function affixTier(enemy: BattleState['enemy']) {
+    return enemy.kind === 'boss' ? 1 : enemy.affixTier;
+  }
+  const foes = opponents(state);
+  let selected = foes.find((o) => o.id === (state.formation?.selected ?? 0))!;
+  let foe = selected;
   const rolls: TurnRolls[number][] = state.heroPending ? [...(state.lastTurn ?? [])] : [];
   const presence = roundPresence(state, rolls, rng);
   const inspiration = Math.max(0, presence),
     fear = Math.max(0, -presence);
-  let { heroPools, maxHeroHp, items, consumed, heroHp, enemyHp, classAction, initiative } = state;
+  let { heroPools, maxHeroHp, items, consumed, heroHp, classAction, initiative } = state;
   const squire =
     classAction.kind === 'momentum' && classAction.squire ? { ...classAction.squire } : undefined;
   if (classAction.kind === 'momentum' && squire) classAction = { ...classAction, squire };
   if (isNecromancer(classAction)) classAction = { ...classAction, host: structuredClone(classAction.host) };
   const caster = () => withElixir(state.baseCharacter, items.activeElixir);
   const effects: BattleEffects = { ...state.effects };
+  delete effects.harm;
+  delete effects.poison;
   const hurtEnemy = (incoming: number) => {
     if (incoming <= 0) return 0;
-    const absorbed = monsterEffects.guarded ? Math.min(incoming, affixTier + 1) : 0;
+    const absorbed = foe.monsterEffects.guarded ? Math.min(incoming, affixTier(foe.enemy) + 1) : 0;
     if (absorbed) {
-      monsterEffects.guarded = false;
+      foe.monsterEffects.guarded = false;
       rolls.push({ kind: 'monsterGuarded', absorbed });
     }
     const damage = incoming - absorbed;
-    enemyHp = Math.max(0, enemyHp - damage);
-    if (damage > 0 && enemyHp > 0) {
-      if (bossEffects.stitchDamage !== null)
-        bossEffects.stitchDamage = Math.min(STITCH_INTERRUPT, bossEffects.stitchDamage + damage);
-      if (bossId === 'ogre-hulk' && !bossEffects.chainsBroken && enemyHp * 2 <= enemy.maxHp) {
-        bossEffects.chainsBroken = true;
+    foe.hp = Math.max(0, foe.hp - damage);
+    if (damage > 0 && foe.hp > 0) {
+      if (foe.bossEffects.stitchDamage !== null)
+        foe.bossEffects.stitchDamage = Math.min(STITCH_INTERRUPT, foe.bossEffects.stitchDamage + damage);
+      if (
+        foe.enemy.kind === 'boss' &&
+        foe.enemy.bossId === 'ogre-hulk' &&
+        !foe.bossEffects.chainsBroken &&
+        foe.hp * 2 <= foe.enemy.stats.maxHp
+      ) {
+        foe.bossEffects.chainsBroken = true;
         rolls.push({ kind: 'bossBreakChains' });
       }
-      if (monsterEffects.regeneration === 'waiting') monsterEffects.regeneration = 2;
-      if (!monsterEffects.frenzied && affixes.includes('frenzied') && enemyHp * 2 <= enemy.maxHp) {
-        monsterEffects.frenzied = true;
-        rolls.push({ kind: 'monsterFrenzied', bonus: affixTier + 1 });
+      if (foe.monsterEffects.regeneration === 'waiting') foe.monsterEffects.regeneration = 2;
+      if (
+        !foe.monsterEffects.frenzied &&
+        foe.enemy.kind !== 'boss' &&
+        foe.enemy.affixes.includes('frenzied') &&
+        foe.hp * 2 <= foe.enemy.stats.maxHp
+      ) {
+        foe.monsterEffects.frenzied = true;
+        rolls.push({ kind: 'monsterFrenzied', bonus: affixTier(foe.enemy) + 1 });
       }
     }
     return damage;
@@ -319,10 +331,10 @@ function playRound(
     return true;
   }
   const enemyAttack = (bonus = 0, scripted = false) => {
-    const pools = bossCombatPools({ enemy: state.enemy, bossEffects });
+    const pools = bossCombatPools({ enemy: foe.enemy, bossEffects: foe.bossEffects });
     const attack = Math.min(
       MAX_COMBAT_POOL,
-      pools.attack + bonus + (monsterEffects.frenzied ? affixTier + 1 : 0),
+      pools.attack + bonus + (foe.monsterEffects.frenzied ? affixTier(foe.enemy) + 1 : 0),
     );
     if (!scripted && targetSquire(attack)) return;
     let reduction = pactPower(classAction, 'dread');
@@ -358,19 +370,29 @@ function playRound(
       classAction = { ...classAction, bombs: total };
       rolls.push({ kind: 'arcaneBomb', added, total });
     }
-    if (bossId === 'toxic-scorpion' && damage > 0 && heroHp > 0 && !bossEffects.venomApplied) {
-      bossEffects.venomApplied = true;
-      bossEffects.venomTicks = 2;
+    applyVenom(damage);
+  };
+  function applyVenom(damage: number) {
+    if (
+      foe.enemy.kind === 'boss' &&
+      foe.enemy.bossId === 'toxic-scorpion' &&
+      damage > 0 &&
+      heroHp > 0 &&
+      !foe.bossEffects.venomApplied
+    ) {
+      foe.bossEffects.venomApplied = true;
+      foe.bossEffects.venomTicks = 2;
       rolls.push({ kind: 'bossVenomApplied' });
     }
-  };
+  }
   let priority = false;
   let nextBind = 0;
   const tick = (affix: TimedAffix, amount: number) => {
-    const effect = effects[affix]!;
+    const owner: BattleEffects = affix === 'harm' ? foe.effects : effects;
+    const effect = owner[affix]!;
     const remaining = effect.remaining - 1;
-    if (remaining === 0) delete effects[affix];
-    else effects[affix] = { ...effect, remaining };
+    if (remaining === 0) delete owner[affix];
+    else owner[affix] = { ...effect, remaining };
     rolls.push({ kind: 'affixTick', affix, amount, remaining });
   };
   if (classAction.kind === 'exploit' && classAction.openingPrepareAvailable)
@@ -392,10 +414,10 @@ function playRound(
       if (effects.growth) tick('growth', projected.currentResources - classAction.currentResources);
 
       classAction = { ...classAction, currentResources: projected.currentResources };
-      if (bossEffects.venomTicks) {
+      if (foe.bossEffects.venomTicks) {
         const hit = hurtHero(1, false);
-        bossEffects.venomTicks--;
-        rolls.push({ kind: 'bossVenomTick', ...hit, remaining: bossEffects.venomTicks });
+        foe.bossEffects.venomTicks--;
+        rolls.push({ kind: 'bossVenomTick', ...hit, remaining: foe.bossEffects.venomTicks });
         if (heroHp === 0) return true;
       }
       if (classAction.kind === 'nuke' && classAction.slots.rest)
@@ -412,7 +434,7 @@ function playRound(
   function targetDefense() {
     return Math.max(
       0,
-      bossCombatPools({ enemy: state.enemy, bossEffects }).defense -
+      bossCombatPools({ enemy: foe.enemy, bossEffects: foe.bossEffects }).defense -
         fear -
         pactPower(classAction, 'corruption'),
     );
@@ -423,7 +445,12 @@ function playRound(
       : pools.attack + inspiration + extraDice;
   }
   function heroAttack(extraDice = 0) {
-    const pools = getBattlePools({ heroPools, classAction, offense: state.offense, bossEffects });
+    const pools = getBattlePools({
+      heroPools,
+      classAction,
+      offense: state.offense,
+      bossEffects: foe.bossEffects,
+    });
     const missileDice =
       classAction.kind === 'nuke' && command === CombatCommand.Magic ? classAction.slots.missile : 0;
     const roll = rollOpposed(
@@ -444,7 +471,7 @@ function playRound(
       classAction = { ...classAction, currentResources: classAction.currentResources + resourceGain };
     if (classAction.kind === 'exploit' && stacksAdded)
       classAction = { ...classAction, stacks: classAction.stacks + 1n, stealthed: false };
-    const before = enemyHp;
+    const before = foe.hp;
     const absorbed = roll.damage - hurtEnemy(roll.damage);
     rolls.push({
       kind: 'attack',
@@ -456,18 +483,18 @@ function playRound(
     });
     const healing = Math.min(
       pactPower(classAction, 'hunger'),
-      before - enemyHp,
+      before - foe.hp,
       Math.max(0, maxHeroHp - heroHp),
     );
     if (healing > 0) {
       heroHp += healing;
       rolls.push({ kind: 'hunger', healing });
     }
-    return { successes: roll.attack.successes, damage: before - enemyHp };
+    return { successes: roll.attack.successes, damage: before - foe.hp };
   }
 
   function addPoison(tier: number, count: number) {
-    effects.poison = { tier, remaining: 4, stacks: (effects.poison?.stacks ?? 0) + count };
+    foe.effects.poison = { tier, remaining: 4, stacks: (foe.effects.poison?.stacks ?? 0) + count };
   }
 
   function resolveSwarm(before: BattleClassAction) {
@@ -479,7 +506,7 @@ function playRound(
     if (!blades && !created) return;
     const hero = withElixir(state.baseCharacter, items.activeElixir);
     const dice = consumed ? assassinateBladeDice(hero, tier) : tier;
-    const initialHp = enemyHp;
+    const initialHp = foe.hp;
     const attacks = [];
     let poisons = 0;
     for (let i = 0; i < blades; i++) {
@@ -497,18 +524,18 @@ function playRound(
         envenomed: consumed ? 0 : envenomed + Number(created === 'envenomed'),
       },
     };
-    rolls.push({ kind: 'swarm', attacks, damage: initialHp - enemyHp, poisons, created, consumed });
+    rolls.push({ kind: 'swarm', attacks, damage: initialHp - foe.hp, poisons, created, consumed });
   }
 
   function applyAttackConditions(entry: TurnRolls[number]) {
     if (entry.kind === 'envenom' && entry.applied) addPoison(entry.tier, 1);
     if (entry.kind === 'wolfAttack' && entry.success) {
       if (entry.attack === 'savageBite')
-        effects.harm = { tier: Math.max(1, effects.harm?.tier ?? 0), remaining: aidAndHarmDuration };
+        foe.effects.harm = { tier: Math.max(1, foe.effects.harm?.tier ?? 0), remaining: aidAndHarmDuration };
       if (entry.attack === 'pounce') nextBind = 1;
     }
     if (entry.kind === 'bloodlust' && entry.tier)
-      effects.harm = { tier: entry.tier, remaining: aidAndHarmDuration };
+      foe.effects.harm = { tier: entry.tier, remaining: aidAndHarmDuration };
   }
 
   function spellStrike({ successes, damage }: ReturnType<typeof heroAttack>) {
@@ -525,8 +552,8 @@ function playRound(
     };
     let amount = 0;
     if (enchantment === 'flame' && successes > 0) {
-      amount = Math.max(tier, effects.harm?.tier ?? 0);
-      effects.harm = { tier: amount, remaining: aidAndHarmDuration };
+      amount = Math.max(tier, foe.effects.harm?.tier ?? 0);
+      foe.effects.harm = { tier: amount, remaining: aidAndHarmDuration };
     }
     if (enchantment === 'siphon') {
       amount = Math.min(tier, damage, Math.max(0, maxHeroHp - heroHp));
@@ -572,7 +599,7 @@ function playRound(
     if (guardianMove()) return;
     if (command === 'raiseDead' || isHostCommand(command)) return performHostAction();
     const outcome = playClassAction(classAction, {
-      vulnerable: Boolean(effects.poison || effects.harm || state.activeBind),
+      vulnerable: Boolean(foe.effects.poison || foe.effects.harm || selected.activeBind),
       turnOrder: state.turnOrder,
       command,
       amount,
@@ -580,7 +607,7 @@ function playRound(
       heroHp,
       maxHeroHp,
       initiative: initiative.hero.successes,
-      defense: () => bossCombatPools({ enemy: state.enemy, bossEffects }).defense,
+      defense: () => bossCombatPools({ enemy: foe.enemy, bossEffects: foe.bossEffects }).defense,
       rng,
       heroAttack,
       hurtEnemy,
@@ -595,15 +622,15 @@ function playRound(
     if (entry.kind === 'study' && isUndead(entry.slot) && isNecromancer(classAction))
       resizeGroup(classAction.host, entry.slot, entry.reservedResources);
     if (entry.kind === 'discharge' && entry.slot === 'celerity') priority = true;
-    if (entry.kind === 'execute') enemyHp = 0;
+    if (entry.kind === 'execute') foe.hp = 0;
     if (entry.kind === 'heal' || entry.kind === 'rally' || entry.kind === 'secondWind')
       heroHp += entry.amount;
     if (entry.kind === 'priest') {
       heroHp += entry.healing;
       if (entry.command === 'deliverance') {
-        bossEffects.venomTicks = 0;
-        bossEffects.fog = false;
-        bossEffects.gazeQueued = false;
+        foe.bossEffects.venomTicks = 0;
+        foe.bossEffects.fog = false;
+        foe.bossEffects.gazeQueued = false;
       }
     }
     if (entry.kind === 'paladinStrike') heroHp += entry.healing;
@@ -624,12 +651,14 @@ function playRound(
       return {
         ...state,
         heroHp,
-        enemyHp,
+        enemyHp: foe.hp,
         classAction,
-        effects,
-        monsterEffects,
-        bossTurns,
-        bossEffects,
+        ...formationFields(),
+        initiative,
+        effects: { ...effects, ...foe.effects },
+        monsterEffects: foe.monsterEffects,
+        bossTurns: foe.bossTurns,
+        bossEffects: foe.bossEffects,
         heroPending: true,
         lastTurn: rolls,
       };
@@ -661,6 +690,7 @@ function playRound(
     const duration =
       command === CombatCommand.Bind ? 1 : command === CombatCommand.Growth ? tier : aidAndHarmDuration;
     if (command === CombatCommand.Bind) nextBind = cost;
+    else if (command === 'harm') foe.effects.harm = { tier, remaining: duration };
     else effects[command] = { tier, remaining: duration };
     classAction = { ...classAction, currentResources: classAction.currentResources - cost };
     rolls.push({ kind: 'affixCast', affix: command, cost, duration });
@@ -670,12 +700,12 @@ function playRound(
     const { debt, ...normal } = classAction;
     heroHp = Math.max(0, heroHp - debt);
     classAction = { ...normal, stacks: 0n };
-    rolls.push({ kind: 'rageEnd', debt, deathByVictory: !heroHp && !enemyHp });
+    rolls.push({ kind: 'rageEnd', debt, deathByVictory: !heroHp && !foe.hp });
   }
   function feast() {
-    if (!effects.harm) return;
-    const { tier, remaining } = effects.harm;
-    delete effects.harm;
+    if (!foe.effects.harm) return;
+    const { tier, remaining } = foe.effects.harm;
+    delete foe.effects.harm;
     rolls.push({ kind: 'bloodFeast', amount: recover(tier * remaining) });
   }
   function comeDown() {
@@ -692,7 +722,7 @@ function playRound(
     if (attack === 'recklessBlow')
       classAction = { ...classAction, currentResources: classAction.currentResources - 1 };
     let damage = heroAttack().damage;
-    if (attack === 'frenzy' && enemyHp) damage += heroAttack().damage;
+    if (attack === 'frenzy' && foe.hp) damage += heroAttack().damage;
     const gained = attack !== 'rampage' && damage > 0;
     rolls.push({ kind: 'rageAttack', command: attack, gained });
     if (attack === 'rampage') settleDebt();
@@ -749,17 +779,17 @@ function playRound(
       rolls.push({ kind: 'momentumLost', stacks: classAction.stacks - stacks });
       classAction = { ...classAction, stacks };
     }
-    if (bossEffects.fog) {
-      bossEffects.fog = false;
+    if (foe.bossEffects.fog) {
+      foe.bossEffects.fog = false;
       rolls.push({ kind: 'bossFogCleared' });
     }
-    if (bossEffects.slymokDefense) {
-      bossEffects.slymokDefense = 0;
+    if (foe.bossEffects.slymokDefense) {
+      foe.bossEffects.slymokDefense = 0;
       rolls.push({ kind: 'bossSlymokDefenseExpired' });
     }
-    if (bossEffects.parry) {
-      bossEffects.parry = false;
-      if (attacked && enemyHp > 0) {
+    if (foe.bossEffects.parry) {
+      foe.bossEffects.parry = false;
+      if (attacked && foe.hp > 0) {
         rolls.push({ kind: 'bossCounter' });
         enemyAttack(0, true);
         return heroHp === 0;
@@ -769,55 +799,67 @@ function playRound(
   }
 
   function enemyTurn(): BattleState['result'] {
-    const hpBeforeTurn = enemyHp;
-    const remaining = monsterEffects.regeneration;
+    const hpBeforeTurn = foe.hp;
+    const remaining = foe.monsterEffects.regeneration;
     if (remaining === 1 || remaining === 2) {
-      const healed = Math.min(affixTier, enemy.maxHp - enemyHp);
-      enemyHp += healed;
-      monsterEffects.regeneration = remaining === 2 ? 1 : 0;
-      rolls.push({ kind: 'monsterRegenerating', healed, remaining: monsterEffects.regeneration });
+      const healed = Math.min(affixTier(foe.enemy), foe.enemy.stats.maxHp - foe.hp);
+      foe.hp += healed;
+      foe.monsterEffects.regeneration = remaining === 2 ? 1 : 0;
+      rolls.push({ kind: 'monsterRegenerating', healed, remaining: foe.monsterEffects.regeneration });
     }
     if (classAction.kind === 'nuke' && classAction.slots.immolation) {
-      const before = enemyHp;
+      const before = foe.hp;
       const roll = rollPool(auraDice(classAction.slots.immolation, classAction.concentration), rng);
       if (roll.successes) hurtEnemy(1);
-      rolls.push({ kind: 'aura', slot: 'immolation', roll, amount: before - enemyHp });
-      if (!enemyHp) return 'victory';
+      rolls.push({ kind: 'aura', slot: 'immolation', roll, amount: before - foe.hp });
+      if (!foe.hp) return 'victory';
     }
-    if (effects.harm) {
-      const before = enemyHp;
-      hurtEnemy(effects.harm.tier);
-      tick('harm', before - enemyHp);
-      if (enemyHp === 0) return 'victory';
+    if (foe.effects.harm) {
+      const before = foe.hp;
+      hurtEnemy(foe.effects.harm.tier);
+      tick('harm', before - foe.hp);
+      if (foe.hp === 0) return 'victory';
     }
-    if (effects.poison) {
-      const { tier, remaining, stacks } = effects.poison;
+    if (foe.effects.poison) {
+      const { tier, remaining, stacks } = foe.effects.poison;
       const roll = rollPool(tier * stacks, rng);
-      const before = enemyHp;
+      const before = foe.hp;
       hurtEnemy(roll.successes);
-      rolls.push({ kind: 'poison', roll, damage: before - enemyHp, remaining: remaining - 1 });
-      if (remaining === 1) delete effects.poison;
-      else effects.poison = { tier, stacks, remaining: remaining - 1 };
-      if (!enemyHp) return 'victory';
+      rolls.push({ kind: 'poison', roll, damage: before - foe.hp, remaining: remaining - 1 });
+      if (remaining === 1) delete foe.effects.poison;
+      else foe.effects.poison = { tier, stacks, remaining: remaining - 1 };
+      if (!foe.hp) return 'victory';
     }
-    if (classAction.kind === 'exploit' && classAction.pinned) {
-      classAction = { ...classAction, pinned: false };
+    return enemyAction(hpBeforeTurn);
+  }
+
+  function enemyAction(hpBeforeTurn: number): BattleState['result'] {
+    if (classAction.kind === 'exploit' && (foe === selected ? classAction.pinned : foe.pinned)) {
+      foe.pinned = false;
+      if (foe === selected) classAction = { ...classAction, pinned: false };
       rolls.push({ kind: 'pinned' });
       return 'active';
     }
     if (classAction.kind === 'exploit' && classAction.stealthed) {
       const cunning = rollPool(classAction.stealthPool, rng);
-      const detection = rollPool(Math.min(enemy.initiative, MAX_COMBAT_POOL), rng);
+      const detection = rollPool(Math.min(foe.enemy.stats.initiative, MAX_COMBAT_POOL), rng);
       const detected = detection.successes >= cunning.successes;
       rolls.push({ kind: 'stealth', cunning, detection, detected });
       if (!detected) return 'active';
+    }
+    if (mendSly(foe, foes)) {
+      rolls.push({ kind: 'mendSly' });
+      return 'active';
     }
     return takeBossOrMonsterAction(hpBeforeTurn);
   }
 
   function takeBossOrMonsterAction(hpBeforeTurn: number): BattleState['result'] {
-    const bossAction = nextBossAction({ enemy: state.enemy, enemyHp, bossTurns, bossEffects }, hpBeforeTurn);
-    if (bossAction) bossTurns++;
+    const bossAction = nextBossAction(
+      { enemy: foe.enemy, enemyHp: foe.hp, bossTurns: foe.bossTurns, bossEffects: foe.bossEffects },
+      hpBeforeTurn,
+    );
+    if (bossAction) foe.bossTurns++;
     switch (bossAction) {
       case 'attack':
       case null:
@@ -826,11 +868,11 @@ function playRound(
         rolls.push({ kind: 'bossWindUp' });
         return 'active';
       case 'murk':
-        bossEffects.fog = true;
+        foe.bossEffects.fog = true;
         rolls.push({ kind: 'bossMurk' });
         return 'active';
       case 'parry':
-        bossEffects.parry = true;
+        foe.bossEffects.parry = true;
         rolls.push({ kind: 'bossParry' });
         return 'active';
       case 'recover':
@@ -840,28 +882,29 @@ function playRound(
         rolls.push({ kind: 'bossGazeWarning' });
         return 'active';
       case 'gaze':
-        bossEffects.gazeQueued = true;
+        foe.bossEffects.gazeQueued = true;
         rolls.push({ kind: 'bossGaze' });
         return 'active';
       case 'puffUp':
       case 'deflate':
-        bossEffects.slymokDefense = bossAction === 'puffUp' ? SLYMOK_DEFENSE_SWING : -SLYMOK_DEFENSE_SWING;
+        foe.bossEffects.slymokDefense =
+          bossAction === 'puffUp' ? SLYMOK_DEFENSE_SWING : -SLYMOK_DEFENSE_SWING;
         rolls.push({ kind: bossAction === 'puffUp' ? 'bossPuffUp' : 'bossDeflate' });
         return 'active';
       case 'stitchPrep':
-        bossEffects.stitchUsed = true;
-        bossEffects.stitchDamage = 0;
+        foe.bossEffects.stitchUsed = true;
+        foe.bossEffects.stitchDamage = 0;
         rolls.push({ kind: 'bossStitchPrep' });
         return 'active';
       case 'stitchHeal': {
-        bossEffects.stitchDamage = null;
-        const healed = Math.min(STITCH_HEAL, enemy.maxHp - enemyHp);
-        enemyHp += healed;
+        foe.bossEffects.stitchDamage = null;
+        const healed = Math.min(STITCH_HEAL, foe.enemy.stats.maxHp - foe.hp);
+        foe.hp += healed;
         rolls.push({ kind: 'bossStitchHeal', healed });
         return 'active';
       }
       case 'stitchInterrupted':
-        bossEffects.stitchDamage = null;
+        foe.bossEffects.stitchDamage = null;
         rolls.push({ kind: 'bossStitchInterrupted' });
         break;
       case 'maul':
@@ -882,11 +925,14 @@ function playRound(
     if (classAction.kind !== 'nuke' || !classAction.casting) return false;
     const kind = classAction.casting;
     const baseDamage = spellPower(classAction, classAction.concentration);
-    const defense = rollPool(bossCombatPools({ enemy: state.enemy, bossEffects }).defense, rng);
+    const defense = rollPool(
+      bossCombatPools({ enemy: foe.enemy, bossEffects: foe.bossEffects }).defense,
+      rng,
+    );
     const damage = hurtEnemy(Math.max(0, baseDamage - defense.successes));
     rolls.push({ kind, baseDamage, defense, damage, currentResources: classAction.currentResources });
     classAction = { ...classAction, casting: undefined };
-    return enemyHp === 0;
+    return foe.hp === 0;
   }
   function heroTurn(): BattleState['result'] | BattleState {
     if (startHeroTurn()) return 'defeat';
@@ -902,23 +948,74 @@ function playRound(
     if (pending) return pending;
     if (!heroHp) return 'defeat';
     const torment = pactPower(classAction, 'torment');
-    if (torment && enemyHp > 0) {
+    if (torment && foe.hp > 0) {
       const roll = rollOpposed(torment, targetDefense(), rng);
       rolls.push({ kind: 'torment', roll, damage: hurtEnemy(roll.damage) });
     }
     if (finishHeroTurn()) return 'defeat';
-    return enemyHp === 0 ? 'victory' : 'active';
+    return foe.hp === 0 ? 'victory' : 'active';
   }
-  if (!enemyHp && raging(classAction)) return comeDown();
-  let result: BattleState['result'] = 'active';
-  for (const actor of actorOrder(state.turnOrder, classAction, caster(), state.heroPending)) {
-    const outcome = takeTurn(actor);
-    if (typeof outcome !== 'string') return outcome;
-    result = outcome;
-    if (result !== 'active') break;
+  if (!foe.hp && raging(classAction)) return comeDown();
+  return resolveActors();
+  function resolveActors(): BattleState {
+    let result: BattleState['result'] = 'active';
+    const turns = state.formation ? enemyTurns(foes) : undefined;
+    for (const actor of actorOrder(state.turnOrder, classAction, caster(), state.heroPending, turns)) {
+      const actingTarget =
+        actor.combatant === 'enemy' && actor.targetId !== undefined
+          ? foes.find((o) => o.id === actor.targetId)!
+          : selected;
+      if (!actingTarget.hp) continue;
+      foe = actingTarget;
+      const firstRoll = rolls.length;
+      const outcome = takeTurn(actor);
+      labelRolls(firstRoll);
+      if (typeof outcome !== 'string') return outcome;
+      result = outcome;
+      if (result === 'victory' && retarget()) result = 'active';
+      foe = selected;
+      if (result !== 'active') break;
+    }
+    if (
+      result === 'victory' &&
+      !state.formation &&
+      foe.enemy.kind === 'boss' &&
+      foe.enemy.bossId === 'slymok'
+    ) {
+      rolls.push({ kind: 'split' });
+      return splitSlymok(finishRound('active'), rng);
+    }
+    return checkFocus(finishRound(result));
   }
-  return finishRound(result);
 
+  function labelRolls(start: number) {
+    const name =
+      foe.enemy.kind === 'boss' ? (foe.enemy.bossId === 'slymok' ? 'Slymok' : undefined) : foe.enemy.child;
+    if (name) for (const roll of rolls.slice(start)) roll.opponent = name;
+  }
+  function formationFields() {
+    return state.formation
+      ? {
+          enemy: selected.enemy,
+          formation: {
+            ...state.formation,
+            selected: selected.id,
+            healed: selected.healed,
+            others: foes.filter((o) => o !== selected),
+          },
+        }
+      : {};
+  }
+  function retarget() {
+    if (selected.hp > 0) return true;
+    const next = foes.find((o) => o.hp > 0 && o.row === 'front') ?? foes.find((o) => o.hp > 0);
+    if (!next) return false;
+    selected = next;
+    classAction = targetAction(classAction, next);
+    initiative = { ...initiative, enemy: next.initiative };
+    nextBind = 0;
+    return true;
+  }
   function takeTurn(actor: ReturnType<typeof actorOrder>[number]) {
     switch (actor.combatant) {
       case 'ally':
@@ -945,9 +1042,9 @@ function playRound(
     }
     const bravery = move === 'Bravery';
     const roll = rollOpposed(bravery ? squire.attack * 2 : squire.attack, targetDefense(), rng);
-    const damage = Math.min(enemyHp, hurtEnemy(roll.damage));
+    const damage = Math.min(foe.hp, hurtEnemy(roll.damage));
     rolls.push({ kind: 'squireAttack', roll, damage, bravery });
-    return enemyHp ? 'active' : 'victory';
+    return foe.hp ? 'active' : 'victory';
   }
   function allyTurn(actor: Parameters<typeof servantTurn>[0]): BattleState['result'] {
     if (!isNecromancer(classAction)) return 'active';
@@ -960,7 +1057,7 @@ function playRound(
       enemyFirst: initiative.enemy.successes > initiative.hero.successes,
       rng,
       defense: targetDefense(),
-      hurt: (damage) => Math.min(enemyHp, hurtEnemy(damage)),
+      hurt: (damage) => Math.min(foe.hp, hurtEnemy(damage)),
       poison: () => addPoison(1, 1),
       pin: () => {
         initiative = {
@@ -970,7 +1067,7 @@ function playRound(
       },
     });
     if (entry) rolls.push(entry);
-    return enemyHp ? 'active' : 'victory';
+    return foe.hp ? 'active' : 'victory';
   }
   function resetClassAction(result: BattleState['result']) {
     if (classAction.kind === 'cleric' && classAction.pacts)
@@ -1019,8 +1116,11 @@ function playRound(
     }
     if (active && priority) return [initiative.hero, initiative.enemy];
     return orderChanged || abjurer
-      ? rankRound(nextInitiative, active ? nextBind : 0, bossEffects.gazeActive)
+      ? rankRound(nextInitiative, active ? nextBind : 0, foe.bossEffects.gazeActive)
       : state.turnOrder;
+  }
+  function expireBinds() {
+    for (const other of foes) if (other !== selected) other.activeBind = 0;
   }
   function finishRound(result: BattleState['result']): BattleState {
     // A defeated enemy cannot act again. Hold rewards until the debt is settled.
@@ -1035,20 +1135,22 @@ function playRound(
     if (result !== 'active') resetClassAction(result);
     const active = result === 'active';
     if (active && state.activeBind) rolls.push({ kind: 'bindExpired' });
-    if (active && bossEffects.gazeActive) rolls.push({ kind: 'bossGazeExpired' });
+    if (active && foe.bossEffects.gazeActive) rolls.push({ kind: 'bossGazeExpired' });
     const orderChanged =
       initiative !== state.initiative ||
       state.activeBind !== 0 ||
       nextBind !== 0 ||
-      bossEffects.gazeActive ||
-      bossEffects.gazeQueued;
-    bossEffects.gazeActive = active && bossEffects.gazeQueued;
-    bossEffects.gazeQueued = false;
+      foe.bossEffects.gazeActive ||
+      foe.bossEffects.gazeQueued;
+    foe.bossEffects.gazeActive = active && foe.bossEffects.gazeQueued;
+    foe.bossEffects.gazeQueued = false;
     const turnOrder = nextOrder(active, orderChanged);
+    expireBinds();
     return {
       ...state,
+      ...formationFields(),
       heroHp,
-      enemyHp,
+      enemyHp: foe.hp,
       heroPools,
       maxHeroHp,
       items,
@@ -1059,10 +1161,10 @@ function playRound(
       initiative,
       turnOrder,
       activeBind: active ? nextBind : 0,
-      effects: active ? effects : {},
-      monsterEffects,
-      bossTurns,
-      bossEffects: active ? bossEffects : freshBossEffects(),
+      effects: active ? { ...effects, ...foe.effects } : {},
+      monsterEffects: foe.monsterEffects,
+      bossTurns: foe.bossTurns,
+      bossEffects: active ? foe.bossEffects : freshBossEffects(),
       lastTurn: rolls.length ? rolls : null,
       result,
     };

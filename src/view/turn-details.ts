@@ -57,12 +57,17 @@ class TurnFormat {
   readonly health = (kind: HealthOutcomeKind, amount: number, text: string) =>
     this.format !== 'plain' && amount > 0 ? healthOutcome(kind, text) : text;
 
+  private forOpponent(name?: string): TurnFormat {
+    return name && name !== this.enemyName ? new TurnFormat(name, this.resource, this.format) : this;
+  }
   describe<K extends keyof Entries>(entry: Entries[K] & { kind: K }): string {
-    return descriptions[entry.kind](entry, this);
+    return descriptions[entry.kind](entry, this.forOpponent(entry.opponent));
   }
   details<K extends keyof Entries>(entry: Entries[K] & { kind: K }): string {
     const render = rolls[entry.kind];
-    return render ? render(entry, this) : '<p>' + this.describe<K>(entry) + ' No roll.</p>';
+    return render
+      ? render(entry, this.forOpponent(entry.opponent))
+      : '<p>' + this.describe<K>(entry) + ' No roll.</p>';
   }
 }
 
@@ -75,6 +80,12 @@ function spellRoll(entry: Entries['nuke'], context: TurnFormat) {
   );
 }
 const descriptions: TurnVisitor = {
+  split() {
+    return 'Slymok splits! Mok can heal Sly once.';
+  },
+  mendSly() {
+    return 'Mok heals Sly for 1 Health.';
+  },
   sacrifice({ upkeep, offering, fatal }) {
     return (
       'Pact upkeep ' +
@@ -562,7 +573,12 @@ const descriptions: TurnVisitor = {
   attack(entry, { health, compact, enemyName }) {
     const { attacker, roll, absorbed = 0 } = entry;
     const effects = attackEffects(entry);
-    const name = attacker === 'hero' ? 'You' : enemyName;
+    const name =
+      attacker === 'hero'
+        ? entry.opponent && entry.opponent !== 'Slymok'
+          ? 'You → ' + entry.opponent
+          : 'You'
+        : enemyName;
     const damage = roll.damage - absorbed;
     const applied = health(
       attacker === 'hero' ? 'player-damage' : 'monster-damage',
