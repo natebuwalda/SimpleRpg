@@ -312,7 +312,7 @@ test('the Dire Boar attacks, telegraphs on a free turn, then Charges with four e
   expect(
     charged.lastTurn?.find((entry) => entry.kind === 'attack' && entry.attacker === 'enemy'),
   ).toMatchObject({ roll: { attack: { original: Array(11).fill(1) } } });
-  expect(nextBossAction(charged)).toBe('attack');
+  expect(nextBossAction(charged)).toBe('gore');
 });
 
 test('Stealth pauses the Dire Boar wind-up until its next actual action', () => {
@@ -352,7 +352,7 @@ test('an enemy-first Charge is not repeated when incoming damage makes a potion 
   expect(
     resolved.lastTurn?.filter((entry) => entry.kind === 'attack' && entry.attacker === 'enemy'),
   ).toHaveLength(1);
-  expect(nextBossAction(resolved)).toBe('attack');
+  expect(nextBossAction(resolved)).toBe('gore');
 });
 
 function sleepingBear() {

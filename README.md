@@ -14,7 +14,13 @@ A small browser RPG. Create a character, explore eight biomes, collect gear, and
 2. Tap the movement controls or use arrows/WASD. Step onto a monster to fight it. The first map is a Forest tutorial with three Slimes and an optional boss.
 3. Use **Character** to equip gear or spend Skill points. Check side paths for treasure and visit shops to buy supplies or sell spare gear.
 
-### Iteration 41 solo playtest
+### Iteration 42 solo playtest
+
+The Dire Boar cycles through Attack, Wind Up, Charge and Gore. Charge hits both positions in a line. A front block protects the rear from Gore. Gore launches wounded Charge targets automatically and others on any attack success, even if blocked. Landing costs the next action and deals the wave’s gear tier in damage. A Guardian can intercept the Squire’s hit. The boar targets the Necromancer directly unless a Death Knight interposes.
+
+The Black Dragon cycles through Attack, Murk and Acid Breath. One Attack roll hits both rows. The hero, Squire and each living undead group defend separately at full current Defense. Interpose cannot redirect the breath. Damage spills only within a group.
+
+Each target loses one Defense die per Health lost, with a minimum loss of one die even on a block. Corrosion stacks until combat ends and Defense can reach zero. Losing Health also triggers Harm at the wave’s gear tier for the next two turns. A new application refreshes the duration.
 
 In combat, use **Combat animations** below the action details to choose Normal, Fast or Off. The setting stays on this device. Reduced motion turns playback off automatically. Taking another action skips the rest of the animation. Rolls, Health and rewards update immediately.
 

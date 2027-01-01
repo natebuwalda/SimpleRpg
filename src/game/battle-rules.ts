@@ -1,3 +1,4 @@
+import { corrodedDefense } from './acid';
 import { heroPosition, reachableTargets } from './formation';
 import { raging, rageReason } from './rage';
 import { pactPower, upkeep } from './cultist';
@@ -56,18 +57,18 @@ export function projectHeroStart({
   const resources = effects.growth
     ? Math.min(availableCapacity(classAction), currentResources + 1)
     : currentResources;
-  const venom = incomingDamage(
+  const ongoing = incomingDamage(
     { ...classAction, currentResources: resources },
-    bossEffects?.venomTicks ? 1 : 0,
+    bossEffects?.acid?.harm?.tier ?? (bossEffects?.venomTicks ? 1 : 0),
   );
   return {
     aid,
-    hp: Math.max(classAction.kind === 'cleric' && classAction.intervention ? 1 : 0, hp - venom.damage),
-    currentResources: resources + venom.resourceGain,
+    hp: Math.max(classAction.kind === 'cleric' && classAction.intervention ? 1 : 0, hp - ongoing.damage),
+    currentResources: resources + ongoing.resourceGain,
     concentration:
       classAction.kind === 'nuke'
         ? restConcentration(
-            concentrationAfterHit(classAction.concentration, Math.min(hp, venom.damage), maxHeroHp),
+            concentrationAfterHit(classAction.concentration, Math.min(hp, ongoing.damage), maxHeroHp),
             classAction.slots.rest,
           )
         : undefined,
@@ -97,6 +98,16 @@ export function combatCommandUnavailableReason(
   slot?: StudySlot,
 ): string | null {
   if (state.result !== 'active') return 'The encounter has ended.';
+  if (command === 'land') return state.bossEffects.airborne ? null : 'You are already on the ground.';
+  if (state.bossEffects.airborne) return 'Airborne. Land first.';
+  return groundedCommandReason(state, command, amount, slot);
+}
+function groundedCommandReason(
+  state: BattleState,
+  command: CombatCommand,
+  amount?: number,
+  slot?: StudySlot,
+) {
   if (
     state.classAction.kind === 'exploit' &&
     state.classAction.wolf &&
@@ -196,7 +207,7 @@ export function getBattlePools({
       0,
       Math.min(heroPools.attack + attackBonus, MAX_COMBAT_POOL) - (bossEffects?.fog ? MURK_PENALTY : 0),
     ),
-    defense: defensePool(classAction, heroPools.defense, bonus),
+    defense: corrodedDefense(defensePool(classAction, heroPools.defense, bonus), bossEffects),
   };
 }
 
@@ -206,6 +217,7 @@ export function availableCapacity(action: BattleClassAction): number {
 
 export function itemUnavailableReason(state: BattleState, id: ConsumableId): string | null {
   if (state.result !== 'active') return 'The encounter has ended.';
+  if (state.bossEffects.airborne) return 'Airborne. Land first.';
   if (state.classAction.kind === 'exploit' && state.classAction.wolf) return 'Return to Human Form first.';
   const action = state.classAction;
   if (raging(action)) {

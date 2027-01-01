@@ -51,11 +51,30 @@ function projectile(g: Graphics, from: Point, to: Point, t: number, magic: boole
   }
 }
 
+function acidSpray(g: Graphics, from: Point, to: Point, t: number) {
+  const head = t / 0.44;
+  for (let i = 0; i < 16; i++) {
+    const p = head - i * 0.045;
+    if (p < 0 || p > 1) continue;
+    const x = mix(from.x, to.x, p);
+    const y = mix(from.y - 18, to.y, p) - Math.round(12 * arc(p));
+    const spread = 2 + Math.round(18 * p);
+    g.fillStyle(0x78d331, 0.35).fillCircle(x, y, spread);
+    g.fillStyle(i % 2 ? 0xe7ff86 : 0xa4f535, 0.95).fillRect(
+      x - 2,
+      y + Math.round(spread * Math.sin(i * 5) * 0.85),
+      5,
+      4,
+    );
+  }
+}
+
 function launch(g: Graphics, actor: Pose, target: Pose, cue: Cue, t: number) {
   const { sprite, center, foot } = actor;
   const dir = Math.sign(target.center.x - center.x);
   const lunge = arc(t / 0.86);
   g.lineStyle(2, 0xffdf84, 1 - t).strokeEllipse(foot.x, foot.y - 5, 46, 10);
+  if (cue.kind === 'acid') return acidSpray(g, center, target.center, t);
   if (cue.kind === 'melee') {
     sprite.x += Math.round((target.center.x - center.x) * 0.32 * lunge);
     sprite.y -= Math.round(4 * lunge);
@@ -88,7 +107,14 @@ function impact(g: Graphics, target: Pose, cue: Cue, t: number, dir: number) {
     return;
   }
   const block = cue.label === 'BLOCK';
-  const color = block ? 0x80d8ff : cue.kind === 'poison' ? 0xcc82ff : 0xff6956;
+  const color =
+    cue.kind === 'acid' || cue.kind === 'splash'
+      ? 0xb0f440
+      : block
+        ? 0x80d8ff
+        : cue.kind === 'poison'
+          ? 0xcc82ff
+          : 0xff6956;
   sprite.x += Math.round(dir * (block ? 3 : 9) * hit);
   sparks(g, center, t, color);
   if (block) g.lineStyle(3, color, 1 - t).strokeEllipse(center.x - dir * 12, center.y, 18, 42);
@@ -217,11 +243,13 @@ export class BattlePlayback {
       sparks(this.g, center, t, 0x7a66b5, 14);
       sprite.setAlpha(1 - 0.65 * t);
     }
-    const travel = cue.kind === 'melee' || cue.kind === 'magic' || cue.kind === 'ranged';
+    const travel =
+      cue.kind === 'acid' || cue.kind === 'melee' || cue.kind === 'magic' || cue.kind === 'ranged';
     if (travel) launch(this.g, actor, target, cue, t);
     const phase = travel ? (t - 0.42) / 0.58 : t;
     if (phase < 0) return;
-    if (cue.kind !== 'hide') impact(this.g, target, cue, phase, Math.sign(center.x - actor.center.x));
+    if (cue.kind === 'airborne') sprite.setY(sprite.y - Math.round(32 * arc(t)));
+    else if (cue.kind !== 'hide') impact(this.g, target, cue, phase, Math.sign(center.x - actor.center.x));
     const size = this.scene.scale.gameSize;
     this.fadeRemaining = 0;
     this.label

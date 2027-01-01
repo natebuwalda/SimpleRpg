@@ -1,3 +1,4 @@
+import type { Corrosion } from './acid';
 import type { BossId } from './bosses';
 import type { BattleState } from './types';
 import { MAX_COMBAT_POOL } from './dice';
@@ -6,7 +7,9 @@ type PatternAction =
   | 'attack'
   | 'windUp'
   | 'charge'
+  | 'gore'
   | 'murk'
+  | 'acidBreath'
   | 'parry'
   | 'maul'
   | 'recover'
@@ -27,6 +30,10 @@ export const SLYMOK_DEFENSE_SWING = 2;
 
 export function freshBossEffects() {
   return {
+    acid: undefined as Corrosion | undefined,
+    charge: undefined as
+      { front: 'hero' | 'death-knight'; frontHurt: boolean; rearHurt: boolean } | undefined,
+    airborne: false,
     fog: false,
     parry: false,
     venomApplied: false,
@@ -53,8 +60,8 @@ function cycle(pattern: readonly [PatternAction, ...PatternAction[]]): BossStrat
 const attack: BossStrategy = () => 'attack';
 
 const strategies: Record<BossId, BossStrategy> = {
-  'dire-boar': cycle(['attack', 'windUp', 'charge']),
-  'black-dragon': cycle(['attack', 'murk', 'attack']),
+  'dire-boar': cycle(['attack', 'windUp', 'charge', 'gore']),
+  'black-dragon': cycle(['attack', 'murk', 'acidBreath']),
   'bandit-lord': cycle(['attack', 'parry', 'attack']),
   'cave-bear': cycle(['maul', 'recover']),
   'stone-basilisk': cycle(['attack', 'gazeWarning', 'gaze']),

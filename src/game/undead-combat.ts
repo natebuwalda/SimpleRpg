@@ -1,3 +1,4 @@
+import { corrodedDefense } from './acid';
 import type { AllyTurn } from './companions';
 import { empoweredDice } from './undead-commands';
 import { rollOpposed, rollPool, type RandomSource } from './dice';
@@ -51,7 +52,7 @@ export function attackHost(
   const target = chooseTarget(host, focus, rng);
   if (!target) return;
   const type = target.group.kind;
-  const roll = rollOpposed(attack, unitStats(type, hero, focus).defense, rng);
+  const roll = rollOpposed(attack, corrodedDefense(unitStats(type, hero, focus).defense, target.group), rng);
   return { kind: 'hostHit' as const, type, roll, ...spillDamage(target, roll.damage) };
 }
 

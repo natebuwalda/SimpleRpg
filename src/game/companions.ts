@@ -1,15 +1,18 @@
+import type { Corrodible } from './acid';
 import { rollPool, type RandomSource } from './dice';
 import { unitStats, isNecromancer, type Company, type Servant } from './undead';
 import type { BattleClassAction, CharacterData, InitiativeResult, TurnOrder } from './types';
 import type { MonsterStats } from './monsters';
 
-export type Squire = Omit<MonsterStats, 'xp'> & {
-  hp: number;
-  successes: number;
-  healed: boolean;
-  interpose: boolean;
-  stance?: 'Cower' | 'Bravery';
-};
+export type Squire = Omit<MonsterStats, 'xp'> &
+  Corrodible & {
+    hp: number;
+    successes: number;
+    airborne?: boolean;
+    healed: boolean;
+    interpose: boolean;
+    stance?: 'Cower' | 'Bravery';
+  };
 export function createSquire(
   hp: number,
   attack: number,

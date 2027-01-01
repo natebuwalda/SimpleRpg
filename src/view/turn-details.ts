@@ -71,6 +71,9 @@ class TurnFormat {
   }
 }
 
+function targetName(target: Entries['acidHarm']['target']) {
+  return target === 'hero' ? 'You' : target === 'squire' ? 'Squire' : UNDEAD[target].name;
+}
 function describeSpell(entry: Entries['nuke'], { health, enemyName }: TurnFormat) {
   return `${CLASS_ACTION_DEFINITIONS[entry.kind].label}: ${health('player-damage', entry.damage, `${entry.damage} damage`)}. ${enemyName} blocked ${Math.min(entry.baseDamage, entry.defense.successes)} of ${entry.baseDamage} with Defense.`;
 }
@@ -432,8 +435,63 @@ const descriptions: TurnVisitor = {
   bossWindUp(_entry, { enemyName }) {
     return `${enemyName} paws the ground. Charge is next.`;
   },
+  bossGore(entry) {
+    return 'Gore · The boar sweeps its tusks through ' + (entry.rear ? 'both rows.' : 'the exposed target.');
+  },
+  knightInterpose() {
+    return 'Interpose · Death Knight takes the attack for the Necromancer.';
+  },
+  airborne(entry) {
+    return (
+      targetName(entry.target) +
+      ' · Airborne! ' +
+      (entry.automatic ? 'Charge guaranteed the launch. ' : '') +
+      'Lose the next action.'
+    );
+  },
+  landing(entry) {
+    return (
+      targetName(entry.target) +
+      ' · Landed for ' +
+      entry.damage +
+      ' damage. Action lost.' +
+      (entry.fallen
+        ? entry.target === 'squire'
+          ? ' Squire incapacitated.'
+          : ' Death Knight destroyed.'
+        : '')
+    );
+  },
   bossCharge(entry, { enemyName }) {
     return `${enemyName} Charges with +${entry.bonus} attack dice.`;
+  },
+  corrosion(entry) {
+    return (
+      targetName(entry.target) +
+      ' · −' +
+      entry.lost +
+      ' Defense for this fight.' +
+      (entry.harm ? ' Harm ' + entry.harm + ' for two turns.' : '')
+    );
+  },
+  acidHarm(entry) {
+    const fallen = entry.fallen
+      ? entry.target === 'squire'
+        ? ' Squire incapacitated.'
+        : ' ' + entry.fallen + ' destroyed.'
+      : '';
+    return (
+      targetName(entry.target) +
+      ' · Harm dealt ' +
+      entry.damage +
+      ' damage. ' +
+      entry.remaining +
+      (entry.remaining === 1 ? ' tick left.' : ' ticks left.') +
+      fallen
+    );
+  },
+  bossAcidBreath() {
+    return 'Acid Breath hits both rows. Each target defends separately.';
   },
   bossMurk(_entry, { enemyName }) {
     return `${enemyName} creates fog. Your next basic attack loses ${MURK_PENALTY} dice.`;

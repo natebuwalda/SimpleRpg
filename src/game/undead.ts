@@ -1,3 +1,4 @@
+import type { Corrodible } from './acid';
 import type { CharacterData } from './character';
 import type { BattleClassAction } from './types';
 import { MAX_COMBAT_POOL, rollPool, type RandomSource } from './dice';
@@ -69,8 +70,14 @@ export const UNDEAD_KINDS = Object.keys(UNDEAD) as UndeadKind[];
 export const GROUP_LIMIT = 4;
 type ArmyGroup = { kind: UndeadKind; capacity: number; health: number[] };
 export type Army = ArmyGroup[];
-export type Servant = { hp: number; initiative: number; corpse: boolean; empowered?: number };
-export type Company = {
+export type Servant = {
+  hp: number;
+  initiative: number;
+  corpse: boolean;
+  airborne?: boolean;
+  empowered?: number;
+};
+export type Company = Corrodible & {
   kind: UndeadKind;
   units: Servant[];
   suppressed?: Pick<ArmyGroup, 'capacity' | 'health'>;

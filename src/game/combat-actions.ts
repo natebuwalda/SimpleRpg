@@ -66,7 +66,7 @@ export type ClassAction =
   | 'execute'
   | 'prepare'
   | 'study';
-export type CombatCommand = OffensiveAction | ClassAction | GearAffix | 'run' | 'openingPrepare';
+export type CombatCommand = OffensiveAction | ClassAction | GearAffix | 'run' | 'land' | 'openingPrepare';
 export const CombatCommand = {
   Melee: 'melee',
   Magic: 'magic',
@@ -135,6 +135,7 @@ export const CombatCommand = {
   Growth: 'growth',
   Bind: 'bind',
   Run: 'run',
+  Land: 'land',
   OpeningPrepare: 'openingPrepare',
 } as const satisfies { [K in CombatCommand as Capitalize<K>]: K };
 const combatCommands = new Set<string>(Object.values(CombatCommand));

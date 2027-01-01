@@ -45,8 +45,10 @@ export function battleEnemyName({ enemy }: Pick<BattleState, 'enemy'>): string {
 const bossCues: Record<BossAction, string> = {
   attack: 'Attack',
   windUp: 'Wind-up · The boar announces Charge and spends its turn.',
-  charge: `Charge · A heavy attack with +${BOAR_CHARGE_DICE} dice.`,
-  murk: 'Murk · Spends its turn creating fog.',
+  charge: `Charge · Both rows · +${BOAR_CHARGE_DICE} Attack. Block to protect the rear from Gore.`,
+  gore: 'Gore · Any attack success launches, even if blocked.',
+  murk: 'Murk · Fog gathers before Acid Breath.',
+  acidBreath: 'Acid Breath · All targets · Corrosion and Harm.',
   parry: 'Parry stance · Prepares to counter a basic attack or Momentum.',
   maul: `Maul · +${MAUL_DICE} attack dice.`,
   recover: 'Recover · Spends its turn without attacking.',
@@ -62,6 +64,42 @@ const bossCues: Record<BossAction, string> = {
 function firstRecovery({ enemy, bossTurns }: BattleState) {
   return enemy.kind === 'boss' && enemy.bossId === 'cave-bear' && bossTurns === 1;
 }
+function bossWarning(battle: BattleState) {
+  const next = nextBossAction(battle) ?? 'attack';
+  if (next !== 'gore') return bossCues[next];
+  const charge = battle.bossEffects.charge;
+  const squire = battle.classAction.kind === 'momentum' && battle.classAction.squire?.hp;
+  const rear = squire
+    ? charge?.frontHurt
+      ? charge.rearHurt
+        ? ' · Squire guaranteed'
+        : ' · Squire at risk'
+      : ' · Squire safe'
+    : '';
+  return (
+    'Gore · ' +
+    (charge?.frontHurt
+      ? charge.front === 'hero'
+        ? 'Guaranteed launch'
+        : 'Knight wounded'
+      : 'Any success launches') +
+    rear +
+    ' · Lose one action and take ' +
+    (battle.enemy.kind === 'boss' ? (battle.enemy.tier ?? 1) : 1) +
+    ' on landing.'
+  );
+}
+function acidDetails(battle: BattleState) {
+  const { enemy } = battle;
+  if (enemy.kind !== 'boss' || enemy.bossId !== 'black-dragon') return [];
+  return [
+    `Acid Breath · All allies lose Defense dice equal to Health lost (minimum 1) until combat ends. Health damage adds Harm for ${enemy.tier ?? 1} damage per turn for two turns.`,
+    battle.bossEffects.acid?.harm &&
+      !battle.heroPending &&
+      `Forecast · ${new Battle(battle).heroStart.hp} Health after Aid, Shield and Harm.`,
+  ];
+}
+
 export function enemyDetails(battle: BattleState): {
   classification: string;
   cue?: string;
@@ -81,6 +119,7 @@ export function enemyDetails(battle: BattleState): {
       battle.bossEffects;
     const pools = bossCombatPools(battle);
     const conditions = [
+      ...acidDetails(battle),
       enemy.bossId === 'toxic-scorpion' &&
         !venomApplied &&
         'Venom · The first hit that deals Health damage poisons you for two turns.',
@@ -98,7 +137,7 @@ export function enemyDetails(battle: BattleState): {
     ].filter(Boolean);
     return {
       classification: 'Boss',
-      cue: `<p class="boss-notice" aria-label="Next boss action"><strong>Next</strong> · ${bossCues[nextBossAction(battle) ?? 'attack']}</p>`,
+      cue: `<p class="boss-notice" aria-label="Next boss action"><strong>Next</strong> · ${bossWarning(battle)}</p>`,
       mechanics: conditions.length
         ? `<ul class="monster-affixes" aria-label="Boss mechanics">${conditions.map((condition) => `<li>${condition}</li>`).join('')}</ul>`
         : '',

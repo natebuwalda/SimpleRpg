@@ -1,3 +1,4 @@
+import type { Corrodible } from '../game/acid';
 import { motionControl } from './motion-settings';
 import { isNecromancer, living, UNDEAD, unitStats } from '../game/undead';
 import { raging, rageDice, windValue, feastValue } from '../game/rage';
@@ -226,6 +227,10 @@ function enchantmentPreview(
   );
 }
 
+function acidStatus({ acid }: Corrodible) {
+  return acid ? ' · −' + acid.penalty + ' Def' + (acid.harm ? ' · Harm ×' + acid.harm.remaining : '') : '';
+}
+
 function squirePanel(model: BattleViewModel) {
   const { classAction } = model.state;
   if (classAction.kind !== 'momentum' || !classAction.squire) return '';
@@ -241,6 +246,8 @@ function squirePanel(model: BattleViewModel) {
     ' HP</strong> · Initiative ' +
     s.successes +
     status +
+    (s.airborne ? ' · Airborne' : '') +
+    acidStatus(s) +
     battleMeter(s.hp, s.maxHp, 'health') +
     '</div>'
   );
@@ -257,7 +264,7 @@ function wizardDetails(
       const boosted = g.units.some((u) => u.hp && u.empowered);
       const hp = g.units.reduce((total, unit) => total + unit.hp, 0);
       const max = unitStats(g.kind, hero).maxHp * g.units.length;
-      return `<div class="host-group${boosted ? ' empowered' : ''}"><span>${name} ${living(g)}/${g.units.length}${boosted ? ' ↑' : ''}</span><div class="host-health" role="meter" aria-label="${name} Health" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${hp}">${battleMeter(hp, max, 'health')}${hp}/${max} HP</div></div>`;
+      return `<div class="host-group${boosted ? ' empowered' : ''}"><span>${name} ${living(g)}/${g.units.length}${boosted ? ' ↑' : ''}${g.units.some((u) => u.airborne) ? ' · Airborne' : ''}${acidStatus(g)}</span><div class="host-health" role="meter" aria-label="${name} Health" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${hp}">${battleMeter(hp, max, 'health')}${hp}/${max} HP</div></div>`;
     });
     return `<div class="nuke-preview" role="group" aria-label="Undead host"><strong>Undead host</strong>${groups.length ? '<div class="host-groups">' + groups.join('') + '</div>' : '<span>Study a group, then use Raise Dead.</span>'}</div>`;
   }
@@ -401,6 +408,15 @@ function rageInfo(state: BattleViewModel['state'], pools: BattleViewModel['pools
   );
 }
 function battleControls({ wolf, state, pools, attackReason }: BattleViewModel) {
+  if (state.bossEffects.airborne)
+    return {
+      basic: '<button class="primary" data-combat-command data-action="land">Land</button>',
+      run: '',
+      info:
+        '<h2>Airborne</h2><p>Lose this action and take ' +
+        (state.enemy.kind === 'boss' ? (state.enemy.tier ?? 1) : 1) +
+        ' damage on landing.</p>',
+    };
   if (raging(state.classAction)) return { basic: '', run: '', info: rageInfo(state, pools) };
   if (wolf)
     return {
@@ -433,14 +449,9 @@ function battleControls({ wolf, state, pools, attackReason }: BattleViewModel) {
   };
 }
 
-export function battleScreen(
-  state: Extract<GameState, { kind: 'battle' }>,
-  options: BattleScreenOptions,
-): string {
-  const { enemyName, model, bindDraft, heroStatus, enemyStatus, heroPortrait, waveLabel } = options;
-  const { character, progression } = state.checkpoint;
-  const { battle } = state;
-  const actionState = battle.classAction;
+function classButtons(model: BattleViewModel, specialization?: string) {
+  const actionState = model.state.classAction;
+  if (model.state.bossEffects.airborne) return { actionButtons: '', actionReasons: '' };
   const availability = model.availability.filter(({ action }) => !isMiracle(action) && !isPact(action));
   const actionButtons = availability
     .map(({ action, reason, label }) => {
@@ -458,6 +469,22 @@ export function battleScreen(
         `<p class="action-reason" id="${action}-reason" ${reason ? '' : 'hidden'}>${reason ?? ''}</p>`,
     )
     .join('');
+  return {
+    actionButtons: `${actionButtons}${isNecromancer(actionState) ? '<button data-combat-command data-action="command" aria-haspopup="dialog" ' + (actionState.host.groups.some((g) => living(g)) ? '' : 'disabled data-unavailable') + '>Command</button>' : ''}${specialization === 'cultist' ? '<button data-combat-command data-action="pacts" aria-haspopup="dialog">' + actionArtIcon('harm') + 'Pacts</button>' : ''}${specialization === 'priest' ? '<button data-combat-command data-action="miracles" aria-haspopup="dialog">' + actionArtIcon('shield') + 'Miracles</button>' : ''}`,
+    actionReasons,
+  };
+}
+
+export function battleScreen(
+  state: Extract<GameState, { kind: 'battle' }>,
+  options: BattleScreenOptions,
+): string {
+  const { enemyName, model, bindDraft, heroStatus, enemyStatus, heroPortrait, waveLabel } = options;
+  const { character, progression } = state.checkpoint;
+  const { battle } = state;
+  const actionState = battle.classAction;
+
+  const { actionButtons, actionReasons } = classButtons(model, character.specialization);
   const controls = battleControls(model);
   const encounter = enemyDetails(battle);
   return `
@@ -487,7 +514,7 @@ export function battleScreen(
   <p class="battle-location"><strong>${state.checkpoint.world.tileset}</strong><span>${waveLabel}</span></p>
   <p class="battle-nameplate" data-hero-name aria-hidden="true"></p></div>
   <div class="context-region">${squirePanel(model)}${devotionPreview(model)}${actionState.kind === 'nuke' ? classBattleDetails(model) : ''}<div class="actions four-combat-actions">${controls.basic}
-    ${actionButtons}${isNecromancer(actionState) ? '<button data-combat-command data-action="command" aria-haspopup="dialog" ' + (actionState.host.groups.some((g) => living(g)) ? '' : 'disabled data-unavailable') + '>Command</button>' : ''}${character.specialization === 'cultist' ? '<button data-combat-command data-action="pacts" aria-haspopup="dialog">' + actionArtIcon('harm') + 'Pacts</button>' : ''}${character.specialization === 'priest' ? '<button data-combat-command data-action="miracles" aria-haspopup="dialog">' + actionArtIcon('shield') + 'Miracles</button>' : ''}${controls.run}</div>
+    ${actionButtons}${controls.run}</div>
   <div class="phone-combat-tools"><button type="button" data-open-phone-log aria-haspopup="dialog" aria-controls="phone-combat-log">Log &amp; rolls</button></div>
   <dialog id="phone-combat-log" class="phone-combat-log" aria-labelledby="phone-log-title">
     <div class="phone-log-header"><h2 id="phone-log-title">Combat log</h2><form method="dialog"><button autofocus>Close</button></form></div>

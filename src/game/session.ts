@@ -1,3 +1,4 @@
+import { baseGearTier } from './gear';
 import { selectTarget } from './opponents';
 import { isNecromancer, saveArmy } from './undead';
 import { Progression } from './progression';
@@ -109,7 +110,12 @@ function moveHero(
           affixTier: monsterAffixTier(wave),
           stats: new Wave(wave).monsterStats(encounter, waveRules),
         }
-      : { kind: 'boss' as const, bossId: boss!.bossId, stats: bossStats(boss!.bossId, wave) };
+      : {
+          kind: 'boss' as const,
+          bossId: boss!.bossId,
+          tier: baseGearTier(wave),
+          stats: bossStats(boss!.bossId, wave),
+        };
     return {
       kind: GameStateKind.Battle,
       checkpoint: state.checkpoint,

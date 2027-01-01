@@ -6,13 +6,29 @@ import { readConsumable } from '../game/consumables';
 type Entry = TurnRolls[number];
 export type Actor = 'hero' | 'enemy' | EncounterChild | 'squire' | UndeadKind;
 export type Cue = {
-  kind: OffensiveAction | 'heal' | 'poison' | 'harm' | 'split' | 'hide' | 'death';
+  kind:
+    | OffensiveAction
+    | 'acid'
+    | 'splash'
+    | 'airborne'
+    | 'heal'
+    | 'poison'
+    | 'harm'
+    | 'split'
+    | 'hide'
+    | 'death';
   from: Actor;
   to: Actor;
   label: string;
 };
 
-function strike(kind: OffensiveAction, from: Actor, to: Actor, damage: number, successes = 1): Cue {
+function strike(
+  kind: OffensiveAction | 'acid' | 'splash',
+  from: Actor,
+  to: Actor,
+  damage: number,
+  successes = 1,
+): Cue {
   return { kind, from, to, label: damage > 0 ? '−' + damage : successes ? 'BLOCK' : 'MISS' };
 }
 
@@ -21,7 +37,7 @@ function attackCue(entry: Entry, weapon: OffensiveAction, enemy: Actor): Cue | u
     case 'attack': {
       const hero = entry.attacker === 'hero';
       return strike(
-        hero ? weapon : 'melee',
+        hero ? weapon : entry.acid ? 'acid' : 'melee',
         hero ? 'hero' : enemy,
         hero ? enemy : 'hero',
         entry.roll.damage - (entry.absorbed ?? 0),
@@ -31,9 +47,21 @@ function attackCue(entry: Entry, weapon: OffensiveAction, enemy: Actor): Cue | u
     case 'squireAttack':
       return strike('melee', 'squire', enemy, entry.damage, entry.roll.attack.successes);
     case 'squireHit':
-      return strike('melee', enemy, 'squire', entry.damage, entry.roll.attack.successes);
+      return strike(
+        entry.acid ? 'splash' : 'melee',
+        enemy,
+        'squire',
+        entry.damage,
+        entry.roll.attack.successes,
+      );
     case 'hostHit':
-      return strike('melee', enemy, entry.type, entry.damage, entry.roll.attack.successes);
+      return strike(
+        entry.acid ? 'splash' : 'melee',
+        enemy,
+        entry.type,
+        entry.damage,
+        entry.roll.attack.successes,
+      );
     case 'nuke':
     case 'explosion':
     case 'torment':
@@ -97,6 +125,12 @@ function effectCue(entry: Entry, enemy: Actor): Cue | undefined {
     return { kind, from: to, to, label: amount ? '−' + amount : '0' };
   }
   switch (entry.kind) {
+    case 'airborne':
+      return { kind: 'airborne', from: entry.target, to: entry.target, label: 'AIRBORNE' };
+    case 'landing':
+      return tick('harm', entry.damage, entry.target);
+    case 'acidHarm':
+      return tick('harm', entry.damage, entry.target);
     case 'affixTick':
       if (entry.affix === 'harm') return tick('harm', entry.amount, enemy);
       if (entry.affix === 'aid' && entry.amount)

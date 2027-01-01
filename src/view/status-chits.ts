@@ -275,6 +275,27 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
   };
   addMonsterAffixes();
   const addBossEffects = () => {
+    if (boss.airborne)
+      add(hero, 'airborne', 'Airborne', 'Lose your next action and take landing damage.', 'negative');
+    if (boss.acid) {
+      add(
+        hero,
+        'corrosion',
+        'Corrosion −' + boss.acid.penalty,
+        'Reduces Defense dice until combat ends. Defense can fall to zero.',
+        'negative',
+      );
+      if (boss.acid.harm)
+        add(
+          hero,
+          'acid-harm',
+          'Harm · ' + ticks(boss.acid.harm.remaining),
+          'Deals ' +
+            boss.acid.harm.tier +
+            ' damage at the start of your turn after Aid. Shield can block it.',
+          'negative',
+        );
+    }
     if (boss.venomTicks)
       add(
         hero,

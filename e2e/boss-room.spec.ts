@@ -503,6 +503,17 @@ for (const biome of BIOME_IDS) {
         await page.setViewportSize({ width: 320, height: 568 });
       }
     }
+    if (biome === 'swamp') {
+      await attack(page, Array(60).fill(1));
+      await expect(cue).toContainText('Acid Breath');
+      await expect(cue).toContainText('Corrosion');
+      await expect(cue).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole('button', { name: 'Strike', exact: true })).toBeInViewport({ ratio: 1 });
+      await attack(page, Array(60).fill(1));
+      await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Acid Breath');
+      await expect(page.getByRole('button', { name: 'Corrosion −1', exact: true })).toBeVisible();
+      await expect(cue).toContainText('Attack');
+    }
     if (biome === 'cave') {
       await attack(page, Array(60).fill(1));
       await expect(cue).toContainText('Ancestral Slumber');
@@ -732,6 +743,16 @@ test('a phone player unlocks the boss room durably, reads Charge, and retries on
   await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('paws the ground');
   await attack(page, [...Array(16).fill(8), ...Array(22).fill(1)]);
   await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Charges');
+  await expect(cue).toContainText('Gore');
+  await attack(page, [...Array(22).fill(1), 8, ...Array(21).fill(1)]);
+  const land = page.getByRole('button', { name: 'Land', exact: true });
+  await expect(land).toBeInViewport({ ratio: 1 });
+  await setCombatFaces(page, Array(40).fill(1));
+  await land.tap();
+  await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Landed for 2 damage');
+  await page.evaluate(() => {
+    Math.random = window.__combatOriginal!;
+  });
   await blockOneWrite(page);
   const before = await readCheckpoint(page);
   await attack(page, [...Array(16).fill(8), ...Array(6).fill(1)]);

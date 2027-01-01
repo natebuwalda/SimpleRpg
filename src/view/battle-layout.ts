@@ -51,6 +51,19 @@ export function mountBattleLayout(root: HTMLElement, inBattle: () => boolean) {
       (button) => !previous.some((status) => status.id === button.dataset.statusId),
     );
     if (!added) return;
+    // Murk and other effects can arrive alongside a warning. Keep the tell and the
+    // primary action in view even when the item shortcuts need a little scrolling.
+    const warning = root.querySelector('.hero-region > .boss-notice');
+    const primary = root.querySelector('.four-combat-actions .primary');
+    if (warning && primary) {
+      const start = Math.floor(warning.getBoundingClientRect().top);
+      const end = Math.ceil(primary.getBoundingClientRect().bottom) - window.innerHeight;
+      if (end <= start) {
+        const tools = root.querySelector('.phone-combat-tools')?.getBoundingClientRect();
+        window.scrollBy(0, Math.min(start, Math.max(0, Math.ceil(tools?.bottom ?? 0) - window.innerHeight)));
+        return;
+      }
+    }
     const top = Math.floor(added.getBoundingClientRect().top);
     const controls = root.querySelector('.phone-combat-tools')?.getBoundingClientRect();
     if (!controls) return;

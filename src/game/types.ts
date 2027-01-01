@@ -101,6 +101,7 @@ export type TurnRolls = readonly ({ opponent?: 'Slymok' | 'Cave Bear' | Encounte
   | {
       kind: 'attack';
       attacker: Combatant;
+      acid?: true;
       roll: OpposedRoll;
       resourceGain?: number;
       stacksAdded?: number;
@@ -140,13 +141,13 @@ export type TurnRolls = readonly ({ opponent?: 'Slymok' | 'Cave Bear' | Encounte
   | { kind: 'momentum'; stacks: bigint; cost: number; currentResources: number }
   | { kind: 'cower' }
   | { kind: 'squireAttack'; bravery: boolean; roll: OpposedRoll; damage: number }
-  | { kind: 'squireHit'; roll: OpposedRoll; damage: number; fallen?: boolean }
+  | { kind: 'squireHit'; acid?: true; roll: OpposedRoll; damage: number; fallen?: boolean }
   | { kind: 'intercept' }
   | { kind: 'reprisal'; stacks: bigint }
   | { kind: 'squireRevived'; hp: number }
   | { kind: 'standFirm'; hero: number; squire: number }
   | { kind: 'squireHeal'; amount: number }
-  | { kind: 'hostHit'; type: UndeadKind; roll: OpposedRoll; damage: number; fallen: number }
+  | { kind: 'hostHit'; acid?: true; type: UndeadKind; roll: OpposedRoll; damage: number; fallen: number }
   | {
       kind: 'servant';
       type: UndeadKind;
@@ -182,11 +183,24 @@ export type TurnRolls = readonly ({ opponent?: 'Slymok' | 'Cave Bear' | Encounte
   | { kind: 'monsterGuarded'; absorbed: number }
   | { kind: 'monsterRegenerating'; healed: number; remaining: number }
   | { kind: 'monsterFrenzied'; bonus: number }
+  | {
+      kind: 'acidHarm';
+      target: import('./acid').AcidTarget;
+      damage: number;
+      remaining: number;
+      fallen?: number;
+    }
+  | { kind: 'corrosion'; target: import('./acid').AcidTarget; lost: number; harm: number }
   | { kind: 'bossWindUp' }
   | { kind: 'bossCharge'; bonus: number }
+  | { kind: 'bossGore'; rear: boolean }
+  | { kind: 'knightInterpose' }
+  | { kind: 'airborne'; target: 'hero' | 'squire' | 'death-knight'; automatic: boolean }
+  | { kind: 'landing'; target: 'hero' | 'squire' | 'death-knight'; damage: number; fallen?: number }
   | {
       kind:
         | 'bossMurk'
+        | 'bossAcidBreath'
         | 'bossFogCleared'
         | 'bossParry'
         | 'bossCounter'
@@ -301,7 +315,7 @@ export type BattleMonster = MonsterVariant & {
   stats: MonsterStats;
   affixTier: 1 | 2 | 3;
 };
-export type BattleBoss = { kind: 'boss'; bossId: BossId; stats: MonsterStats };
+export type BattleBoss = { kind: 'boss'; bossId: BossId; tier?: number; stats: MonsterStats };
 export type BattleEnemy = (BattleMonster | BattleBoss) & { row?: import('./formation').Row };
 type MonsterBattleEffects = {
   guarded: boolean;
