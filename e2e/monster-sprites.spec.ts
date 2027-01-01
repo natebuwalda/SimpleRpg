@@ -99,5 +99,6 @@ test('the defeat stage keeps the sprite of the monster that won', async ({ page 
   await steps(page, 'left');
   await attack(page, [...Array(14).fill(8), ...Array(4).fill(1)]);
   await expect(page.getByRole('heading', { name: 'Defeated', exact: true })).toBeVisible();
+  await expect(page.locator('#canvas canvas')).not.toHaveAttribute('data-motion', /.+/);
   await expectBattleMonster(page, 'mantis');
 });

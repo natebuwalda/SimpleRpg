@@ -483,7 +483,7 @@ export function battleScreen(
       ${battleMeter(battle.enemyHp, battle.enemy.stats.maxHp, 'health')}</div>
       ${enemyStatus}
     </section>
-  </div>${battle.enemyHp ? (battle.formation ? targetPicker(battle) : encounter.cue) : ''}${turnOrderDetails(model, enemyName, heroPortrait)}
+  </div>${battle.enemyHp ? (battle.formation ? targetPicker(battle) : (encounter.cue ?? '')) : ''}${turnOrderDetails(model, enemyName, heroPortrait)}
   <p class="battle-location"><strong>${state.checkpoint.world.tileset}</strong><span>${waveLabel}</span></p>
   <p class="battle-nameplate" data-hero-name aria-hidden="true"></p></div>
   <div class="context-region">${squirePanel(model)}${devotionPreview(model)}${actionState.kind === 'nuke' ? classBattleDetails(model) : ''}<div class="actions four-combat-actions">${controls.basic}
