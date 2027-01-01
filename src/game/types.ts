@@ -93,9 +93,11 @@ export type BattleEffects = Partial<Record<TimedAffix, { tier: number; remaining
   poison?: { tier: number; remaining: number; stacks: number };
 };
 type ResourceActionRoll = { roll: PoolRoll; amount: number; currentResources: number };
-export type TurnRolls = readonly ({ opponent?: 'Slymok' | 'Sly' | 'Mok' } & (
+export type TurnRolls = readonly ({ opponent?: 'Slymok' | 'Cave Bear' | EncounterChild } & (
   | { kind: 'split' }
   | { kind: 'mendSly' }
+  | { kind: 'slumber' | 'wake' }
+  | { kind: 'spiritStep'; remaining: number; healed: number }
   | {
       kind: 'attack';
       attacker: Combatant;
@@ -291,9 +293,11 @@ export type BattleClassAction = { currentResources: number; maxResources: number
       maxHp: number;
     }
 );
+export type EncounterChild = 'Sly' | 'Mok' | 'Spirit I' | 'Spirit II';
 export type BattleMonster = MonsterVariant & {
   kind?: 'monster';
-  child?: 'Sly' | 'Mok';
+  child?: EncounterChild;
+  distance?: number;
   stats: MonsterStats;
   affixTier: 1 | 2 | 3;
 };

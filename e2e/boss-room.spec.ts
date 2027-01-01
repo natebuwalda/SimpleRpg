@@ -276,12 +276,21 @@ test('a ranged hero can freely choose Mok before Sly', async ({ page }) => {
   await attack(page, [...Array(11).fill(8), ...Array(25).fill(1)]);
   const targets = page.getByRole('group', { name: 'Choose target' });
   const order = page.getByLabel('Turn Order', { exact: true });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(order.locator('img:visible')).toHaveCount(3);
+  for (const name of ['Sly', 'Mok']) {
+    const image = order.getByRole('listitem').filter({ hasText: name }).locator('img');
+    await expect(image).toHaveAttribute('src', new RegExp(name.toLowerCase() + '-battle.png$'));
+    await expect(image).toHaveJSProperty('naturalWidth', 80);
+  }
+  await order.screenshot({ path: test.info().outputPath('order.png') });
   const before = await order.innerText();
   await targets.getByRole('button', { name: /Mok/ }).click();
   await expect(page.getByRole('heading', { name: 'Mok', exact: true })).toBeVisible();
   expect(await order.innerText()).toEqual(before);
   await attack(page, [...Array(11).fill(8), ...Array(25).fill(1)]);
   await expect(targets.getByRole('button', { name: /Mok/ })).toHaveCount(0);
+  await expect(order.locator('img:visible')).toHaveCount(2);
   await expect(targets.getByRole('button', { name: /Sly/ })).toHaveAttribute('aria-pressed', 'true');
 });
 
@@ -493,6 +502,19 @@ for (const biome of BIOME_IDS) {
         await expect(melee).toBeInViewport({ ratio: 1 });
         await page.setViewportSize({ width: 320, height: 568 });
       }
+    }
+    if (biome === 'cave') {
+      await attack(page, Array(60).fill(1));
+      await expect(cue).toContainText('Ancestral Slumber');
+      await attack(page, Array(60).fill(1));
+      const targets = page.getByRole('group', { name: 'Choose target' });
+      await expect(targets.getByRole('button')).toHaveCount(3);
+      await expect(targets).toBeInViewport({ ratio: 1 });
+      await targets.getByRole('button', { name: /Spirit II/ }).tap();
+      await expect(page.getByRole('heading', { name: 'Spirit II' })).toBeVisible();
+      await page.screenshot({ path: test.info().outputPath('bear.png') });
+      await attack(page, [...Array(5).fill(8), ...Array(50).fill(1)]);
+      await expect(targets.getByRole('button')).toHaveCount(2);
     }
     if (biome === 'crypt') {
       const begin = await readCheckpoint(page);

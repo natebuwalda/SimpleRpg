@@ -83,6 +83,17 @@ const descriptions: TurnVisitor = {
   split() {
     return 'Slymok splits! Mok can heal Sly once.';
   },
+  slumber() {
+    return 'Ancestral Slumber · Intercept the spirits before they heal Cave Bear, or finish the bear.';
+  },
+  wake() {
+    return 'Cave Bear wakes. Maul is next.';
+  },
+  spiritStep(entry) {
+    return entry.remaining
+      ? entry.opponent + ' approaches · ' + entry.remaining + ' left.'
+      : entry.opponent + ' reaches Cave Bear · ' + entry.healed + ' Health restored.';
+  },
   mendSly() {
     return 'Mok heals Sly for 1 Health.';
   },

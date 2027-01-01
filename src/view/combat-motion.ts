@@ -1,10 +1,10 @@
-import type { BattleState, TurnRolls } from '../game/types';
+import type { BattleState, EncounterChild, TurnRolls } from '../game/types';
 import type { UndeadKind } from '../game/undead';
 import type { OffensiveAction } from '../game/combat-actions';
 import { readConsumable } from '../game/consumables';
 
 type Entry = TurnRolls[number];
-export type Actor = 'hero' | 'enemy' | 'Sly' | 'Mok' | 'squire' | UndeadKind;
+export type Actor = 'hero' | 'enemy' | EncounterChild | 'squire' | UndeadKind;
 export type Cue = {
   kind: OffensiveAction | 'heal' | 'poison' | 'harm' | 'split' | 'hide' | 'death';
   from: Actor;
@@ -73,6 +73,8 @@ function recovery(entry: Entry, enemy: Actor): Cue | undefined {
       return heal(entry.amount, 'hero', 'squire');
     case 'squireRevived':
       return heal(entry.hp, 'squire', 'hero');
+    case 'spiritStep':
+      return heal(entry.healed, 'enemy', enemy);
     case 'mendSly':
       return heal(1, 'Sly', 'Mok');
     case 'monsterRegenerating':
@@ -130,7 +132,9 @@ function unitAttack(type: UndeadKind): OffensiveAction {
   return type === 'lich' ? 'magic' : 'melee';
 }
 function enemyActor(entry: Entry): Actor {
-  return entry.opponent === 'Sly' || entry.opponent === 'Mok' ? entry.opponent : 'enemy';
+  return entry.opponent && entry.opponent !== 'Slymok' && entry.opponent !== 'Cave Bear'
+    ? entry.opponent
+    : 'enemy';
 }
 
 // A unit group shares a sprite. Combine its adjacent attacks without crossing another actor's turn.

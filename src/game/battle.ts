@@ -1,4 +1,14 @@
-import { enemyTurns, checkFocus, opponents, targetAction, splitSlymok, mendSly } from './opponents';
+import {
+  approachBear,
+  isSleeping,
+  slumberRound,
+  enemyTurns,
+  checkFocus,
+  opponents,
+  targetAction,
+  splitSlymok,
+  mendSly,
+} from './opponents';
 import { commandHost, isHostCommand } from './undead-commands';
 import {
   isNecromancer,
@@ -840,6 +850,11 @@ function playRound(
       rolls.push({ kind: 'pinned' });
       return 'active';
     }
+    if (isSleeping(state)) {
+      const step = approachBear(foe, foes.at(0)!);
+      if (step) rolls.push(step);
+      return foe.hp ? 'active' : 'victory';
+    }
     if (classAction.kind === 'exploit' && classAction.stealthed) {
       const cunning = rollPool(classAction.stealthPool, rng);
       const detection = rollPool(Math.min(foe.enemy.stats.initiative, MAX_COMBAT_POOL), rng);
@@ -985,12 +1000,18 @@ function playRound(
       rolls.push({ kind: 'split' });
       return splitSlymok(finishRound('active'), rng);
     }
-    return checkFocus(finishRound(result));
+    return checkFocus(slumberRound(finishRound(result), rng));
   }
 
   function labelRolls(start: number) {
     const name =
-      foe.enemy.kind === 'boss' ? (foe.enemy.bossId === 'slymok' ? 'Slymok' : undefined) : foe.enemy.child;
+      foe.enemy.kind === 'boss'
+        ? foe.enemy.bossId === 'slymok'
+          ? 'Slymok'
+          : foe.enemy.bossId === 'cave-bear'
+            ? 'Cave Bear'
+            : undefined
+        : foe.enemy.child;
     if (name) for (const roll of rolls.slice(start)) roll.opponent = name;
   }
   function formationFields() {
@@ -1007,6 +1028,10 @@ function playRound(
       : {};
   }
   function retarget() {
+    if (isSleeping(state) && foe.enemy.kind === 'boss') {
+      selected = foe;
+      return false;
+    }
     if (selected.hp > 0) return true;
     const next = foes.find((o) => o.hp > 0 && o.row === 'front') ?? foes.find((o) => o.hp > 0);
     if (!next) return false;

@@ -25,7 +25,7 @@ import {
 import { gearActionsPanel } from './gear-actions';
 import { battleMeter } from './class-action';
 import { actorOrder } from '../game/companions';
-import { opponents, enemyTurns } from '../game/opponents';
+import { isSleeping, spiritHealing, opponents, enemyTurns } from '../game/opponents';
 import { heroPosition, reachableTargets } from '../game/formation';
 import { battleEnemyName, enemyDetails } from './enemy-details';
 import { turnResult } from './turn-details';
@@ -33,19 +33,43 @@ import { turnResult } from './turn-details';
 function targetPicker(battle: BattleViewModel['state']) {
   if (!battle.formation) return '';
   const living = opponents(battle).filter((o) => o.hp);
+  const sleeping = isSleeping(battle);
+  const heal = spiritHealing(battle.formation.encounter.stats.maxHp);
   const allowed = reachableTargets(heroPosition(battle), battle.offense, living);
   return (
-    '<div role="group" aria-label="Choose target" class="boss-notice battle-targets">' +
+    '<div role="group" aria-label="Choose target" class="boss-notice battle-targets' +
+    (sleeping ? ' slumber-targets' : '') +
+    '">' +
     living
       .map((o) => {
         const blocked = !allowed.includes(o);
-        return `<button data-combat-command data-action="selectTarget" data-target="${o.id}" aria-pressed="${o.id === battle.formation?.selected}" ${blocked ? 'disabled data-unavailable' : ''}>${battleEnemyName(o)} · ${o.hp} HP<small>${o.row === 'front' ? 'Front' : 'Back'}${blocked ? ' · Protected' : ''}</small></button>`;
+        const bear = sleeping && o.enemy.kind === 'boss';
+        const detail = sleeping
+          ? o.enemy.kind === 'boss'
+            ? 'Asleep'
+            : '+' + heal + ' HP in ' + o.enemy.distance
+          : o.row === 'front'
+            ? 'Front'
+            : 'Back';
+        return `<button data-combat-command data-action="selectTarget" data-target="${o.id}" aria-pressed="${o.id === battle.formation?.selected}" ${blocked ? 'disabled data-unavailable' : ''}>${bear ? 'Bear' : battleEnemyName(o)} · ${o.hp} HP<small>${detail}${blocked ? ' · Protected' : ''}</small></button>`;
       })
       .join('') +
     '</div>'
   );
 }
-function formationOrder(battle: BattleViewModel['state']) {
+function initiativeEntry(
+  name: string,
+  portrait: string,
+  successes: number,
+  current: boolean,
+  compact = false,
+) {
+  const unit = compact ? '' : successes === 1 ? ' success' : ' successes';
+  return `<li${current ? ' aria-current="step"' : ''}><img src="${portrait}" width="36" height="36" alt=""><span>${name} · ${successes}${unit}</span></li>`;
+}
+function formationOrder(battle: BattleViewModel['state'], heroPortrait: string) {
+  if (isSleeping(battle))
+    return '<section class="turn-order"><h2>Ancestral Slumber</h2><span>Stop the spirits or finish the bear.</span></section>';
   const foes = opponents(battle);
   const order = actorOrder(
     battle.turnOrder,
@@ -55,10 +79,13 @@ function formationOrder(battle: BattleViewModel['state']) {
     enemyTurns(foes),
   );
   const turns = order.flatMap((actor) => {
-    if (actor.combatant === 'hero') return [{ name: 'You', successes: actor.successes }];
+    if (actor.combatant === 'hero')
+      return [{ name: 'You', portrait: heroPortrait, successes: actor.successes }];
     if (actor.combatant !== 'enemy') return [];
     const target = foes.find((o) => o.id === actor.targetId)!;
-    return [{ name: battleEnemyName(target), successes: actor.successes }];
+    return [
+      { name: battleEnemyName(target), portrait: enemyPortrait(target.enemy), successes: actor.successes },
+    ];
   });
   const first = turns.at(0)?.name;
   return (
@@ -66,19 +93,25 @@ function formationOrder(battle: BattleViewModel['state']) {
     (first === 'You' ? 'Your Turn' : first + '’s Turn') +
     '</h2><ol aria-label="Turn Order">' +
     turns
-      .map(
-        ({ name, successes }, index) =>
-          '<li' + (index === 0 ? ' aria-current="step"' : '') + '>' + name + ' · ' + successes + '</li>',
+      .map(({ name, portrait, successes }, index) =>
+        initiativeEntry(name, portrait, successes, index === 0, true),
       )
       .join('') +
     '</ol></section>'
   );
 }
+function enemyPortrait(enemy: BattleViewModel['state']['enemy']) {
+  const base = `${import.meta.env.BASE_URL}sprites/`;
+  if (enemy.kind === 'boss') return base + `bosses/${enemy.bossId}-map.png`;
+  if (enemy.child === 'Sly' || enemy.child === 'Mok')
+    return base + `bosses/${enemy.child.toLowerCase()}-battle.png`;
+  return base + `monsters/${enemy.species}-map.png`;
+}
 function turnOrderDetails(model: BattleViewModel, enemyName: string, heroPortrait: string): string {
   const battle = model.state;
   if (!battle.enemyHp && raging(battle.classAction))
     return '<section class="turn-order"><h2>Come Down</h2><p>One action before Debt settles.</p></section>';
-  if (battle.formation) return formationOrder(battle);
+  if (battle.formation) return formationOrder(battle, heroPortrait);
   const { turnOrder } = battle;
   const first = model.firstCombatant;
   const afterOpening = model.openingOrder;
@@ -86,12 +119,8 @@ function turnOrderDetails(model: BattleViewModel, enemyName: string, heroPortrai
     ? `<div class="opening-prepare"><button type="button" data-combat-command data-action="openingPrepare" aria-describedby="opening-prepare-effect">${actionArtIcon('openingPrepare')}Opening Prepare</button>
       <p id="opening-prepare-effect">1 Opportunity · +1 initiative success and Stealth. ${afterOpening[0].combatant === 'hero' ? 'You' : enemyName} would act first. ${enemyName} acts on a Stealth tie.</p></div>`
     : '';
-  const enemy = battle.enemy;
-  const spritePath =
-    enemy.kind === 'boss' ? `bosses/${enemy.bossId}-map.png` : `monsters/${enemy.species}-map.png`;
-  const enemyPortrait = `${import.meta.env.BASE_URL}sprites/${spritePath}`;
   return `<section class="turn-order"><h2>${first === 'hero' ? 'Your Turn' : `${enemyName}’s Turn`}</h2><ol aria-label="Turn Order">
-    ${turnOrder.map(({ combatant, successes }) => `<li${combatant === first ? ' aria-current="step"' : ''}><img src="${combatant === 'hero' ? heroPortrait : enemyPortrait}" width="36" height="36" alt=""><span>${combatant === 'hero' ? 'You' : enemyName} · ${successes} ${successes === 1 ? 'success' : 'successes'}</span></li>`).join('')}
+    ${turnOrder.map(({ combatant, successes }) => initiativeEntry(combatant === 'hero' ? 'You' : enemyName, combatant === 'hero' ? heroPortrait : enemyPortrait(battle.enemy), successes, combatant === first)).join('')}
   </ol>${opening}</section>`;
 }
 
@@ -454,7 +483,7 @@ export function battleScreen(
       ${battleMeter(battle.enemyHp, battle.enemy.stats.maxHp, 'health')}</div>
       ${enemyStatus}
     </section>
-  </div>${battle.enemyHp ? (encounter.cue ?? targetPicker(battle)) : ''}${turnOrderDetails(model, enemyName, heroPortrait)}
+  </div>${battle.enemyHp ? (battle.formation ? targetPicker(battle) : encounter.cue) : ''}${turnOrderDetails(model, enemyName, heroPortrait)}
   <p class="battle-location"><strong>${state.checkpoint.world.tileset}</strong><span>${waveLabel}</span></p>
   <p class="battle-nameplate" data-hero-name aria-hidden="true"></p></div>
   <div class="context-region">${squirePanel(model)}${devotionPreview(model)}${actionState.kind === 'nuke' ? classBattleDetails(model) : ''}<div class="actions four-combat-actions">${controls.basic}

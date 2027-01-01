@@ -10,6 +10,7 @@ export type Opponent = {
   enemy: BattleEnemy;
   row: 'front' | 'back';
   hp: number;
+  blocking?: boolean;
   initiative: InitiativeResult;
   effects: Pick<BattleEffects, 'harm' | 'poison'>;
   bossEffects: BattleState['bossEffects'];
@@ -41,6 +42,7 @@ export function opponents(state: BattleState): Opponent[] {
     enemy: state.enemy,
     row: state.enemy.row ?? 'front',
     hp: state.enemyHp,
+    ...(isSleeping(state) && state.enemy.kind === 'boss' && { blocking: false }),
     healed: state.formation?.healed,
     initiative: state.initiative.enemy,
     effects: { ...(harm && { harm }), ...(poison && { poison }) },
@@ -94,33 +96,34 @@ export function withEnemies(
   enemies: readonly [BattleEnemy, ...BattleEnemy[]],
   rng: RandomSource,
 ) {
-  const foes = enemies.map((enemy, id): Opponent => {
-    const affixes = enemy.kind === 'boss' ? [] : enemy.affixes;
-    const speed = enemy.stats.initiative * (affixes.includes('swift') ? 2 : 1);
-    return {
-      id,
-      enemy,
-      row: enemy.row ?? 'front',
-      hp: enemy.stats.maxHp,
-      initiative: {
-        combatant: 'enemy',
-        rawInitiative: enemy.stats.initiative,
-        successes: rollPool(Math.min(speed, MAX_COMBAT_POOL), rng).successes,
-      },
-      bossEffects: freshBossEffects(),
-      bossTurns: 0,
-      monsterEffects: {
-        guarded: affixes.includes('guarded'),
-        frenzied: false,
-        regeneration: affixes.includes('regenerating') ? 'waiting' : 0,
-      },
-      effects: {},
-      activeBind: 0,
-      stacks: 0n,
-      pinned: false,
-    };
-  });
+  const foes = enemies.map((enemy, id) => createOpponent(enemy, id, rng));
   return focus(state, foes, foes.find((o) => o.row === 'front') ?? foes.at(0)!);
+}
+function createOpponent(enemy: BattleEnemy, id: number, rng: RandomSource): Opponent {
+  const affixes = enemy.kind === 'boss' ? [] : enemy.affixes;
+  const speed = enemy.stats.initiative * (affixes.includes('swift') ? 2 : 1);
+  return {
+    id,
+    enemy,
+    row: enemy.row ?? 'front',
+    hp: enemy.stats.maxHp,
+    initiative: {
+      combatant: 'enemy',
+      rawInitiative: enemy.stats.initiative,
+      successes: rollPool(Math.min(speed, MAX_COMBAT_POOL), rng).successes,
+    },
+    bossEffects: freshBossEffects(),
+    bossTurns: 0,
+    monsterEffects: {
+      guarded: affixes.includes('guarded'),
+      frenzied: false,
+      regeneration: affixes.includes('regenerating') ? 'waiting' : 0,
+    },
+    effects: {},
+    activeBind: 0,
+    stacks: 0n,
+    pinned: false,
+  };
 }
 
 export function selectTarget(state: BattleState, id: number) {
@@ -177,4 +180,72 @@ export function checkFocus(state: BattleState) {
   const valid = reachableTargets(heroPosition(state), state.offense, foes);
   const first = valid.at(0);
   return first && !valid.some((o) => o.id === state.formation?.selected) ? focus(state, foes, first) : state;
+}
+
+export function isSleeping(state: BattleState) {
+  const boss = state.formation?.encounter;
+  return boss?.kind === 'boss' && boss.bossId === 'cave-bear';
+}
+
+export function spiritHealing(maxHp: number) {
+  return Math.ceil(maxHp / 4);
+}
+
+export function slumberRound(state: BattleState, rng: RandomSource): BattleState {
+  if (isSleeping(state)) {
+    if (
+      state.result === 'escaped' ||
+      state.result === 'defeat' ||
+      (state.formation?.others.some((o) => o.hp > 0) && state.enemyHp > 0)
+    )
+      return state;
+    return {
+      ...state,
+      formation: undefined,
+      lastTurn:
+        state.result === 'active' && state.enemyHp > 0
+          ? [...(state.lastTurn ?? []), { kind: 'wake' }]
+          : state.lastTurn,
+    };
+  }
+  if (
+    state.result !== 'active' ||
+    state.enemy.kind !== 'boss' ||
+    state.enemy.bossId !== 'cave-bear' ||
+    state.bossTurns !== 2 ||
+    !state.lastTurn?.some((r) => r.kind === 'bossRecover')
+  )
+    return state;
+  const bear = opponents(state).at(0)!;
+  bear.blocking = false;
+  const spirits = (['Spirit I', 'Spirit II'] as const).map((child, index) =>
+    createOpponent(
+      {
+        ...commonMonster('ghast'),
+        child,
+        distance: index + 2,
+        affixTier: 1,
+        row: 'back',
+        stats: { maxHp: Math.ceil(bear.enemy.stats.maxHp / 6), attack: 0, defense: 1, initiative: 0, xp: 0 },
+      },
+      index + 1,
+      rng,
+    ),
+  );
+  return focus(
+    { ...state, lastTurn: [...(state.lastTurn ?? []), { kind: 'slumber' }] },
+    [bear, ...spirits],
+    bear,
+  );
+}
+export function approachBear(spirit: Opponent, bear: Opponent) {
+  if (spirit.enemy.kind === 'boss' || !spirit.enemy.distance) return;
+  const remaining = spirit.enemy.distance - 1;
+  spirit.enemy = { ...spirit.enemy, distance: remaining };
+  const healed = remaining
+    ? 0
+    : Math.min(bear.enemy.stats.maxHp - bear.hp, spiritHealing(bear.enemy.stats.maxHp));
+  bear.hp += healed;
+  if (!remaining) spirit.hp = 0;
+  return { kind: 'spiritStep' as const, remaining, healed };
 }

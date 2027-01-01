@@ -1,7 +1,7 @@
 import { BattlePlayback } from './battle-playback';
 import { motionSpeed } from './motion-settings';
 import { combatMotion, type Actor, type Cue } from './combat-motion';
-import { opponents } from '../game/opponents';
+import { opponents, isSleeping } from '../game/opponents';
 import { UNDEAD_KINDS, UNDEAD, living, isNecromancer, GROUP_LIMIT } from '../game/undead';
 import { revealedRoom, revealedSanctuary, SANCTUARIES, roomFrame } from '../game/secret-room';
 import Phaser from 'phaser';
@@ -354,9 +354,13 @@ export class GameScene extends Phaser.Scene {
     const actors = new Map<Actor, Phaser.GameObjects.Image>();
     if (this.heroSprite) actors.set('hero', this.heroSprite);
     if (this.bossSprite?.visible) actors.set('enemy', this.bossSprite);
-    for (const sprite of this.monsterSprites) {
+    for (const [index, sprite] of this.monsterSprites.entries()) {
       if (!sprite.visible) continue;
       const key = sprite.texture.key;
+      if (key === 'boss-battle-cave-bear-spirit') {
+        actors.set(index === 1 ? 'Spirit I' : 'Spirit II', sprite);
+        continue;
+      }
       actors.set(key === 'boss-battle-sly' ? 'Sly' : key === 'boss-battle-mok' ? 'Mok' : 'enemy', sprite);
     }
     for (const { sprite } of this.servants) {
@@ -379,7 +383,8 @@ export class GameScene extends Phaser.Scene {
     this.hideServants();
     this.heroSprite?.setAlpha(1).setVisible(false);
     this.bossSprite?.setVisible(false);
-    for (const sprite of [...this.monsterSprites, ...this.merchantSprites]) sprite.setVisible(false);
+    for (const sprite of [...this.monsterSprites, ...this.merchantSprites])
+      sprite.setScale(1).setVisible(false);
     const canvas = document.querySelector<HTMLElement>('#canvas');
     const inBattle =
       state.kind === GameStateKind.Battle ||
@@ -525,14 +530,43 @@ export class GameScene extends Phaser.Scene {
   }
 
   private drawOpponents(g: Graphics, state: BattleSceneState, ground: Position, canvas: HTMLElement | null) {
-    if (state.kind === 'battle' && state.battle.formation) this.drawSplit(g, state.battle, ground);
+    if (state.kind === 'battle' && state.battle.formation) this.drawFormation(g, state.battle, ground);
     else this.drawBattleEnemy(g, state, ground, canvas);
   }
-  private drawSplit(
+  private drawSlumber(
     g: Graphics,
     battle: Extract<GameState, { kind: 'battle' }>['battle'],
     enemyGround: Position,
   ) {
+    const bear = { x: enemyGround.x - 17, y: enemyGround.y };
+    this.drawBattleBoss(g, 'cave-bear', bear);
+    for (const { id, enemy, hp } of opponents(battle)) {
+      if (!hp) continue;
+      if (enemy.kind === 'boss') {
+        if (battle.formation?.selected === id)
+          g.lineStyle(1, 0xffd579).strokeEllipse(bear.x, bear.y - 1, 48, 7);
+        continue;
+      }
+      const x = bear.x + 26 + 7 * (enemy.distance ?? 0);
+      const y = bear.y - (id === 1 ? 31 : 1);
+      if (battle.formation?.selected === id) g.lineStyle(1, 0xffd579).strokeEllipse(x, y - 2, 24, 5);
+      const sprite = this.monsterSprites[id];
+      this.showSprite(
+        sprite,
+        'boss-battle-cave-bear-spirit',
+        x - 16,
+        y - BOSS_BATTLE_FEET['cave-bear-spirit'] / 3,
+      );
+      sprite?.setScale(2 / 3);
+    }
+  }
+  private drawFormation(
+    g: Graphics,
+    battle: Extract<GameState, { kind: 'battle' }>['battle'],
+    enemyGround: Position,
+  ) {
+    if (isSleeping(battle)) return this.drawSlumber(g, battle, enemyGround);
+
     for (const target of opponents(battle)) {
       if (!target.hp || target.enemy.kind === 'boss' || !target.enemy.child) continue;
       const id = target.enemy.child === 'Sly' ? 'sly' : 'mok';

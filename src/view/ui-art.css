@@ -1799,3 +1799,10 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
   color: #ffdf9f;
   font: inherit;
 }
+
+@media (max-width: 480px) {
+  .slumber-targets button {
+    font-size: 0.8rem;
+    padding-inline: 1px;
+  }
+}

@@ -59,12 +59,21 @@ const bossCues: Record<BossAction, string> = {
   deflate: `Deflate · No attack. −${SLYMOK_DEFENSE_SWING} Defense dice vs your next action.`,
 };
 
+function firstRecovery({ enemy, bossTurns }: BattleState) {
+  return enemy.kind === 'boss' && enemy.bossId === 'cave-bear' && bossTurns === 1;
+}
 export function enemyDetails(battle: BattleState): {
   classification: string;
   cue?: string;
   mechanics: string;
 } {
   const { enemy } = battle;
+  if (firstRecovery(battle))
+    return {
+      classification: 'Boss',
+      cue: '<p class="boss-notice" aria-label="Next boss action"><strong>Next</strong> · Recover into Ancestral Slumber. Two spirits approach to heal the bear.</p>',
+      mechanics: '',
+    };
   if (enemy.kind !== 'boss' && enemy.child)
     return { classification: enemy.row === 'front' ? 'Front row' : 'Back row', mechanics: '' };
   if (enemy.kind === 'boss') {

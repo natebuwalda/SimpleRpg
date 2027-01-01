@@ -98,6 +98,10 @@ function impact(g: Graphics, target: Pose, cue: Cue, t: number, dir: number) {
   }
 }
 
+function isDamage(cue: Cue) {
+  return cue.label.startsWith('−') || cue.label === '0';
+}
+
 function labelColor(cue: Cue) {
   if (cue.kind === 'heal') return '#8affab';
   if (cue.kind === 'poison') return '#e0a2ff';
@@ -111,6 +115,7 @@ export class BattlePlayback {
   private readonly label: Phaser.GameObjects.Text;
   private readonly children: Sprite[];
   private elapsed = 0;
+  private fadeRemaining = 0;
   private cues: Cue[] = [];
   private actors = new Map<Actor, Pose>();
   constructor(private readonly scene: Phaser.Scene) {
@@ -145,10 +150,14 @@ export class BattlePlayback {
   private clear() {
     for (const actor of this.actors.values()) actor.reset();
     this.g.clear();
-    this.label.setVisible(false);
     for (const child of this.children) child.setVisible(false);
   }
   stop() {
+    this.fadeRemaining = 0;
+    this.label.setVisible(false);
+    this.finish();
+  }
+  private finish() {
     if (!this.cues.length) return;
     this.clear();
     this.cues = [];
@@ -159,15 +168,28 @@ export class BattlePlayback {
   // True means the scene should now draw the committed result.
   tick(delta: number) {
     const cue = this.cues.at(0);
-    if (!cue) return false;
+    if (!cue && !this.fadeRemaining) return false;
     const speed = motionSpeed();
+    if (speed === 'Off') {
+      this.stop();
+      return !!cue;
+    }
+    // Let the number fade over the next windup without delaying the next action.
+    const fade = speed === 'Fast' ? 55 : 125;
+    if (this.fadeRemaining) {
+      this.fadeRemaining = Math.max(0, this.fadeRemaining - delta);
+      this.label.setAlpha(clamp(this.fadeRemaining / fade)).setVisible(this.fadeRemaining > 0);
+    }
+    if (!cue) return false;
     this.elapsed += delta;
     const duration = (speed === 'Fast' ? 130 : 340) * (cue.kind === 'split' ? 1.45 : 1);
     const t = clamp(this.elapsed / duration);
     this.clear();
-    if (speed === 'Off' || t === 1) {
-      if (speed === 'Off' || this.cues.length === 1) {
-        this.stop();
+    if (t === 1) {
+      if (isDamage(cue)) this.fadeRemaining = fade;
+      else this.label.setVisible(false);
+      if (this.cues.length === 1) {
+        this.finish();
         return true;
       }
       this.cues.shift();
@@ -199,10 +221,11 @@ export class BattlePlayback {
     if (phase < 0) return;
     if (cue.kind !== 'hide') impact(this.g, target, cue, phase, Math.sign(center.x - actor.center.x));
     const size = this.scene.scale.gameSize;
+    this.fadeRemaining = 0;
     this.label
       .setText(cue.label)
       .setColor(labelColor(cue))
-      .setAlpha(clamp((1 - phase) * 4))
+      .setAlpha(isDamage(cue) ? 1 : clamp((1 - phase) * 4))
       .setVisible(true);
     const pad = Math.ceil(this.label.width / 2) + 1;
     this.label.setPosition(
