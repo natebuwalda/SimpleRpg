@@ -66,7 +66,8 @@ export type ClassAction =
   | 'execute'
   | 'prepare'
   | 'study';
-export type CombatCommand = OffensiveAction | ClassAction | GearAffix | 'run' | 'land' | 'openingPrepare';
+export type CombatCommand =
+  OffensiveAction | ClassAction | GearAffix | 'run' | 'land' | 'avertEyes' | 'openingPrepare';
 export const CombatCommand = {
   Melee: 'melee',
   Magic: 'magic',
@@ -136,6 +137,7 @@ export const CombatCommand = {
   Bind: 'bind',
   Run: 'run',
   Land: 'land',
+  AvertEyes: 'avertEyes',
   OpeningPrepare: 'openingPrepare',
 } as const satisfies { [K in CombatCommand as Capitalize<K>]: K };
 const combatCommands = new Set<string>(Object.values(CombatCommand));
@@ -376,7 +378,7 @@ export const CLASS_ACTION_DEFINITIONS = {
   divineWrath: { label: 'Divine Wrath', description: 'Deal double Divine Light damage before Defense.' },
   deliverance: {
     label: 'Deliverance',
-    description: 'Cleanse Venom, Murk and Gaze. Block the next damaging attack.',
+    description: 'Cleanse Venom, Murk and Petrification. Block the next damaging attack.',
   },
   divineIntervention: {
     label: 'Divine Intervention',

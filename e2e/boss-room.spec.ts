@@ -523,6 +523,23 @@ for (const biome of BIOME_IDS) {
       expect((await readCheckpoint(page)).consumables[potion]).toBe(1);
       await expect(page.getByLabel('Boss room status')).toContainText('Boss room unlocked');
     }
+    if (biome === 'badlands') {
+      const avert = page.getByRole('button', { name: 'Avert Eyes', exact: true });
+      await expect(avert).toHaveCount(0);
+      await attack(page, Array(60).fill(1));
+      await expect(cue).toContainText('Petrifying Gaze');
+      await expect(page.locator('[data-gaze-risk="safe"]')).toContainText('0/5');
+      await expect(avert).toBeInViewport({ ratio: 1 });
+      await attack(page, Array(60).fill(1));
+      await expect(cue).toContainText('1/5');
+      await expect(avert).toHaveCount(0);
+      await attack(page, Array(60).fill(1));
+      await attack(page, Array(60).fill(1));
+      await expect(avert).toBeInViewport({ ratio: 1 });
+      await avert.tap();
+      await expect(cue).toContainText('0/5');
+      await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Removed one stack');
+    }
     if (biome === 'dungeon') {
       await attack(page, [...Array(9).fill(8), ...Array(50).fill(1)]);
       await expect(cue).toContainText('Open Wide');

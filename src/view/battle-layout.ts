@@ -50,6 +50,11 @@ export function mountBattleLayout(root: HTMLElement, inBattle: () => boolean) {
     const added = Array.from(root.querySelectorAll<HTMLElement>('[data-status-side="hero"]')).find(
       (button) => !previous.some((status) => status.id === button.dataset.statusId),
     );
+    const gaze = root.querySelector('.basilisk-notice:has([data-action="avertEyes"])');
+    if (gaze) {
+      gaze.scrollIntoView({ block: 'nearest' });
+      return;
+    }
     if (!added) return;
     // Murk and other effects can arrive alongside a warning. Keep the tell and the
     // primary action in view even when the item shortcuts need a little scrolling.

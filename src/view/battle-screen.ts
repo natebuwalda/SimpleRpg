@@ -1,4 +1,5 @@
-import { nextBossAction } from '../game/boss-combat';
+import { getBattlePools } from '../game/battle-rules';
+import { nextBossAction, petrifiedPool } from '../game/boss-combat';
 import { bossCues } from './enemy-details';
 import type { Corrodible } from '../game/acid';
 import { motionControl } from './motion-settings';
@@ -324,7 +325,7 @@ function classBattleDetails(model: BattleViewModel): string {
         );
       if (action.blade) return enchantmentPreview(action.blade, action.stacks);
       const bloodlust = model.availability.find(({ action }) => action === 'bloodlust');
-      return `<div class="battle-class-values"><span aria-label="Momentum cost">Momentum${model.state.meleeWeapon ? ' ' + momentumAttackDice(pools.attack) + 'd10' : ''} · Cost ${action.stacks}</span>
+      return `<div class="battle-class-values"><span aria-label="Momentum cost">Momentum${model.state.meleeWeapon ? ' ' + petrifiedPool(momentumAttackDice(getBattlePools(model.state).attack), model.state.bossEffects.petrification) + 'd10' : ''} · Cost ${action.stacks}</span>
         <span aria-label="Battle ${attack} and Defense">${attack} ${pools.attack}d10 · Defense ${pools.defense}d10</span>
         ${bloodlust ? `<span>Rage is free. Gain 3 attack dice per stack. Delay damage until Rampage or one recovery turn after victory. No items or escape during Rage.</span><span>Bloodlust · ${bloodlust.reason ?? `Harm ${action.stacks} · Cost ${model.projectedResources} (all)`}</span>` : `<span aria-label="Execute threshold">Execute requires target Health below ${model.projectedResources}</span>`}</div>`;
     }
@@ -388,7 +389,8 @@ function debtMeter({ state }: BattleViewModel) {
     '"></meter></div>'
   );
 }
-function rageInfo(state: BattleViewModel['state'], pools: BattleViewModel['pools']) {
+function rageInfo(state: BattleViewModel['state']) {
+  const pools = getBattlePools(state);
   const a = state.classAction;
   if (!raging(a)) return '';
   const feast = 'Blood Feast consumes Harm for up to ' + feastValue(state) + ' recovery.';
@@ -401,7 +403,8 @@ function rageInfo(state: BattleViewModel['state'], pools: BattleViewModel['pools
       ' Use a Health potion from Items or accept the remaining Debt. Healing pays Debt first.</p>'
     );
   const dice = (c: 'frenzy' | 'recklessBlow' | 'rampage') =>
-    rageDice(c, pools.attack, pools.defense, a.stacks) + 'd10';
+    petrifiedPool(rageDice(c, pools.attack, pools.defense, a.stacks), state.bossEffects.petrification) +
+    'd10';
   return (
     '<h2>Rage</h2><p>Frenzy 2 × ' +
     dice('frenzy') +
@@ -426,7 +429,7 @@ function battleControls({ wolf, state, pools, attackReason }: BattleViewModel) {
         (state.enemy.kind === 'boss' ? (state.enemy.tier ?? 1) : 1) +
         ' damage on landing.</p>',
     };
-  if (raging(state.classAction)) return { basic: '', run: '', info: rageInfo(state, pools) };
+  if (raging(state.classAction)) return { basic: '', run: '', info: rageInfo(state) };
   if (wolf)
     return {
       basic: '',

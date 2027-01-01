@@ -9,7 +9,7 @@ import { readConsumable, type ConsumableId } from './consumables';
 import { Consumables } from './consumable-effects';
 import { AFFIX_LABELS, isGearAffix, type GearAffix } from './affixes';
 import type { BattleClassAction, BattleState, InitiativeResult, TurnOrder } from './types';
-import { blockedInside, GAZE_PENALTY, MURK_PENALTY, gazeInBindPreview } from './boss-combat';
+import { blockedInside, petrifiedPool, MURK_PENALTY, canAvertEyes } from './boss-combat';
 import { CombatCommand, isWolfAttack, resourceName } from './combat-actions';
 import { MAX_COMBAT_POOL } from './dice';
 
@@ -20,9 +20,9 @@ function rankInitiative(hero: InitiativeResult, enemyOrder: InitiativeResult): T
   return enemyGoesFirst ? [enemyOrder, hero] : [hero, enemyOrder];
 }
 
-export function rankRound({ hero, enemy }: BattleState['initiative'], bind = 0, gaze = false): TurnOrder {
+export function rankRound({ hero, enemy }: BattleState['initiative'], bind = 0, stacks = 0): TurnOrder {
   return rankInitiative(
-    gaze ? { ...hero, successes: Math.max(0, hero.successes - GAZE_PENALTY) } : hero,
+    stacks ? { ...hero, successes: petrifiedPool(hero.successes, stacks) } : hero,
     bind ? { ...enemy, successes: Math.max(0, enemy.successes - bind) } : enemy,
   );
 }
@@ -77,7 +77,7 @@ export function projectHeroStart({
 
 export function previewBind(state: BattleState, amount: number): TurnOrder | null {
   return canUseCombatCommand(state, 'bind', amount)
-    ? rankRound(state.initiative, amount, gazeInBindPreview(state))
+    ? rankRound(state.initiative, amount, state.bossEffects.petrification)
     : null;
 }
 
@@ -98,6 +98,8 @@ export function combatCommandUnavailableReason(
   slot?: StudySlot,
 ): string | null {
   if (state.result !== 'active') return 'The encounter has ended.';
+  if (command === 'avertEyes')
+    return canAvertEyes(state) ? null : 'Only available against an incoming Petrifying Gaze.';
   if (command === 'land') return state.bossEffects.airborne ? null : 'You are already on the ground.';
   if (state.bossEffects.airborne) return 'Airborne. Land first.';
   if (state.bossEffects.swallowed && blockedInside(command)) return 'Fight your way out of Iron Maw first.';

@@ -16,6 +16,8 @@ A small browser RPG. Create a character, explore eight biomes, collect gear, and
 
 ### Iteration 42 solo playtest
 
+Stone Basilisk cycles through Attack, Warning and Petrifying Gaze. Roll Resistance + Willpower against the wave’s gear tier. Each missing success adds one Petrification stack, up to three per Gaze. Each stack removes 20% of your weapon Attack dice, Defense dice and initiative successes for this fight. Five stacks turn you to stone immediately. The warning shows green at 0–1, amber at 2–3 and red at 4. On the Gaze round, Avert Eyes spends your turn to avoid the roll and remove one stack, even if the Basilisk acts first. Priest Deliverance clears accumulated stacks.
+
 The Bandit Lord fights from the back row. Two Thugs guard him through Wave 3, a Thug and Enforcer through Wave 6, then an Enforcer and Raider. Defeat the Lord to scatter his guards and earn one boss reward.
 
 He cycles through Pickpocket, Parry, using his loot (or attacking empty-handed), and Attack. Roll Cunning + Detection against the wave’s gear tier to keep your consumables. Kill him before he uses a stolen item to recover it. Running or dying forfeits it. Health Potions heal him, Resource Potions give him two attacks, and elixirs boost Attack, Defense or initiative for the fight.

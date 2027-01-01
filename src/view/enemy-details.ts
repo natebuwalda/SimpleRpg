@@ -5,7 +5,9 @@ import { MONSTER_AFFIX_LABELS, MONSTER_RARITY_LABELS, monsterAffixTier } from '.
 import { BOSSES, TUTORIAL_BOSS_ID } from '../game/bosses';
 import {
   BOAR_CHARGE_DICE,
-  GAZE_PENALTY,
+  canAvertEyes,
+  MAX_GAZE_STACKS,
+  PETRIFIED,
   MAUL_DICE,
   OGRE_ATTACK_BONUS,
   OGRE_DEFENSE_PENALTY,
@@ -57,8 +59,8 @@ export const bossCues: Record<BossAction, string> = {
   parry: 'Parry stance · Prepares to counter a basic attack or Momentum.',
   maul: `Maul · +${MAUL_DICE} attack dice.`,
   recover: 'Recover · Spends its turn without attacking.',
-  gazeWarning: 'Warning · Signals Petrifying Gaze.',
-  gaze: `Petrifying Gaze · −${GAZE_PENALTY} initiative successes next round.`,
+  gazeWarning: 'Warning · Gaze follows.',
+  gaze: 'Petrifying Gaze',
   stitchPrep: 'Stitch Flesh · Prepares to heal on its following turn.',
   stitchHeal: `Stitch Flesh · Heals up to ${STITCH_HEAL} Health.`,
   stitchInterrupted: 'Attack · Stitch Flesh has been interrupted.',
@@ -110,6 +112,46 @@ function acidDetails(battle: BattleState) {
   ];
 }
 
+function gazeDetails(tier = 1) {
+  return (
+    'Resist Gaze with Resistance + Willpower. Need ' +
+    tier +
+    (tier === 1 ? ' success' : ' successes') +
+    '. Each missing success adds one stack (up to 3). Each stack reduces weapon Attack, Defense and Initiative by 20%. At five stacks you turn to stone. Avert Eyes spends your turn to prevent Gaze and remove one stack.'
+  );
+}
+function bossNotice(battle: BattleState) {
+  const warning = bossWarning(battle);
+  if (battle.enemy.kind !== 'boss' || battle.enemy.bossId !== 'stone-basilisk')
+    return '<p class="boss-notice" aria-label="Next boss action"><strong>Next</strong> · ' + warning + '</p>';
+  const stacks = battle.bossEffects.petrification;
+  const maxGain = Math.min(MAX_GAZE_STACKS, battle.enemy.tier ?? 1);
+  const risk =
+    stacks === PETRIFIED - 1 ? 'critical' : stacks >= PETRIFIED - MAX_GAZE_STACKS ? 'danger' : 'safe';
+  const danger = {
+    safe: 'Gaze nonlethal',
+    danger: stacks + maxGain >= PETRIFIED ? 'Gaze can kill' : 'Gaze nonlethal',
+    critical: 'Failed Gaze save is fatal',
+  }[risk];
+  const avert = canAvertEyes(battle)
+    ? '<button data-combat-command data-action="avertEyes" aria-label="Avert Eyes" aria-describedby="avert-cost">Avert Eyes<small id="avert-cost">1 turn' +
+      (stacks ? ' · −1 stack' : '') +
+      '</small></button>'
+    : '';
+  return (
+    '<div class="boss-notice basilisk-notice" aria-label="Next boss action"><div><strong>Next · ' +
+    warning +
+    '</strong><br><span data-gaze-risk="' +
+    risk +
+    '">Petrification ' +
+    stacks +
+    '/5 · ' +
+    danger +
+    '</span></div>' +
+    avert +
+    '</div>'
+  );
+}
 export function enemyDetails(battle: BattleState): {
   classification: string;
   cue?: string;
@@ -125,8 +167,7 @@ export function enemyDetails(battle: BattleState): {
   if (enemy.kind !== 'boss' && enemy.child)
     return { classification: enemy.row === 'front' ? 'Front row' : 'Back row', mechanics: '' };
   if (enemy.kind === 'boss') {
-    const { venomApplied, venomTicks, gazeQueued, stitchDamage, stitchUsed, chainsBroken } =
-      battle.bossEffects;
+    const { venomApplied, venomTicks, stitchDamage, stitchUsed, chainsBroken } = battle.bossEffects;
     const pools = bossCombatPools(battle);
     const conditions = [
       ...acidDetails(battle),
@@ -138,7 +179,7 @@ export function enemyDetails(battle: BattleState): {
       venomTicks > 0 &&
         !battle.heroPending &&
         `Forecast · ${new Battle(battle).heroStart.hp} Health after Aid, Shield, and the next Venom tick.`,
-      gazeQueued && `Petrifying Gaze · −${GAZE_PENALTY} initiative successes next round.`,
+      enemy.bossId === 'stone-basilisk' && gazeDetails(enemy.tier),
       enemy.bossId === 'flesh-golem' && !stitchUsed && 'Stitch Flesh · Triggers at half Health.',
       stitchDamage !== null && `Stitch Flesh interrupt · ${stitchDamage}/${STITCH_INTERRUPT} Health damage.`,
       enemy.bossId === 'ogre-hulk' &&
@@ -149,7 +190,7 @@ export function enemyDetails(battle: BattleState): {
     ].filter(Boolean);
     return {
       classification: 'Boss',
-      cue: `<p class="boss-notice" aria-label="Next boss action"><strong>Next</strong> · ${bossWarning(battle)}</p>`,
+      cue: bossNotice(battle),
       mechanics: conditions.length
         ? `<ul class="monster-affixes" aria-label="Boss mechanics">${conditions.map((condition) => `<li>${condition}</li>`).join('')}</ul>`
         : '',

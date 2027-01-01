@@ -195,6 +195,8 @@ export type TurnRolls = readonly ({ opponent?: 'Bandit Lord' | 'Slymok' | 'Cave 
   | { kind: 'openWide' | 'regurgitate' | 'insideVictory' | 'mawExposed' }
   | { kind: 'ironMaw'; roll: PoolRoll; tier: number; resisted: boolean }
   | { kind: 'digest'; amount: number; absorbed: number; deferred: boolean }
+  | { kind: 'bossGaze'; roll: PoolRoll; tier: number; added: number; stacks: number }
+  | { kind: 'avertEyes'; removed: number; stacks: number }
   | { kind: 'pickpocket'; roll: PoolRoll; tier: number; item?: ConsumableId }
   | { kind: 'banditUse'; item: ConsumableId; amount: number }
   | { kind: 'banditRecovery'; item: ConsumableId }
@@ -216,8 +218,6 @@ export type TurnRolls = readonly ({ opponent?: 'Bandit Lord' | 'Slymok' | 'Cave 
         | 'bossRecover'
         | 'bossVenomApplied'
         | 'bossGazeWarning'
-        | 'bossGaze'
-        | 'bossGazeExpired'
         | 'bossStitchPrep'
         | 'bossStitchInterrupted'
         | 'bossBreakChains';

@@ -27,7 +27,12 @@ export type BossAction = PatternAction | 'stitchPrep' | 'stitchHeal' | 'stitchIn
 export const BOAR_CHARGE_DICE = 4;
 export const MAUL_DICE = 3;
 export const MURK_PENALTY = 2;
-export const GAZE_PENALTY = 2;
+export const PETRIFIED = 5;
+export const MAX_GAZE_STACKS = 3;
+
+export function petrifiedPool(pool: number, stacks: number) {
+  return Math.floor((pool * (PETRIFIED - stacks)) / PETRIFIED);
+}
 export const STITCH_HEAL = 5;
 export const STITCH_INTERRUPT = 3;
 export const OGRE_ATTACK_BONUS = 3;
@@ -47,8 +52,7 @@ export function freshBossEffects() {
     parry: false,
     venomApplied: false,
     venomTicks: 0,
-    gazeActive: false,
-    gazeQueued: false,
+    petrification: 0,
     stitchUsed: false,
     stitchDamage: null as number | null,
     chainsBroken: false,
@@ -123,8 +127,8 @@ export function nextBossAction(
   });
 }
 
-export function gazeInBindPreview(state: BattleState): boolean {
-  return state.bossEffects.gazeQueued || (!state.heroPending && nextBossAction(state) === 'gaze');
+export function canAvertEyes(state: BattleState) {
+  return state.enemyHp > 0 && !state.heroPending && nextBossAction(state) === 'gaze';
 }
 
 export function bossCombatPools({ enemy, bossEffects }: Pick<BattleState, 'enemy' | 'bossEffects'>) {

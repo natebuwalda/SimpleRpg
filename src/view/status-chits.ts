@@ -4,7 +4,6 @@ import { spellPower } from '../game/class-combat';
 import { projectHeroStart } from '../game/battle-rules';
 import { resourceName } from '../game/combat-actions';
 import {
-  GAZE_PENALTY,
   MURK_PENALTY,
   OGRE_ATTACK_BONUS,
   OGRE_DEFENSE_PENALTY,
@@ -352,12 +351,12 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
         `Reduces your next basic attack pool by ${MURK_PENALTY} dice. Clears after your next action.`,
         'negative',
       );
-    if (boss.gazeActive)
+    if (boss.petrification)
       add(
         hero,
-        'gaze',
-        'Gaze · this round',
-        `Petrifying Gaze reduces your initiative successes by ${GAZE_PENALTY} this round.`,
+        'petrification',
+        'Petrification −' + boss.petrification * 20 + '%',
+        'Reduces Attack, Defense and Initiative. Avert Eyes on the Gaze turn to prevent new stacks and remove one. Five stacks cause defeat.',
         'negative',
       );
     if (boss.parry)

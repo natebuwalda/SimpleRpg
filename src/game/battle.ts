@@ -51,6 +51,9 @@ import type {
 import {
   blockedInside,
   BOAR_CHARGE_DICE,
+  petrifiedPool,
+  PETRIFIED,
+  MAX_GAZE_STACKS,
   MAUL_DICE,
   SLYMOK_DEFENSE_SWING,
   STITCH_HEAL,
@@ -166,7 +169,9 @@ export class Battle {
     return this.state.heroPending ? 'hero' : this.state.turnOrder[0].combatant;
   }
   get pools() {
-    return getBattlePools(this.state);
+    const pools = getBattlePools(this.state);
+    const stacks = this.state.bossEffects.petrification;
+    return { attack: petrifiedPool(pools.attack, stacks), defense: petrifiedPool(pools.defense, stacks) };
   }
   get heroStart() {
     return projectHeroStart(this.state);
@@ -455,7 +460,15 @@ function playRound(
     const champion = state.baseCharacter.specialization === 'champion';
     if (mode === 'charge' || mode === 'gore') return boarLine(mode, power, defense, champion);
     if (mode === 'acidBreath') return acidBreath(power, defense, champion);
-    hitHero(rollOpposed(power, defense, rng, 0, champion ? 'defense' : undefined));
+    hitHero(
+      rollOpposed(
+        power,
+        petrifiedPool(defense, foe.bossEffects.petrification),
+        rng,
+        0,
+        champion ? 'defense' : undefined,
+      ),
+    );
   };
   function acidBreath(power: number, defense: number, champion: boolean) {
     const attack = rollPool(power, rng);
@@ -624,7 +637,10 @@ function playRound(
     insideMelee: boolean,
   ) {
     const roll = rollOpposed(
-      command === CombatCommand.Momentum ? momentumAttackDice(pools.attack) : attackDice(pools, extraDice),
+      petrifiedPool(
+        command === CombatCommand.Momentum ? momentumAttackDice(pools.attack) : attackDice(pools, extraDice),
+        foe.bossEffects.petrification,
+      ),
       insideMelee || command === CombatCommand.PiercingShot ? 0 : targetDefense(),
       rng,
       missileDice,
@@ -770,7 +786,7 @@ function playRound(
       if (entry.command === 'deliverance') {
         foe.bossEffects.venomTicks = 0;
         foe.bossEffects.fog = false;
-        foe.bossEffects.gazeQueued = false;
+        foe.bossEffects.petrification = 0;
       }
     }
     if (entry.kind === 'paladinStrike') heroHp += entry.healing;
@@ -878,6 +894,12 @@ function playRound(
       };
   }
   function performHeroAction(): BattleState | undefined {
+    if (command === 'avertEyes') {
+      const removed = Number(foe.bossEffects.petrification > 0);
+      foe.bossEffects.petrification -= removed;
+      rolls.push({ kind: 'avertEyes', removed, stacks: foe.bossEffects.petrification });
+      return;
+    }
     if (isPact(command) || command === 'bloodOffering' || command === 'absolution') return;
     if (command === 'useItem' && item) return useItem(item);
     if (command === 'bloodFeast') {
@@ -1060,6 +1082,24 @@ function playRound(
     }
     return heroHp ? 'active' : 'defeat';
   }
+  function petrifyingGaze(): BattleState['result'] {
+    // Commands are chosen before initiative resolves, even when the Basilisk acts first.
+    if (command === 'avertEyes') return 'active';
+    const hero = caster();
+    const roll = rollPool(hero.attributes.resistance + hero.skills.willpower, rng);
+    const tier = bossTier();
+    const added = Math.min(
+      MAX_GAZE_STACKS,
+      Math.max(0, tier - roll.successes),
+      PETRIFIED - foe.bossEffects.petrification,
+    );
+    const stacks = foe.bossEffects.petrification + added;
+    foe.bossEffects.petrification = stacks;
+    rolls.push({ kind: 'bossGaze', roll, tier, added, stacks });
+    if (stacks < PETRIFIED) return 'active';
+    heroHp = 0;
+    return 'defeat';
+  }
   function takeBossOrMonsterAction(hpBeforeTurn: number): BattleState['result'] {
     const bossAction = nextBossAction(
       { enemy: foe.enemy, enemyHp: foe.hp, bossTurns: foe.bossTurns, bossEffects: foe.bossEffects },
@@ -1103,9 +1143,7 @@ function playRound(
         rolls.push({ kind: 'bossGazeWarning' });
         return 'active';
       case 'gaze':
-        foe.bossEffects.gazeQueued = true;
-        rolls.push({ kind: 'bossGaze' });
-        return 'active';
+        return petrifyingGaze();
       case 'puffUp':
       case 'deflate':
         foe.bossEffects.slymokDefense =
@@ -1426,9 +1464,16 @@ function playRound(
       nextInitiative = { ...initiative, hero: { ...hero, successes: hero.successes + roll.successes } };
       rolls.push({ kind: 'aura', slot: 'celerity', amount: roll.successes, roll });
     }
-    if (active && priority) return [initiative.hero, initiative.enemy];
+    if (active && priority)
+      return [
+        {
+          ...initiative.hero,
+          successes: petrifiedPool(initiative.hero.successes, foe.bossEffects.petrification),
+        },
+        initiative.enemy,
+      ];
     return orderChanged || abjurer
-      ? rankRound(nextInitiative, active ? nextBind : 0, foe.bossEffects.gazeActive)
+      ? rankRound(nextInitiative, active ? nextBind : 0, foe.bossEffects.petrification)
       : state.turnOrder;
   }
   function expireBinds() {
@@ -1447,15 +1492,11 @@ function playRound(
     if (result !== 'active') resetClassAction(result);
     const active = result === 'active';
     if (active && state.activeBind) rolls.push({ kind: 'bindExpired' });
-    if (active && foe.bossEffects.gazeActive) rolls.push({ kind: 'bossGazeExpired' });
     const orderChanged =
       initiative !== state.initiative ||
       state.activeBind !== 0 ||
       nextBind !== 0 ||
-      foe.bossEffects.gazeActive ||
-      foe.bossEffects.gazeQueued;
-    foe.bossEffects.gazeActive = active && foe.bossEffects.gazeQueued;
-    foe.bossEffects.gazeQueued = false;
+      foe.bossEffects.petrification !== state.bossEffects.petrification;
     const turnOrder = nextOrder(active, orderChanged);
     expireBinds();
     return {

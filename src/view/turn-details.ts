@@ -10,7 +10,7 @@ import { AFFIX_LABELS } from '../game/affixes';
 import { CLASS_ACTION_DEFINITIONS } from '../game/combat-actions';
 import type { PoolRoll } from '../game/dice';
 import {
-  GAZE_PENALTY,
+  PETRIFIED,
   MAUL_DICE,
   MURK_PENALTY,
   OGRE_ATTACK_BONUS,
@@ -522,11 +522,30 @@ const descriptions: TurnVisitor = {
   bossGazeWarning(_entry, { enemyName }) {
     return `${enemyName} fixes its gaze on you. Petrifying Gaze is next.`;
   },
-  bossGaze() {
-    return `Petrifying Gaze lowers your initiative successes by ${GAZE_PENALTY} next round.`;
+  bossGaze({ roll, tier, added, stacks }) {
+    const result =
+      stacks === PETRIFIED
+        ? 'Turned to stone!'
+        : added
+          ? '+' + added + ' Petrification · −' + stacks * 20 + '% Attack, Defense and Initiative.'
+          : 'Resisted.';
+    return (
+      'Petrifying Gaze · Resistance + Willpower ' +
+      roll.successes +
+      ' / ' +
+      tier +
+      ' · ' +
+      result +
+      ' (' +
+      stacks +
+      '/5)'
+    );
   },
-  bossGazeExpired() {
-    return 'Petrifying Gaze expired.';
+  avertEyes({ removed, stacks }) {
+    return (
+      'Avert Eyes · Gaze avoided.' +
+      (removed ? ' Removed one stack of Petrification (' + stacks + '/5).' : '')
+    );
   },
   bossStitchPrep(_entry, { enemyName }) {
     return `${enemyName} prepares Stitch Flesh. Deal ${STITCH_INTERRUPT} Health damage to interrupt it.`;
@@ -739,6 +758,9 @@ const descriptions: TurnVisitor = {
 const rolls: Partial<TurnVisitor> = {
   pickpocket(entry, context) {
     return diceText('Cunning + Detection', entry.roll) + '<p>' + context.describe(entry) + '</p>';
+  },
+  bossGaze(entry, context) {
+    return diceText('Resistance + Willpower', entry.roll) + '<p>' + context.describe(entry) + '</p>';
   },
   ironMaw(entry, context) {
     return diceText('Prowess + Speed', entry.roll) + '<p>' + context.describe(entry) + '</p>';

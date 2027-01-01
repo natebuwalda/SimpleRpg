@@ -1810,3 +1810,29 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
     padding-inline: 1px;
   }
 }
+
+.basilisk-notice {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+}
+.basilisk-notice button {
+  flex: none;
+  min-height: 44px;
+  padding: 4px 10px;
+}
+.basilisk-notice small {
+  display: block;
+  font-size: 0.75rem;
+}
+[data-gaze-risk='safe'] {
+  color: #9be6ae;
+}
+[data-gaze-risk='danger'] {
+  color: #ffbe6b;
+}
+[data-gaze-risk='critical'] {
+  color: #ff9393;
+  font-weight: bold;
+}

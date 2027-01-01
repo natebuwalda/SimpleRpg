@@ -257,7 +257,7 @@ test('running from Venom preserves the damage and feedback on the map', () => {
   );
 });
 
-test('Petrifying Gaze and Bind combine for one round without editing stored successes', () => {
+test('Petrification persists after Bind expires without editing stored successes', () => {
   const start = against('stone-basilisk');
   if (start.classAction.kind !== 'momentum') throw Error('Expected Warrior');
   const ready = {
@@ -271,13 +271,13 @@ test('Petrifying Gaze and Bind combine for one round without editing stored succ
     },
   };
   const affected = new Battle(ready).resolveTurn('bind', { rng: miss, amount: 2 });
-  expect(new Battle(ready).previewBind(2)).toEqual(affected.turnOrder);
-  expect(affected.turnOrder.map((entry) => entry.successes)).toEqual([1, 1]);
+  expect(new Battle(ready).previewBind(2)?.map((a) => a.successes)).toEqual([3, 1]);
+  expect(affected.turnOrder.map((entry) => entry.successes)).toEqual([2, 1]);
   expect(affected.turnOrder[0].combatant).toBe('hero');
   expect(affected.initiative).toEqual(ready.initiative);
   expect(
     new Battle(affected).resolveTurn('melee', { rng: miss }).turnOrder.map((entry) => entry.successes),
-  ).toEqual([3, 3]);
+  ).toEqual([3, 2]);
 });
 
 test('Ogre Hulk changes both pools once at exactly half Health', () => {

@@ -91,14 +91,14 @@ test('Restoration checks affordability and heals from pre-cost power', () => {
   expect(s.heroHp).toBe(12);
   expect(s.classAction.currentResources).toBe(4);
 });
-test('Deliverance cleanses remaining venom, queued gaze and protects against one attack', () => {
+test('Deliverance cleanses remaining venom, Petrification and protects against one attack', () => {
   const state = start(8, 3);
   const s = new Battle({
     ...state,
-    bossEffects: { ...state.bossEffects, venomTicks: 2, gazeQueued: true },
+    bossEffects: { ...state.bossEffects, venomTicks: 2, petrification: 3 },
   }).resolveTurn('deliverance', { rng: hits(3) });
   expect(s.bossEffects.venomTicks).toBe(0);
-  expect(s.bossEffects.gazeActive).toBe(false);
+  expect(s.bossEffects.petrification).toBe(0);
   expect(s.heroHp).toBe(3);
   expect(s.classAction.currentResources).toBe(6);
   expect(new Battle(s).resolveTurn('divineLight', { rng: hits(3) }).result).toBe('defeat');
