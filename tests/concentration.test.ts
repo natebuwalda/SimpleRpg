@@ -114,7 +114,7 @@ test('only HP lost through Shield reduces Concentration, and healing does not re
 
 test('venom reduces the spell before casting and leaves ordinary Magic intact', () => {
   const battle = encounter(5);
-  const poisoned = { ...battle, bossEffects: { ...battle.bossEffects, venomTicks: 1 } };
+  const poisoned = { ...battle, bossEffects: { ...battle.bossEffects, venom: { stacks: 1, remaining: 1 } } };
   const cast = new Battle(poisoned).resolveTurn('nuke', { rng: miss });
   expect(new Battle(cast).resolveTurn('magic', { rng: miss }).lastTurn).toContainEqual(
     expect.objectContaining({ kind: 'nuke', damage: 1 }),
@@ -142,7 +142,7 @@ test('Rest forecasts only available headroom and does not tick again on a pendin
   };
   expect(new Battle({ ...state, classAction }).heroStart.concentration).toBe(1);
   expect(new Battle({ ...state, classAction, heroPending: true }).heroStart.concentration).toBe(0.86);
-  const bossEffects = { ...state.bossEffects, venomTicks: 1 };
+  const bossEffects = { ...state.bossEffects, venom: { stacks: 1, remaining: 1 } };
   expect(new Battle({ ...state, classAction, bossEffects }).heroStart.concentration).toBeCloseTo(0.86);
 });
 

@@ -8,7 +8,8 @@ import {
   canAvertEyes,
   MAX_GAZE_STACKS,
   PETRIFIED,
-  MAUL_DICE,
+  maulBonus,
+  FURY_DICE,
   OGRE_ATTACK_BONUS,
   OGRE_DEFENSE_PENALTY,
   SLYMOK_DEFENSE_SWING,
@@ -55,9 +56,12 @@ export const bossCues: Record<BossAction, string> = {
   charge: `Charge · Both rows · +${BOAR_CHARGE_DICE} Attack. Block to protect the rear from Gore.`,
   gore: 'Gore · Any attack success launches, even if blocked.',
   murk: 'Murk · Fog gathers before Acid Breath.',
+  venomSpray: 'Venom Spray · Half Attack against all allies. Any attack success adds Venom, even if blocked.',
+  burrow: 'Burrow · Untargetable underground until Impale.',
+  impale: 'Impale',
   acidBreath: 'Acid Breath · All targets · Corrosion and Harm.',
   parry: 'Parry stance · Prepares to counter a basic attack or Momentum.',
-  maul: `Maul · +${MAUL_DICE} attack dice.`,
+  maul: 'Maul',
   recover: 'Recover · Spends its turn without attacking.',
   gazeWarning: 'Warning · Gaze follows.',
   gaze: 'Petrifying Gaze',
@@ -68,17 +72,29 @@ export const bossCues: Record<BossAction, string> = {
   deflate: `Deflate · No attack. −${SLYMOK_DEFENSE_SWING} Defense dice vs your next action.`,
 };
 
-function firstRecovery({ enemy, bossTurns }: BattleState) {
-  return enemy.kind === 'boss' && enemy.bossId === 'cave-bear' && bossTurns === 1;
+function bearWarning(battle: BattleState, maul: boolean) {
+  const threshold = battle.bossEffects.nextSlumber;
+  const action = maul ? 'Maul · +' + maulBonus(battle.bossEffects) + ' attack dice' : 'Recover · No attack';
+  return action + (threshold ? ' · Slumber at ' + threshold + '% Health' : '');
 }
 function bossWarning(battle: BattleState) {
   const next = nextBossAction(battle) ?? 'attack';
+  if (next === 'maul' || next === 'recover') return bearWarning(battle, next === 'maul');
+  if (next === 'impale' && battle.enemy.kind === 'boss') {
+    const tier = battle.enemy.tier ?? 1;
+    return (
+      'Impale · Cunning + Evasion vs ' + tier + ' · On failure take ' + tier + ' + Venom damage. No Defense.'
+    );
+  }
   if (next === 'ironMaw' && battle.enemy.kind === 'boss')
     return 'Iron Maw · Prowess + Speed · Need ' + (battle.enemy.tier ?? 1) + ' successes to escape.';
   const inside = battle.bossEffects.swallowed;
   if (inside)
     return 'Digest · ' + inside.digestion + ' damage · Escape ' + inside.progress + '/' + inside.threshold;
   if (next !== 'gore') return bossCues[next];
+  return goreWarning(battle);
+}
+function goreWarning(battle: BattleState) {
   const charge = battle.bossEffects.charge;
   const squire = battle.classAction.kind === 'momentum' && battle.classAction.squire?.hp;
   const rear = squire
@@ -158,25 +174,23 @@ export function enemyDetails(battle: BattleState): {
   mechanics: string;
 } {
   const { enemy } = battle;
-  if (firstRecovery(battle))
-    return {
-      classification: 'Boss',
-      cue: '<p class="boss-notice" aria-label="Next boss action"><strong>Next</strong> · Recover into Ancestral Slumber. Two spirits approach to heal the bear.</p>',
-      mechanics: '',
-    };
+
   if (enemy.kind !== 'boss' && enemy.child)
     return { classification: enemy.row === 'front' ? 'Front row' : 'Back row', mechanics: '' };
   if (enemy.kind === 'boss') {
-    const { venomApplied, venomTicks, stitchDamage, stitchUsed, chainsBroken } = battle.bossEffects;
+    const { venom, stitchDamage, stitchUsed, chainsBroken } = battle.bossEffects;
     const pools = bossCombatPools(battle);
     const conditions = [
       ...acidDetails(battle),
+      enemy.bossId === 'cave-bear' &&
+        'Ancestral Slumber · Once each at 50% and 25% Health. Each arriving spirit restores up to a quarter of Health and adds ' +
+          FURY_DICE +
+          ' Maul dice for the rest of the fight.',
       enemy.bossId === 'ogre-hulk' &&
         'Iron Maw · Resist with Prowess + Speed. Inside, melee always hits and ignores Defense. Magic and basic Shoot work. Only your own attacks count toward escape. Digestion grows stronger every turn.',
       enemy.bossId === 'toxic-scorpion' &&
-        !venomApplied &&
-        'Venom · The first hit that deals Health damage poisons you for two turns.',
-      venomTicks > 0 &&
+        'Venom · Attack adds a stack on Health damage. Each stack deals 1 damage per turn. New stacks refresh all stacks for three turns. Impale consumes your stacks for one extra damage each on a failed save.',
+      venom &&
         !battle.heroPending &&
         `Forecast · ${new Battle(battle).heroStart.hp} Health after Aid, Shield, and the next Venom tick.`,
       enemy.bossId === 'stone-basilisk' && gazeDetails(enemy.tier),

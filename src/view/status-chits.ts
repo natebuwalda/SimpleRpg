@@ -4,6 +4,7 @@ import { spellPower } from '../game/class-combat';
 import { projectHeroStart } from '../game/battle-rules';
 import { resourceName } from '../game/combat-actions';
 import {
+  maulBonus,
   MURK_PENALTY,
   OGRE_ATTACK_BONUS,
   OGRE_DEFENSE_PENALTY,
@@ -303,6 +304,18 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
       );
   }
   addBanditEffects();
+  if (boss.ancestralFury)
+    add(
+      enemy,
+      'ancestral-fury',
+      'Ancestral Fury +' + boss.ancestralFury,
+      'Adds ' +
+        boss.ancestralFury +
+        ' attack dice to every Maul for the rest of combat. Total Maul bonus +' +
+        maulBonus(boss) +
+        ' dice.',
+      'positive',
+    );
   const addBossEffects = () => {
     if (boss.swallowed)
       add(
@@ -335,12 +348,12 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
           'negative',
         );
     }
-    if (boss.venomTicks)
+    if (boss.venom)
       add(
         hero,
         'venom',
-        `Venom · ${ticks(boss.venomTicks)}`,
-        'Deals 1 damage at the start of your turn after Aid. Shield can block it.',
+        `Venom ×${boss.venom.stacks} · ${ticks(boss.venom.remaining)}`,
+        'Deals 1 damage per stack at the start of your turn after Aid. Shield can block it.',
         'negative',
       );
     if (boss.fog)

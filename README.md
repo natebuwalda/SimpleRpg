@@ -16,6 +16,8 @@ A small browser RPG. Create a character, explore eight biomes, collect gear, and
 
 ### Iteration 42 solo playtest
 
+Toxic Scorpion cycles through Attack, Venom Spray, Burrow and Impale. Attack adds Venom on Health damage. Spray rolls half Attack (rounded up) against each ally’s full Defense, once per undead group. Any Spray success adds Venom even if blocked. Each stack deals one damage per turn, refreshing all stacks to three turns. Damage spills within the affected group. While the Scorpion is underground, use support actions or Wait. Impale targets the hero. Roll Cunning + Evasion against the wave’s gear tier. Dodge and keep your Venom, or take tier damage plus one per consumed stack, ignoring Defense.
+
 Stone Basilisk cycles through Attack, Warning and Petrifying Gaze. Roll Resistance + Willpower against the wave’s gear tier. Each missing success adds one Petrification stack, up to three per Gaze. Each stack removes 20% of your weapon Attack dice, Defense dice and initiative successes for this fight. Five stacks turn you to stone immediately. The warning shows green at 0–1, amber at 2–3 and red at 4. On the Gaze round, Avert Eyes spends your turn to avoid the roll and remove one stack, even if the Basilisk acts first. Priest Deliverance clears accumulated stacks.
 
 The Bandit Lord fights from the back row. Two Thugs guard him through Wave 3, a Thug and Enforcer through Wave 6, then an Enforcer and Raider. Defeat the Lord to scatter his guards and earn one boss reward.
@@ -226,7 +228,7 @@ Each biome has a boss room on its third map. Clear the regular monsters to open 
 
 Meet the Dire Boar in the Forest, Black Dragon in the Swamp, Bandit Lord in the Grassland, Cave Bear in the Cave, Toxic Scorpion in the Desert, Stone Basilisk in the Badlands, Flesh Golem in the Crypt, and Ogre Hulk in the Dungeon.
 
-Cave Bear enters **Ancestral Slumber** after its first Recover. Two spirits approach from the back row. They reach the bear after two and three actions respectively, each restoring up to a quarter of its maximum Health (rounded up). Even melee heroes can intercept them while the bear sleeps. Finish the bear to end the fight immediately, or deal with both spirits before Maul resumes.
+Cave Bear enters **Ancestral Slumber** at the end of a round at or below 50% Health, then again at or below 25%. Each threshold triggers once. Each arriving spirit grants **Ancestral Fury**, adding two attack dice to every subsequent Maul even if no healing was needed. Four arrivals raise the Maul bonus from +3 to +11 dice. Two spirits approach from the back row. They reach the bear after two and three actions respectively, each restoring up to a quarter of its maximum Health (rounded up). Even melee heroes can intercept them while the bear sleeps. Finish the bear to end the fight immediately, or deal with both spirits before Maul resumes.
 
 On a newly created tutorial map, defeating the three Slimes opens **Slymok**'s optional room. When Slymok falls, Sly guards the front and Mok can heal Sly once from the back. Tap a reachable target to switch for free. A ranged or Magic weapon lets you attack Mok immediately. Melee heroes can reach Mok after Sly falls or while using Assassin Stealth. Defeat both for 1 XP, 1–3 gold, and a Tier 1 Rare item, or take **Find in next biome** to continue. Older tutorials keep their original layout.
 

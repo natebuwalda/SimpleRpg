@@ -367,6 +367,7 @@ export class GameScene extends Phaser.Scene {
     const foes = opponents(battle);
     const actors = new Map<Actor, Phaser.GameObjects.Image>();
     if (this.heroSprite) actors.set('hero', this.heroSprite);
+    if (battle.bossEffects.burrowed) this.bossSprite?.setVisible(true);
     if (this.bossSprite?.visible) actors.set('enemy', this.bossSprite);
     for (const [index, sprite] of this.monsterSprites.entries()) {
       if (!sprite.visible) continue;
@@ -641,6 +642,7 @@ export class GameScene extends Phaser.Scene {
     if (bossId) {
       canvas?.setAttribute('aria-description', `Battle scene. Boss: ${BOSSES[bossId].name}.`);
       this.drawBattleBoss(g, bossId, enemyGround);
+      this.drawBurrow(g, state, enemyGround, canvas);
     } else if (species) {
       const { x, y } = battleSpriteOrigin(enemyGround, BATTLE_ENEMY_SIZE, MONSTER_BATTLE_FEET);
       g.fillStyle(0x152c29, 0.55).fillEllipse(enemyGround.x, enemyGround.y - 2, 38, 7);
@@ -656,6 +658,20 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private drawBurrow(
+    g: Graphics,
+    state: BattleSceneState,
+    enemyGround: Position,
+    canvas: HTMLElement | null,
+  ) {
+    if (state.kind === GameStateKind.Battle && state.battle.bossEffects.burrowed) {
+      this.bossSprite?.setVisible(false);
+      const { x, y } = enemyGround;
+      g.fillStyle(0x92643c).fillEllipse(x, y - 3, 46, 11);
+      g.fillStyle(0x301e19).fillEllipse(x, y - 3, 36, 7);
+      canvas?.setAttribute('aria-description', 'Toxic Scorpion underground.');
+    }
+  }
   private drawBattleBoss(g: Graphics, bossId: BossId, enemyGround: Position) {
     const texture = `boss-battle-${bossId}`;
     const frame = this.textures.exists(texture) ? this.textures.getFrame(texture) : undefined;

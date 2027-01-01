@@ -1,3 +1,4 @@
+import type { Venom } from './scorpion';
 import type { ConsumableId } from './consumables';
 import type { Corrosion } from './acid';
 import type { BossId } from './bosses';
@@ -14,6 +15,9 @@ type PatternAction =
   | 'digest'
   | 'murk'
   | 'acidBreath'
+  | 'venomSpray'
+  | 'burrow'
+  | 'impale'
   | 'pickpocket'
   | 'banditUse'
   | 'parry'
@@ -25,7 +29,10 @@ type PatternAction =
   | 'deflate';
 export type BossAction = PatternAction | 'stitchPrep' | 'stitchHeal' | 'stitchInterrupted';
 export const BOAR_CHARGE_DICE = 4;
-export const MAUL_DICE = 3;
+export const FURY_DICE = 2;
+export function maulBonus(effects: BattleState['bossEffects']) {
+  return 3 + effects.ancestralFury;
+}
 export const MURK_PENALTY = 2;
 export const PETRIFIED = 5;
 export const MAX_GAZE_STACKS = 3;
@@ -44,14 +51,16 @@ export function freshBossEffects() {
     acid: undefined as Corrosion | undefined,
     charge: undefined as
       { front: 'hero' | 'death-knight'; frontHurt: boolean; rearHurt: boolean } | undefined,
+    nextSlumber: 50 as 50 | 25 | null,
+    ancestralFury: 0,
     airborne: false,
     fog: false,
     loot: undefined as ConsumableId | undefined,
     banditAttack: 0,
     banditDefense: 0,
     parry: false,
-    venomApplied: false,
-    venomTicks: 0,
+    venom: undefined as Venom | undefined,
+    burrowed: false,
     petrification: 0,
     stitchUsed: false,
     stitchDamage: null as number | null,
@@ -71,8 +80,6 @@ type BossStrategy = (turn: BossTurn) => BossAction;
 function cycle(pattern: readonly [PatternAction, ...PatternAction[]]): BossStrategy {
   return ({ bossTurns }) => pattern[bossTurns % pattern.length] ?? pattern[0];
 }
-
-const attack: BossStrategy = () => 'attack';
 
 const strategies: Record<BossId, BossStrategy> = {
   'dire-boar': cycle(['attack', 'windUp', 'charge', 'gore']),
@@ -96,7 +103,7 @@ const strategies: Record<BossId, BossStrategy> = {
     if (bossEffects.swallowed) return 'digest';
     return bossEffects.chainsBroken ? bossEffects.ogreNext : 'attack';
   },
-  'toxic-scorpion': attack,
+  'toxic-scorpion': cycle(['attack', 'venomSpray', 'burrow', 'impale']),
   'flesh-golem'({ enemyHp, maxHp, hpBeforeTurn, bossEffects }) {
     if (bossEffects.stitchDamage !== null)
       return bossEffects.stitchDamage >= STITCH_INTERRUPT ? 'stitchInterrupted' : 'stitchHeal';

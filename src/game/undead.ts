@@ -1,3 +1,4 @@
+import type { VenomTarget } from './scorpion';
 import type { Corrodible } from './acid';
 import type { CharacterData } from './character';
 import type { BattleClassAction } from './types';
@@ -77,11 +78,12 @@ export type Servant = {
   airborne?: boolean;
   empowered?: number;
 };
-export type Company = Corrodible & {
-  kind: UndeadKind;
-  units: Servant[];
-  suppressed?: Pick<ArmyGroup, 'capacity' | 'health'>;
-};
+export type Company = Corrodible &
+  VenomTarget & {
+    kind: UndeadKind;
+    units: Servant[];
+    suppressed?: Pick<ArmyGroup, 'capacity' | 'health'>;
+  };
 export type Host = { groups: Company[]; haunt: number; interpose: boolean };
 export type Necromancer = Extract<BattleClassAction, { kind: 'nuke' }> & { host: Host };
 export function isNecromancer(a: BattleClassAction): a is Necromancer {

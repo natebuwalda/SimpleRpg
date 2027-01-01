@@ -102,6 +102,7 @@ export type TurnRolls = readonly ({ opponent?: 'Bandit Lord' | 'Slymok' | 'Cave 
       kind: 'attack';
       attacker: Combatant;
       acid?: true;
+      spray?: true;
       insideMelee?: true;
       roll: OpposedRoll;
       resourceGain?: number;
@@ -142,13 +143,21 @@ export type TurnRolls = readonly ({ opponent?: 'Bandit Lord' | 'Slymok' | 'Cave 
   | { kind: 'momentum'; stacks: bigint; cost: number; currentResources: number }
   | { kind: 'cower' }
   | { kind: 'squireAttack'; bravery: boolean; roll: OpposedRoll; damage: number }
-  | { kind: 'squireHit'; acid?: true; roll: OpposedRoll; damage: number; fallen?: boolean }
+  | { kind: 'squireHit'; acid?: true; spray?: true; roll: OpposedRoll; damage: number; fallen?: boolean }
   | { kind: 'intercept' }
   | { kind: 'reprisal'; stacks: bigint }
   | { kind: 'squireRevived'; hp: number }
   | { kind: 'standFirm'; hero: number; squire: number }
   | { kind: 'squireHeal'; amount: number }
-  | { kind: 'hostHit'; acid?: true; type: UndeadKind; roll: OpposedRoll; damage: number; fallen: number }
+  | {
+      kind: 'hostHit';
+      acid?: true;
+      spray?: true;
+      type: UndeadKind;
+      roll: OpposedRoll;
+      damage: number;
+      fallen: number;
+    }
   | {
       kind: 'servant';
       type: UndeadKind;
@@ -202,6 +211,7 @@ export type TurnRolls = readonly ({ opponent?: 'Bandit Lord' | 'Slymok' | 'Cave 
   | { kind: 'banditRecovery'; item: ConsumableId }
   | { kind: 'guardsFlee' }
   | { kind: 'bossWindUp' }
+  | { kind: 'bossMaul'; bonus: number }
   | { kind: 'bossCharge'; bonus: number }
   | { kind: 'bossGore'; rear: boolean }
   | { kind: 'knightInterpose' }
@@ -214,16 +224,34 @@ export type TurnRolls = readonly ({ opponent?: 'Bandit Lord' | 'Slymok' | 'Cave 
         | 'bossFogCleared'
         | 'bossParry'
         | 'bossCounter'
-        | 'bossMaul'
         | 'bossRecover'
-        | 'bossVenomApplied'
+        | 'venomSpray'
+        | 'burrow'
+        | 'wait'
+        | 'emerge'
         | 'bossGazeWarning'
         | 'bossStitchPrep'
         | 'bossStitchInterrupted'
         | 'bossBreakChains';
     }
   | {
+      kind: 'bossVenomApplied';
+      target: import('./acid').AcidTarget;
+      stacks: number;
+    }
+  | {
+      kind: 'impale';
+      roll: PoolRoll;
+      tier: number;
+      consumed: number;
+      damage: number;
+      absorbed: number;
+      deferred: boolean;
+    }
+  | {
       kind: 'bossVenomTick';
+      target: import('./acid').AcidTarget;
+      fallen?: number;
       priestProtection?: boolean;
       damage: number;
       absorbed: number;

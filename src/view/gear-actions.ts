@@ -46,7 +46,7 @@ export function gearActionsPanel(battle: BattleState, bindDraft: string, enemyNa
       <p id="${affix}-reason" class="action-reason" ${reason ? '' : 'hidden'}>${reason ?? ''}</p></div>`;
   });
   const projectedBalance = `${currentResources} ${resource}`;
-  const forecast = battle.bossEffects.venomTicks
+  const forecast = battle.bossEffects.venom
     ? `Projected balance at turn start: ${projectedBalance}.`
     : `Growth brings you to ${projectedBalance} at turn start.`;
   const projection =

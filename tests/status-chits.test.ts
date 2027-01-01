@@ -19,9 +19,13 @@ test('chits show current stacks, ticks and boss effects on their affected side',
     activeBind: 1,
     classAction: { ...battle.classAction, stacks: 3n },
     effects: { aid: { tier: 2, remaining: 1 }, harm: { tier: 3, remaining: 2 } },
-    bossEffects: { ...battle.bossEffects, venomTicks: 1 },
+    bossEffects: { ...battle.bossEffects, venom: { stacks: 1, remaining: 1 } },
   });
-  expect(effects.hero.map((chit) => chit.label)).toEqual(['Momentum ×3', 'Aid · 1 tick', 'Venom · 1 tick']);
+  expect(effects.hero.map((chit) => chit.label)).toEqual([
+    'Momentum ×3',
+    'Aid · 1 tick',
+    'Venom ×1 · 1 tick',
+  ]);
   expect(effects.enemy.map((chit) => chit.label)).toEqual(['Harm · 2 ticks', 'Bind · this round']);
   const rogue = createBattle({
     heroHp: 5,

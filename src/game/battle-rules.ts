@@ -1,3 +1,4 @@
+import { undergroundOnHeroTurn, needsTarget } from './scorpion';
 import { corrodedDefense } from './acid';
 import { heroPosition, reachableTargets } from './formation';
 import { raging, rageReason } from './rage';
@@ -59,7 +60,7 @@ export function projectHeroStart({
     : currentResources;
   const ongoing = incomingDamage(
     { ...classAction, currentResources: resources },
-    bossEffects?.acid?.harm?.tier ?? (bossEffects?.venomTicks ? 1 : 0),
+    bossEffects?.acid?.harm?.tier ?? bossEffects?.venom?.stacks ?? 0,
   );
   return {
     aid,
@@ -98,6 +99,9 @@ export function combatCommandUnavailableReason(
   slot?: StudySlot,
 ): string | null {
   if (state.result !== 'active') return 'The encounter has ended.';
+  const hidden = undergroundOnHeroTurn(state);
+  if (command === 'wait') return hidden ? null : 'The target is above ground.';
+  if (hidden && needsTarget(command, slot)) return 'The Scorpion is underground.';
   if (command === 'avertEyes')
     return canAvertEyes(state) ? null : 'Only available against an incoming Petrifying Gaze.';
   if (command === 'land') return state.bossEffects.airborne ? null : 'You are already on the ground.';

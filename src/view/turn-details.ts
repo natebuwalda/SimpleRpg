@@ -11,7 +11,7 @@ import { CLASS_ACTION_DEFINITIONS } from '../game/combat-actions';
 import type { PoolRoll } from '../game/dice';
 import {
   PETRIFIED,
-  MAUL_DICE,
+  FURY_DICE,
   MURK_PENALTY,
   OGRE_ATTACK_BONUS,
   OGRE_DEFENSE_PENALTY,
@@ -89,7 +89,7 @@ const descriptions: TurnVisitor = {
     return 'Slymok splits! Mok can heal Sly once.';
   },
   slumber() {
-    return 'Ancestral Slumber · Intercept the spirits before they heal Cave Bear, or finish the bear.';
+    return 'Ancestral Slumber · Intercept the spirits before they heal and empower Cave Bear, or finish the bear.';
   },
   wake() {
     return 'Cave Bear wakes. Maul is next.';
@@ -97,7 +97,12 @@ const descriptions: TurnVisitor = {
   spiritStep(entry) {
     return entry.remaining
       ? entry.opponent + ' approaches · ' + entry.remaining + ' left.'
-      : entry.opponent + ' reaches Cave Bear · ' + entry.healed + ' Health restored.';
+      : entry.opponent +
+          ' reaches Cave Bear · ' +
+          entry.healed +
+          ' Health restored. Ancestral Fury +' +
+          FURY_DICE +
+          ' Maul dice.';
   },
   mendSly() {
     return 'Mok heals Sly for 1 Health.';
@@ -507,17 +512,56 @@ const descriptions: TurnVisitor = {
   bossCounter(_entry, { enemyName }) {
     return `${enemyName} counters your basic attack.`;
   },
-  bossMaul(_entry, { enemyName }) {
-    return `${enemyName} uses Maul with +${MAUL_DICE} attack dice.`;
+  bossMaul({ bonus }, { enemyName }) {
+    return `${enemyName} uses Maul with +${bonus} attack dice.`;
   },
   bossRecover(_entry, { enemyName }) {
     return `${enemyName} recovers and skips its attack.`;
   },
-  bossVenomApplied(_entry, { enemyName }) {
-    return `${enemyName} applies Venom for your next two turns.`;
+  venomSpray() {
+    return 'Venom Spray · All allies defend separately.';
+  },
+  burrow() {
+    return 'Toxic Scorpion burrows out of reach.';
+  },
+  emerge() {
+    return 'Toxic Scorpion emerges beneath you.';
+  },
+  wait() {
+    return 'You wait for the Scorpion to emerge.';
+  },
+  impale({ roll, tier, consumed, damage, absorbed, deferred }, { health }) {
+    const save = 'Impale · ' + roll.successes + ' vs ' + tier + ' · ';
+    if (roll.successes >= tier) return save + 'Dodged!';
+    return (
+      save +
+      health('monster-damage', damage, damage + (deferred ? ' Debt' : ' damage')) +
+      '. Consumed ' +
+      consumed +
+      ' Venom.' +
+      (absorbed ? ' Absorbed ' + absorbed + '.' : '')
+    );
+  },
+  bossVenomApplied({ target, stacks }) {
+    return targetName(target) + ' · Venom ×' + stacks + ' for three turns.';
   },
   bossVenomTick(entry, { health }) {
-    return `Venom: ${health('monster-damage', entry.damage, `${entry.damage} damage`)}. ${entry.remaining} ticks left.${entry.absorbed && !entry.priestProtection ? ' Shield absorbed the tick.' : ''}${entry.resourceGain ? ' Gained 1 Stamina.' : ''}`;
+    const fallen = entry.fallen
+      ? entry.target === 'squire'
+        ? ' Squire incapacitated.'
+        : ' ' + entry.fallen + ' destroyed.'
+      : '';
+    return (
+      targetName(entry.target) +
+      ' · Venom · ' +
+      health('monster-damage', entry.damage, entry.damage + ' damage') +
+      '. ' +
+      entry.remaining +
+      ' ticks left.' +
+      (entry.absorbed && !entry.priestProtection ? ' Shield absorbed ' + entry.absorbed + '.' : '') +
+      (entry.resourceGain ? ' Gained 1 Stamina.' : '') +
+      fallen
+    );
   },
   bossGazeWarning(_entry, { enemyName }) {
     return `${enemyName} fixes its gaze on you. Petrifying Gaze is next.`;
@@ -758,6 +802,9 @@ const descriptions: TurnVisitor = {
 const rolls: Partial<TurnVisitor> = {
   pickpocket(entry, context) {
     return diceText('Cunning + Detection', entry.roll) + '<p>' + context.describe(entry) + '</p>';
+  },
+  impale(entry, context) {
+    return diceText('Cunning + Evasion', entry.roll) + '<p>' + context.describe(entry) + '</p>';
   },
   bossGaze(entry, context) {
     return diceText('Resistance + Willpower', entry.roll) + '<p>' + context.describe(entry) + '</p>';

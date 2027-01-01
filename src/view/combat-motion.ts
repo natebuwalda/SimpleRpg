@@ -40,7 +40,7 @@ function attackCue(entry: Entry, weapon: OffensiveAction, enemy: Actor): Cue | u
     case 'attack': {
       const hero = entry.attacker === 'hero';
       return strike(
-        hero ? weapon : entry.acid ? 'acid' : 'melee',
+        hero ? weapon : entry.acid || entry.spray ? 'acid' : 'melee',
         hero ? 'hero' : enemy,
         hero ? enemy : 'hero',
         entry.roll.damage - (entry.absorbed ?? 0),
@@ -51,7 +51,7 @@ function attackCue(entry: Entry, weapon: OffensiveAction, enemy: Actor): Cue | u
       return strike('melee', 'squire', enemy, entry.damage, entry.roll.attack.successes);
     case 'squireHit':
       return strike(
-        entry.acid ? 'splash' : 'melee',
+        entry.acid || entry.spray ? 'splash' : 'melee',
         enemy,
         'squire',
         entry.damage,
@@ -59,7 +59,7 @@ function attackCue(entry: Entry, weapon: OffensiveAction, enemy: Actor): Cue | u
       );
     case 'hostHit':
       return strike(
-        entry.acid ? 'splash' : 'melee',
+        entry.acid || entry.spray ? 'splash' : 'melee',
         enemy,
         entry.type,
         entry.damage,
@@ -159,7 +159,9 @@ function effectCue(entry: Entry, enemy: Actor): Cue | undefined {
     case 'poison':
       return tick('poison', entry.damage, enemy);
     case 'bossVenomTick':
-      return tick('poison', entry.damage, 'hero');
+      return tick('poison', entry.damage, entry.target);
+    case 'impale':
+      return strike('melee', 'enemy', 'hero', entry.damage, entry.roll.successes >= entry.tier ? 0 : 1);
     case 'split':
       return { kind: 'split', from: 'enemy', to: 'enemy', label: '' };
     case 'shadowstep':

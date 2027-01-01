@@ -67,7 +67,7 @@ export type ClassAction =
   | 'prepare'
   | 'study';
 export type CombatCommand =
-  OffensiveAction | ClassAction | GearAffix | 'run' | 'land' | 'avertEyes' | 'openingPrepare';
+  OffensiveAction | ClassAction | GearAffix | 'run' | 'land' | 'wait' | 'avertEyes' | 'openingPrepare';
 export const CombatCommand = {
   Melee: 'melee',
   Magic: 'magic',
@@ -137,6 +137,7 @@ export const CombatCommand = {
   Bind: 'bind',
   Run: 'run',
   Land: 'land',
+  Wait: 'wait',
   AvertEyes: 'avertEyes',
   OpeningPrepare: 'openingPrepare',
 } as const satisfies { [K in CombatCommand as Capitalize<K>]: K };

@@ -1,3 +1,4 @@
+import type { VenomTarget } from './scorpion';
 import type { Corrodible } from './acid';
 import { rollPool, type RandomSource } from './dice';
 import { unitStats, isNecromancer, type Company, type Servant } from './undead';
@@ -5,7 +6,8 @@ import type { BattleClassAction, CharacterData, InitiativeResult, TurnOrder } fr
 import type { MonsterStats } from './monsters';
 
 export type Squire = Omit<MonsterStats, 'xp'> &
-  Corrodible & {
+  Corrodible &
+  VenomTarget & {
     hp: number;
     successes: number;
     airborne?: boolean;

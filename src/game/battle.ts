@@ -1,3 +1,4 @@
+import { applyVenom, tickVenom, type VenomTarget } from './scorpion';
 import { pickpocket, usePlunder } from './bandits';
 import { corrodedDefense, corrode, tickAcid, type AcidTarget, type Corrodible } from './acid';
 import {
@@ -54,7 +55,7 @@ import {
   petrifiedPool,
   PETRIFIED,
   MAX_GAZE_STACKS,
-  MAUL_DICE,
+  maulBonus,
   SLYMOK_DEFENSE_SWING,
   STITCH_HEAL,
   STITCH_INTERRUPT,
@@ -368,12 +369,13 @@ function playRound(
     hitSquire(rollOpposed(attack, corrodedDefense(squire.defense, squire), rng));
     return true;
   }
-  function hitSquire(roll: OpposedRoll, acid?: true) {
+  function hitSquire(roll: OpposedRoll, area?: 'acid' | 'spray') {
     if (!squire?.hp) return;
     const damage = Math.min(squire.hp, roll.damage);
     squire.hp -= damage;
-    rolls.push({ kind: 'squireHit', ...(acid && { acid }), roll, damage, fallen: !squire.hp });
-    if (acid && squire.hp) applyAcid('squire', squire, damage);
+    rolls.push({ kind: 'squireHit', ...(area && { [area]: true }), roll, damage, fallen: !squire.hp });
+    if (squire.hp) afterHit('squire', squire, roll, damage, area);
+    else delete squire.venom;
   }
   function lineKnight() {
     if (!isNecromancer(classAction) || !classAction.concentration || !classAction.host.interpose) return;
@@ -426,7 +428,10 @@ function playRound(
     const rearHurt = hitRear();
     effects.charge = mode === 'charge' ? { front, frontHurt, rearHurt } : undefined;
   }
-  const enemyAttack = (bonus: number, mode: 'normal' | 'scripted' | 'acidBreath' | 'charge' | 'gore') => {
+  const enemyAttack = (
+    bonus: number,
+    mode: 'normal' | 'scripted' | 'spray' | 'acidBreath' | 'charge' | 'gore',
+  ) => {
     const pools = bossCombatPools({ enemy: foe.enemy, bossEffects: foe.bossEffects });
     const attack = Math.min(
       MAX_COMBAT_POOL,
@@ -443,6 +448,9 @@ function playRound(
         attackHost(host, caster(), concentration, Math.max(0, attack - reduction), rng);
       if (hit) {
         rolls.push(hit);
+        const group = host.groups.find((g) => g.kind === hit.type)!;
+        if (group.units.some((u) => u.hp)) afterHit(hit.type, group, hit.roll, hit.damage);
+        else delete group.venom;
         return;
       }
     }
@@ -459,7 +467,8 @@ function playRound(
             .defense + inspiration;
     const champion = state.baseCharacter.specialization === 'champion';
     if (mode === 'charge' || mode === 'gore') return boarLine(mode, power, defense, champion);
-    if (mode === 'acidBreath') return acidBreath(power, defense, champion);
+    if (mode === 'acidBreath' || mode === 'spray')
+      return areaAttack(power, defense, champion, mode === 'spray' ? 'spray' : 'acid');
     hitHero(
       rollOpposed(
         power,
@@ -470,13 +479,13 @@ function playRound(
       ),
     );
   };
-  function acidBreath(power: number, defense: number, champion: boolean) {
-    const attack = rollPool(power, rng);
+  function areaAttack(power: number, defense: number, champion: boolean, area: 'acid' | 'spray') {
+    const attack = rollPool(area === 'spray' ? Math.ceil(power / 2) : power, rng);
     const defend = (pool: number, recursive = false) => defendAgainst(attack, pool, rng, recursive);
     // Snapshot defenses before injuries change Concentration or trigger Wounded Distraction.
     const army = isNecromancer(classAction) ? classAction : undefined;
-    hitHero(defend(defense, champion), true);
-    if (squire?.hp) hitSquire(defend(corrodedDefense(squire.defense, squire)), true);
+    hitHero(defend(defense, champion), area);
+    if (squire?.hp) hitSquire(defend(corrodedDefense(squire.defense, squire)), area);
     if (!army) return;
     for (const group of army.host.groups) {
       const unit = group.units.find((u) => u.hp > 0);
@@ -487,38 +496,38 @@ function playRound(
       const hit = spillDamage({ group, unit }, roll.damage);
       rolls.push({
         kind: 'hostHit',
-        acid: true,
+        [area]: true,
         type: group.kind,
         roll,
         ...hit,
       });
-      if (group.units.some((u) => u.hp)) applyAcid(group.kind, group, hit.damage);
+      if (group.units.some((u) => u.hp)) afterHit(group.kind, group, roll, hit.damage, area);
+      else delete group.venom;
     }
   }
-  function hitHero(roll: OpposedRoll, acid?: true) {
+  function hitHero(roll: OpposedRoll, area?: 'acid' | 'spray') {
     const hpBefore = heroHp;
     const { damage, ...hit } = hurtHero(roll.damage);
-    rolls.push({ kind: 'attack', attacker: 'enemy', ...(acid && { acid }), roll, ...hit });
+    rolls.push({ kind: 'attack', attacker: 'enemy', ...(area && { [area]: true }), roll, ...hit });
     if (damage > 0 && classAction.kind === 'nuke' && classAction.slots.retribution) {
       const added = classAction.slots.retribution;
       const total = (classAction.bombs ?? 0) + added;
       classAction = { ...classAction, bombs: total };
       rolls.push({ kind: 'arcaneBomb', added, total });
     }
-    if (acid && heroHp > 0) applyAcid('hero', foe.bossEffects, hpBefore - heroHp);
-    applyVenom(damage);
+    if (heroHp > 0) afterHit('hero', foe.bossEffects, roll, hpBefore - heroHp, area);
   }
-  function applyVenom(damage: number) {
-    if (
-      foe.enemy.kind === 'boss' &&
-      foe.enemy.bossId === 'toxic-scorpion' &&
-      damage > 0 &&
-      heroHp > 0 &&
-      !foe.bossEffects.venomApplied
-    ) {
-      foe.bossEffects.venomApplied = true;
-      foe.bossEffects.venomTicks = 2;
-      rolls.push({ kind: 'bossVenomApplied' });
+  function afterHit(
+    target: AcidTarget,
+    status: Corrodible & VenomTarget,
+    roll: OpposedRoll,
+    damage: number,
+    area?: 'acid' | 'spray',
+  ) {
+    if (area === 'acid') return applyAcid(target, status, damage);
+    if (foe.enemy.kind !== 'boss' || foe.enemy.bossId !== 'toxic-scorpion') return;
+    if (area === 'spray' ? roll.attack.successes > 0 : damage > 0) {
+      rolls.push({ kind: 'bossVenomApplied', target, stacks: applyVenom(status) });
     }
   }
   let priority = false;
@@ -556,11 +565,11 @@ function playRound(
         rolls.push({ kind: 'acidHarm', target: 'hero', damage, remaining: harm.remaining });
         if (!heroHp) return true;
       }
-      if (foe.bossEffects.venomTicks) {
-        const hit = hurtHero(1, false);
-        foe.bossEffects.venomTicks--;
-        rolls.push({ kind: 'bossVenomTick', ...hit, remaining: foe.bossEffects.venomTicks });
-        if (heroHp === 0) return true;
+      const venom = tickVenom(foe.bossEffects);
+      if (venom) {
+        const hit = hurtHero(venom.stacks, false);
+        rolls.push({ kind: 'bossVenomTick', target: 'hero', ...hit, remaining: venom.remaining });
+        if (!heroHp) return true;
       }
       if (classAction.kind === 'nuke' && classAction.slots.rest)
         classAction = {
@@ -784,7 +793,7 @@ function playRound(
     if (entry.kind === 'priest') {
       heroHp += entry.healing;
       if (entry.command === 'deliverance') {
-        foe.bossEffects.venomTicks = 0;
+        foe.bossEffects.venom = undefined;
         foe.bossEffects.fog = false;
         foe.bossEffects.petrification = 0;
       }
@@ -894,6 +903,12 @@ function playRound(
       };
   }
   function performHeroAction(): BattleState | undefined {
+    if (command === 'wait') {
+      // Stealth can cancel a faster Scorpion’s Burrow. Let the hero act instead.
+      if (!foe.bossEffects.burrowed) return pendingTurn();
+      rolls.push({ kind: 'wait' });
+      return;
+    }
     if (command === 'avertEyes') {
       const removed = Number(foe.bossEffects.petrification > 0);
       foe.bossEffects.petrification -= removed;
@@ -973,7 +988,7 @@ function playRound(
       foe.monsterEffects.regeneration = remaining === 2 ? 1 : 0;
       rolls.push({ kind: 'monsterRegenerating', healed, remaining: foe.monsterEffects.regeneration });
     }
-    if (classAction.kind === 'nuke' && classAction.slots.immolation) {
+    if (!foe.bossEffects.burrowed && classAction.kind === 'nuke' && classAction.slots.immolation) {
       const before = foe.hp;
       const roll = rollPool(auraDice(classAction.slots.immolation, classAction.concentration), rng);
       if (roll.successes) hurtEnemy(1);
@@ -996,7 +1011,14 @@ function playRound(
       else foe.effects.poison = { tier, stacks, remaining: remaining - 1 };
       if (!foe.hp) return 'victory';
     }
-    return enemyAction(hpBeforeTurn);
+    // Even a pinned or distracted Scorpion resurfaces on schedule.
+    if (!foe.bossEffects.burrowed) return enemyAction(hpBeforeTurn);
+    foe.bossEffects.burrowed = false;
+    rolls.push({ kind: 'emerge' });
+    const before = foe.bossTurns;
+    const result = enemyAction(hpBeforeTurn);
+    if (before === foe.bossTurns) foe.bossTurns++;
+    return result;
   }
 
   function enemyAction(hpBeforeTurn: number): BattleState['result'] {
@@ -1082,6 +1104,18 @@ function playRound(
     }
     return heroHp ? 'active' : 'defeat';
   }
+  function impale(): BattleState['result'] {
+    const hero = caster();
+    const roll = rollPool(hero.attributes.cunning + hero.skills.evasion, rng);
+    const tier = bossTier();
+    const resisted = roll.successes >= tier;
+    const consumed = resisted ? 0 : (foe.bossEffects.venom?.stacks ?? 0);
+    if (!resisted) foe.bossEffects.venom = undefined;
+    const deferred = raging(classAction);
+    const { damage, absorbed } = resisted ? { damage: 0, absorbed: 0 } : hurtHero(tier + consumed, false);
+    rolls.push({ kind: 'impale', roll, tier, consumed, damage, absorbed, deferred });
+    return heroHp ? 'active' : 'defeat';
+  }
   function petrifyingGaze(): BattleState['result'] {
     // Commands are chosen before initiative resolves, even when the Basilisk acts first.
     if (command === 'avertEyes') return 'active';
@@ -1106,6 +1140,7 @@ function playRound(
       hpBeforeTurn,
     );
     if (bossAction) foe.bossTurns++;
+    const bonus = bossAction === 'maul' ? maulBonus(foe.bossEffects) : 0;
     switch (bossAction) {
       case 'digest':
         return digest();
@@ -1121,6 +1156,16 @@ function playRound(
       case 'windUp':
         rolls.push({ kind: 'bossWindUp' });
         return 'active';
+      case 'venomSpray':
+        rolls.push({ kind: 'venomSpray' });
+        enemyAttack(0, 'spray');
+        return heroHp ? 'active' : 'defeat';
+      case 'burrow':
+        foe.bossEffects.burrowed = true;
+        rolls.push({ kind: 'burrow' });
+        return 'active';
+      case 'impale':
+        return impale();
       case 'acidBreath':
         rolls.push({ kind: 'bossAcidBreath' });
         enemyAttack(0, 'acidBreath');
@@ -1167,7 +1212,7 @@ function playRound(
         rolls.push({ kind: 'bossStitchInterrupted' });
         break;
       case 'maul':
-        rolls.push({ kind: 'bossMaul' });
+        rolls.push({ kind: 'bossMaul', bonus });
         break;
       case 'charge':
         rolls.push({ kind: 'bossCharge', bonus: BOAR_CHARGE_DICE });
@@ -1177,14 +1222,12 @@ function playRound(
         enemyAttack(0, 'gore');
         return heroHp ? 'active' : 'defeat';
     }
-    enemyAttack(
-      bossAction === 'maul' ? MAUL_DICE : 0,
-      bossAction && bossAction !== 'attack' ? 'scripted' : 'normal',
-    );
+    enemyAttack(bonus, bossAction && bossAction !== 'attack' ? 'scripted' : 'normal');
     return heroHp === 0 ? 'defeat' : 'active';
   }
 
   function resolveSpell() {
+    if (foe.bossEffects.burrowed) return false;
     if (classAction.kind !== 'nuke' || !classAction.casting) return false;
     const kind = classAction.casting;
     const baseDamage = spellPower(classAction, classAction.concentration);
@@ -1215,6 +1258,13 @@ function playRound(
     } else foe.bossEffects.swallowed = { ...swallowed, progress };
     return result;
   }
+  function resolveTorment() {
+    const torment = pactPower(classAction, 'torment');
+    if (torment && foe.hp > 0 && !foe.bossEffects.burrowed) {
+      const roll = rollOpposed(torment, targetDefense(), rng);
+      rolls.push({ kind: 'torment', roll, damage: hurtEnemy(roll.damage) });
+    }
+  }
   function takeHeroAction(): BattleState['result'] | BattleState {
     if (startHeroTurn()) return 'defeat';
     if (foe.bossEffects.airborne) {
@@ -1240,11 +1290,7 @@ function playRound(
     const pending = performHeroAction();
     if (pending) return pending;
     if (!heroHp) return 'defeat';
-    const torment = pactPower(classAction, 'torment');
-    if (torment && foe.hp > 0) {
-      const roll = rollOpposed(torment, targetDefense(), rng);
-      rolls.push({ kind: 'torment', roll, damage: hurtEnemy(roll.damage) });
-    }
+    resolveTorment();
     if (finishHeroTurn()) return 'defeat';
     return foe.hp === 0 ? 'victory' : 'active';
   }
@@ -1349,6 +1395,24 @@ function playRound(
       rolls.push({ kind: 'landing', target: 'squire', damage, fallen: Number(!squire.hp) });
       return 'active';
     }
+    const venom = tickVenom(squire);
+    if (venom) {
+      const damage = Math.min(squire.hp, venom.stacks);
+      squire.hp -= damage;
+      rolls.push({
+        kind: 'bossVenomTick',
+        target: 'squire',
+        remaining: venom.remaining,
+        damage,
+        fallen: Number(!squire.hp),
+        absorbed: 0,
+        resourceGain: 0,
+      });
+      if (!squire.hp) {
+        delete squire.venom;
+        return 'active';
+      }
+    }
     const harm = tickAcid(squire);
     if (harm) {
       const damage = Math.min(squire.hp, harm.tier);
@@ -1367,6 +1431,7 @@ function playRound(
       rolls.push({ kind: 'squireHeal', amount: recover(Math.ceil(maxHeroHp / 5)) });
       return 'active';
     }
+    if (foe.bossEffects.burrowed) return 'active';
     const move = chooseSquireMove(squire, rng);
     if (move === 'Cower') {
       rolls.push({ kind: 'cower' });
@@ -1398,6 +1463,19 @@ function playRound(
         ...spillDamage({ group, unit }, harm.tier),
       });
     }
+    if (group.venom && !rolls.some((e) => e.kind === 'bossVenomTick' && e.target === group.kind)) {
+      const venom = tickVenom(group)!;
+      rolls.push({
+        kind: 'bossVenomTick',
+        target: group.kind,
+        remaining: venom.remaining,
+        absorbed: 0,
+        resourceGain: 0,
+        ...spillDamage({ group, unit }, venom.stacks),
+      });
+      if (!group.units.some((u) => u.hp)) delete group.venom;
+    }
+    if (foe.bossEffects.burrowed || !unit.hp) return 'active';
     const entry = servantTurn(actor, {
       host: classAction.host,
       hero: caster(),

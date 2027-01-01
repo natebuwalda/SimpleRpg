@@ -57,6 +57,7 @@ export function commandHost(action: Necromancer, command: HostCommand, type: Und
 
   unit.hp = 0;
   unit.corpse = true;
+  if (!living(group)) delete group.venom;
   const gain = sacrificeGain(action, type, action.currentResources, action.concentration);
   action.currentResources += gain.mana;
   action.concentration += gain.focus;

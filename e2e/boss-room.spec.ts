@@ -540,6 +540,30 @@ for (const biome of BIOME_IDS) {
       await expect(cue).toContainText('0/5');
       await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Removed one stack');
     }
+    if (biome === 'desert') {
+      await attack(page, Array(80).fill(1));
+      await expect(cue).toContainText('Venom Spray');
+      await attack(page, Array(80).fill(1));
+      await expect(cue).toContainText('Burrow');
+      const wait = page.getByRole('button', { name: 'Wait', exact: true });
+      const beforeBurrow = await wait.isVisible();
+      const pass = async () => {
+        await expect(wait).toBeInViewport({ ratio: 1 });
+        await setCombatFaces(page, Array(80).fill(1));
+        await wait.tap();
+      };
+      if (beforeBurrow) await pass();
+      else await attack(page, Array(80).fill(1));
+      await expect(cue).toContainText('Impale');
+      await expect(cue).toContainText('Cunning + Evasion');
+      await expect(page.locator('[data-action="run"]')).toBeEnabled();
+      await expect(page.locator('[data-action="run"]')).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: test.info().outputPath('scorpion.png') });
+      if (beforeBurrow) await attack(page, Array(80).fill(1));
+      else await pass();
+      await expect(cue).toContainText('Attack');
+      await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Impale');
+    }
     if (biome === 'dungeon') {
       await attack(page, [...Array(9).fill(8), ...Array(50).fill(1)]);
       await expect(cue).toContainText('Open Wide');
@@ -568,8 +592,8 @@ for (const biome of BIOME_IDS) {
     }
     if (biome === 'cave') {
       await attack(page, Array(60).fill(1));
-      await expect(cue).toContainText('Ancestral Slumber');
-      await attack(page, Array(60).fill(1));
+      await expect(cue).toContainText('50% Health');
+      await attack(page, [...Array(9).fill(8), ...Array(50).fill(1)]);
       const targets = page.getByRole('group', { name: 'Choose target' });
       await expect(targets.getByRole('button')).toHaveCount(3);
       await expect(targets).toBeInViewport({ ratio: 1 });
@@ -578,6 +602,18 @@ for (const biome of BIOME_IDS) {
       await page.screenshot({ path: test.info().outputPath('bear.png') });
       await attack(page, [...Array(5).fill(8), ...Array(50).fill(1)]);
       await expect(targets.getByRole('button')).toHaveCount(2);
+      await attack(page, Array(60).fill(1));
+      await expect(cue).toContainText('Maul · +5 attack dice');
+      await expect(cue).toContainText('25% Health');
+      await expect(page.getByRole('button', { name: 'Ancestral Fury +2', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Strike', exact: true })).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: test.info().outputPath('fury.png') });
+      await attack(page, [...Array(9).fill(8), ...Array(50).fill(1)]);
+      await expect(targets.getByRole('button')).toHaveCount(3);
+      for (let i = 0; i < 3; i++) await attack(page, Array(60).fill(1));
+      await expect(cue).toContainText('Maul · +9 attack dice');
+      await expect(cue).not.toContainText('Slumber');
+      await expect(page.getByRole('button', { name: 'Ancestral Fury +6', exact: true })).toBeVisible();
     }
     if (biome === 'crypt') {
       const begin = await readCheckpoint(page);

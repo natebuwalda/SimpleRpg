@@ -95,9 +95,9 @@ test('Deliverance cleanses remaining venom, Petrification and protects against o
   const state = start(8, 3);
   const s = new Battle({
     ...state,
-    bossEffects: { ...state.bossEffects, venomTicks: 2, petrification: 3 },
+    bossEffects: { ...state.bossEffects, venom: { stacks: 1, remaining: 2 }, petrification: 3 },
   }).resolveTurn('deliverance', { rng: hits(3) });
-  expect(s.bossEffects.venomTicks).toBe(0);
+  expect(s.bossEffects.venom).toBeUndefined();
   expect(s.bossEffects.petrification).toBe(0);
   expect(s.heroHp).toBe(3);
   expect(s.classAction.currentResources).toBe(6);
@@ -116,7 +116,7 @@ test('Intervention survives one lethal hit only and cannot stack', () => {
 
 test('Intervention saves against lethal venom before the action and is consumed', () => {
   const s = new Battle(start(8)).resolveTurn('divineIntervention', { rng: miss });
-  const poisoned = { ...s, heroHp: 1, bossEffects: { ...s.bossEffects, venomTicks: 2 } };
+  const poisoned = { ...s, heroHp: 1, bossEffects: { ...s.bossEffects, venom: { stacks: 1, remaining: 2 } } };
   const b = new Battle(poisoned);
   expect(b.heroStart.hp).toBe(1);
   const t = b.resolveTurn('divineLight', { rng: miss });

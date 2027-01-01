@@ -1,5 +1,6 @@
+import { undergroundOnHeroTurn, type VenomTarget } from '../game/scorpion';
 import { getBattlePools } from '../game/battle-rules';
-import { nextBossAction, petrifiedPool } from '../game/boss-combat';
+import { FURY_DICE, nextBossAction, petrifiedPool } from '../game/boss-combat';
 import { bossCues } from './enemy-details';
 import type { Corrodible } from '../game/acid';
 import { motionControl } from './motion-settings';
@@ -80,7 +81,11 @@ function initiativeEntry(
 }
 function formationOrder(battle: BattleViewModel['state'], heroPortrait: string) {
   if (isSleeping(battle))
-    return '<section class="turn-order"><h2>Ancestral Slumber</h2><span>Stop the spirits or finish the bear.</span></section>';
+    return (
+      '<section class="turn-order"><h2>Ancestral Slumber</h2><span>Each arrival heals and adds +' +
+      FURY_DICE +
+      ' Maul dice.</span></section>'
+    );
   const foes = opponents(battle);
   const order = actorOrder(
     battle.turnOrder,
@@ -237,7 +242,8 @@ function enchantmentPreview(
   );
 }
 
-function acidStatus({ acid }: Corrodible) {
+function companionStatus({ acid, venom }: Corrodible & VenomTarget) {
+  if (venom) return ' · Venom ×' + venom.stacks + ' (' + venom.remaining + 't)';
   return acid ? ' · −' + acid.penalty + ' Def' + (acid.harm ? ' · Harm ×' + acid.harm.remaining : '') : '';
 }
 
@@ -257,7 +263,7 @@ function squirePanel(model: BattleViewModel) {
     s.successes +
     status +
     (s.airborne ? ' · Airborne' : '') +
-    acidStatus(s) +
+    companionStatus(s) +
     battleMeter(s.hp, s.maxHp, 'health') +
     '</div>'
   );
@@ -274,7 +280,7 @@ function wizardDetails(
       const boosted = g.units.some((u) => u.hp && u.empowered);
       const hp = g.units.reduce((total, unit) => total + unit.hp, 0);
       const max = unitStats(g.kind, hero).maxHp * g.units.length;
-      return `<div class="host-group${boosted ? ' empowered' : ''}"><span>${name} ${living(g)}/${g.units.length}${boosted ? ' ↑' : ''}${g.units.some((u) => u.airborne) ? ' · Airborne' : ''}${acidStatus(g)}</span><div class="host-health" role="meter" aria-label="${name} Health" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${hp}">${battleMeter(hp, max, 'health')}${hp}/${max} HP</div></div>`;
+      return `<div class="host-group${boosted ? ' empowered' : ''}"><span>${name} ${living(g)}/${g.units.length}${boosted ? ' ↑' : ''}${g.units.some((u) => u.airborne) ? ' · Airborne' : ''}${companionStatus(g)}</span><div class="host-health" role="meter" aria-label="${name} Health" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${hp}">${battleMeter(hp, max, 'health')}${hp}/${max} HP</div></div>`;
     });
     return `<div class="nuke-preview" role="group" aria-label="Undead host"><strong>Undead host</strong>${groups.length ? '<div class="host-groups">' + groups.join('') + '</div>' : '<span>Study a group, then use Raise Dead.</span>'}</div>`;
   }
@@ -428,6 +434,13 @@ function battleControls({ wolf, state, pools, attackReason }: BattleViewModel) {
         '<h2>Airborne</h2><p>Lose this action and take ' +
         (state.enemy.kind === 'boss' ? (state.enemy.tier ?? 1) : 1) +
         ' damage on landing.</p>',
+    };
+  if (undergroundOnHeroTurn(state))
+    return {
+      basic: '<button class="primary" data-combat-command data-action="wait">Wait</button>',
+      run:
+        wolf || raging(state.classAction) ? '' : '<button data-combat-command data-action="run">Run</button>',
+      info: '<h2>Burrow</h2><p>The Scorpion is underground on your turn. Use a support action or wait one turn.</p>',
     };
   if (raging(state.classAction)) return { basic: '', run: '', info: rageInfo(state) };
   if (wolf)
