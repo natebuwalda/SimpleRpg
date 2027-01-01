@@ -23,6 +23,7 @@ function diceText(label: string, roll: PoolRoll): string {
   return `<p aria-label="${label}"><strong>${label}</strong><br>Original: ${roll.original.join(', ')}. Bonus: ${roll.bonus.join(', ') || 'none'}. Successes: ${roll.successes}.</p>`;
 }
 function attackEffects({
+  insideMelee,
   attacker,
   resourceGain,
   stacksAdded,
@@ -31,6 +32,7 @@ function attackEffects({
   priestProtection,
 }: Extract<TurnRolls[number], { kind: 'attack' }>): string {
   return [
+    insideMelee ? 'Inside Iron Maw · Automatic hit, no Defense.' : '',
     roll.extraAttack
       ? `Missile rolled ${roll.extraAttack.successes} ${roll.extraAttack.successes === 1 ? 'success' : 'successes'}.`
       : '',
@@ -537,6 +539,39 @@ const descriptions: TurnVisitor = {
   bossStitchInterrupted() {
     return 'Stitch Flesh interrupted. The Flesh Golem attacks instead.';
   },
+  mawExposed() {
+    return 'Stealth ends. The Ogre knows exactly where you are.';
+  },
+  openWide() {
+    return 'Open Wide · The Ogre Hulk opens its jaws. Iron Maw is next.';
+  },
+  ironMaw(entry) {
+    return (
+      'Iron Maw · Prowess + Speed ' +
+      entry.roll.successes +
+      '/' +
+      entry.tier +
+      ' · ' +
+      (entry.resisted
+        ? 'You escape its grasp!'
+        : 'Swallowed! Deal ' + entry.tier * 2 + ' damage from inside to escape.')
+    );
+  },
+  digest(entry) {
+    return (
+      'Digestion · ' +
+      (entry.amount - entry.absorbed) +
+      (entry.deferred ? ' Debt' : ' damage') +
+      (entry.absorbed ? ' · ' + entry.absorbed + ' absorbed' : '') +
+      '.'
+    );
+  },
+  regurgitate() {
+    return 'The Ogre Hulk spits you out!';
+  },
+  insideVictory() {
+    return 'You slew the Ogre Hulk from within. You are going to need a bath.';
+  },
   bossBreakChains() {
     return `Break Chains: +${OGRE_ATTACK_BONUS} attack and −${OGRE_DEFENSE_PENALTY} Defense dice for the encounter.`;
   },
@@ -666,6 +701,9 @@ const descriptions: TurnVisitor = {
 
 // Entries without a dedicated dice rendering use their description and the no-roll label.
 const rolls: Partial<TurnVisitor> = {
+  ironMaw(entry, context) {
+    return diceText('Prowess + Speed', entry.roll) + '<p>' + context.describe(entry) + '</p>';
+  },
   squireAttack({ roll, bravery }) {
     return diceText(bravery ? 'Squire · Bravery' : 'Squire', roll.attack) + diceText('Defense', roll.defense);
   },

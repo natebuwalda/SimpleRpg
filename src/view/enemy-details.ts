@@ -44,6 +44,9 @@ export function battleEnemyName({ enemy }: Pick<BattleState, 'enemy'>): string {
 
 const bossCues: Record<BossAction, string> = {
   attack: 'Attack',
+  openWide: 'Open Wide · Iron Maw follows.',
+  ironMaw: 'Iron Maw',
+  digest: 'Digest',
   windUp: 'Wind-up · The boar announces Charge and spends its turn.',
   charge: `Charge · Both rows · +${BOAR_CHARGE_DICE} Attack. Block to protect the rear from Gore.`,
   gore: 'Gore · Any attack success launches, even if blocked.',
@@ -66,6 +69,11 @@ function firstRecovery({ enemy, bossTurns }: BattleState) {
 }
 function bossWarning(battle: BattleState) {
   const next = nextBossAction(battle) ?? 'attack';
+  if (next === 'ironMaw' && battle.enemy.kind === 'boss')
+    return 'Iron Maw · Prowess + Speed · Need ' + (battle.enemy.tier ?? 1) + ' successes to escape.';
+  const inside = battle.bossEffects.swallowed;
+  if (inside)
+    return 'Digest · ' + inside.digestion + ' damage · Escape ' + inside.progress + '/' + inside.threshold;
   if (next !== 'gore') return bossCues[next];
   const charge = battle.bossEffects.charge;
   const squire = battle.classAction.kind === 'momentum' && battle.classAction.squire?.hp;
@@ -120,6 +128,8 @@ export function enemyDetails(battle: BattleState): {
     const pools = bossCombatPools(battle);
     const conditions = [
       ...acidDetails(battle),
+      enemy.bossId === 'ogre-hulk' &&
+        'Iron Maw · Resist with Prowess + Speed. Inside, melee always hits and ignores Defense. Magic and basic Shoot work. Only your own attacks count toward escape. Digestion grows stronger every turn.',
       enemy.bossId === 'toxic-scorpion' &&
         !venomApplied &&
         'Venom · The first hit that deals Health damage poisons you for two turns.',

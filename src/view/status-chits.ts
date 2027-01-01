@@ -275,6 +275,16 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
   };
   addMonsterAffixes();
   const addBossEffects = () => {
+    if (boss.swallowed)
+      add(
+        hero,
+        'swallowed',
+        'Swallowed · ' + boss.swallowed.progress + '/' + boss.swallowed.threshold,
+        'Deal ' +
+          (boss.swallowed.threshold - boss.swallowed.progress) +
+          ' more damage from inside to escape. Melee always hits. You cannot hide or run.',
+        'negative',
+      );
     if (boss.airborne)
       add(hero, 'airborne', 'Airborne', 'Lose your next action and take landing damage.', 'negative');
     if (boss.acid) {

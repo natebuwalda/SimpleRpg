@@ -9,7 +9,7 @@ import { readConsumable, type ConsumableId } from './consumables';
 import { Consumables } from './consumable-effects';
 import { AFFIX_LABELS, isGearAffix, type GearAffix } from './affixes';
 import type { BattleClassAction, BattleState, InitiativeResult, TurnOrder } from './types';
-import { GAZE_PENALTY, MURK_PENALTY, gazeInBindPreview } from './boss-combat';
+import { blockedInside, GAZE_PENALTY, MURK_PENALTY, gazeInBindPreview } from './boss-combat';
 import { CombatCommand, isWolfAttack, resourceName } from './combat-actions';
 import { MAX_COMBAT_POOL } from './dice';
 
@@ -100,6 +100,7 @@ export function combatCommandUnavailableReason(
   if (state.result !== 'active') return 'The encounter has ended.';
   if (command === 'land') return state.bossEffects.airborne ? null : 'You are already on the ground.';
   if (state.bossEffects.airborne) return 'Airborne. Land first.';
+  if (state.bossEffects.swallowed && blockedInside(command)) return 'Fight your way out of Iron Maw first.';
   return groundedCommandReason(state, command, amount, slot);
 }
 function groundedCommandReason(

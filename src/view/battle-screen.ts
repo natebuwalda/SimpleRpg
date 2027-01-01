@@ -435,7 +435,9 @@ function battleControls({ wolf, state, pools, attackReason }: BattleViewModel) {
       '>' +
       attack +
       '</button>',
-    run: '<button data-combat-command data-action="run">' + actionArtIcon('run') + 'Run</button>',
+    run: state.bossEffects.swallowed
+      ? ''
+      : '<button data-combat-command data-action="run">' + actionArtIcon('run') + 'Run</button>',
     info:
       '<div class="basic-attack"><h2>' +
       attack +

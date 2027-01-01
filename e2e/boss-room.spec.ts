@@ -503,6 +503,21 @@ for (const biome of BIOME_IDS) {
         await page.setViewportSize({ width: 320, height: 568 });
       }
     }
+    if (biome === 'dungeon') {
+      await attack(page, [...Array(9).fill(8), ...Array(50).fill(1)]);
+      await expect(cue).toContainText('Open Wide');
+      await attack(page, Array(50).fill(1));
+      await expect(cue).toContainText('Iron Maw');
+      await attack(page, Array(50).fill(1));
+      await expect(cue).toContainText('Digest');
+      await expect(page.getByRole('button', { name: /Swallowed/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Run', exact: true })).toHaveCount(0);
+      await attack(page, Array(50).fill(1));
+      await expect(cue).toContainText('1/2');
+      await attack(page, Array(50).fill(1));
+      await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('spits you out');
+      await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeEnabled();
+    }
     if (biome === 'swamp') {
       await attack(page, Array(60).fill(1));
       await expect(cue).toContainText('Acid Breath');

@@ -213,6 +213,8 @@ export class BattlePlayback {
     this.clear();
     if (t === 1) {
       // Pose resets restore alpha each frame. Hide fallen actors until the scene repaints.
+      if (cue.kind === 'swallow' || cue.kind === 'spit')
+        this.actors.get('hero')?.sprite.setVisible(cue.kind === 'spit');
       if (cue.kind === 'death') this.actors.get(cue.to)?.sprite.setVisible(false);
       if (isDamage(cue)) this.fadeRemaining = fade;
       else this.label.setVisible(false);
@@ -248,7 +250,17 @@ export class BattlePlayback {
     if (travel) launch(this.g, actor, target, cue, t);
     const phase = travel ? (t - 0.42) / 0.58 : t;
     if (phase < 0) return;
-    if (cue.kind === 'airborne') sprite.setY(sprite.y - Math.round(32 * arc(t)));
+    if (cue.kind === 'swallow' || cue.kind === 'spit') {
+      const p = cue.kind === 'swallow' ? t : 1 - t;
+      const hero = actor.sprite;
+      hero
+        .setVisible(true)
+        .setPosition(
+          Math.round(hero.x + (center.x - actor.center.x) * p),
+          Math.round(hero.y + (center.y - actor.center.y) * p - 32 * arc(p)),
+        )
+        .setAlpha(1 - p * p);
+    } else if (cue.kind === 'airborne') sprite.setY(sprite.y - Math.round(32 * arc(t)));
     else if (cue.kind !== 'hide') impact(this.g, target, cue, phase, Math.sign(center.x - actor.center.x));
     const size = this.scene.scale.gameSize;
     this.fadeRemaining = 0;

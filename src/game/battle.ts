@@ -48,6 +48,7 @@ import type {
   TurnRolls,
 } from './types';
 import {
+  blockedInside,
   BOAR_CHARGE_DICE,
   MAUL_DICE,
   SLYMOK_DEFENSE_SWING,
@@ -572,13 +573,8 @@ function playRound(
     });
     const missileDice =
       classAction.kind === 'nuke' && command === CombatCommand.Magic ? classAction.slots.missile : 0;
-    const roll = rollOpposed(
-      command === CombatCommand.Momentum ? momentumAttackDice(pools.attack) : attackDice(pools, extraDice),
-      command === CombatCommand.PiercingShot ? 0 : targetDefense(),
-      rng,
-      missileDice,
-      state.baseCharacter.specialization === 'champion' ? 'attack' : undefined,
-    );
+    const insideMelee = !!foe.bossEffects.swallowed && state.offense === 'melee';
+    const roll = weaponRoll(pools, extraDice, missileDice, insideMelee);
     const resourceGain =
       command === CombatCommand.Melee &&
       classAction.kind === 'momentum' &&
@@ -595,6 +591,7 @@ function playRound(
     rolls.push({
       kind: 'attack',
       attacker: 'hero',
+      ...(insideMelee && { insideMelee: true }),
       roll,
       resourceGain,
       stacksAdded,
@@ -609,9 +606,24 @@ function playRound(
       heroHp += healing;
       rolls.push({ kind: 'hunger', healing });
     }
-    return { successes: roll.attack.successes, damage: before - foe.hp };
+    return { successes: insideMelee ? roll.damage : roll.attack.successes, damage: before - foe.hp };
   }
-
+  function weaponRoll(
+    pools: BattleState['heroPools'],
+    extraDice: number,
+    missileDice: number,
+    insideMelee: boolean,
+  ) {
+    const roll = rollOpposed(
+      command === CombatCommand.Momentum ? momentumAttackDice(pools.attack) : attackDice(pools, extraDice),
+      insideMelee || command === CombatCommand.PiercingShot ? 0 : targetDefense(),
+      rng,
+      missileDice,
+      state.baseCharacter.specialization === 'champion' ? 'attack' : undefined,
+    );
+    if (insideMelee) roll.damage = Math.max(1, roll.damage);
+    return roll;
+  }
   function addPoison(tier: number, count: number) {
     foe.effects.poison = { tier, remaining: 4, stacks: (foe.effects.poison?.stacks ?? 0) + count };
   }
@@ -758,6 +770,22 @@ function playRound(
     rolls.push(entry);
   }
 
+  function pendingTurn(): BattleState {
+    return {
+      ...state,
+      heroHp,
+      enemyHp: foe.hp,
+      classAction,
+      ...formationFields(),
+      initiative,
+      effects: { ...effects, ...foe.effects },
+      monsterEffects: foe.monsterEffects,
+      bossTurns: foe.bossTurns,
+      bossEffects: foe.bossEffects,
+      heroPending: true,
+      lastTurn: rolls,
+    };
+  }
   function useItem(item: NonNullable<ReturnType<typeof readConsumable>>): BattleState | undefined {
     const use = new Consumables(items).use(item, {
       hp: heroHp - (raging(classAction) ? classAction.debt : 0),
@@ -766,22 +794,7 @@ function playRound(
       availableCapacity: availableCapacity(classAction),
     });
     // Earlier actions in this round can make the chosen item unusable.
-    if (!use) {
-      return {
-        ...state,
-        heroHp,
-        enemyHp: foe.hp,
-        classAction,
-        ...formationFields(),
-        initiative,
-        effects: { ...effects, ...foe.effects },
-        monsterEffects: foe.monsterEffects,
-        bossTurns: foe.bossTurns,
-        bossEffects: foe.bossEffects,
-        heroPending: true,
-        lastTurn: rolls,
-      };
-    }
+    if (!use) return pendingTurn();
     items = use.items;
     consumed = [...consumed, item.id];
     if (item.kind === 'health-potion') recover(use.amount);
@@ -833,6 +846,7 @@ function playRound(
       rolls.push({ kind: 'secondWind', amount });
     } else if (command === 'bloodFeast') feast();
     else if (command === 'useItem' && item) useItem(item);
+    if (state.lastTurn?.some((e) => e.kind === 'insideVictory')) rolls.push({ kind: 'insideVictory' });
     settleDebt();
     return finishRound(heroHp ? 'victory' : 'defeat');
   }
@@ -953,6 +967,7 @@ function playRound(
   }
 
   function enemyAction(hpBeforeTurn: number): BattleState['result'] {
+    if (foe.bossEffects.swallowed) return takeBossOrMonsterAction(hpBeforeTurn);
     if (classAction.kind === 'exploit' && (foe === selected ? classAction.pinned : foe.pinned)) {
       foe.pinned = false;
       if (foe === selected) classAction = { ...classAction, pinned: false };
@@ -978,6 +993,42 @@ function playRound(
     return takeBossOrMonsterAction(hpBeforeTurn);
   }
 
+  function digest(): BattleState['result'] {
+    const swallowed = foe.bossEffects.swallowed!;
+    const amount = swallowed.digestion;
+    const deferred = raging(classAction);
+    const hit = hurtHero(amount, false);
+    rolls.push({ kind: 'digest', amount, absorbed: amount - hit.damage, deferred });
+    foe.bossEffects.swallowed = { ...swallowed, digestion: amount + bossTier() };
+    return heroHp ? 'active' : 'defeat';
+  }
+  function ogreAction(action: 'attack' | 'openWide' | 'ironMaw') {
+    const effects = foe.bossEffects;
+    if (action === 'attack') {
+      effects.ogreNext = 'openWide';
+      return;
+    }
+    if (action === 'openWide') {
+      effects.ogreNext = 'ironMaw';
+      rolls.push({ kind: 'openWide' });
+      return;
+    }
+    effects.ogreNext = 'attack';
+    const hero = caster();
+    const roll = rollPool(hero.attributes.prowess + hero.skills.speed, rng);
+    const tier = bossTier();
+    const resisted = roll.successes >= tier;
+    rolls.push({ kind: 'ironMaw', roll, tier, resisted });
+    if (!resisted) {
+      effects.swallowed = { progress: 0, threshold: 2 * tier, digestion: tier };
+      exposeInside();
+    }
+  }
+  function exposeInside() {
+    if (classAction.kind !== 'exploit' || !classAction.stealthed) return;
+    classAction = { ...classAction, stealthed: false };
+    rolls.push({ kind: 'mawExposed' });
+  }
   function takeBossOrMonsterAction(hpBeforeTurn: number): BattleState['result'] {
     const bossAction = nextBossAction(
       { enemy: foe.enemy, enemyHp: foe.hp, bossTurns: foe.bossTurns, bossEffects: foe.bossEffects },
@@ -985,7 +1036,15 @@ function playRound(
     );
     if (bossAction) foe.bossTurns++;
     switch (bossAction) {
+      case 'digest':
+        return digest();
+      case 'openWide':
+      case 'ironMaw':
+        ogreAction(bossAction);
+        return 'active';
       case 'attack':
+        if (foe.bossEffects.chainsBroken) ogreAction('attack');
+        break;
       case null:
         break;
       case 'windUp':
@@ -1067,6 +1126,23 @@ function playRound(
     return foe.hp === 0;
   }
   function heroTurn(): BattleState['result'] | BattleState {
+    const swallowed = foe.bossEffects.swallowed;
+    const before = foe.hp;
+    const result = takeHeroAction();
+    if (!swallowed) return result;
+    exposeInside();
+    // Compare only the hero's action. Companion attacks and ongoing damage happen on other turns.
+    const progress = swallowed.progress + before - foe.hp;
+    if (!foe.hp) {
+      foe.bossEffects.swallowed = undefined;
+      if (result === 'victory') rolls.push({ kind: 'insideVictory' });
+    } else if (progress >= swallowed.threshold) {
+      foe.bossEffects.swallowed = undefined;
+      rolls.push({ kind: 'regurgitate' });
+    } else foe.bossEffects.swallowed = { ...swallowed, progress };
+    return result;
+  }
+  function takeHeroAction(): BattleState['result'] | BattleState {
     if (startHeroTurn()) return 'defeat';
     if (foe.bossEffects.airborne) {
       foe.bossEffects.airborne = false;
@@ -1079,6 +1155,7 @@ function playRound(
       }
       return heroHp ? 'active' : 'defeat';
     }
+    if (foe.bossEffects.swallowed && blockedInside(command)) return pendingTurn();
     if (resolveSpell()) return 'victory';
     if (classAction.kind === 'cleric' && classAction.pacts) {
       const payment = settlePacts(classAction, classAction.pacts, command, amount, heroHp, rolls);

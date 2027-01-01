@@ -102,6 +102,7 @@ export type TurnRolls = readonly ({ opponent?: 'Slymok' | 'Cave Bear' | Encounte
       kind: 'attack';
       attacker: Combatant;
       acid?: true;
+      insideMelee?: true;
       roll: OpposedRoll;
       resourceGain?: number;
       stacksAdded?: number;
@@ -191,6 +192,9 @@ export type TurnRolls = readonly ({ opponent?: 'Slymok' | 'Cave Bear' | Encounte
       fallen?: number;
     }
   | { kind: 'corrosion'; target: import('./acid').AcidTarget; lost: number; harm: number }
+  | { kind: 'openWide' | 'regurgitate' | 'insideVictory' | 'mawExposed' }
+  | { kind: 'ironMaw'; roll: PoolRoll; tier: number; resisted: boolean }
+  | { kind: 'digest'; amount: number; absorbed: number; deferred: boolean }
   | { kind: 'bossWindUp' }
   | { kind: 'bossCharge'; bonus: number }
   | { kind: 'bossGore'; rear: boolean }

@@ -10,6 +10,8 @@ export type Cue = {
     | OffensiveAction
     | 'acid'
     | 'splash'
+    | 'swallow'
+    | 'spit'
     | 'airborne'
     | 'heal'
     | 'poison'
@@ -125,6 +127,14 @@ function effectCue(entry: Entry, enemy: Actor): Cue | undefined {
     return { kind, from: to, to, label: amount ? '−' + amount : '0' };
   }
   switch (entry.kind) {
+    case 'ironMaw':
+      return entry.resisted
+        ? { kind: 'hide', from: 'hero', to: 'hero', label: 'ESCAPED' }
+        : { kind: 'swallow', from: 'hero', to: 'enemy', label: 'GULP!' };
+    case 'regurgitate':
+      return { kind: 'spit', from: 'hero', to: 'enemy', label: 'FREE!' };
+    case 'digest':
+      return tick('harm', entry.amount - entry.absorbed, 'hero');
     case 'airborne':
       return { kind: 'airborne', from: entry.target, to: entry.target, label: 'AIRBORNE' };
     case 'landing':

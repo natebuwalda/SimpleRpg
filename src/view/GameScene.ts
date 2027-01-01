@@ -419,6 +419,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   private showHeroStatus(state: BattleSceneState) {
+    if (state.kind === 'battle' && state.battle.bossEffects.swallowed) this.heroSprite?.setVisible(false);
     if (
       state.kind === 'battle' &&
       state.battle.classAction.kind === 'exploit' &&

@@ -16,6 +16,10 @@ A small browser RPG. Create a character, explore eight biomes, collect gear, and
 
 ### Iteration 42 solo playtest
 
+After Break Chains, the Ogre Hulk cycles through Attack, Open Wide and Iron Maw. Roll Prowess + Speed against the wave’s gear tier to avoid being swallowed. Deal twice that tier in cumulative damage from inside to force the Ogre to spit you out. Companion attacks and ongoing damage can finish the Ogre but do not count toward escape.
+
+While swallowed, melee attacks ignore Defense and deal at least one damage. Magic and basic Shoot remain available. You cannot hide, run or use specialized shots. Digestion replaces normal Ogre actions and increases by one wave gear tier each turn.
+
 The Dire Boar cycles through Attack, Wind Up, Charge and Gore. Charge hits both positions in a line. A front block protects the rear from Gore. Gore launches wounded Charge targets automatically and others on any attack success, even if blocked. Landing costs the next action and deals the wave’s gear tier in damage. A Guardian can intercept the Squire’s hit. The boar targets the Necromancer directly unless a Death Knight interposes.
 
 The Black Dragon cycles through Attack, Murk and Acid Breath. One Attack roll hits both rows. The hero, Squire and each living undead group defend separately at full current Defense. Interpose cannot redirect the breath. Damage spills only within a group.

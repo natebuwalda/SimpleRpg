@@ -8,6 +8,9 @@ type PatternAction =
   | 'windUp'
   | 'charge'
   | 'gore'
+  | 'openWide'
+  | 'ironMaw'
+  | 'digest'
   | 'murk'
   | 'acidBreath'
   | 'parry'
@@ -43,6 +46,8 @@ export function freshBossEffects() {
     stitchUsed: false,
     stitchDamage: null as number | null,
     chainsBroken: false,
+    ogreNext: 'attack' as 'attack' | 'openWide' | 'ironMaw',
+    swallowed: undefined as { progress: number; threshold: number; digestion: number } | undefined,
     slymokDefense: 0,
   };
 }
@@ -66,7 +71,10 @@ const strategies: Record<BossId, BossStrategy> = {
   'cave-bear': cycle(['maul', 'recover']),
   'stone-basilisk': cycle(['attack', 'gazeWarning', 'gaze']),
   slymok: cycle(['attack', 'puffUp', 'deflate']),
-  'ogre-hulk': attack,
+  'ogre-hulk'({ bossEffects }) {
+    if (bossEffects.swallowed) return 'digest';
+    return bossEffects.chainsBroken ? bossEffects.ogreNext : 'attack';
+  },
   'toxic-scorpion': attack,
   'flesh-golem'({ enemyHp, maxHp, hpBeforeTurn, bossEffects }) {
     if (bossEffects.stitchDamage !== null)
@@ -74,6 +82,10 @@ const strategies: Record<BossId, BossStrategy> = {
     return !bossEffects.stitchUsed && Math.max(enemyHp, hpBeforeTurn) * 2 <= maxHp ? 'stitchPrep' : 'attack';
   },
 };
+
+export function blockedInside(command: string) {
+  return ['run', 'pinningShot', 'piercingShot'].includes(command);
+}
 
 export function nextBossAction(
   {
