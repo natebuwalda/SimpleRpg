@@ -186,6 +186,8 @@ export class BattlePlayback {
     const t = clamp(this.elapsed / duration);
     this.clear();
     if (t === 1) {
+      // Pose resets restore alpha each frame. Hide fallen actors until the scene repaints.
+      if (cue.kind === 'death') this.actors.get(cue.to)?.sprite.setVisible(false);
       if (isDamage(cue)) this.fadeRemaining = fade;
       else this.label.setVisible(false);
       if (this.cues.length === 1) {

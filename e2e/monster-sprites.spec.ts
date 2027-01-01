@@ -74,6 +74,7 @@ test('a defeated monster leaves the stage and its marker stays gone after a relo
   await expectBattleMonster(page, 'slime');
   await attack(page, [8, 8, 8, 8, 8, 1, 1, 1, 1]);
   await expect(page.getByRole('heading', { name: 'Victory!' })).toBeVisible();
+  await expect(page.locator('#canvas canvas')).not.toHaveAttribute('data-motion', /.+/);
   expect(
     await spritePixelMismatches(
       page,

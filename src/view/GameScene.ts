@@ -263,13 +263,23 @@ export class GameScene extends Phaser.Scene {
   private showBattleMonster(key: string, rarity: MonsterRarity, x: number, y: number): boolean {
     const sprite = this.monsterSprites[0];
     if (rarity === 'common' || !this.textures.exists(key)) return this.showSprite(sprite, key, x, y);
-    const glowKey = `${key}-${rarity}`;
+    const glowKey = this.outlinedTexture(
+      key,
+      rarity,
+      '#' + GLOW_COLORS[rarity].toString(16),
+      GLOW_PADDING * RENDER_SCALE,
+    );
+    if (!glowKey) return this.showSprite(sprite, key, x, y);
+    return this.showSprite(sprite, glowKey, x - GLOW_PADDING, y - GLOW_PADDING);
+  }
+
+  private outlinedTexture(key: string, style: string, color: string, pad: number) {
+    const glowKey = `${key}-${style}`;
     const frame = this.textures.getFrame(key);
     if (!this.textures.exists(glowKey)) {
       const source = frame.source.image as HTMLImageElement | HTMLCanvasElement;
-      const pad = GLOW_PADDING * RENDER_SCALE;
       const texture = this.textures.createCanvas(glowKey, frame.width + pad * 2, frame.height + pad * 2);
-      if (!texture) return this.showSprite(sprite, key, x, y);
+      if (!texture) return null;
       const { context } = texture;
       for (let dy = -pad; dy <= pad; dy++)
         for (let dx = -pad; dx <= pad; dx++) {
@@ -280,14 +290,14 @@ export class GameScene extends Phaser.Scene {
         }
       context.globalAlpha = 1;
       context.globalCompositeOperation = 'source-in';
-      context.fillStyle = `#${GLOW_COLORS[rarity].toString(16)}`;
+      context.fillStyle = color;
       context.fillRect(0, 0, texture.width, texture.height);
       context.globalCompositeOperation = 'source-over';
       context.drawImage(source, pad, pad);
       texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
       texture.refresh();
     }
-    return this.showSprite(sprite, glowKey, x - GLOW_PADDING, y - GLOW_PADDING);
+    return glowKey;
   }
 
   private updateWalkFrame(position: Position): void {
@@ -357,7 +367,7 @@ export class GameScene extends Phaser.Scene {
     for (const [index, sprite] of this.monsterSprites.entries()) {
       if (!sprite.visible) continue;
       const key = sprite.texture.key;
-      if (key === 'boss-battle-cave-bear-spirit') {
+      if (key.startsWith('boss-battle-cave-bear-spirit')) {
         actors.set(index === 1 ? 'Spirit I' : 'Spirit II', sprite);
         continue;
       }
@@ -540,6 +550,9 @@ export class GameScene extends Phaser.Scene {
   ) {
     const bear = { x: enemyGround.x - 17, y: enemyGround.y };
     this.drawBattleBoss(g, 'cave-bear', bear);
+    const spirit = 'boss-battle-cave-bear-spirit';
+    const outlined = this.outlinedTexture(spirit, 'moonlight', 'rgba(240, 255, 255, 0.7)', 3);
+    const padding = outlined ? 1 : 0;
     for (const { id, enemy, hp } of opponents(battle)) {
       if (!hp) continue;
       if (enemy.kind === 'boss') {
@@ -553,9 +566,9 @@ export class GameScene extends Phaser.Scene {
       const sprite = this.monsterSprites[id];
       this.showSprite(
         sprite,
-        'boss-battle-cave-bear-spirit',
-        x - 16,
-        y - BOSS_BATTLE_FEET['cave-bear-spirit'] / 3,
+        outlined ?? spirit,
+        x - 16 - padding,
+        y - BOSS_BATTLE_FEET['cave-bear-spirit'] / 3 - padding,
       );
       sprite?.setScale(2 / 3);
     }
