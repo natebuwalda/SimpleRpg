@@ -93,7 +93,7 @@ export type BattleEffects = Partial<Record<TimedAffix, { tier: number; remaining
   poison?: { tier: number; remaining: number; stacks: number };
 };
 type ResourceActionRoll = { roll: PoolRoll; amount: number; currentResources: number };
-export type TurnRolls = readonly ({ opponent?: 'Slymok' | 'Cave Bear' | EncounterChild } & (
+export type TurnRolls = readonly ({ opponent?: 'Bandit Lord' | 'Slymok' | 'Cave Bear' | EncounterChild } & (
   | { kind: 'split' }
   | { kind: 'mendSly' }
   | { kind: 'slumber' | 'wake' }
@@ -195,6 +195,10 @@ export type TurnRolls = readonly ({ opponent?: 'Slymok' | 'Cave Bear' | Encounte
   | { kind: 'openWide' | 'regurgitate' | 'insideVictory' | 'mawExposed' }
   | { kind: 'ironMaw'; roll: PoolRoll; tier: number; resisted: boolean }
   | { kind: 'digest'; amount: number; absorbed: number; deferred: boolean }
+  | { kind: 'pickpocket'; roll: PoolRoll; tier: number; item?: ConsumableId }
+  | { kind: 'banditUse'; item: ConsumableId; amount: number }
+  | { kind: 'banditRecovery'; item: ConsumableId }
+  | { kind: 'guardsFlee' }
   | { kind: 'bossWindUp' }
   | { kind: 'bossCharge'; bonus: number }
   | { kind: 'bossGore'; rear: boolean }
@@ -311,7 +315,8 @@ export type BattleClassAction = { currentResources: number; maxResources: number
       maxHp: number;
     }
 );
-export type EncounterChild = 'Sly' | 'Mok' | 'Spirit I' | 'Spirit II';
+export type EncounterChild =
+  'Thug I' | 'Thug II' | 'Thug' | 'Enforcer' | 'Raider' | 'Sly' | 'Mok' | 'Spirit I' | 'Spirit II';
 export type BattleMonster = MonsterVariant & {
   kind?: 'monster';
   child?: EncounterChild;
@@ -332,6 +337,7 @@ export type BattleState = {
   baseCharacter: CharacterData;
   items: ConsumableState;
   consumed: ConsumableId[];
+  stolen?: ConsumableId[];
   heroPending: boolean;
   offense: OffensiveAction;
   meleeWeapon: boolean;

@@ -347,7 +347,7 @@ export class GameScene extends Phaser.Scene {
     if (!cues.length) return false;
     this.appendDefeats(cues, before, next);
     this.paintState(before);
-    return this.playback.start(cues, this.actorSprites());
+    return this.playback.start(cues, this.actorSprites(before.battle));
   }
 
   private appendDefeats(cues: Cue[], before: Extract<GameState, { kind: 'battle' }>, next: BattleSceneState) {
@@ -356,22 +356,22 @@ export class GameScene extends Phaser.Scene {
     for (const target of opponents(before.battle)) {
       if (!target.hp || alive.some((o) => o.id === target.id)) continue;
       const id = target.enemy.kind === 'boss' ? 'enemy' : (target.enemy.child ?? 'enemy');
-      cues.push({ kind: 'death', from: id, to: id, label: '' });
+      const encounter = before.battle.formation?.encounter;
+      const flee =
+        encounter?.kind === 'boss' && encounter.bossId === 'bandit-lord' && id !== 'enemy' && !alive.length;
+      cues.push({ kind: flee ? 'flee' : 'death', from: id, to: id, label: '' });
     }
   }
 
-  private actorSprites() {
+  private actorSprites(battle: Extract<GameState, { kind: 'battle' }>['battle']) {
+    const foes = opponents(battle);
     const actors = new Map<Actor, Phaser.GameObjects.Image>();
     if (this.heroSprite) actors.set('hero', this.heroSprite);
     if (this.bossSprite?.visible) actors.set('enemy', this.bossSprite);
     for (const [index, sprite] of this.monsterSprites.entries()) {
       if (!sprite.visible) continue;
-      const key = sprite.texture.key;
-      if (key.startsWith('boss-battle-cave-bear-spirit')) {
-        actors.set(index === 1 ? 'Spirit I' : 'Spirit II', sprite);
-        continue;
-      }
-      actors.set(key === 'boss-battle-sly' ? 'Sly' : key === 'boss-battle-mok' ? 'Mok' : 'enemy', sprite);
+      const enemy = foes.find((o) => o.id === index)?.enemy;
+      actors.set(enemy?.kind === 'boss' ? 'enemy' : (enemy?.child ?? 'enemy'), sprite);
     }
     for (const { sprite } of this.servants) {
       if (!sprite.visible) continue;
@@ -574,11 +574,37 @@ export class GameScene extends Phaser.Scene {
       sprite?.setScale(2 / 3);
     }
   }
+  private drawBandits(
+    g: Graphics,
+    battle: Extract<GameState, { kind: 'battle' }>['battle'],
+    ground: Position,
+  ) {
+    for (const { id, enemy, hp } of opponents(battle)) {
+      if (!hp) continue;
+      const boss = enemy.kind === 'boss';
+      const x = ground.x + (boss ? 16 : -22);
+      const y = ground.y + (boss ? -4 : id === 1 ? -28 : 5);
+      if (boss) this.drawBattleBoss(g, 'bandit-lord', { x, y });
+      else {
+        g.fillStyle(0x152c29, 0.55).fillEllipse(x, y - 1, 25, 5);
+        const scale = 0.7;
+        const origin = battleSpriteOrigin({ x, y }, BATTLE_ENEMY_SIZE * scale, MONSTER_BATTLE_FEET * scale);
+        const sprite = this.monsterSprites[id];
+        this.showSprite(sprite, 'monster-battle-' + enemy.species, origin.x, origin.y);
+        sprite?.setScale(scale);
+      }
+      if (id === battle.formation?.selected)
+        g.lineStyle(1, 0xffd579).strokeEllipse(x, y - 1, boss ? 44 : 28, 6);
+    }
+  }
   private drawFormation(
     g: Graphics,
     battle: Extract<GameState, { kind: 'battle' }>['battle'],
     enemyGround: Position,
   ) {
+    const encounter = battle.formation?.encounter;
+    if (encounter?.kind === 'boss' && encounter.bossId === 'bandit-lord')
+      return this.drawBandits(g, battle, enemyGround);
     if (isSleeping(battle)) return this.drawSlumber(g, battle, enemyGround);
 
     for (const target of opponents(battle)) {

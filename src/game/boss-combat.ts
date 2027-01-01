@@ -1,3 +1,4 @@
+import type { ConsumableId } from './consumables';
 import type { Corrosion } from './acid';
 import type { BossId } from './bosses';
 import type { BattleState } from './types';
@@ -13,6 +14,8 @@ type PatternAction =
   | 'digest'
   | 'murk'
   | 'acidBreath'
+  | 'pickpocket'
+  | 'banditUse'
   | 'parry'
   | 'maul'
   | 'recover'
@@ -38,6 +41,9 @@ export function freshBossEffects() {
       { front: 'hero' | 'death-knight'; frontHurt: boolean; rearHurt: boolean } | undefined,
     airborne: false,
     fog: false,
+    loot: undefined as ConsumableId | undefined,
+    banditAttack: 0,
+    banditDefense: 0,
     parry: false,
     venomApplied: false,
     venomTicks: 0,
@@ -67,7 +73,18 @@ const attack: BossStrategy = () => 'attack';
 const strategies: Record<BossId, BossStrategy> = {
   'dire-boar': cycle(['attack', 'windUp', 'charge', 'gore']),
   'black-dragon': cycle(['attack', 'murk', 'acidBreath']),
-  'bandit-lord': cycle(['attack', 'parry', 'attack']),
+  'bandit-lord'({ bossTurns, bossEffects }) {
+    switch (bossTurns % 4) {
+      case 0:
+        return 'pickpocket';
+      case 1:
+        return 'parry';
+      case 2:
+        return bossEffects.loot ? 'banditUse' : 'attack';
+      default:
+        return 'attack';
+    }
+  },
   'cave-bear': cycle(['maul', 'recover']),
   'stone-basilisk': cycle(['attack', 'gazeWarning', 'gaze']),
   slymok: cycle(['attack', 'puffUp', 'deflate']),
@@ -114,13 +131,14 @@ export function bossCombatPools({ enemy, bossEffects }: Pick<BattleState, 'enemy
   return {
     attack: Math.min(
       MAX_COMBAT_POOL,
-      enemy.stats.attack + (bossEffects.chainsBroken ? OGRE_ATTACK_BONUS : 0),
+      enemy.stats.attack + bossEffects.banditAttack + (bossEffects.chainsBroken ? OGRE_ATTACK_BONUS : 0),
     ),
     defense: Math.min(
       MAX_COMBAT_POOL,
       Math.max(
         0,
         enemy.stats.defense +
+          bossEffects.banditDefense +
           bossEffects.slymokDefense -
           (bossEffects.chainsBroken ? OGRE_DEFENSE_PENALTY : 0),
       ),

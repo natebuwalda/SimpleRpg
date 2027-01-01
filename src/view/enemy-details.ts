@@ -42,10 +42,12 @@ export function battleEnemyName({ enemy }: Pick<BattleState, 'enemy'>): string {
   return enemy.kind === 'boss' ? BOSSES[enemy.bossId].name : (enemy.child ?? BESTIARY[enemy.species].name);
 }
 
-const bossCues: Record<BossAction, string> = {
+export const bossCues: Record<BossAction, string> = {
   attack: 'Attack',
   openWide: 'Open Wide · Iron Maw follows.',
   ironMaw: 'Iron Maw',
+  pickpocket: 'Pickpocket',
+  banditUse: 'Use stolen item',
   digest: 'Digest',
   windUp: 'Wind-up · The boar announces Charge and spends its turn.',
   charge: `Charge · Both rows · +${BOAR_CHARGE_DICE} Attack. Block to protect the rear from Gore.`,

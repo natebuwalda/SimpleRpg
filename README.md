@@ -16,6 +16,10 @@ A small browser RPG. Create a character, explore eight biomes, collect gear, and
 
 ### Iteration 42 solo playtest
 
+The Bandit Lord fights from the back row. Two Thugs guard him through Wave 3, a Thug and Enforcer through Wave 6, then an Enforcer and Raider. Defeat the Lord to scatter his guards and earn one boss reward.
+
+He cycles through Pickpocket, Parry, using his loot (or attacking empty-handed), and Attack. Roll Cunning + Detection against the wave’s gear tier to keep your consumables. Kill him before he uses a stolen item to recover it. Running or dying forfeits it. Health Potions heal him, Resource Potions give him two attacks, and elixirs boost Attack, Defense or initiative for the fight.
+
 After Break Chains, the Ogre Hulk cycles through Attack, Open Wide and Iron Maw. Roll Prowess + Speed against the wave’s gear tier to avoid being swallowed. Deal twice that tier in cumulative damage from inside to force the Ogre to spit you out. Companion attacks and ongoing damage can finish the Ogre but do not count toward escape.
 
 While swallowed, melee attacks ignore Defense and deal at least one damage. Magic and basic Shoot remain available. You cannot hide, run or use specialized shots. Digestion replaces normal Ogre actions and increases by one wave gear tier each turn.

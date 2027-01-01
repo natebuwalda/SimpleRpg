@@ -1,3 +1,5 @@
+import { nextBossAction } from '../game/boss-combat';
+import { bossCues } from './enemy-details';
 import type { Corrodible } from '../game/acid';
 import { motionControl } from './motion-settings';
 import { isNecromancer, living, UNDEAD, unitStats } from '../game/undead';
@@ -39,19 +41,26 @@ function targetPicker(battle: BattleViewModel['state']) {
   const allowed = reachableTargets(heroPosition(battle), battle.offense, living);
   return (
     '<div role="group" aria-label="Choose target" class="boss-notice battle-targets' +
-    (sleeping ? ' slumber-targets' : '') +
+    (sleeping
+      ? ' slumber-targets'
+      : battle.formation.encounter.kind === 'boss' && battle.formation.encounter.bossId === 'bandit-lord'
+        ? ' bandit-targets'
+        : '') +
     '">' +
     living
       .map((o) => {
         const blocked = !allowed.includes(o);
         const bear = sleeping && o.enemy.kind === 'boss';
-        const detail = sleeping
-          ? o.enemy.kind === 'boss'
-            ? 'Asleep'
-            : '+' + heal + ' HP in ' + o.enemy.distance
-          : o.row === 'front'
-            ? 'Front'
-            : 'Back';
+        const lord = o.enemy.kind === 'boss' && o.enemy.bossId === 'bandit-lord';
+        const detail = lord
+          ? 'Back · ' + bossCues[nextBossAction({ ...o, enemyHp: o.hp })!].split(' · ')[0]
+          : sleeping
+            ? o.enemy.kind === 'boss'
+              ? 'Asleep'
+              : '+' + heal + ' HP in ' + o.enemy.distance
+            : o.row === 'front'
+              ? 'Front'
+              : 'Back';
         return `<button data-combat-command data-action="selectTarget" data-target="${o.id}" aria-pressed="${o.id === battle.formation?.selected}" ${blocked ? 'disabled data-unavailable' : ''}>${bear ? 'Bear' : battleEnemyName(o)} · ${o.hp} HP<small>${detail}${blocked ? ' · Protected' : ''}</small></button>`;
       })
       .join('') +

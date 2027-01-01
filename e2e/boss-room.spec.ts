@@ -83,6 +83,10 @@ async function expectBattleSprite(page: Page, bossId: string, size: number, feet
   }, sprite);
   expect(dimensions).toEqual([size, size]);
   const origin = battleSpritePixelOrigin(page, 'enemy', size, feet);
+  if (bossId === 'bandit-lord') {
+    origin.x += 32;
+    origin.y -= 8;
+  }
   expect(await spritePixelMismatches(page, sprite, origin)).toBeLessThanOrEqual(1);
 }
 
@@ -427,7 +431,7 @@ test('Find can leave the tutorial with Slymok undefeated', async ({ page }) => {
 
 const openings = {
   swamp: 'Attack',
-  grass: 'Attack',
+  grass: 'Pickpocket',
   cave: 'Maul',
   desert: 'Venom',
   badlands: 'Attack',
@@ -479,12 +483,18 @@ for (const biome of BIOME_IDS) {
     const mapArt = `./sprites/bosses/${bossId}-map.png`;
     expect(await spritePixelMismatches(page, mapArt, sprite)).toBeLessThanOrEqual(1);
     await steps(page, 'right', 3);
-    await expect(page.getByRole('heading', { name: BOSSES[bossId].name })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: biome === 'grass' ? 'Thug' : BOSSES[bossId].name }),
+    ).toBeVisible();
     const [size, feet] = battleArt[biome];
     await expectBattleSprite(page, bossId, size, feet);
     await expectBackdrop(page, biome);
-    const cue = page.getByLabel('Next boss action');
-
+    const cue = biome === 'grass' ? page.locator('[data-target="0"]') : page.getByLabel('Next boss action');
+    if (biome === 'grass') {
+      await expect(cue).toBeDisabled();
+      await expect(page.locator('[data-target="2"]')).toContainText('Enforcer');
+      await expect(page.getByRole('button', { name: 'Strike', exact: true })).toBeInViewport({ ratio: 1 });
+    }
     await expect(page.locator('#screen')).toContainText(openings[biome]);
     if (biome === 'swamp' || biome === 'grass' || biome === 'badlands') {
       await attack(page, Array(50).fill(1));
@@ -502,6 +512,16 @@ for (const biome of BIOME_IDS) {
         await expect(melee).toBeInViewport({ ratio: 1 });
         await page.setViewportSize({ width: 320, height: 568 });
       }
+    }
+    if (biome === 'grass') {
+      await expect(page.getByRole('button', { name: /Stolen .*Health Potion/ })).toBeVisible();
+      await setCombatFaces(page, Array(80).fill(1));
+      await page.getByRole('button', { name: 'Run', exact: true }).tap();
+      await expect.poll(async () => (await readCheckpoint(page)).consumables[potion]).toBe(1);
+      await page.reload();
+      await page.getByRole('button', { name: 'Resume', exact: true }).click();
+      expect((await readCheckpoint(page)).consumables[potion]).toBe(1);
+      await expect(page.getByLabel('Boss room status')).toContainText('Boss room unlocked');
     }
     if (biome === 'dungeon') {
       await attack(page, [...Array(9).fill(8), ...Array(50).fill(1)]);

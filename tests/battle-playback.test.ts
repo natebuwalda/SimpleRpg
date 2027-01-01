@@ -66,3 +66,48 @@ it('keeps Cave Bear and each fallen spirit gone throughout subsequent fades', ()
   expect(playback.tick(170)).toBe(true);
   expect(visible()).toEqual([false, false, false]);
 });
+
+it('keeps combat text readable after playback finishes without delaying the result', () => {
+  const label = {
+    ...sprite(),
+    width: 36,
+    height: 24,
+    setText() {
+      return this;
+    },
+    setColor() {
+      return this;
+    },
+  };
+  const scene = {
+    add: {
+      image: sprite,
+      text: vi.fn().mockReturnValueOnce(label).mockReturnValueOnce(sprite()),
+      graphics: () => ({
+        clear() {},
+        fillStyle() {
+          return this;
+        },
+        fillRect() {
+          return this;
+        },
+      }),
+    },
+    game: { canvas: { dataset: {} } },
+    scale: { gameSize: { width: 320 } },
+    cameras: { main: { zoom: 1 } },
+  };
+  const playback = new BattlePlayback(scene as unknown as Phaser.Scene);
+  playback.start(
+    [{ kind: 'heal', from: 'hero', to: 'hero', label: '+2' }],
+    new Map([['hero', sprite() as unknown as Phaser.GameObjects.Image]]),
+  );
+  expect(playback.tick(340)).toBe(true);
+  expect(playback.tick(140)).toBe(false);
+  expect(label.visible).toBe(true);
+  expect(label.alpha).toBe(1);
+  playback.tick(90);
+  expect(label.alpha).toBeCloseTo(0.5);
+  playback.tick(90);
+  expect(label.visible).toBe(false);
+});

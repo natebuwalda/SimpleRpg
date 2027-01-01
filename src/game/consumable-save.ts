@@ -49,6 +49,7 @@ function sameState(previous: ConsumableState, next: ConsumableState): boolean {
 
 export function validClassSettlement(previous: Checkpoint, outcome: EncounterSettlement) {
   if (
+    (outcome.stolen !== undefined && previous.world.bossRoom?.bossId !== 'bandit-lord') ||
     !validSlots(outcome.preparations, previous.character) ||
     (outcome.result === 'defeat' && outcome.preparations) ||
     !validArmy(outcome.army, previous.character.specialization) ||

@@ -124,10 +124,6 @@ function impact(g: Graphics, target: Pose, cue: Cue, t: number, dir: number) {
   }
 }
 
-function isDamage(cue: Cue) {
-  return cue.label.startsWith('−') || cue.label === '0';
-}
-
 function labelColor(cue: Cue) {
   if (cue.kind === 'heal') return '#8affab';
   if (cue.kind === 'poison') return '#e0a2ff';
@@ -138,7 +134,8 @@ function labelColor(cue: Cue) {
 // Replay already resolved events. Never roll, mutate battle state or delay input.
 export class BattlePlayback {
   private readonly g: Graphics;
-  private readonly label: Phaser.GameObjects.Text;
+  private trailing: Phaser.GameObjects.Text;
+  private label: Phaser.GameObjects.Text;
   private readonly children: Sprite[];
   private elapsed = 0;
   private fadeRemaining = 0;
@@ -146,16 +143,19 @@ export class BattlePlayback {
   private actors = new Map<Actor, Pose>();
   constructor(private readonly scene: Phaser.Scene) {
     this.g = scene.add.graphics();
-    this.label = scene.add
-      .text(0, 0, '', {
-        fontFamily: 'monospace',
-        fontStyle: 'bold',
-        fontSize: '20px',
-        stroke: '#0a1020',
-        strokeThickness: 4,
-      })
-      .setOrigin(0.5)
-      .setVisible(false);
+    const createLabel = () =>
+      scene.add
+        .text(0, 0, '', {
+          fontFamily: 'monospace',
+          fontStyle: 'bold',
+          fontSize: '20px',
+          stroke: '#0a1020',
+          strokeThickness: 4,
+        })
+        .setOrigin(0.5)
+        .setVisible(false);
+    this.label = createLabel();
+    this.trailing = createLabel();
     this.children = ['sly', 'mok'].map((id) =>
       scene.add
         .image(0, 0, 'boss-battle-' + id)
@@ -181,6 +181,7 @@ export class BattlePlayback {
   stop() {
     this.fadeRemaining = 0;
     this.label.setVisible(false);
+    this.trailing.setVisible(false);
     this.finish();
   }
   private finish() {
@@ -200,11 +201,11 @@ export class BattlePlayback {
       this.stop();
       return !!cue;
     }
-    // Let the number fade over the next windup without delaying the next action.
-    const fade = speed === 'Fast' ? 55 : 125;
+    // Hold the previous result at full opacity before fading it during the next action.
+    const fade = speed === 'Fast' ? 70 : 180;
     if (this.fadeRemaining) {
       this.fadeRemaining = Math.max(0, this.fadeRemaining - delta);
-      this.label.setAlpha(clamp(this.fadeRemaining / fade)).setVisible(this.fadeRemaining > 0);
+      this.trailing.setAlpha(clamp(this.fadeRemaining / fade)).setVisible(this.fadeRemaining > 0);
     }
     if (!cue) return false;
     this.elapsed += delta;
@@ -215,9 +216,12 @@ export class BattlePlayback {
       // Pose resets restore alpha each frame. Hide fallen actors until the scene repaints.
       if (cue.kind === 'swallow' || cue.kind === 'spit')
         this.actors.get('hero')?.sprite.setVisible(cue.kind === 'spit');
-      if (cue.kind === 'death') this.actors.get(cue.to)?.sprite.setVisible(false);
-      if (isDamage(cue)) this.fadeRemaining = fade;
-      else this.label.setVisible(false);
+      if (cue.kind === 'death' || cue.kind === 'flee') this.actors.get(cue.to)?.sprite.setVisible(false);
+      if (this.label.visible) {
+        this.trailing.setVisible(false);
+        [this.trailing, this.label] = [this.label, this.trailing];
+        this.fadeRemaining = fade + (speed === 'Fast' ? 50 : 140);
+      }
       if (this.cues.length === 1) {
         this.finish();
         return true;
@@ -236,6 +240,11 @@ export class BattlePlayback {
     const target = this.actors.get(cue.to)!;
     const { sprite, center } = target;
     if (cue.kind === 'split') return this.split(target, t);
+    if (cue.kind === 'flee') {
+      sprite.x += 120 * t;
+      sprite.setAlpha(1 - t);
+      return;
+    }
     if (cue.kind === 'death') {
       sprite.setAlpha(1 - t * t);
       sparks(this.g, center, t, 0xffdc98, 16);
@@ -263,17 +272,22 @@ export class BattlePlayback {
     } else if (cue.kind === 'airborne') sprite.setY(sprite.y - Math.round(32 * arc(t)));
     else if (cue.kind !== 'hide') impact(this.g, target, cue, phase, Math.sign(center.x - actor.center.x));
     const size = this.scene.scale.gameSize;
-    this.fadeRemaining = 0;
-    this.label
-      .setText(cue.label)
-      .setColor(labelColor(cue))
-      .setAlpha(isDamage(cue) ? 1 : clamp((1 - phase) * 4))
-      .setVisible(true);
+    this.label.setText(cue.label).setColor(labelColor(cue)).setAlpha(1).setVisible(true);
     const pad = Math.ceil(this.label.width / 2) + 1;
     this.label.setPosition(
       Math.max(pad, Math.min(size.width / this.scene.cameras.main.zoom - pad, center.x)),
       Math.max(14, Math.round(center.y - 22 - 24 * phase)),
     );
+    // Consecutive hits on the same target must never print over each other.
+    const previous = this.trailing;
+    if (
+      previous.visible &&
+      Math.abs(previous.x - this.label.x) < (previous.width + this.label.width) / 2 &&
+      Math.abs(previous.y - this.label.y) < this.label.height
+    ) {
+      previous.setVisible(false);
+      this.fadeRemaining = 0;
+    }
   }
 
   private split(parent: Pose, t: number) {

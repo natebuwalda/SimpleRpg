@@ -121,6 +121,8 @@ function moveHero(
       checkpoint: state.checkpoint,
       returnPosition: state.checkpoint.position,
       battle: createBattle({
+        wave,
+        waveRules,
         level: state.checkpoint.progression.level,
         heroHp: state.checkpoint.hp,
         baseCharacter: hero,
@@ -193,14 +195,19 @@ function finishBattleTurn(
     encounterId: state.encounterId,
     result: battle.result,
     used: battle.consumed,
+    ...(battle.stolen?.length && { stolen: battle.stolen }),
     ...hostState,
     ...momentum,
   };
   const items = new Consumables(battle.items).finishEncounter(settlement);
-  const changedItems =
-    battle.consumed.length > 0 ||
-    state.checkpoint.warriorCharge > 0 ||
-    (battle.result === 'defeat' && state.checkpoint.overextended > 0);
+  function changedItems() {
+    return (
+      battle.consumed.length > 0 ||
+      !!battle.stolen?.length ||
+      state.checkpoint.warriorCharge > 0 ||
+      (battle.result === 'defeat' && state.checkpoint.overextended > 0)
+    );
+  }
   const resources = {
     ...hostState,
     ...momentum,
@@ -247,7 +254,7 @@ function finishBattleTurn(
         position: state.returnPosition,
         hp: battle.heroHp,
       }),
-      ...(changedItems ||
+      ...(changedItems() ||
       classAction.kind === 'nuke' ||
       momentum.bankedMomentum !== undefined ||
       mode === 'expedition'

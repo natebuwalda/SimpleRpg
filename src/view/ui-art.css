@@ -1801,6 +1801,10 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
 }
 
 @media (max-width: 480px) {
+  .bandit-targets button:first-child {
+    flex: 1.6;
+  }
+  .bandit-targets button,
   .slumber-targets button {
     font-size: 0.8rem;
     padding-inline: 1px;

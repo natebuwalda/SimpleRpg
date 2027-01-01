@@ -1,3 +1,4 @@
+import { pickpocket, usePlunder } from './bandits';
 import { corrodedDefense, corrode, tickAcid, type AcidTarget, type Corrodible } from './acid';
 import {
   approachBear,
@@ -243,6 +244,12 @@ function armInterpose(state: BattleState): BattleState {
   if (a.kind !== 'momentum' || !a.squire) return state;
   return { ...state, classAction: { ...a, stacks: a.stacks - 1n, squire: { ...a.squire, interpose: true } } };
 }
+function bossLogName(id: string) {
+  if (id === 'slymok') return 'Slymok';
+  if (id === 'cave-bear') return 'Cave Bear';
+  if (id === 'bandit-lord') return 'Bandit Lord';
+  return undefined;
+}
 function playRound(
   state: BattleState,
   command: CombatCommand | 'useItem',
@@ -259,6 +266,8 @@ function playRound(
   let selected = foes.find((o) => o.id === (state.formation?.selected ?? 0))!;
   let foe = selected;
   const rolls: TurnRolls[number][] = state.heroPending ? [...(state.lastTurn ?? [])] : [];
+  let stolen = state.stolen ?? [];
+  const lord = foes.find((o) => o.enemy.kind === 'boss' && o.enemy.bossId === 'bandit-lord');
   const presence = roundPresence(state, rolls, rng);
   const inspiration = Math.max(0, presence),
     fear = Math.max(0, -presence);
@@ -782,6 +791,8 @@ function playRound(
       monsterEffects: foe.monsterEffects,
       bossTurns: foe.bossTurns,
       bossEffects: foe.bossEffects,
+      items,
+      ...(stolen.length && { stolen }),
       heroPending: true,
       lastTurn: rolls,
     };
@@ -1029,6 +1040,26 @@ function playRound(
     classAction = { ...classAction, stealthed: false };
     rolls.push({ kind: 'mawExposed' });
   }
+  function banditTurn(action: 'pickpocket' | 'banditUse'): BattleState['result'] {
+    if (action === 'pickpocket') {
+      const theft = pickpocket(caster(), bossTier(), items.consumables, rng);
+      rolls.push(theft);
+      if (theft.item) {
+        items = new Consumables(items).remove(theft.item)!;
+        stolen = [...stolen, theft.item];
+        foe.bossEffects.loot = theft.item;
+      }
+    } else {
+      const extraAttack = usePlunder(foe, foe.bossEffects.loot!, rolls);
+      if (foe === selected && foe.initiative !== initiative.enemy)
+        initiative = { ...initiative, enemy: foe.initiative };
+      if (extraAttack) {
+        enemyAttack(0, 'normal');
+        if (heroHp) enemyAttack(0, 'normal');
+      }
+    }
+    return heroHp ? 'active' : 'defeat';
+  }
   function takeBossOrMonsterAction(hpBeforeTurn: number): BattleState['result'] {
     const bossAction = nextBossAction(
       { enemy: foe.enemy, enemyHp: foe.hp, bossTurns: foe.bossTurns, bossEffects: foe.bossEffects },
@@ -1058,6 +1089,9 @@ function playRound(
         foe.bossEffects.fog = true;
         rolls.push({ kind: 'bossMurk' });
         return 'active';
+      case 'pickpocket':
+      case 'banditUse':
+        return banditTurn(bossAction);
       case 'parry':
         foe.bossEffects.parry = true;
         rolls.push({ kind: 'bossParry' });
@@ -1129,6 +1163,7 @@ function playRound(
     const swallowed = foe.bossEffects.swallowed;
     const before = foe.hp;
     const result = takeHeroAction();
+    if (lord && lord !== selected && typeof result === 'string') lord.bossEffects.parry = false;
     if (!swallowed) return result;
     exposeInside();
     // Compare only the hero's action. Companion attacks and ongoing damage happen on other turns.
@@ -1209,14 +1244,7 @@ function playRound(
   }
 
   function labelRolls(start: number) {
-    const name =
-      foe.enemy.kind === 'boss'
-        ? foe.enemy.bossId === 'slymok'
-          ? 'Slymok'
-          : foe.enemy.bossId === 'cave-bear'
-            ? 'Cave Bear'
-            : undefined
-        : foe.enemy.child;
+    const name = foe.enemy.kind === 'boss' ? bossLogName(foe.enemy.bossId) : foe.enemy.child;
     if (name) for (const roll of rolls.slice(start)) roll.opponent = name;
   }
   function formationFields() {
@@ -1232,7 +1260,23 @@ function playRound(
         }
       : {};
   }
+  function routBandits() {
+    const item = foe.bossEffects.loot;
+    if (item) {
+      items = { ...items, consumables: { ...items.consumables, [item]: (items.consumables[item] ?? 0) + 1 } };
+      stolen = stolen.slice(0, -1);
+      foe.bossEffects.loot = undefined;
+      rolls.push({ kind: 'banditRecovery', item });
+    }
+    if (foes.some((other) => other.hp)) {
+      for (const guard of foes) guard.hp = 0;
+      rolls.push({ kind: 'guardsFlee' });
+    }
+    selected = foe;
+    return false;
+  }
   function retarget() {
+    if (foe === lord && !foe.hp) return routBandits();
     if (isSleeping(state) && foe.enemy.kind === 'boss') {
       selected = foe;
       return false;
@@ -1423,6 +1467,7 @@ function playRound(
       maxHeroHp,
       items,
       consumed,
+      stolen,
       heroPending: false,
       preparations,
       classAction,

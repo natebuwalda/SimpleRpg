@@ -545,6 +545,42 @@ const descriptions: TurnVisitor = {
   openWide() {
     return 'Open Wide · The Ogre Hulk opens its jaws. Iron Maw is next.';
   },
+  pickpocket({ roll, tier, item }) {
+    return (
+      'Pickpocket · Cunning + Detection ' +
+      roll.successes +
+      ' / ' +
+      tier +
+      '. ' +
+      (item
+        ? 'Bandit Lord stole ' + consumableLabel(item) + '. Defeat him before he uses it to get it back.'
+        : roll.successes >= tier
+          ? 'Theft prevented.'
+          : 'Nothing to steal.')
+    );
+  },
+  banditUse({ item, amount }) {
+    const potion = readConsumable(item)!;
+    const effect =
+      potion.kind === 'health-potion'
+        ? amount + ' Health restored'
+        : potion.kind === 'resource-potion'
+          ? 'Two attacks'
+          : '+' +
+            amount +
+            ' ' +
+            { prowess: 'Attack dice', resistance: 'Defense dice', cunning: 'initiative successes' }[
+              potion.attribute
+            ] +
+            ' for this fight';
+    return 'Bandit Lord used ' + consumableLabel(item) + ' · ' + effect + '.';
+  },
+  banditRecovery({ item }) {
+    return 'Recovered ' + consumableLabel(item) + '.';
+  },
+  guardsFlee() {
+    return 'The surviving guards flee.';
+  },
   ironMaw(entry) {
     return (
       'Iron Maw · Prowess + Speed ' +
@@ -701,6 +737,9 @@ const descriptions: TurnVisitor = {
 
 // Entries without a dedicated dice rendering use their description and the no-roll label.
 const rolls: Partial<TurnVisitor> = {
+  pickpocket(entry, context) {
+    return diceText('Cunning + Detection', entry.roll) + '<p>' + context.describe(entry) + '</p>';
+  },
   ironMaw(entry, context) {
     return diceText('Prowess + Speed', entry.roll) + '<p>' + context.describe(entry) + '</p>';
   },

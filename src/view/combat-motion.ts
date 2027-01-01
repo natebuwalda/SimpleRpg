@@ -18,6 +18,7 @@ export type Cue = {
     | 'harm'
     | 'split'
     | 'hide'
+    | 'flee'
     | 'death';
   from: Actor;
   to: Actor;
@@ -113,6 +114,8 @@ function recovery(entry: Entry, enemy: Actor): Cue | undefined {
     case 'spellStrike':
       if (entry.enchantment === 'siphon') return heal(entry.amount);
       break;
+    case 'banditUse':
+      return readConsumable(entry.item)?.kind === 'health-potion' ? heal(entry.amount, 'enemy') : undefined;
     case 'itemUsed':
       if (readConsumable(entry.item)?.kind === 'health-potion') return heal(entry.amount);
       break;
@@ -176,7 +179,10 @@ function unitAttack(type: UndeadKind): OffensiveAction {
   return type === 'lich' ? 'magic' : 'melee';
 }
 function enemyActor(entry: Entry): Actor {
-  return entry.opponent && entry.opponent !== 'Slymok' && entry.opponent !== 'Cave Bear'
+  return entry.opponent &&
+    entry.opponent !== 'Slymok' &&
+    entry.opponent !== 'Cave Bear' &&
+    entry.opponent !== 'Bandit Lord'
     ? entry.opponent
     : 'enemy';
 }

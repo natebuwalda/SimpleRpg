@@ -1,3 +1,5 @@
+import { Wave, type WaveRules } from './waves';
+import { BESTIARY } from './monsters';
 import { commonMonster } from './monster-rarity';
 import type { BattleState, BattleEnemy, BattleEffects, InitiativeResult, BattleClassAction } from './types';
 import { freshBossEffects } from './boss-combat';
@@ -133,6 +135,29 @@ export function selectTarget(state: BattleState, id: number) {
   return target ? focus(state, foes, target) : state;
 }
 
+export function banditFormation(state: BattleState, waveNumber: number, rules: WaveRules, rng: RandomSource) {
+  const wave = new Wave(waveNumber);
+  const pair = wave.banditGuards;
+  const guards = pair.map((species, index) => {
+    const child = pair[0] === pair[1] ? (index ? 'Thug II' : 'Thug I') : BESTIARY[species].name;
+    return createOpponent(
+      {
+        ...commonMonster(species),
+        child,
+        affixTier: 1,
+        row: 'front',
+        stats: { ...wave.monsterStats(species, rules), xp: 0 },
+      },
+      index + 1,
+      rng,
+    );
+  });
+  const lord = opponents(state).at(0)!;
+  lord.enemy = { ...lord.enemy, row: 'back' };
+  lord.row = 'back';
+  const first = guards.at(0)!;
+  return focus(state, [lord, ...guards], first);
+}
 export function splitSlymok(state: BattleState, rng: RandomSource) {
   const base = { ...commonMonster('slime'), affixTier: 1 as const };
   return withEnemies(

@@ -1,3 +1,5 @@
+import { consumableLabel } from './items';
+import { opponents } from '../game/opponents';
 import { spellPower } from '../game/class-combat';
 import { projectHeroStart } from '../game/battle-rules';
 import { resourceName } from '../game/combat-actions';
@@ -274,6 +276,34 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
     }
   };
   addMonsterAffixes();
+  function addBanditEffects() {
+    const loot = opponents(battle).find((o) => o.bossEffects.loot)?.bossEffects.loot;
+    if (loot)
+      add(
+        hero,
+        'stolen',
+        'Stolen · ' + consumableLabel(loot),
+        'Defeat the Bandit Lord before he uses it. Escape or defeat forfeits the item.',
+        'negative',
+      );
+    if (boss.banditAttack)
+      add(
+        enemy,
+        'plunder-attack',
+        'Attack +' + boss.banditAttack,
+        'Stolen elixir lasts until combat ends.',
+        'positive',
+      );
+    if (boss.banditDefense)
+      add(
+        enemy,
+        'plunder-defense',
+        'Defense +' + boss.banditDefense,
+        'Stolen elixir lasts until combat ends.',
+        'positive',
+      );
+  }
+  addBanditEffects();
   const addBossEffects = () => {
     if (boss.swallowed)
       add(
