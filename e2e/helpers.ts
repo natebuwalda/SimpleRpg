@@ -181,6 +181,8 @@ export async function seed(page: Page, value: BrowserCheckpoint | Checkpoint = c
   await page.getByRole('button', { name: 'Resume', exact: true }).tap();
   await expect(page.getByLabel('Position')).toBeVisible();
   await expect(page.locator('#screen')).toHaveAttribute('aria-busy', 'false');
+  // Phaser allocates its text textures with random IDs. Wait before scripting dice via Math.random.
+  await expect(page.locator('#canvas')).toHaveAttribute('data-stage', 'world');
 }
 export async function steps(page: Page, direction: string, count = 1, initiativeFaces?: number[]) {
   const random = await page.evaluateHandle(() => Math.random);

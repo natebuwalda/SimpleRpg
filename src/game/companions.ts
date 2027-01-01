@@ -51,19 +51,20 @@ export type AllyTurn = {
   rawInitiative: number;
 };
 type SquireTurn = { combatant: 'squire'; successes: number; rawInitiative: number };
-type Actor = InitiativeResult | AllyTurn | SquireTurn;
+type Actor = (InitiativeResult & { targetId?: number }) | AllyTurn | SquireTurn;
 // Stable sorting keeps exact ties in hero, enemy, companion order.
 export function actorOrder(
   order: TurnOrder,
   action: BattleClassAction,
   hero: CharacterData,
   resuming = false,
+  enemies?: readonly (InitiativeResult & { targetId: number })[],
 ): readonly Actor[] {
   const squire = action.kind === 'momentum' ? action.squire : undefined;
   const host = isNecromancer(action) ? action.host : undefined;
-  if (!host && !squire?.hp)
+  if (!enemies && !host && !squire?.hp)
     return resuming ? order.slice(order.findIndex((actor) => actor.combatant === 'hero')) : order;
-  const actors: Actor[] = [...order];
+  const actors: Actor[] = enemies ? [...order.filter((a) => a.combatant === 'hero'), ...enemies] : [...order];
   if (squire?.hp)
     actors.push({ combatant: 'squire', successes: squire.successes, rawInitiative: squire.initiative });
   for (const group of host?.groups ?? []) {

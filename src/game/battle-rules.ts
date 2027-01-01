@@ -1,3 +1,4 @@
+import { heroPosition, reachableTargets } from './formation';
 import { raging, rageReason } from './rage';
 import { pactPower, upkeep } from './cultist';
 import { devotionPool } from './devotion';
@@ -79,6 +80,16 @@ export function previewBind(state: BattleState, amount: number): TurnOrder | nul
     : null;
 }
 
+function weaponAttackReason(state: BattleState) {
+  const target = { row: state.enemy.row ?? 'front', hp: state.enemyHp };
+  return reachableTargets(heroPosition(state), state.offense, [
+    target,
+    ...(state.formation?.others ?? []),
+  ]).includes(target)
+    ? null
+    : 'No target in reach.';
+}
+
 export function combatCommandUnavailableReason(
   state: BattleState,
   command: CombatCommand,
@@ -109,7 +120,8 @@ export function combatCommandUnavailableReason(
     return 'Release the enchantment to Strike.';
   if (command === 'raiseDead' && !projectHeroStart(state).concentration)
     return 'Restore Concentration with Rest first.';
-  if (command === CombatCommand.Run || command === state.offense) return null;
+  if (command === CombatCommand.Run) return null;
+  if (command === state.offense) return weaponAttackReason(state);
   const currentResources =
     command === CombatCommand.OpeningPrepare
       ? action.currentResources

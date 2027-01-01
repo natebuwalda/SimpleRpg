@@ -191,6 +191,7 @@ test('Priest can build Devotion from empty, inspect costs and invoke a Miracle',
     await page.setViewportSize({ width: 844, height: 390 });
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect(page.locator('.combat-hero .status-chit')).toHaveCount(2);
+    await expect(page.locator('.hero-region')).not.toContainText('undefined');
     await expect(button('Run')).toBeInViewport({ ratio: 1, timeout: 2000 });
     await button('Run').click();
     await expect(page.getByLabel('Position')).toHaveText('14, 15');

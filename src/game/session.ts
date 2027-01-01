@@ -1,3 +1,4 @@
+import { selectTarget } from './opponents';
 import { isNecromancer, saveArmy } from './undead';
 import { Progression } from './progression';
 import { isCombatCommand } from './combat-actions';
@@ -15,7 +16,7 @@ import { bossStats } from './bosses';
 import { Wave } from './waves';
 
 export function isBattleCommand(action: UiAction | GameCommand): action is BattleCommand {
-  return action.type === 'useItem' || isCombatCommand(action.type);
+  return action.type === 'selectTarget' || action.type === 'useItem' || isCombatCommand(action.type);
 }
 
 export function createSession(): GameState {
@@ -147,6 +148,10 @@ function battleTransition(
   mode: 'adventure' | 'expedition',
 ): GameState {
   if (!isBattleCommand(action)) return state;
+  if (action.type === 'selectTarget') {
+    const battle = selectTarget(state.battle, action.id);
+    return battle === state.battle ? state : { ...state, battle };
+  }
   const command = action.type === 'useItem' ? action : action.type;
   const battle = new Battle(state.battle).resolveTurn(command, {
     rng,
@@ -165,7 +170,7 @@ function finishBattleTurn(
   mode: 'adventure' | 'expedition',
 ): GameState {
   if (battle.result === 'active') return { ...state, battle };
-  const { enemy } = battle;
+  const enemy = battle.formation?.encounter ?? battle.enemy;
   const identity = enemy.kind === 'boss' ? { enemyBossId: enemy.bossId } : { enemySpecies: enemy.species };
   const { classAction } = battle;
   const hostState = {
@@ -249,7 +254,7 @@ function finishBattleTurn(
     const { checkpoint } = state;
     const completed = checkpoint.completedEncounterIds.includes(state.encounterId);
     const { progression, creditedXp } = new Progression(checkpoint.progression).creditXp(
-      completed ? 0 : battle.enemy.stats.xp,
+      completed ? 0 : enemy.stats.xp,
     );
     const loot = new LootRoller(checkpoint.wave, lootRng);
     const award: VictoryAward | undefined = completed

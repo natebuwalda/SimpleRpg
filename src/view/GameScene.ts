@@ -1,3 +1,7 @@
+import { BattlePlayback } from './battle-playback';
+import { motionSpeed } from './motion-settings';
+import { combatMotion, type Actor, type Cue } from './combat-motion';
+import { opponents, isSleeping } from '../game/opponents';
 import { UNDEAD_KINDS, UNDEAD, living, isNecromancer, GROUP_LIMIT } from '../game/undead';
 import { revealedRoom, revealedSanctuary, SANCTUARIES, roomFrame } from '../game/secret-room';
 import Phaser from 'phaser';
@@ -54,7 +58,7 @@ const BATTLE_HERO_SIZE = 32;
 const BATTLE_ENEMY_SIZE = 48;
 const HERO_BATTLE_FEET = 62 / RENDER_SCALE;
 const MONSTER_BATTLE_FEET = 91 / RENDER_SCALE;
-const BOSS_BATTLE_FEET: Record<BossId, number> = {
+const BOSS_BATTLE_FEET = {
   'bandit-lord': 106,
   'black-dragon': 120,
   'cave-bear': 122,
@@ -64,7 +68,10 @@ const BOSS_BATTLE_FEET: Record<BossId, number> = {
   slymok: 74,
   'stone-basilisk': 122,
   'toxic-scorpion': 106,
-};
+  sly: 74,
+  mok: 74,
+  'cave-bear-spirit': 90, // Virtual ground, seven pixels below the wisp.
+} satisfies Record<BossId | 'sly' | 'mok' | 'cave-bear-spirit', number>;
 const GLOW_PADDING = 2;
 
 function drawFallbackShop(g: Phaser.GameObjects.Graphics, kind: ShopKind, x: number, y: number) {
@@ -90,6 +97,7 @@ export class GameScene extends Phaser.Scene {
   private battleBackground?: Phaser.GameObjects.Image;
   private drawing?: Phaser.GameObjects.Graphics;
   private collector?: Graphics;
+  private playback?: BattlePlayback;
   private collection?: { elapsed: number; stage: Stage; ground: Position };
   private servants: { sprite: Phaser.GameObjects.Image; count: Phaser.GameObjects.Text }[] = [];
   private heroSprite?: Phaser.GameObjects.Image;
@@ -136,10 +144,10 @@ export class GameScene extends Phaser.Scene {
       });
     }
     for (const kind of Object.keys(SHOP_LABELS)) this.load.image(`shop-${kind}`, `${path}shops/${kind}.png`);
-    for (const boss of Object.keys(BOSSES)) {
+    for (const boss of Object.keys(BOSSES))
       this.load.image(`boss-map-${boss}`, `${path}bosses/${boss}-map.png`);
+    for (const boss of Object.keys(BOSS_BATTLE_FEET))
       this.load.image(`boss-battle-${boss}`, `${path}bosses/${boss}-battle.png`);
-    }
     for (const species of Object.keys(BESTIARY)) {
       this.load.image(`monster-map-${species}`, `${path}monsters/${species}-map.png`);
       this.load.image(`monster-battle-${species}`, `${path}monsters/${species}-battle.png`);
@@ -183,6 +191,7 @@ export class GameScene extends Phaser.Scene {
         .setVisible(false),
     }));
     this.collector = this.add.graphics().setScale(RENDER_SCALE);
+    this.playback = new BattlePlayback(this);
     const resizeBattle = () => {
       if (
         this.current.kind === GameStateKind.Battle ||
@@ -254,13 +263,23 @@ export class GameScene extends Phaser.Scene {
   private showBattleMonster(key: string, rarity: MonsterRarity, x: number, y: number): boolean {
     const sprite = this.monsterSprites[0];
     if (rarity === 'common' || !this.textures.exists(key)) return this.showSprite(sprite, key, x, y);
-    const glowKey = `${key}-${rarity}`;
+    const glowKey = this.outlinedTexture(
+      key,
+      rarity,
+      '#' + GLOW_COLORS[rarity].toString(16),
+      GLOW_PADDING * RENDER_SCALE,
+    );
+    if (!glowKey) return this.showSprite(sprite, key, x, y);
+    return this.showSprite(sprite, glowKey, x - GLOW_PADDING, y - GLOW_PADDING);
+  }
+
+  private outlinedTexture(key: string, style: string, color: string, pad: number) {
+    const glowKey = `${key}-${style}`;
     const frame = this.textures.getFrame(key);
     if (!this.textures.exists(glowKey)) {
       const source = frame.source.image as HTMLImageElement | HTMLCanvasElement;
-      const pad = GLOW_PADDING * RENDER_SCALE;
       const texture = this.textures.createCanvas(glowKey, frame.width + pad * 2, frame.height + pad * 2);
-      if (!texture) return this.showSprite(sprite, key, x, y);
+      if (!texture) return null;
       const { context } = texture;
       for (let dy = -pad; dy <= pad; dy++)
         for (let dx = -pad; dx <= pad; dx++) {
@@ -271,14 +290,14 @@ export class GameScene extends Phaser.Scene {
         }
       context.globalAlpha = 1;
       context.globalCompositeOperation = 'source-in';
-      context.fillStyle = `#${GLOW_COLORS[rarity].toString(16)}`;
+      context.fillStyle = color;
       context.fillRect(0, 0, texture.width, texture.height);
       context.globalCompositeOperation = 'source-over';
       context.drawImage(source, pad, pad);
       texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
       texture.refresh();
     }
-    return this.showSprite(sprite, glowKey, x - GLOW_PADDING, y - GLOW_PADDING);
+    return glowKey;
   }
 
   private updateWalkFrame(position: Position): void {
@@ -295,6 +314,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number) {
+    if (this.playback?.tick(delta)) this.paintState(this.current);
     const effect = this.collection;
     if (!effect || effect.elapsed >= CHOMP_DURATION || !this.collector || !this.heroSprite) return;
     effect.elapsed += delta;
@@ -306,8 +326,62 @@ export class GameScene extends Phaser.Scene {
       drawDebtCollector(this.collector, this.heroSprite, effect.ground, effect.stage, effect.elapsed);
   }
   renderState(state: GameState, gatePending = false): void {
+    const before = this.current;
     this.current = state;
     this.gatePending = gatePending;
+    this.playback?.stop();
+    if (
+      before.kind === 'battle' &&
+      (state.kind === 'battle' || state.kind === 'victory' || state.kind === 'defeat') &&
+      this.animateTurn(before, state)
+    )
+      return;
+    this.paintState(state);
+  }
+
+  private animateTurn(before: Extract<GameState, { kind: 'battle' }>, next: BattleSceneState) {
+    if (!this.playback || motionSpeed() === 'Off') return false;
+    const turn = next.kind === 'battle' ? next.battle.lastTurn : next.lastTurn;
+    if (next.kind === 'defeat' && debtCollected(turn)) return false;
+    const cues = combatMotion(before.battle, turn);
+    if (!cues.length) return false;
+    this.appendDefeats(cues, before, next);
+    this.paintState(before);
+    return this.playback.start(cues, this.actorSprites());
+  }
+
+  private appendDefeats(cues: Cue[], before: Extract<GameState, { kind: 'battle' }>, next: BattleSceneState) {
+    if (next.kind === 'defeat') return;
+    const alive = next.kind === 'battle' ? opponents(next.battle).filter((o) => o.hp) : [];
+    for (const target of opponents(before.battle)) {
+      if (!target.hp || alive.some((o) => o.id === target.id)) continue;
+      const id = target.enemy.kind === 'boss' ? 'enemy' : (target.enemy.child ?? 'enemy');
+      cues.push({ kind: 'death', from: id, to: id, label: '' });
+    }
+  }
+
+  private actorSprites() {
+    const actors = new Map<Actor, Phaser.GameObjects.Image>();
+    if (this.heroSprite) actors.set('hero', this.heroSprite);
+    if (this.bossSprite?.visible) actors.set('enemy', this.bossSprite);
+    for (const [index, sprite] of this.monsterSprites.entries()) {
+      if (!sprite.visible) continue;
+      const key = sprite.texture.key;
+      if (key.startsWith('boss-battle-cave-bear-spirit')) {
+        actors.set(index === 1 ? 'Spirit I' : 'Spirit II', sprite);
+        continue;
+      }
+      actors.set(key === 'boss-battle-sly' ? 'Sly' : key === 'boss-battle-mok' ? 'Mok' : 'enemy', sprite);
+    }
+    for (const { sprite } of this.servants) {
+      if (!sprite.visible) continue;
+      const unit = UNDEAD_KINDS.find((kind) => sprite.texture.key === 'servant-' + kind);
+      actors.set(unit ?? 'squire', sprite);
+    }
+    return actors;
+  }
+
+  private paintState(state: GameState) {
     if (state.kind === GameStateKind.Shopping) return;
     if (state.kind === GameStateKind.Exploring) this.updateWalkFrame(state.checkpoint.position);
     const g = this.drawing;
@@ -317,9 +391,10 @@ export class GameScene extends Phaser.Scene {
     if (state.kind !== GameStateKind.Defeat) this.collection = undefined;
     this.battleBackground?.setVisible(false);
     this.hideServants();
-    this.heroSprite?.setVisible(false);
+    this.heroSprite?.setAlpha(1).setVisible(false);
     this.bossSprite?.setVisible(false);
-    for (const sprite of [...this.monsterSprites, ...this.merchantSprites]) sprite.setVisible(false);
+    for (const sprite of [...this.monsterSprites, ...this.merchantSprites])
+      sprite.setScale(1).setVisible(false);
     const canvas = document.querySelector<HTMLElement>('#canvas');
     const inBattle =
       state.kind === GameStateKind.Battle ||
@@ -333,15 +408,24 @@ export class GameScene extends Phaser.Scene {
       canvas?.setAttribute('aria-label', 'Battle stage');
       canvas?.setAttribute('aria-description', 'Battle scene.');
       this.drawBattleBackground(g, state, layout);
-      this.drawBattleEnemy(g, state, layout.ground.enemy, canvas);
+      this.drawOpponents(g, state, layout.ground.enemy, canvas);
       const ground = this.drawHost(state, layout.stage, layout.ground.hero, canvas);
       this.drawBattleHero(g, ground, battleHeroArtId(state));
+      this.showHeroStatus(state);
       this.renderCollection(state, layout.ground.hero, layout.stage, canvas);
       return;
     }
     this.drawOverworld(g, state, canvas);
   }
 
+  private showHeroStatus(state: BattleSceneState) {
+    if (
+      state.kind === 'battle' &&
+      state.battle.classAction.kind === 'exploit' &&
+      state.battle.classAction.stealthed
+    )
+      this.heroSprite?.setAlpha(0.55);
+  }
   private renderCollection(
     state: BattleSceneState,
     ground: Position,
@@ -455,6 +539,58 @@ export class GameScene extends Phaser.Scene {
     }
   }
 
+  private drawOpponents(g: Graphics, state: BattleSceneState, ground: Position, canvas: HTMLElement | null) {
+    if (state.kind === 'battle' && state.battle.formation) this.drawFormation(g, state.battle, ground);
+    else this.drawBattleEnemy(g, state, ground, canvas);
+  }
+  private drawSlumber(
+    g: Graphics,
+    battle: Extract<GameState, { kind: 'battle' }>['battle'],
+    enemyGround: Position,
+  ) {
+    const bear = { x: enemyGround.x - 17, y: enemyGround.y };
+    this.drawBattleBoss(g, 'cave-bear', bear);
+    const spirit = 'boss-battle-cave-bear-spirit';
+    const outlined = this.outlinedTexture(spirit, 'moonlight', 'rgba(240, 255, 255, 0.7)', 3);
+    const padding = outlined ? 1 : 0;
+    for (const { id, enemy, hp } of opponents(battle)) {
+      if (!hp) continue;
+      if (enemy.kind === 'boss') {
+        if (battle.formation?.selected === id)
+          g.lineStyle(1, 0xffd579).strokeEllipse(bear.x, bear.y - 1, 48, 7);
+        continue;
+      }
+      const x = bear.x + 26 + 7 * (enemy.distance ?? 0);
+      const y = bear.y - (id === 1 ? 31 : 1);
+      if (battle.formation?.selected === id) g.lineStyle(1, 0xffd579).strokeEllipse(x, y - 2, 24, 5);
+      const sprite = this.monsterSprites[id];
+      this.showSprite(
+        sprite,
+        outlined ?? spirit,
+        x - 16 - padding,
+        y - BOSS_BATTLE_FEET['cave-bear-spirit'] / 3 - padding,
+      );
+      sprite?.setScale(2 / 3);
+    }
+  }
+  private drawFormation(
+    g: Graphics,
+    battle: Extract<GameState, { kind: 'battle' }>['battle'],
+    enemyGround: Position,
+  ) {
+    if (isSleeping(battle)) return this.drawSlumber(g, battle, enemyGround);
+
+    for (const target of opponents(battle)) {
+      if (!target.hp || target.enemy.kind === 'boss' || !target.enemy.child) continue;
+      const id = target.enemy.child === 'Sly' ? 'sly' : 'mok';
+      const x = enemyGround.x + (id === 'sly' ? -17 : 17);
+      const y = enemyGround.y - (id === 'sly' ? 0 : 10);
+      g.fillStyle(0x152c29, 0.55).fillEllipse(x, y - 1, 23, 4);
+      if (target.id === battle.formation?.selected) g.lineStyle(1, 0xffd579).strokeEllipse(x, y - 1, 28, 6);
+      const origin = battleSpriteOrigin({ x, y }, 80 / RENDER_SCALE, BOSS_BATTLE_FEET[id] / RENDER_SCALE);
+      this.showSprite(this.monsterSprites[target.id], 'boss-battle-' + id, origin.x, origin.y);
+    }
+  }
   private drawBattleEnemy(
     g: Graphics,
     state: BattleSceneState,

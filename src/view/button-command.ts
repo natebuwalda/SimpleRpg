@@ -60,6 +60,8 @@ export function buttonCommand(data: Readonly<DOMStringMap>, selection: Selection
   const type = data.action;
   if (isCombatCommand(type)) return combatSelection(type, selection);
   switch (type) {
+    case 'selectTarget':
+      return data.target && /^\d+$/.test(data.target) ? { type, id: Number(data.target) } : null;
     case 'openShop':
       return isShopKind(data.shop) ? { type, shop: data.shop } : null;
     case 'useItem':

@@ -1,4 +1,5 @@
 import { expect, test } from 'vitest';
+import { selectTarget, opponents } from '../src/game/opponents';
 import { Battle, createBattle } from '../src/game/battle';
 import { bossCombatPools, nextBossAction } from '../src/game/boss-combat';
 import { bossStats, type BossId } from '../src/game/bosses';
@@ -352,4 +353,42 @@ test('an enemy-first Charge is not repeated when incoming damage makes a potion 
     resolved.lastTurn?.filter((entry) => entry.kind === 'attack' && entry.attacker === 'enemy'),
   ).toHaveLength(1);
   expect(nextBossAction(resolved)).toBe('attack');
+});
+
+function sleepingBear() {
+  const bear = { ...against('cave-bear'), enemyHp: 5 };
+  const maul = new Battle(bear).resolveTurn('melee', { rng: miss });
+  return new Battle(maul).resolveTurn('melee', { rng: miss });
+}
+test('Cave Bear sleeps on first recovery only and spirits arrive after two and three actions', () => {
+  const sleep = sleepingBear();
+  expect(opponents(sleep).map((o) => o.hp)).toEqual([5, 3, 3]);
+  const step = (s: typeof sleep) => new Battle(s).resolveTurn('melee', { rng: miss });
+  const first = step(sleep);
+  const second = step(first);
+  const third = step(second);
+  expect([first.enemyHp, second.enemyHp, third.enemyHp]).toEqual([5, 10, 15]);
+  expect(third.formation).toBeUndefined();
+  expect(nextBossAction(third)).toBe('maul');
+  expect(step(step(third)).formation).toBeUndefined();
+});
+test('melee intercepts both spirits without any healing and returns to the wounded bear', () => {
+  let sleep = sleepingBear();
+  for (const id of [1, 2]) {
+    const selected = selectTarget(sleep, id);
+    expect(selected.formation?.selected).toBe(id);
+    sleep = new Battle({ ...selected, enemyHp: 1 }).resolveTurn('melee', { rng: () => 0.8 });
+    expect(sleep.formation?.selected ?? 0).toBe(0);
+  }
+  expect(sleep.formation).toBeUndefined();
+  expect(sleep.enemyHp).toBe(5);
+  expect(sleep.result).toBe('active');
+});
+test('lethal Harm on the sleeping bear ends combat even while targeting a spirit', () => {
+  const sleep = sleepingBear();
+  const selected = selectTarget({ ...sleep, effects: { harm: { tier: 5, remaining: 1 } } }, 2);
+  const result = new Battle(selected).resolveTurn('melee', { rng: miss });
+  expect(result.result).toBe('victory');
+  expect(result.enemy).toEqual(sleep.enemy);
+  expect(result.formation).toBeUndefined();
 });

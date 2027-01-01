@@ -9,7 +9,7 @@ The Wizard rules below supersede the original ceiling proposal. The audit descri
 ## Release contract
 
 - Four creation classes each offer four advancement choices. Staying in the class is an explicit choice with exclusive benefits. No milestone benefit at creation. Concentration starts with every Wizard.
-- Keep Momentum, Opportunity and Exploits, Preparation and Devotion. Each path must solve fights alone, including bosses. Equipment and crafting should support multiple builds per path. No party formation, rows, permanent companion death, companion inventory or separate companion leveling.
+- Keep Momentum, Opportunity and Exploits, Preparation and Devotion. Each path must solve fights alone, including bosses. Equipment and crafting should support multiple builds per path. Solo rows follow the equipped weapon. Party formation comes later. No permanent companion death, companion inventory or separate companion leveling.
 - Keep open-ended leveling and the 1,024-dice pool limit. No new level, investment or stack ceilings. Retain old characters where practical.
 - Preserve the base Warrior's +1/+1 and Execute, Rogue's existing loop, Wizard's Nuke and Cleric's Heal and Smite. Balance returns Devotion to midpoint. Signature spells scale with Concentration. Basic Magic does not.
 

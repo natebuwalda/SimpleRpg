@@ -38,8 +38,8 @@ export function waveMonsters(checkpoint: Checkpoint, open: boolean): string {
     <div class="detail-content"><ul>${monsters.join('')}</ul></div></details>`;
 }
 
-export function battleEnemyName({ enemy }: BattleState): string {
-  return enemy.kind === 'boss' ? BOSSES[enemy.bossId].name : BESTIARY[enemy.species].name;
+export function battleEnemyName({ enemy }: Pick<BattleState, 'enemy'>): string {
+  return enemy.kind === 'boss' ? BOSSES[enemy.bossId].name : (enemy.child ?? BESTIARY[enemy.species].name);
 }
 
 const bossCues: Record<BossAction, string> = {
@@ -59,12 +59,23 @@ const bossCues: Record<BossAction, string> = {
   deflate: `Deflate · No attack. −${SLYMOK_DEFENSE_SWING} Defense dice vs your next action.`,
 };
 
+function firstRecovery({ enemy, bossTurns }: BattleState) {
+  return enemy.kind === 'boss' && enemy.bossId === 'cave-bear' && bossTurns === 1;
+}
 export function enemyDetails(battle: BattleState): {
   classification: string;
   cue?: string;
   mechanics: string;
 } {
   const { enemy } = battle;
+  if (firstRecovery(battle))
+    return {
+      classification: 'Boss',
+      cue: '<p class="boss-notice" aria-label="Next boss action"><strong>Next</strong> · Recover into Ancestral Slumber. Two spirits approach to heal the bear.</p>',
+      mechanics: '',
+    };
+  if (enemy.kind !== 'boss' && enemy.child)
+    return { classification: enemy.row === 'front' ? 'Front row' : 'Back row', mechanics: '' };
   if (enemy.kind === 'boss') {
     const { venomApplied, venomTicks, gazeQueued, stitchDamage, stitchUsed, chainsBroken } =
       battle.bossEffects;

@@ -13,11 +13,11 @@ Start as one of four familiar classes. Learn its current abilities, then choose 
 | Wizard | Study, simultaneous reservations, Rest and Concentration | Archmage keeps the current spellbook and gains Meditation to restore Mana. Rest restores Concentration. | Evoker, Abjurer, Necromancer replace Nuke with signature magic that depends on Concentration |
 | Cleric | Devotion moves in both directions | Hierophant keeps Smite and Heal and gains Balance | Paladin, Priest, Cultist replace both actions with their own ways to gain and spend Devotion |
 
-Progression stays open-ended. Preserve the 1,024-dice pool limit. No additional meters, party formation, rows or independent companion progression are planned. Equipment should change tactics without making a random drop the price of entry.
+Progression stays open-ended. Preserve the 1,024-dice pool limit. Solo rows precede party formation. Companions have no independent progression. Equipment should change tactics without making a random drop the price of entry.
 
 ## Delivery sequence
 
-Iteration 39 brings Scout forward from Iteration 40. The Iteration 40 working branch adds Spellsword, Necromancer and Guardian, bringing all 16 planned paths into local playtesting. See the [Rogue playtest notes](Rogue-playtest-39.md) for local results and pending Acceptance checks.
+Iteration 39 brings Scout forward from Iteration 40. Iteration 40 delivered Spellsword, Necromancer and Guardian. All 16 planned paths are playable. Acceptance found distinct uses for Flame and Siphon, so the next pass keeps both and focuses on bosses. See the [Rogue playtest notes](Rogue-playtest-39.md) for local results and pending Acceptance checks.
 
 Use small, independently tested changes within each iteration. During development, exercise partial choices on disposable Acceptance characters. Keep incomplete menus out of normal play, especially if a decision becomes permanent.
 
@@ -30,9 +30,10 @@ Use small, independently tested changes within each iteration. During developmen
 | 39 · Rogue and Adventure | Add Master Thief, Archer, Assassin and Scout, including Wolf Form. Give Navigation a role in Adventure through secret rooms and class sanctuaries. | Check Mug settlement, ranged control, Ambush and Blade Swarm, free form changes and discovery persistence. Compare Scout on trap-heavy maps and in boss fights. |
 | 40 · Spellsword | Carry Momentum between fights and spend it on toggled melee enchantments. Start with accessible offensive and recovery options. | Verify manual buildup, switching off, misses, last-stack use, reload, victory, escape, defeat and Restart in both modes. Demonstrate distinct enchantment choices with starter gear. |
 | 40 · Necromancer | Study and Raise Dead, six types and four simultaneous groups. | Verify independent turns, weighted attacks, Concentration, replacement, overflow and separate saves. |
-| 41 · Open | Scout moved to Iteration 39 and Spellsword to Iteration 40. | Review Spellsword playtesting before setting the next milestone. |
 | 40 · Guardian (moved from 42) | First preserve existing duels with ordered actor turns. Then add an AI Squire and Guardian interception, defensive stacks and retaliation. | Test independent initiative, enemy targeting, redirection, incapacitation, return next encounter, interrupted item use and boss scripts. No friendly loot or extra turns after victory or hero defeat. |
-| 43 · Open | Necromancer moved into Iteration 40 ahead of Guardian. | Revisit party formations and summon balance after solo playtesting. |
+| 41 · [Combat formations](Boss-playtest-41.md) | Derive solo rows from weapons, then add multiple enemies, target selection, Slymok’s split and Cave Bear’s Ancestral Slumber. | Check reach, independent conditions and Initiative, companion targets, solo fallback and one reward per encounter. |
+| 42 · Boss evolution | Add area attacks for bosses and heroes. Revisit the other seven bosses, including Acid Breath, Goring Tusks and Iron Maw. | Compare warning responses and outcomes with the pre-change simulations. |
+| 43 · Party combat | Plan four heroes, two per row, with friendly targeting, healing, protection and companions. | Verify solo play remains viable and companions do not occupy hero slots. |
 | 44 · Equipment and crafting | Close build gaps found during earlier iterations. Add targeted material exchanges or recipes where current gear cannot support a second approach. | Demonstrate two meaningfully different builds for each path at comparable investment. Test material access, atomic crafting, save recovery and weapon availability in both modes. |
 | 45 · Release review | Run the complete choice flow and solo balance matrix. Update player documentation and assess readiness for 0.3. | Migrate representative old rosters, verify all sixteen paths on mobile and desktop, run `npm run verify` and review playtester feedback. Make a separate release decision. |
 

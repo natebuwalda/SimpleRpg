@@ -54,6 +54,7 @@ test('Necromancer prepares and raises four groups, keeps them after escape and r
     await page.reload();
     await button('Resume').click();
     await steps(page, 'right');
+    await expect(page.locator('.hero-row')).toHaveText('Back row');
     await expect(page.locator('.battle-hero-portrait')).toHaveAttribute('src', portrait);
     await setCombatFaces(page, Array(2500).fill(1));
     await expect(button('Magic')).toBeVisible();

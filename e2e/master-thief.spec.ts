@@ -52,6 +52,9 @@ async function withRogue(
     const portrait = page.locator('.battle-hero-portrait');
     await expect(portrait).toHaveAttribute('src', new RegExp('/' + id + '-portrait[.]png$'));
     await expect(portrait).toHaveJSProperty('naturalWidth', 128);
+    // Ambush intentionally makes the Assassin translucent until Stealth ends.
+    if (path === 'Assassin') await play(button, key);
+    await expect(page.locator('#canvas canvas')).not.toHaveAttribute('data-motion', /.+/);
     for (const [width, height, buffer, x, y] of [
       [1280, 800, 1280, 284, 140],
       [844, 390, 768, 144, 252],
@@ -61,7 +64,7 @@ async function withRogue(
       await expect(page.locator('#canvas canvas')).toHaveAttribute('width', String(buffer));
       expect(await spritePixelMismatches(page, art + '-battle.png', { x, y })).toBeLessThanOrEqual(1);
     }
-    await play(button, key);
+    if (path !== 'Assassin') await play(button, key);
   } finally {
     await page.close();
     await server.close();
