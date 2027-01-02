@@ -2,7 +2,15 @@ import { corrodedDefense } from './acid';
 import type { AllyTurn } from './companions';
 import { empoweredDice } from './undead-commands';
 import { rollOpposed, rollPool, type RandomSource } from './dice';
-import { UNDEAD, unitStats, type Host, type Company, type Servant, type UndeadKind } from './undead';
+import {
+  clearVacantConditions,
+  UNDEAD,
+  unitStats,
+  type Host,
+  type Company,
+  type Servant,
+  type UndeadKind,
+} from './undead';
 import type { CharacterData, TurnRolls } from './types';
 
 type Target = { group: Company; unit: Servant };
@@ -40,6 +48,7 @@ export function spillDamage({ group, unit }: Target, amount: number) {
       fallen++;
     }
   }
+  if (fallen) clearVacantConditions(group);
   return { fallen, damage: amount - left };
 }
 export function attackHost(

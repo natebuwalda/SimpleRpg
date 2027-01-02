@@ -646,6 +646,11 @@ body:has(.submenu[open]) {
   line-height: 1.2;
   font-variant-numeric: tabular-nums;
 }
+.host-group {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+}
 .host-health {
   display: flex;
   align-items: center;

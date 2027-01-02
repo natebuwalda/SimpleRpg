@@ -103,6 +103,11 @@ export function unitStats(kind: UndeadKind, { skills, attributes }: CharacterDat
 export function living(g: Company) {
   return g.units.filter((u) => u.hp > 0).length;
 }
+export function clearVacantConditions(group: Company) {
+  if (group.units.some((unit) => unit.hp > 0)) return;
+  delete group.acid;
+  delete group.venom;
+}
 export function armyCost(host?: Host) {
   return host?.groups.reduce((n, g) => n + g.units.length * UNDEAD[g.kind].cost, 0) ?? 0;
 }
@@ -182,8 +187,10 @@ export function resizeGroup(host: Host, kind: UndeadKind, cost: number) {
   if (!size) {
     host.groups = host.groups.filter((g) => g.kind !== kind);
     if (kind === 'death-knight') host.interpose = false;
-  } else if (group) group.units.length = Math.min(size, group.units.length);
-  else
+  } else if (group) {
+    group.units.length = Math.min(size, group.units.length);
+    clearVacantConditions(group);
+  } else
     host.groups.push({
       kind,
       units: Array.from({ length: size }, () => ({ hp: 0, initiative: 0, corpse: false })),

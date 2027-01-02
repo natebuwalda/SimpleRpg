@@ -414,6 +414,73 @@ test('Wave 16 Flesh Golem keeps Stitch Flesh, the current turn, and Strike visib
   expect(target.width).toBeGreaterThanOrEqual(48);
 });
 
+for (const biome of ['swamp', 'desert'] as const) {
+  const bossId = BOSS_IDS_BY_BIOME[biome];
+  test(`Necromancer can respond to ${bossId} with four afflicted groups`, async ({ page }, info) => {
+    const wave = 23;
+    const order = [biome, ...BIOME_IDS.filter((id) => id !== biome)];
+    const spots = [...positions, { x: 7, y: 4 }, { x: 8, y: 4 }, { x: 9, y: 4 }];
+    const encounters = new Wave(wave)
+      .selectMonsters(() => 0)
+      .map((entry, i) => {
+        const id = RARITY_ENCOUNTER_IDS[i];
+        const position = spots[i];
+        if (!id || !position) throw Error('Missing Wave 23 encounter placement');
+        return { ...entry, id, position };
+      });
+    await seed(page, {
+      ...checkpoint,
+      version: 24,
+      wave,
+      waveRules: 'rarity',
+      position: origin,
+      hp: 15,
+      biomeRotation: { order, index: 0, blockStartWave: 21 },
+      world: { ...geometry, tileset: biome, tiles, encounters, bossRoom: { ...room, bossId } },
+      completedEncounterIds: encounters.map((entry) => entry.id),
+      progression: { ...checkpoint.progression, level: 13 },
+      character: { ...checkpoint.character, classId: 'wizard', specialization: 'necromancer' },
+      equipment: { weapon: 'weapon:magic:cunning:10', armor: 'armor:cunning-resistance:10' },
+      army: [
+        { kind: 'skeleton', capacity: 6, health: Array(6).fill(2) },
+        { kind: 'zombie', capacity: 1, health: [5] },
+        { kind: 'wraith', capacity: 1, health: [3] },
+        { kind: 'death-knight', capacity: 1, health: [9] },
+      ],
+    });
+    const miss = Array(500).fill(1);
+    // Roll one enemy initiative success after the caster's 36 dice. All servants act later.
+    await steps(page, 'right', 3, [...Array(36).fill(1), 8, ...miss]);
+    const cue = page.getByLabel('Next boss action');
+    await attack(page, miss);
+    if (biome === 'swamp') await attack(page, miss);
+    await attack(page, [8, ...miss]);
+    const host = page.getByLabel('Undead host');
+    await expect(host.getByRole('meter')).toHaveCount(4);
+    await expect(host).toContainText(biome === 'desert' ? 'Venom' : 'Harm');
+    if (biome === 'swamp') {
+      const zombie = host.locator('.host-group').filter({ hasText: 'Zombie' });
+      await expect(zombie).toContainText('Zombie 0/1');
+      await expect(zombie).not.toContainText(/Def|Harm/);
+    }
+    const basic = biome === 'desert' ? 'Wait' : 'Magic';
+    for (const [width, height] of [
+      [320, 568],
+      [844, 390],
+      [1280, 800],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(page.locator('[data-action="run"]')).toBeEnabled();
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      await page.screenshot({ path: info.outputPath('army-' + width + '.png') });
+      await expect(cue).toBeInViewport({ ratio: 1 });
+      await expect(host).toBeInViewport({ ratio: 1 });
+      for (const name of [basic, 'Study', 'Raise Dead', 'Command', 'Run'])
+        await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+    }
+  });
+}
+
 test('Find can leave the tutorial with Slymok undefeated', async ({ page }) => {
   const tutorial = slymokTutorial();
   await seed(page, {

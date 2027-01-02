@@ -3,6 +3,8 @@ import { prepareMagic } from '../src/game/wizard';
 import { Battle, createBattle } from '../src/game/battle';
 import {
   isNecromancer,
+  raiseGroup,
+  resizeGroup,
   saveArmy,
   validArmy,
   unitStats,
@@ -83,6 +85,28 @@ test('spillover stops at the group and one surviving injury stays after a replac
   expect(saveArmy(host)[0]?.health).toEqual([1]);
   expect(spillDamage({ group: g, unit: g.units[3]! }, 99)).toEqual({ damage: 1, fallen: 1 });
   expect(saveArmy(host)[1]?.health).toEqual([4]);
+});
+test('reinforcements share conditions until the last servant falls, then Raise starts clean', () => {
+  const action = caster(fight([{ kind: 'skeleton', capacity: 2, health: [2, 2] }]));
+  const g = action.host.groups[0]!;
+  const acid = { penalty: 3, harm: { tier: 6, remaining: 1 } };
+  g.acid = acid;
+  spillDamage({ group: g, unit: g.units[0]! }, 2);
+  raiseGroup(action, 'skeleton', hero, miss);
+  expect(g.acid).toEqual(acid);
+  spillDamage({ group: g, unit: g.units[0]! }, 4);
+  expect(g.acid).toBeUndefined();
+  expect(raiseGroup(action, 'skeleton', hero, miss).count).toBe(2);
+  expect(g.acid).toBeUndefined();
+});
+test('Study removing the only survivor clears conditions on the vacant slot', () => {
+  const action = caster(fight([{ kind: 'skeleton', capacity: 2, health: [1, 2] }]));
+  const g = action.host.groups[0]!;
+  g.venom = { stacks: 2, remaining: 2 };
+  spillDamage({ group: g, unit: g.units[0]! }, 1);
+  expect(g.venom?.stacks).toBe(2);
+  resizeGroup(action.host, 'skeleton', 2);
+  expect(g.venom).toBeUndefined();
 });
 test('target weights expose the caster, Interpose redirects and Defense rolls only once', () => {
   const host = caster(fight([group('death-knight', 6)])).host;
@@ -172,7 +196,9 @@ test('Sacrifice consumes the weakest servant, fuels a Lich and leaves a reserved
 test('Sacrifice respects free capacity and works at zero Concentration', () => {
   const s = fight([group('lich')]);
   caster(s).concentration = 0;
+  caster(s).host.groups[0]!.acid = { penalty: 1 };
   const paid = new Battle(s).resolveTurn('sacrifice', { slot: 'lich', rng: miss });
+  expect(caster(paid).host.groups[0]!.acid).toBeUndefined();
   expect(caster(paid)).toMatchObject({ currentResources: 20, concentration: 0.25 });
   expect(new Battle(paid).canUse('sacrifice', undefined, 'lich')).toBe(false);
   expect(new Battle(paid).canUse('empower', undefined, 'lich')).toBe(false);

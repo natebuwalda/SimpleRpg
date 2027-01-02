@@ -451,7 +451,6 @@ function playRound(
         rolls.push(hit);
         const group = host.groups.find((g) => g.kind === hit.type)!;
         if (group.units.some((u) => u.hp)) afterHit(hit.type, group, hit.roll, hit.damage);
-        else delete group.venom;
         return;
       }
     }
@@ -503,7 +502,6 @@ function playRound(
         ...hit,
       });
       if (group.units.some((u) => u.hp)) afterHit(group.kind, group, roll, hit.damage, area);
-      else delete group.venom;
     }
   }
   function hitHero(roll: OpposedRoll, area?: 'acid' | 'spray') {
@@ -1488,7 +1486,6 @@ function playRound(
         resourceGain: 0,
         ...spillDamage({ group, unit }, venom.stacks),
       });
-      if (!group.units.some((u) => u.hp)) delete group.venom;
     }
     if (foe.bossEffects.burrowed || !unit.hp) return 'active';
     const entry = servantTurn(actor, {
