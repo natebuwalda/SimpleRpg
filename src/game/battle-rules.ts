@@ -1,3 +1,5 @@
+import { undergroundOnHeroTurn, needsTarget } from './scorpion';
+import { corrodedDefense } from './acid';
 import { heroPosition, reachableTargets } from './formation';
 import { raging, rageReason } from './rage';
 import { pactPower, upkeep } from './cultist';
@@ -8,7 +10,7 @@ import { readConsumable, type ConsumableId } from './consumables';
 import { Consumables } from './consumable-effects';
 import { AFFIX_LABELS, isGearAffix, type GearAffix } from './affixes';
 import type { BattleClassAction, BattleState, InitiativeResult, TurnOrder } from './types';
-import { GAZE_PENALTY, MURK_PENALTY, gazeInBindPreview } from './boss-combat';
+import { blockedInside, petrifiedPool, MURK_PENALTY, canAvertEyes } from './boss-combat';
 import { CombatCommand, isWolfAttack, resourceName } from './combat-actions';
 import { MAX_COMBAT_POOL } from './dice';
 
@@ -19,9 +21,9 @@ function rankInitiative(hero: InitiativeResult, enemyOrder: InitiativeResult): T
   return enemyGoesFirst ? [enemyOrder, hero] : [hero, enemyOrder];
 }
 
-export function rankRound({ hero, enemy }: BattleState['initiative'], bind = 0, gaze = false): TurnOrder {
+export function rankRound({ hero, enemy }: BattleState['initiative'], bind = 0, stacks = 0): TurnOrder {
   return rankInitiative(
-    gaze ? { ...hero, successes: Math.max(0, hero.successes - GAZE_PENALTY) } : hero,
+    stacks ? { ...hero, successes: petrifiedPool(hero.successes, stacks) } : hero,
     bind ? { ...enemy, successes: Math.max(0, enemy.successes - bind) } : enemy,
   );
 }
@@ -56,18 +58,18 @@ export function projectHeroStart({
   const resources = effects.growth
     ? Math.min(availableCapacity(classAction), currentResources + 1)
     : currentResources;
-  const venom = incomingDamage(
+  const ongoing = incomingDamage(
     { ...classAction, currentResources: resources },
-    bossEffects?.venomTicks ? 1 : 0,
+    bossEffects?.acid?.harm?.tier ?? bossEffects?.venom?.stacks ?? 0,
   );
   return {
     aid,
-    hp: Math.max(classAction.kind === 'cleric' && classAction.intervention ? 1 : 0, hp - venom.damage),
-    currentResources: resources + venom.resourceGain,
+    hp: Math.max(classAction.kind === 'cleric' && classAction.intervention ? 1 : 0, hp - ongoing.damage),
+    currentResources: resources + ongoing.resourceGain,
     concentration:
       classAction.kind === 'nuke'
         ? restConcentration(
-            concentrationAfterHit(classAction.concentration, Math.min(hp, venom.damage), maxHeroHp),
+            concentrationAfterHit(classAction.concentration, Math.min(hp, ongoing.damage), maxHeroHp),
             classAction.slots.rest,
           )
         : undefined,
@@ -76,7 +78,7 @@ export function projectHeroStart({
 
 export function previewBind(state: BattleState, amount: number): TurnOrder | null {
   return canUseCombatCommand(state, 'bind', amount)
-    ? rankRound(state.initiative, amount, gazeInBindPreview(state))
+    ? rankRound(state.initiative, amount, state.bossEffects.petrification)
     : null;
 }
 
@@ -97,6 +99,22 @@ export function combatCommandUnavailableReason(
   slot?: StudySlot,
 ): string | null {
   if (state.result !== 'active') return 'The encounter has ended.';
+  const hidden = undergroundOnHeroTurn(state);
+  if (command === 'wait') return hidden ? null : 'The target is above ground.';
+  if (hidden && needsTarget(command, slot)) return 'The Scorpion is underground.';
+  if (command === 'avertEyes')
+    return canAvertEyes(state) ? null : 'Only available against an incoming Petrifying Gaze.';
+  if (command === 'land') return state.bossEffects.airborne ? null : 'You are already on the ground.';
+  if (state.bossEffects.airborne) return 'Airborne. Land first.';
+  if (state.bossEffects.swallowed && blockedInside(command)) return 'Fight your way out of Iron Maw first.';
+  return groundedCommandReason(state, command, amount, slot);
+}
+function groundedCommandReason(
+  state: BattleState,
+  command: CombatCommand,
+  amount?: number,
+  slot?: StudySlot,
+) {
   if (
     state.classAction.kind === 'exploit' &&
     state.classAction.wolf &&
@@ -196,7 +214,7 @@ export function getBattlePools({
       0,
       Math.min(heroPools.attack + attackBonus, MAX_COMBAT_POOL) - (bossEffects?.fog ? MURK_PENALTY : 0),
     ),
-    defense: defensePool(classAction, heroPools.defense, bonus),
+    defense: corrodedDefense(defensePool(classAction, heroPools.defense, bonus), bossEffects),
   };
 }
 
@@ -206,6 +224,7 @@ export function availableCapacity(action: BattleClassAction): number {
 
 export function itemUnavailableReason(state: BattleState, id: ConsumableId): string | null {
   if (state.result !== 'active') return 'The encounter has ended.';
+  if (state.bossEffects.airborne) return 'Airborne. Land first.';
   if (state.classAction.kind === 'exploit' && state.classAction.wolf) return 'Return to Human Form first.';
   const action = state.classAction;
   if (raging(action)) {

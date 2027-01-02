@@ -39,6 +39,11 @@ export class Wave {
   private static readonly compositions = new Map<number, Entry[][][]>();
   constructor(private readonly number: number) {}
 
+  get banditGuards(): readonly ['thug', 'thug' | 'enforcer'] | readonly ['enforcer', 'raider'] {
+    if (this.number >= unlockWave.hard) return ['enforcer', 'raider'];
+    return ['thug', this.number >= unlockWave.medium ? 'enforcer' : 'thug'];
+  }
+
   get budget(): number {
     const wave = this.number;
     return earlyBudgets[wave - FIRST_WAVE] ?? wave - 3;

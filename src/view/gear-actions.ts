@@ -1,7 +1,7 @@
 import { resourceName } from '../game/combat-actions';
 import { Battle } from '../game/battle';
 import { AFFIX_LABELS, GEAR_AFFIXES, type GearAffix } from '../game/affixes';
-import { gazeInBindPreview } from '../game/boss-combat';
+import { canAvertEyes } from '../game/boss-combat';
 import { actionArtIcon } from './ui-art';
 import type { BattleState } from '../game/types';
 
@@ -24,8 +24,8 @@ export function bindPreviewText(battle: BattleState, amount: number, enemyName: 
   if (!order) return '';
   const enemy = order.find((entry) => entry.combatant === 'enemy')!;
   const first = order[0].combatant === 'hero' ? 'You' : enemyName;
-  const announcedGaze = gazeInBindPreview(battle) && !battle.bossEffects.gazeQueued;
-  const condition = announcedGaze ? ' if Petrifying Gaze lands' : '';
+  const announcedGaze = canAvertEyes(battle);
+  const condition = announcedGaze ? ' if you fully resist Petrifying Gaze' : '';
   return `${first} would act first next round${condition}. ${enemyName}: ${enemy.successes} ${enemy.successes === 1 ? 'success' : 'successes'}.`;
 }
 
@@ -46,7 +46,7 @@ export function gearActionsPanel(battle: BattleState, bindDraft: string, enemyNa
       <p id="${affix}-reason" class="action-reason" ${reason ? '' : 'hidden'}>${reason ?? ''}</p></div>`;
   });
   const projectedBalance = `${currentResources} ${resource}`;
-  const forecast = battle.bossEffects.venomTicks
+  const forecast = battle.bossEffects.venom
     ? `Projected balance at turn start: ${projectedBalance}.`
     : `Growth brings you to ${projectedBalance} at turn start.`;
   const projection =

@@ -184,6 +184,20 @@ export async function seed(page: Page, value: BrowserCheckpoint | Checkpoint = c
   // Phaser allocates its text textures with random IDs. Wait before scripting dice via Math.random.
   await expect(page.locator('#canvas')).toHaveAttribute('data-stage', 'world');
 }
+export async function seedWithFixedLoot(page: Page, value: BrowserCheckpoint | Checkpoint) {
+  // main.ts captures the loot RNG at startup. Keep texture IDs random during Phaser boot.
+  await page.addInitScript(() => {
+    const original = Math.random;
+    let fixed = false;
+    Math.random = () => (fixed ? 0 : original());
+    window.fixLoot = () => {
+      fixed = true;
+      Math.random = original;
+    };
+  });
+  await seed(page, value);
+  await page.evaluate(() => window.fixLoot());
+}
 export async function steps(page: Page, direction: string, count = 1, initiativeFaces?: number[]) {
   const random = await page.evaluateHandle(() => Math.random);
   try {
@@ -259,6 +273,7 @@ export const losingFaces = [1, 1, 1, 1, 1, 1, 1, 1, 1, 8, 8, 8, 1, 1, 1, 1];
 declare global {
   interface Window {
     __combatOriginal?: () => number;
+    fixLoot: () => void;
   }
 }
 export async function setCombatFaces(page: Page, faces: number[]): Promise<void> {

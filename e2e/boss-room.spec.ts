@@ -73,7 +73,7 @@ async function bossSpriteOrigin(page: Page, bossId: BossId) {
   return { x: tile.x, y: tile.y - lift };
 }
 
-async function expectBattleSprite(page: Page, bossId: string, size: number, feet: number) {
+async function expectBattleSprite(page: Page, bossId: string, size: number, feet: number, dx = 0, dy = 0) {
   const sprite = `./sprites/bosses/${bossId}-battle.png`;
   const dimensions = await page.evaluate(async (src) => {
     const image = new Image();
@@ -83,7 +83,13 @@ async function expectBattleSprite(page: Page, bossId: string, size: number, feet
   }, sprite);
   expect(dimensions).toEqual([size, size]);
   const origin = battleSpritePixelOrigin(page, 'enemy', size, feet);
-  expect(await spritePixelMismatches(page, sprite, origin)).toBeLessThanOrEqual(1);
+  origin.x += dx;
+  origin.y += dy;
+  if (bossId === 'bandit-lord') {
+    origin.x += 32;
+    origin.y -= 8;
+  }
+  await expect.poll(() => spritePixelMismatches(page, sprite, origin)).toBeLessThanOrEqual(1);
 }
 
 async function expectBackdrop(page: Page, biome: string) {
@@ -391,9 +397,9 @@ test('Wave 16 Flesh Golem keeps Stitch Flesh, the current turn, and Strike visib
   const current = page.getByRole('region', { name: 'Current turn' });
   const warning = page.getByLabel('Next boss action');
   const melee = page.getByRole('button', { name: 'Strike', exact: true });
-  await expect(current).toContainText('Deal 3 Health damage to interrupt it.');
+  await expect(current).toContainText('Stitch Flesh · Deal 3 to torso to interrupt.');
   await expect(current).toContainText('12 damage');
-  await expect(warning).toContainText('Heals up to 5 Health');
+  await expect(warning).toContainText('Heal +11 · 0/3');
   await expect(page.getByRole('button', { name: 'Stitch Flesh · 0/3' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Momentum ×1' })).toBeVisible();
   await expect(melee).toBeEnabled();
@@ -407,6 +413,73 @@ test('Wave 16 Flesh Golem keeps Stitch Flesh, the current turn, and Strike visib
   expect(target.height).toBeGreaterThanOrEqual(48);
   expect(target.width).toBeGreaterThanOrEqual(48);
 });
+
+for (const biome of ['swamp', 'desert'] as const) {
+  const bossId = BOSS_IDS_BY_BIOME[biome];
+  test(`Necromancer can respond to ${bossId} with four afflicted groups`, async ({ page }, info) => {
+    const wave = 23;
+    const order = [biome, ...BIOME_IDS.filter((id) => id !== biome)];
+    const spots = [...positions, { x: 7, y: 4 }, { x: 8, y: 4 }, { x: 9, y: 4 }];
+    const encounters = new Wave(wave)
+      .selectMonsters(() => 0)
+      .map((entry, i) => {
+        const id = RARITY_ENCOUNTER_IDS[i];
+        const position = spots[i];
+        if (!id || !position) throw Error('Missing Wave 23 encounter placement');
+        return { ...entry, id, position };
+      });
+    await seed(page, {
+      ...checkpoint,
+      version: 24,
+      wave,
+      waveRules: 'rarity',
+      position: origin,
+      hp: 15,
+      biomeRotation: { order, index: 0, blockStartWave: 21 },
+      world: { ...geometry, tileset: biome, tiles, encounters, bossRoom: { ...room, bossId } },
+      completedEncounterIds: encounters.map((entry) => entry.id),
+      progression: { ...checkpoint.progression, level: 13 },
+      character: { ...checkpoint.character, classId: 'wizard', specialization: 'necromancer' },
+      equipment: { weapon: 'weapon:magic:cunning:10', armor: 'armor:cunning-resistance:10' },
+      army: [
+        { kind: 'skeleton', capacity: 6, health: Array(6).fill(2) },
+        { kind: 'zombie', capacity: 1, health: [5] },
+        { kind: 'wraith', capacity: 1, health: [3] },
+        { kind: 'death-knight', capacity: 1, health: [9] },
+      ],
+    });
+    const miss = Array(500).fill(1);
+    // Roll one enemy initiative success after the caster's 36 dice. All servants act later.
+    await steps(page, 'right', 3, [...Array(36).fill(1), 8, ...miss]);
+    const cue = page.getByLabel('Next boss action');
+    await attack(page, miss);
+    if (biome === 'swamp') await attack(page, miss);
+    await attack(page, [8, ...miss]);
+    const host = page.getByLabel('Undead host');
+    await expect(host.getByRole('meter')).toHaveCount(4);
+    await expect(host).toContainText(biome === 'desert' ? 'Venom' : 'Harm');
+    if (biome === 'swamp') {
+      const zombie = host.locator('.host-group').filter({ hasText: 'Zombie' });
+      await expect(zombie).toContainText('Zombie 0/1');
+      await expect(zombie).not.toContainText(/Def|Harm/);
+    }
+    const basic = biome === 'desert' ? 'Wait' : 'Magic';
+    for (const [width, height] of [
+      [320, 568],
+      [844, 390],
+      [1280, 800],
+    ] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(page.locator('[data-action="run"]')).toBeEnabled();
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      await page.screenshot({ path: info.outputPath('army-' + width + '.png') });
+      await expect(cue).toBeInViewport({ ratio: 1 });
+      await expect(host).toBeInViewport({ ratio: 1 });
+      for (const name of [basic, 'Study', 'Raise Dead', 'Command', 'Run'])
+        await expect(page.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+    }
+  });
+}
 
 test('Find can leave the tutorial with Slymok undefeated', async ({ page }) => {
   const tutorial = slymokTutorial();
@@ -427,7 +500,7 @@ test('Find can leave the tutorial with Slymok undefeated', async ({ page }) => {
 
 const openings = {
   swamp: 'Attack',
-  grass: 'Attack',
+  grass: 'Pickpocket',
   cave: 'Maul',
   desert: 'Venom',
   badlands: 'Attack',
@@ -479,12 +552,18 @@ for (const biome of BIOME_IDS) {
     const mapArt = `./sprites/bosses/${bossId}-map.png`;
     expect(await spritePixelMismatches(page, mapArt, sprite)).toBeLessThanOrEqual(1);
     await steps(page, 'right', 3);
-    await expect(page.getByRole('heading', { name: BOSSES[bossId].name })).toBeVisible();
+    await expect(
+      page.getByRole('heading', { name: biome === 'grass' ? 'Thug' : BOSSES[bossId].name }),
+    ).toBeVisible();
     const [size, feet] = battleArt[biome];
     await expectBattleSprite(page, bossId, size, feet);
     await expectBackdrop(page, biome);
-    const cue = page.getByLabel('Next boss action');
-
+    const cue = biome === 'grass' ? page.locator('[data-target="0"]') : page.getByLabel('Next boss action');
+    if (biome === 'grass') {
+      await expect(cue).toBeDisabled();
+      await expect(page.locator('[data-target="2"]')).toContainText('Enforcer');
+      await expect(page.getByRole('button', { name: 'Strike', exact: true })).toBeInViewport({ ratio: 1 });
+    }
     await expect(page.locator('#screen')).toContainText(openings[biome]);
     if (biome === 'swamp' || biome === 'grass' || biome === 'badlands') {
       await attack(page, Array(50).fill(1));
@@ -503,10 +582,87 @@ for (const biome of BIOME_IDS) {
         await page.setViewportSize({ width: 320, height: 568 });
       }
     }
+    if (biome === 'grass') {
+      await expect(page.getByRole('button', { name: /Stolen .*Health Potion/ })).toBeVisible();
+      await setCombatFaces(page, Array(80).fill(1));
+      await page.getByRole('button', { name: 'Run', exact: true }).tap();
+      await expect.poll(async () => (await readCheckpoint(page)).consumables[potion]).toBe(1);
+      await page.reload();
+      await page.getByRole('button', { name: 'Resume', exact: true }).click();
+      expect((await readCheckpoint(page)).consumables[potion]).toBe(1);
+      await expect(page.getByLabel('Boss room status')).toContainText('Boss room unlocked');
+    }
+    if (biome === 'badlands') {
+      const avert = page.getByRole('button', { name: 'Avert Eyes', exact: true });
+      await expect(avert).toHaveCount(0);
+      await attack(page, Array(60).fill(1));
+      await expect(cue).toContainText('Petrifying Gaze');
+      await expect(page.locator('[data-gaze-risk="safe"]')).toContainText('0/5');
+      await expect(avert).toBeInViewport({ ratio: 1 });
+      await attack(page, Array(60).fill(1));
+      await expect(cue).toContainText('1/5');
+      await expect(avert).toHaveCount(0);
+      await attack(page, Array(60).fill(1));
+      await attack(page, Array(60).fill(1));
+      await expect(avert).toBeInViewport({ ratio: 1 });
+      await avert.tap();
+      await expect(cue).toContainText('0/5');
+      await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Removed one stack');
+    }
+    if (biome === 'desert') {
+      await attack(page, Array(80).fill(1));
+      await expect(cue).toContainText('Venom Spray');
+      await attack(page, Array(80).fill(1));
+      await expect(cue).toContainText('Burrow');
+      const wait = page.getByRole('button', { name: 'Wait', exact: true });
+      const beforeBurrow = await wait.isVisible();
+      const pass = async () => {
+        await expect(wait).toBeInViewport({ ratio: 1 });
+        await setCombatFaces(page, Array(80).fill(1));
+        await wait.tap();
+      };
+      if (beforeBurrow) await pass();
+      else await attack(page, Array(80).fill(1));
+      await expect(cue).toContainText('Impale');
+      await expect(cue).toContainText('Cunning + Evasion');
+      await expect(page.locator('[data-action="run"]')).toBeEnabled();
+      await expect(page.locator('[data-action="run"]')).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: test.info().outputPath('scorpion.png') });
+      if (beforeBurrow) await attack(page, Array(80).fill(1));
+      else await pass();
+      await expect(cue).toContainText('Attack');
+      await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Impale');
+    }
+    if (biome === 'dungeon') {
+      await attack(page, [...Array(9).fill(8), ...Array(50).fill(1)]);
+      await expect(cue).toContainText('Open Wide');
+      await attack(page, Array(50).fill(1));
+      await expect(cue).toContainText('Iron Maw');
+      await attack(page, Array(50).fill(1));
+      await expect(cue).toContainText('Digest');
+      await expect(page.getByRole('button', { name: /Swallowed/ })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Run', exact: true })).toHaveCount(0);
+      await attack(page, Array(50).fill(1));
+      await expect(cue).toContainText('1/2');
+      await attack(page, Array(50).fill(1));
+      await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('spits you out');
+      await expect(page.getByRole('button', { name: 'Run', exact: true })).toBeEnabled();
+    }
+    if (biome === 'swamp') {
+      await attack(page, Array(60).fill(1));
+      await expect(cue).toContainText('Acid Breath');
+      await expect(cue).toContainText('Corrosion');
+      await expect(cue).toBeInViewport({ ratio: 1 });
+      await expect(page.getByRole('button', { name: 'Strike', exact: true })).toBeInViewport({ ratio: 1 });
+      await attack(page, Array(60).fill(1));
+      await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Acid Breath');
+      await expect(page.getByRole('button', { name: 'Corrosion −1', exact: true })).toBeVisible();
+      await expect(cue).toContainText('Attack');
+    }
     if (biome === 'cave') {
       await attack(page, Array(60).fill(1));
-      await expect(cue).toContainText('Ancestral Slumber');
-      await attack(page, Array(60).fill(1));
+      await expect(cue).toContainText('50% Health');
+      await attack(page, [...Array(9).fill(8), ...Array(50).fill(1)]);
       const targets = page.getByRole('group', { name: 'Choose target' });
       await expect(targets.getByRole('button')).toHaveCount(3);
       await expect(targets).toBeInViewport({ ratio: 1 });
@@ -515,11 +671,26 @@ for (const biome of BIOME_IDS) {
       await page.screenshot({ path: test.info().outputPath('bear.png') });
       await attack(page, [...Array(5).fill(8), ...Array(50).fill(1)]);
       await expect(targets.getByRole('button')).toHaveCount(2);
+      await attack(page, Array(60).fill(1));
+      await expect(cue).toContainText('Maul · +5 attack dice');
+      await expect(cue).toContainText('25% Health');
+      await expect(page.getByRole('button', { name: 'Ancestral Fury +2', exact: true })).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Strike', exact: true })).toBeInViewport({ ratio: 1 });
+      await page.screenshot({ path: test.info().outputPath('fury.png') });
+      await attack(page, [...Array(9).fill(8), ...Array(50).fill(1)]);
+      await expect(targets.getByRole('button')).toHaveCount(3);
+      for (let i = 0; i < 3; i++) await attack(page, Array(60).fill(1));
+      await expect(cue).toContainText('Maul · +9 attack dice');
+      await expect(cue).not.toContainText('Slumber');
+      await expect(page.getByRole('button', { name: 'Ancestral Fury +6', exact: true })).toBeVisible();
     }
     if (biome === 'crypt') {
       const begin = await readCheckpoint(page);
       await attack(page, [...Array(9).fill(8), ...Array(45).fill(1)]);
-      await expect(cue).toContainText('Heals up to 5 Health');
+      await expect(cue).toContainText('Heal +10 · 0/3');
+      await expectBattleSprite(page, 'flesh-golem-one-arm', 128, 124, 28);
+      await expectBattleSprite(page, 'flesh-golem-left-arm', 80, 75, -70, 12);
+      await page.screenshot({ path: test.info().outputPath('one-arm.png') });
       await expect(page.getByLabel('Boss mechanics')).toContainText('0/3 Health damage');
       await expect(
         page
@@ -531,14 +702,27 @@ for (const biome of BIOME_IDS) {
         'Stitch Flesh interrupted',
       );
       await expect(page.getByLabel('Enemy health')).toHaveText('5 / 17 Health');
-      await expect(cue).toContainText('Attack');
+      await attack(page, [8, ...Array(60).fill(1)]);
+      const targets = page.getByRole('group', { name: 'Choose target' });
+      await expect(targets.getByRole('button')).toHaveCount(3);
+      await expect(cue).toContainText('Headbutt');
+      await targets.getByRole('button', { name: /Right Arm/ }).tap();
+      await expect(page.getByRole('heading', { name: 'Right Arm' })).toBeVisible();
+      await expectBattleSprite(page, 'flesh-golem-armless', 128, 124, 28);
+      await expectBattleSprite(page, 'flesh-golem-right-arm', 80, 75, -58, -56);
+      await expectBattleSprite(page, 'flesh-golem-left-arm', 80, 75, -70, 12);
+      await page.screenshot({ path: test.info().outputPath('golem.png') });
+      await attack(page, [...Array(4).fill(8), ...Array(60).fill(1)]);
+      await expect(targets.getByRole('button')).toHaveCount(2);
+      await expect(cue).toContainText('Headbutt');
       await seed(page, { ...begin, position: origin });
       await steps(page, 'right', 3);
       await attack(page, [...Array(9).fill(8), ...Array(45).fill(1)]);
       await attack(page, Array(60).fill(1));
       await expect(
         page.locator('.combat-result').getByRole('listitem').locator('.monster-healing'),
-      ).toHaveText('5 Health restored');
+      ).toHaveText('9 Health restored');
+      await expectBattleSprite(page, 'flesh-golem', 128, 126);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   });
@@ -732,6 +916,16 @@ test('a phone player unlocks the boss room durably, reads Charge, and retries on
   await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('paws the ground');
   await attack(page, [...Array(16).fill(8), ...Array(22).fill(1)]);
   await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Charges');
+  await expect(cue).toContainText('Gore');
+  await attack(page, [...Array(22).fill(1), 8, ...Array(21).fill(1)]);
+  const land = page.getByRole('button', { name: 'Land', exact: true });
+  await expect(land).toBeInViewport({ ratio: 1 });
+  await setCombatFaces(page, Array(40).fill(1));
+  await land.tap();
+  await expect(page.getByRole('status', { name: 'Combat result' })).toContainText('Landed for 2 damage');
+  await page.evaluate(() => {
+    Math.random = window.__combatOriginal!;
+  });
   await blockOneWrite(page);
   const before = await readCheckpoint(page);
   await attack(page, [...Array(16).fill(8), ...Array(6).fill(1)]);

@@ -95,9 +95,10 @@ test('Hierophant keeps Devotion after escape and previews the same bonus dice on
       await page.evaluate(() => window.scrollTo(0, 0));
       await expect(button('Strike')).toBeEnabled();
       await expect(page.locator('#canvas canvas')).toHaveAttribute('width', String(buffer));
-      expect(
-        await spritePixelMismatches(page, './sprites/classes/hierophant-battle.png', { x, y }),
-      ).toBeLessThanOrEqual(1);
+      // Floating combat text can outlast the action lock and overlap the sprite.
+      await expect
+        .poll(() => spritePixelMismatches(page, './sprites/classes/hierophant-battle.png', { x, y }))
+        .toBeLessThanOrEqual(1);
       for (const control of [bonus, button('Balance'), button('Smite'), button('Run')])
         await expect(control).toBeInViewport({ ratio: 1 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);

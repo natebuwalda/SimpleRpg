@@ -14,7 +14,25 @@ A small browser RPG. Create a character, explore eight biomes, collect gear, and
 2. Tap the movement controls or use arrows/WASD. Step onto a monster to fight it. The first map is a Forest tutorial with three Slimes and an optional boss.
 3. Use **Character** to equip gear or spend Skill points. Check side paths for treasure and visit shops to buy supplies or sell spare gear.
 
-### Iteration 41 solo playtest
+### Iteration 42 solo playtest
+
+Toxic Scorpion cycles through Attack, Venom Spray, Burrow and Impale. Attack adds Venom on Health damage. Spray rolls half Attack (rounded up) against each ally’s full Defense, once per undead group. Any Spray success adds Venom even if blocked. Each stack deals one damage per turn, refreshing all stacks to three turns. Damage spills within the affected group. While the Scorpion is underground, use support actions or Wait. Impale targets the hero. Roll Cunning + Evasion against the wave’s gear tier. Dodge and keep your Venom, or take tier damage plus one per consumed stack, ignoring Defense.
+
+Stone Basilisk cycles through Attack, Warning and Petrifying Gaze. Roll Resistance + Willpower against the wave’s gear tier. Each missing success adds one Petrification stack, up to three per Gaze. Each stack removes 20% of your weapon Attack dice, Defense dice and initiative successes for this fight. Five stacks turn you to stone immediately. The warning shows green at 0–1, amber at 2–3 and red at 4. On the Gaze round, Avert Eyes spends your turn to avoid the roll and remove one stack, even if the Basilisk acts first. Priest Deliverance clears accumulated stacks.
+
+The Bandit Lord fights from the back row. Two Thugs guard him through Wave 3, a Thug and Enforcer through Wave 6, then an Enforcer and Raider. Defeat the Lord to scatter his guards and earn one boss reward.
+
+He cycles through Pickpocket, Parry, using his loot (or attacking empty-handed), and Attack. Roll Cunning + Detection against the wave’s gear tier to keep your consumables. Kill him before he uses a stolen item to recover it. Running or dying forfeits it. Health Potions heal him, Resource Potions give him two attacks, and elixirs boost Attack, Defense or initiative for the fight.
+
+After Break Chains, the Ogre Hulk cycles through Attack, Open Wide and Iron Maw. Roll Prowess + Speed against the wave’s gear tier to avoid being swallowed. Deal twice that tier in cumulative damage from inside to force the Ogre to spit you out. Companion attacks and ongoing damage can finish the Ogre but do not count toward escape.
+
+While swallowed, melee attacks ignore Defense and deal at least one damage. Magic and basic Shoot remain available. You cannot hide, run or use specialized shots. Digestion replaces normal Ogre actions and increases by one wave gear tier each turn.
+
+The Dire Boar cycles through Attack, Wind Up, Charge and Gore. Charge hits both positions in a line. A front block protects the rear from Gore. Gore launches wounded Charge targets automatically and others on any attack success, even if blocked. Landing costs the next action and deals the wave’s gear tier in damage. A Guardian can intercept the Squire’s hit. The boar targets the Necromancer directly unless a Death Knight interposes.
+
+The Black Dragon cycles through Attack, Murk and Acid Breath. One Attack roll hits both rows. The hero, Squire and each living undead group defend separately at full current Defense. Interpose cannot redirect the breath. Damage spills only within a group.
+
+Each target loses one Defense die per Health lost, with a minimum loss of one die even on a block. Corrosion stacks until combat ends and Defense can reach zero. Losing Health also triggers Harm at the wave’s gear tier for the next two turns. A new application refreshes the duration.
 
 In combat, use **Combat animations** below the action details to choose Normal, Fast or Off. The setting stays on this device. Reduced motion turns playback off automatically. Taking another action skips the rest of the animation. Rolls, Health and rewards update immediately.
 
@@ -210,7 +228,11 @@ Each biome has a boss room on its third map. Clear the regular monsters to open 
 
 Meet the Dire Boar in the Forest, Black Dragon in the Swamp, Bandit Lord in the Grassland, Cave Bear in the Cave, Toxic Scorpion in the Desert, Stone Basilisk in the Badlands, Flesh Golem in the Crypt, and Ogre Hulk in the Dungeon.
 
-Cave Bear enters **Ancestral Slumber** after its first Recover. Two spirits approach from the back row. They reach the bear after two and three actions respectively, each restoring up to a quarter of its maximum Health (rounded up). Even melee heroes can intercept them while the bear sleeps. Finish the bear to end the fight immediately, or deal with both spirits before Maul resumes.
+Flesh Golem sheds its Left Arm at 75% Health. Arms act independently starting next round with 80% Attack, half Defense and one sixth of maximum Health, rounded up. The one-armed torso retains 75% Attack. All targets are in melee reach. Defeat the torso for one boss victory.
+
+At half Health the Golem prepares Stitch Flesh once. Deal three Health damage to the torso before its next action to interrupt it. Otherwise it heals up to five Health and can reclaim the living Left Arm for an additional quarter of maximum Health, rounded up. At 25% Health, Falling Apart detaches all remaining arms permanently and the torso switches to Headbutt at half Attack. Destroyed arms never return. Detachment checks happen at round end.
+
+Cave Bear enters **Ancestral Slumber** at the end of a round at or below 50% Health, then again at or below 25%. Each threshold triggers once. Each arriving spirit grants **Ancestral Fury**, adding two attack dice to every subsequent Maul even if no healing was needed. Four arrivals raise the Maul bonus from +3 to +11 dice. Two spirits approach from the back row. They reach the bear after two and three actions respectively, each restoring up to a quarter of its maximum Health (rounded up). Even melee heroes can intercept them while the bear sleeps. Finish the bear to end the fight immediately, or deal with both spirits before Maul resumes.
 
 On a newly created tutorial map, defeating the three Slimes opens **Slymok**'s optional room. When Slymok falls, Sly guards the front and Mok can heal Sly once from the back. Tap a reachable target to switch for free. A ranged or Magic weapon lets you attack Mok immediately. Melee heroes can reach Mok after Sly falls or while using Assassin Stealth. Defeat both for 1 XP, 1–3 gold, and a Tier 1 Rare item, or take **Find in next biome** to continue. Older tutorials keep their original layout.
 

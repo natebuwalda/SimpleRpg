@@ -6,13 +6,32 @@ import { readConsumable } from '../game/consumables';
 type Entry = TurnRolls[number];
 export type Actor = 'hero' | 'enemy' | EncounterChild | 'squire' | UndeadKind;
 export type Cue = {
-  kind: OffensiveAction | 'heal' | 'poison' | 'harm' | 'split' | 'hide' | 'death';
+  kind:
+    | OffensiveAction
+    | 'acid'
+    | 'splash'
+    | 'swallow'
+    | 'spit'
+    | 'airborne'
+    | 'heal'
+    | 'poison'
+    | 'harm'
+    | 'split'
+    | 'hide'
+    | 'flee'
+    | 'death';
   from: Actor;
   to: Actor;
   label: string;
 };
 
-function strike(kind: OffensiveAction, from: Actor, to: Actor, damage: number, successes = 1): Cue {
+function strike(
+  kind: OffensiveAction | 'acid' | 'splash',
+  from: Actor,
+  to: Actor,
+  damage: number,
+  successes = 1,
+): Cue {
   return { kind, from, to, label: damage > 0 ? '−' + damage : successes ? 'BLOCK' : 'MISS' };
 }
 
@@ -21,7 +40,7 @@ function attackCue(entry: Entry, weapon: OffensiveAction, enemy: Actor): Cue | u
     case 'attack': {
       const hero = entry.attacker === 'hero';
       return strike(
-        hero ? weapon : 'melee',
+        hero ? weapon : entry.acid || entry.spray ? 'acid' : 'melee',
         hero ? 'hero' : enemy,
         hero ? enemy : 'hero',
         entry.roll.damage - (entry.absorbed ?? 0),
@@ -31,9 +50,21 @@ function attackCue(entry: Entry, weapon: OffensiveAction, enemy: Actor): Cue | u
     case 'squireAttack':
       return strike('melee', 'squire', enemy, entry.damage, entry.roll.attack.successes);
     case 'squireHit':
-      return strike('melee', enemy, 'squire', entry.damage, entry.roll.attack.successes);
+      return strike(
+        entry.acid || entry.spray ? 'splash' : 'melee',
+        enemy,
+        'squire',
+        entry.damage,
+        entry.roll.attack.successes,
+      );
     case 'hostHit':
-      return strike('melee', enemy, entry.type, entry.damage, entry.roll.attack.successes);
+      return strike(
+        entry.acid || entry.spray ? 'splash' : 'melee',
+        enemy,
+        entry.type,
+        entry.damage,
+        entry.roll.attack.successes,
+      );
     case 'nuke':
     case 'explosion':
     case 'torment':
@@ -83,6 +114,8 @@ function recovery(entry: Entry, enemy: Actor): Cue | undefined {
     case 'spellStrike':
       if (entry.enchantment === 'siphon') return heal(entry.amount);
       break;
+    case 'banditUse':
+      return readConsumable(entry.item)?.kind === 'health-potion' ? heal(entry.amount, 'enemy') : undefined;
     case 'itemUsed':
       if (readConsumable(entry.item)?.kind === 'health-potion') return heal(entry.amount);
       break;
@@ -97,6 +130,20 @@ function effectCue(entry: Entry, enemy: Actor): Cue | undefined {
     return { kind, from: to, to, label: amount ? '−' + amount : '0' };
   }
   switch (entry.kind) {
+    case 'ironMaw':
+      return entry.resisted
+        ? { kind: 'hide', from: 'hero', to: 'hero', label: 'ESCAPED' }
+        : { kind: 'swallow', from: 'hero', to: 'enemy', label: 'GULP!' };
+    case 'regurgitate':
+      return { kind: 'spit', from: 'hero', to: 'enemy', label: 'FREE!' };
+    case 'digest':
+      return tick('harm', entry.amount - entry.absorbed, 'hero');
+    case 'airborne':
+      return { kind: 'airborne', from: entry.target, to: entry.target, label: 'AIRBORNE' };
+    case 'landing':
+      return tick('harm', entry.damage, entry.target);
+    case 'acidHarm':
+      return tick('harm', entry.damage, entry.target);
     case 'affixTick':
       if (entry.affix === 'harm') return tick('harm', entry.amount, enemy);
       if (entry.affix === 'aid' && entry.amount)
@@ -112,7 +159,9 @@ function effectCue(entry: Entry, enemy: Actor): Cue | undefined {
     case 'poison':
       return tick('poison', entry.damage, enemy);
     case 'bossVenomTick':
-      return tick('poison', entry.damage, 'hero');
+      return tick('poison', entry.damage, entry.target);
+    case 'impale':
+      return strike('melee', 'enemy', 'hero', entry.damage, entry.roll.successes >= entry.tier ? 0 : 1);
     case 'split':
       return { kind: 'split', from: 'enemy', to: 'enemy', label: '' };
     case 'shadowstep':
@@ -132,7 +181,11 @@ function unitAttack(type: UndeadKind): OffensiveAction {
   return type === 'lich' ? 'magic' : 'melee';
 }
 function enemyActor(entry: Entry): Actor {
-  return entry.opponent && entry.opponent !== 'Slymok' && entry.opponent !== 'Cave Bear'
+  return entry.opponent &&
+    entry.opponent !== 'Flesh Golem' &&
+    entry.opponent !== 'Slymok' &&
+    entry.opponent !== 'Cave Bear' &&
+    entry.opponent !== 'Bandit Lord'
     ? entry.opponent
     : 'enemy';
 }

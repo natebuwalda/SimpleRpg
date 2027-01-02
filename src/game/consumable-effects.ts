@@ -18,6 +18,7 @@ export type EncounterSettlement = {
   encounterId: EncounterId;
   result: 'victory' | 'escaped' | 'defeat';
   used: readonly ConsumableId[];
+  stolen?: readonly ConsumableId[];
   preparations?: Checkpoint['preparations'];
   army?: import('./undead').Army;
   bankedMomentum?: string;
@@ -87,15 +88,22 @@ export class Consumables {
     return { items, amount };
   }
 
-  private spend(item: Item): ConsumableState | null {
-    const count = this.state.consumables[item.id] ?? 0;
-    if (count < 1 || (item.kind === 'resource-potion' && this.state.overextended > 0)) return null;
+  // Theft removes an item without applying its benefits or Overextended to the hero.
+  remove(id: ConsumableId): ConsumableState | null {
+    const count = this.state.consumables[id] ?? 0;
+    if (!count) return null;
     const consumables = { ...this.state.consumables };
-    if (count === 1) delete consumables[item.id];
-    else consumables[item.id] = count - 1;
+    if (count === 1) delete consumables[id];
+    else consumables[id] = count - 1;
+    return { ...this.snapshot(), consumables };
+  }
+
+  private spend(item: Item): ConsumableState | null {
+    if (item.kind === 'resource-potion' && this.state.overextended > 0) return null;
+    const next = this.remove(item.id);
+    if (!next) return null;
     return {
-      ...this.snapshot(),
-      consumables,
+      ...next,
       activeElixir:
         item.kind === 'elixir' ? { item: item.id, remaining: item.victories } : this.state.activeElixir,
       overextended: item.kind === 'resource-potion' ? item.victories : this.state.overextended,
@@ -125,6 +133,15 @@ export class Consumables {
       if (!spent) return null;
       afterUse?.(spent);
       current = spent;
+    }
+    if (outcome.stolen !== undefined) {
+      if (outcome.encounterId !== 'boss' || !Array.isArray(outcome.stolen)) return null;
+      for (const id of outcome.stolen) {
+        const item = readConsumable(id);
+        const next = item && new Consumables(current).remove(item.id);
+        if (!next) return null;
+        current = next;
+      }
     }
     return new Consumables(current).finishEncounter(outcome);
   }

@@ -1,3 +1,9 @@
+import { stitchAmount } from '../game/golem';
+import { undergroundOnHeroTurn, type VenomTarget } from '../game/scorpion';
+import { getBattlePools } from '../game/battle-rules';
+import { STITCH_INTERRUPT, FURY_DICE, nextBossAction, petrifiedPool } from '../game/boss-combat';
+import { bossCues } from './enemy-details';
+import type { Corrodible } from '../game/acid';
 import { motionControl } from './motion-settings';
 import { isNecromancer, living, UNDEAD, unitStats } from '../game/undead';
 import { raging, rageDice, windValue, feastValue } from '../game/rage';
@@ -30,27 +36,73 @@ import { heroPosition, reachableTargets } from '../game/formation';
 import { battleEnemyName, enemyDetails } from './enemy-details';
 import { turnResult } from './turn-details';
 
+function golemPicker(battle: BattleViewModel['state']) {
+  const foes = opponents(battle).filter((o) => o.hp);
+  const body = foes.at(0)!;
+  const action = nextBossAction({ ...body, enemyHp: body.hp });
+  const progress = body.bossEffects.stitchDamage;
+  const next =
+    action === 'stitchHeal'
+      ? 'Heal +' + stitchAmount(body, foes) + ' · ' + progress + '/' + STITCH_INTERRUPT
+      : action === 'stitchPrep'
+        ? 'Stitch Flesh'
+        : body.bossEffects.golemPhase === 'armless'
+          ? 'Headbutt'
+          : 'Attack';
+  return (
+    '<div role="group" aria-label="Choose target" class="boss-notice battle-targets golem-targets">' +
+    foes
+      .map((o) => {
+        const detail =
+          o.id === 0
+            ? '<small aria-label="Next boss action">' + next + '</small>'
+            : '<small>' + o.hp + ' HP</small>';
+        const name = o.id === 0 ? 'Torso · ' + o.hp + ' HP' : battleEnemyName(o);
+        return (
+          '<button data-combat-command data-action="selectTarget" data-target="' +
+          o.id +
+          '" aria-pressed="' +
+          (o.id === battle.formation?.selected) +
+          '">' +
+          name +
+          detail +
+          '</button>'
+        );
+      })
+      .join('') +
+    '</div>'
+  );
+}
 function targetPicker(battle: BattleViewModel['state']) {
   if (!battle.formation) return '';
+  if (battle.formation.encounter.kind === 'boss' && battle.formation.encounter.bossId === 'flesh-golem')
+    return golemPicker(battle);
   const living = opponents(battle).filter((o) => o.hp);
   const sleeping = isSleeping(battle);
   const heal = spiritHealing(battle.formation.encounter.stats.maxHp);
   const allowed = reachableTargets(heroPosition(battle), battle.offense, living);
   return (
     '<div role="group" aria-label="Choose target" class="boss-notice battle-targets' +
-    (sleeping ? ' slumber-targets' : '') +
+    (sleeping
+      ? ' slumber-targets'
+      : battle.formation.encounter.kind === 'boss' && battle.formation.encounter.bossId === 'bandit-lord'
+        ? ' bandit-targets'
+        : '') +
     '">' +
     living
       .map((o) => {
         const blocked = !allowed.includes(o);
         const bear = sleeping && o.enemy.kind === 'boss';
-        const detail = sleeping
-          ? o.enemy.kind === 'boss'
-            ? 'Asleep'
-            : '+' + heal + ' HP in ' + o.enemy.distance
-          : o.row === 'front'
-            ? 'Front'
-            : 'Back';
+        const lord = o.enemy.kind === 'boss' && o.enemy.bossId === 'bandit-lord';
+        const detail = lord
+          ? 'Back · ' + bossCues[nextBossAction({ ...o, enemyHp: o.hp })!].split(' · ')[0]
+          : sleeping
+            ? o.enemy.kind === 'boss'
+              ? 'Asleep'
+              : '+' + heal + ' HP in ' + o.enemy.distance
+            : o.row === 'front'
+              ? 'Front'
+              : 'Back';
         return `<button data-combat-command data-action="selectTarget" data-target="${o.id}" aria-pressed="${o.id === battle.formation?.selected}" ${blocked ? 'disabled data-unavailable' : ''}>${bear ? 'Bear' : battleEnemyName(o)} · ${o.hp} HP<small>${detail}${blocked ? ' · Protected' : ''}</small></button>`;
       })
       .join('') +
@@ -69,7 +121,11 @@ function initiativeEntry(
 }
 function formationOrder(battle: BattleViewModel['state'], heroPortrait: string) {
   if (isSleeping(battle))
-    return '<section class="turn-order"><h2>Ancestral Slumber</h2><span>Stop the spirits or finish the bear.</span></section>';
+    return (
+      '<section class="turn-order"><h2>Ancestral Slumber</h2><span>Each arrival heals and adds +' +
+      FURY_DICE +
+      ' Maul dice.</span></section>'
+    );
   const foes = opponents(battle);
   const order = actorOrder(
     battle.turnOrder,
@@ -103,6 +159,8 @@ function formationOrder(battle: BattleViewModel['state'], heroPortrait: string) 
 function enemyPortrait(enemy: BattleViewModel['state']['enemy']) {
   const base = `${import.meta.env.BASE_URL}sprites/`;
   if (enemy.kind === 'boss') return base + `bosses/${enemy.bossId}-map.png`;
+  if (enemy.child === 'Left Arm') return base + 'bosses/flesh-golem-left-arm-battle.png';
+  if (enemy.child === 'Right Arm') return base + 'bosses/flesh-golem-right-arm-battle.png';
   if (enemy.child === 'Sly' || enemy.child === 'Mok')
     return base + `bosses/${enemy.child.toLowerCase()}-battle.png`;
   return base + `monsters/${enemy.species}-map.png`;
@@ -226,6 +284,11 @@ function enchantmentPreview(
   );
 }
 
+function companionStatus({ acid, venom }: Corrodible & VenomTarget) {
+  if (venom) return ' · Venom ×' + venom.stacks + ' (' + venom.remaining + 't)';
+  return acid ? ' · −' + acid.penalty + ' Def' + (acid.harm ? ' · Harm ×' + acid.harm.remaining : '') : '';
+}
+
 function squirePanel(model: BattleViewModel) {
   const { classAction } = model.state;
   if (classAction.kind !== 'momentum' || !classAction.squire) return '';
@@ -241,6 +304,8 @@ function squirePanel(model: BattleViewModel) {
     ' HP</strong> · Initiative ' +
     s.successes +
     status +
+    (s.airborne ? ' · Airborne' : '') +
+    companionStatus(s) +
     battleMeter(s.hp, s.maxHp, 'health') +
     '</div>'
   );
@@ -257,7 +322,7 @@ function wizardDetails(
       const boosted = g.units.some((u) => u.hp && u.empowered);
       const hp = g.units.reduce((total, unit) => total + unit.hp, 0);
       const max = unitStats(g.kind, hero).maxHp * g.units.length;
-      return `<div class="host-group${boosted ? ' empowered' : ''}"><span>${name} ${living(g)}/${g.units.length}${boosted ? ' ↑' : ''}</span><div class="host-health" role="meter" aria-label="${name} Health" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${hp}">${battleMeter(hp, max, 'health')}${hp}/${max} HP</div></div>`;
+      return `<div class="host-group${boosted ? ' empowered' : ''}"><span>${name} ${living(g)}/${g.units.length}${boosted ? ' ↑' : ''}${g.units.some((u) => u.airborne) ? ' · Airborne' : ''}${companionStatus(g)}</span><div class="host-health" role="meter" aria-label="${name} Health" aria-valuemin="0" aria-valuemax="${max}" aria-valuenow="${hp}">${battleMeter(hp, max, 'health')}${hp}/${max} HP</div></div>`;
     });
     return `<div class="nuke-preview" role="group" aria-label="Undead host"><strong>Undead host</strong>${groups.length ? '<div class="host-groups">' + groups.join('') + '</div>' : '<span>Study a group, then use Raise Dead.</span>'}</div>`;
   }
@@ -308,7 +373,7 @@ function classBattleDetails(model: BattleViewModel): string {
         );
       if (action.blade) return enchantmentPreview(action.blade, action.stacks);
       const bloodlust = model.availability.find(({ action }) => action === 'bloodlust');
-      return `<div class="battle-class-values"><span aria-label="Momentum cost">Momentum${model.state.meleeWeapon ? ' ' + momentumAttackDice(pools.attack) + 'd10' : ''} · Cost ${action.stacks}</span>
+      return `<div class="battle-class-values"><span aria-label="Momentum cost">Momentum${model.state.meleeWeapon ? ' ' + petrifiedPool(momentumAttackDice(getBattlePools(model.state).attack), model.state.bossEffects.petrification) + 'd10' : ''} · Cost ${action.stacks}</span>
         <span aria-label="Battle ${attack} and Defense">${attack} ${pools.attack}d10 · Defense ${pools.defense}d10</span>
         ${bloodlust ? `<span>Rage is free. Gain 3 attack dice per stack. Delay damage until Rampage or one recovery turn after victory. No items or escape during Rage.</span><span>Bloodlust · ${bloodlust.reason ?? `Harm ${action.stacks} · Cost ${model.projectedResources} (all)`}</span>` : `<span aria-label="Execute threshold">Execute requires target Health below ${model.projectedResources}</span>`}</div>`;
     }
@@ -372,7 +437,8 @@ function debtMeter({ state }: BattleViewModel) {
     '"></meter></div>'
   );
 }
-function rageInfo(state: BattleViewModel['state'], pools: BattleViewModel['pools']) {
+function rageInfo(state: BattleViewModel['state']) {
+  const pools = getBattlePools(state);
   const a = state.classAction;
   if (!raging(a)) return '';
   const feast = 'Blood Feast consumes Harm for up to ' + feastValue(state) + ' recovery.';
@@ -385,7 +451,8 @@ function rageInfo(state: BattleViewModel['state'], pools: BattleViewModel['pools
       ' Use a Health potion from Items or accept the remaining Debt. Healing pays Debt first.</p>'
     );
   const dice = (c: 'frenzy' | 'recklessBlow' | 'rampage') =>
-    rageDice(c, pools.attack, pools.defense, a.stacks) + 'd10';
+    petrifiedPool(rageDice(c, pools.attack, pools.defense, a.stacks), state.bossEffects.petrification) +
+    'd10';
   return (
     '<h2>Rage</h2><p>Frenzy 2 × ' +
     dice('frenzy') +
@@ -401,7 +468,23 @@ function rageInfo(state: BattleViewModel['state'], pools: BattleViewModel['pools
   );
 }
 function battleControls({ wolf, state, pools, attackReason }: BattleViewModel) {
-  if (raging(state.classAction)) return { basic: '', run: '', info: rageInfo(state, pools) };
+  if (state.bossEffects.airborne)
+    return {
+      basic: '<button class="primary" data-combat-command data-action="land">Land</button>',
+      run: '',
+      info:
+        '<h2>Airborne</h2><p>Lose this action and take ' +
+        (state.enemy.kind === 'boss' ? (state.enemy.tier ?? 1) : 1) +
+        ' damage on landing.</p>',
+    };
+  if (undergroundOnHeroTurn(state))
+    return {
+      basic: '<button class="primary" data-combat-command data-action="wait">Wait</button>',
+      run:
+        wolf || raging(state.classAction) ? '' : '<button data-combat-command data-action="run">Run</button>',
+      info: '<h2>Burrow</h2><p>The Scorpion is underground on your turn. Use a support action or wait one turn.</p>',
+    };
+  if (raging(state.classAction)) return { basic: '', run: '', info: rageInfo(state) };
   if (wolf)
     return {
       basic: '',
@@ -419,7 +502,9 @@ function battleControls({ wolf, state, pools, attackReason }: BattleViewModel) {
       '>' +
       attack +
       '</button>',
-    run: '<button data-combat-command data-action="run">' + actionArtIcon('run') + 'Run</button>',
+    run: state.bossEffects.swallowed
+      ? ''
+      : '<button data-combat-command data-action="run">' + actionArtIcon('run') + 'Run</button>',
     info:
       '<div class="basic-attack"><h2>' +
       attack +
@@ -433,14 +518,9 @@ function battleControls({ wolf, state, pools, attackReason }: BattleViewModel) {
   };
 }
 
-export function battleScreen(
-  state: Extract<GameState, { kind: 'battle' }>,
-  options: BattleScreenOptions,
-): string {
-  const { enemyName, model, bindDraft, heroStatus, enemyStatus, heroPortrait, waveLabel } = options;
-  const { character, progression } = state.checkpoint;
-  const { battle } = state;
-  const actionState = battle.classAction;
+function classButtons(model: BattleViewModel, specialization?: string) {
+  const actionState = model.state.classAction;
+  if (model.state.bossEffects.airborne) return { actionButtons: '', actionReasons: '' };
   const availability = model.availability.filter(({ action }) => !isMiracle(action) && !isPact(action));
   const actionButtons = availability
     .map(({ action, reason, label }) => {
@@ -458,6 +538,22 @@ export function battleScreen(
         `<p class="action-reason" id="${action}-reason" ${reason ? '' : 'hidden'}>${reason ?? ''}</p>`,
     )
     .join('');
+  return {
+    actionButtons: `${actionButtons}${isNecromancer(actionState) ? '<button data-combat-command data-action="command" aria-haspopup="dialog" ' + (actionState.host.groups.some((g) => living(g)) ? '' : 'disabled data-unavailable') + '>Command</button>' : ''}${specialization === 'cultist' ? '<button data-combat-command data-action="pacts" aria-haspopup="dialog">' + actionArtIcon('harm') + 'Pacts</button>' : ''}${specialization === 'priest' ? '<button data-combat-command data-action="miracles" aria-haspopup="dialog">' + actionArtIcon('shield') + 'Miracles</button>' : ''}`,
+    actionReasons,
+  };
+}
+
+export function battleScreen(
+  state: Extract<GameState, { kind: 'battle' }>,
+  options: BattleScreenOptions,
+): string {
+  const { enemyName, model, bindDraft, heroStatus, enemyStatus, heroPortrait, waveLabel } = options;
+  const { character, progression } = state.checkpoint;
+  const { battle } = state;
+  const actionState = battle.classAction;
+
+  const { actionButtons, actionReasons } = classButtons(model, character.specialization);
   const controls = battleControls(model);
   const encounter = enemyDetails(battle);
   return `
@@ -487,7 +583,7 @@ export function battleScreen(
   <p class="battle-location"><strong>${state.checkpoint.world.tileset}</strong><span>${waveLabel}</span></p>
   <p class="battle-nameplate" data-hero-name aria-hidden="true"></p></div>
   <div class="context-region">${squirePanel(model)}${devotionPreview(model)}${actionState.kind === 'nuke' ? classBattleDetails(model) : ''}<div class="actions four-combat-actions">${controls.basic}
-    ${actionButtons}${isNecromancer(actionState) ? '<button data-combat-command data-action="command" aria-haspopup="dialog" ' + (actionState.host.groups.some((g) => living(g)) ? '' : 'disabled data-unavailable') + '>Command</button>' : ''}${character.specialization === 'cultist' ? '<button data-combat-command data-action="pacts" aria-haspopup="dialog">' + actionArtIcon('harm') + 'Pacts</button>' : ''}${character.specialization === 'priest' ? '<button data-combat-command data-action="miracles" aria-haspopup="dialog">' + actionArtIcon('shield') + 'Miracles</button>' : ''}${controls.run}</div>
+    ${actionButtons}${controls.run}</div>
   <div class="phone-combat-tools"><button type="button" data-open-phone-log aria-haspopup="dialog" aria-controls="phone-combat-log">Log &amp; rolls</button></div>
   <dialog id="phone-combat-log" class="phone-combat-log" aria-labelledby="phone-log-title">
     <div class="phone-log-header"><h2 id="phone-log-title">Combat log</h2><form method="dialog"><button autofocus>Close</button></form></div>

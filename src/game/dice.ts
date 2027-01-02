@@ -41,8 +41,19 @@ export function rollOpposed(
     attack.successes > 0 && diceOnSuccess > 0 && remaining > 0
       ? rollDice(diceOnSuccess, rng, false, remaining)
       : undefined;
+  return defendAgainst(attack, defenseSize, rng, champion === 'defense', extraAttack);
+}
+
+// Area attacks reuse one attack roll. Each defender still rolls their own dice.
+export function defendAgainst(
+  attack: PoolRoll,
+  defenseSize: number,
+  rng: RandomSource,
+  champion = false,
+  extraAttack?: PoolRoll,
+): OpposedRoll {
   const total = attack.successes + (extraAttack?.successes ?? 0);
-  const defense = (champion === 'defense' ? rollChampionPool : rollPool)(defenseSize, rng);
+  const defense = (champion ? rollChampionPool : rollPool)(defenseSize, rng);
   return {
     attack,
     ...(extraAttack && { extraAttack }),

@@ -1,3 +1,5 @@
+import type { VenomTarget } from './scorpion';
+import type { Corrodible } from './acid';
 import type { CharacterData } from './character';
 import type { BattleClassAction } from './types';
 import { MAX_COMBAT_POOL, rollPool, type RandomSource } from './dice';
@@ -69,12 +71,19 @@ export const UNDEAD_KINDS = Object.keys(UNDEAD) as UndeadKind[];
 export const GROUP_LIMIT = 4;
 type ArmyGroup = { kind: UndeadKind; capacity: number; health: number[] };
 export type Army = ArmyGroup[];
-export type Servant = { hp: number; initiative: number; corpse: boolean; empowered?: number };
-export type Company = {
-  kind: UndeadKind;
-  units: Servant[];
-  suppressed?: Pick<ArmyGroup, 'capacity' | 'health'>;
+export type Servant = {
+  hp: number;
+  initiative: number;
+  corpse: boolean;
+  airborne?: boolean;
+  empowered?: number;
 };
+export type Company = Corrodible &
+  VenomTarget & {
+    kind: UndeadKind;
+    units: Servant[];
+    suppressed?: Pick<ArmyGroup, 'capacity' | 'health'>;
+  };
 export type Host = { groups: Company[]; haunt: number; interpose: boolean };
 export type Necromancer = Extract<BattleClassAction, { kind: 'nuke' }> & { host: Host };
 export function isNecromancer(a: BattleClassAction): a is Necromancer {
@@ -93,6 +102,11 @@ export function unitStats(kind: UndeadKind, { skills, attributes }: CharacterDat
 }
 export function living(g: Company) {
   return g.units.filter((u) => u.hp > 0).length;
+}
+export function clearVacantConditions(group: Company) {
+  if (group.units.some((unit) => unit.hp > 0)) return;
+  delete group.acid;
+  delete group.venom;
 }
 export function armyCost(host?: Host) {
   return host?.groups.reduce((n, g) => n + g.units.length * UNDEAD[g.kind].cost, 0) ?? 0;
@@ -173,8 +187,10 @@ export function resizeGroup(host: Host, kind: UndeadKind, cost: number) {
   if (!size) {
     host.groups = host.groups.filter((g) => g.kind !== kind);
     if (kind === 'death-knight') host.interpose = false;
-  } else if (group) group.units.length = Math.min(size, group.units.length);
-  else
+  } else if (group) {
+    group.units.length = Math.min(size, group.units.length);
+    clearVacantConditions(group);
+  } else
     host.groups.push({
       kind,
       units: Array.from({ length: size }, () => ({ hp: 0, initiative: 0, corpse: false })),

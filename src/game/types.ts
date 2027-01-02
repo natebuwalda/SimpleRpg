@@ -93,14 +93,20 @@ export type BattleEffects = Partial<Record<TimedAffix, { tier: number; remaining
   poison?: { tier: number; remaining: number; stacks: number };
 };
 type ResourceActionRoll = { roll: PoolRoll; amount: number; currentResources: number };
-export type TurnRolls = readonly ({ opponent?: 'Slymok' | 'Cave Bear' | EncounterChild } & (
+export type TurnRolls = readonly ({
+  opponent?: 'Flesh Golem' | 'Bandit Lord' | 'Slymok' | 'Cave Bear' | EncounterChild;
+} & (
   | { kind: 'split' }
   | { kind: 'mendSly' }
+  | { kind: 'detach' | 'fallApart' | 'reattach' | 'headbutt' }
   | { kind: 'slumber' | 'wake' }
   | { kind: 'spiritStep'; remaining: number; healed: number }
   | {
       kind: 'attack';
       attacker: Combatant;
+      acid?: true;
+      spray?: true;
+      insideMelee?: true;
       roll: OpposedRoll;
       resourceGain?: number;
       stacksAdded?: number;
@@ -140,13 +146,21 @@ export type TurnRolls = readonly ({ opponent?: 'Slymok' | 'Cave Bear' | Encounte
   | { kind: 'momentum'; stacks: bigint; cost: number; currentResources: number }
   | { kind: 'cower' }
   | { kind: 'squireAttack'; bravery: boolean; roll: OpposedRoll; damage: number }
-  | { kind: 'squireHit'; roll: OpposedRoll; damage: number; fallen?: boolean }
+  | { kind: 'squireHit'; acid?: true; spray?: true; roll: OpposedRoll; damage: number; fallen?: boolean }
   | { kind: 'intercept' }
   | { kind: 'reprisal'; stacks: bigint }
   | { kind: 'squireRevived'; hp: number }
   | { kind: 'standFirm'; hero: number; squire: number }
   | { kind: 'squireHeal'; amount: number }
-  | { kind: 'hostHit'; type: UndeadKind; roll: OpposedRoll; damage: number; fallen: number }
+  | {
+      kind: 'hostHit';
+      acid?: true;
+      spray?: true;
+      type: UndeadKind;
+      roll: OpposedRoll;
+      damage: number;
+      fallen: number;
+    }
   | {
       kind: 'servant';
       type: UndeadKind;
@@ -182,26 +196,65 @@ export type TurnRolls = readonly ({ opponent?: 'Slymok' | 'Cave Bear' | Encounte
   | { kind: 'monsterGuarded'; absorbed: number }
   | { kind: 'monsterRegenerating'; healed: number; remaining: number }
   | { kind: 'monsterFrenzied'; bonus: number }
+  | {
+      kind: 'acidHarm';
+      target: import('./acid').AcidTarget;
+      damage: number;
+      remaining: number;
+      fallen?: number;
+    }
+  | { kind: 'corrosion'; target: import('./acid').AcidTarget; lost: number; harm: number }
+  | { kind: 'openWide' | 'regurgitate' | 'insideVictory' | 'mawExposed' }
+  | { kind: 'ironMaw'; roll: PoolRoll; tier: number; resisted: boolean }
+  | { kind: 'digest'; amount: number; absorbed: number; deferred: boolean }
+  | { kind: 'bossGaze'; roll: PoolRoll; tier: number; added: number; stacks: number }
+  | { kind: 'avertEyes'; removed: number; stacks: number }
+  | { kind: 'pickpocket'; roll: PoolRoll; tier: number; item?: ConsumableId }
+  | { kind: 'banditUse'; item: ConsumableId; amount: number }
+  | { kind: 'banditRecovery'; item: ConsumableId }
+  | { kind: 'guardsFlee' }
   | { kind: 'bossWindUp' }
+  | { kind: 'bossMaul'; bonus: number }
   | { kind: 'bossCharge'; bonus: number }
+  | { kind: 'bossGore'; rear: boolean }
+  | { kind: 'knightInterpose' }
+  | { kind: 'airborne'; target: 'hero' | 'squire' | 'death-knight'; automatic: boolean }
+  | { kind: 'landing'; target: 'hero' | 'squire' | 'death-knight'; damage: number; fallen?: number }
   | {
       kind:
         | 'bossMurk'
+        | 'bossAcidBreath'
         | 'bossFogCleared'
         | 'bossParry'
         | 'bossCounter'
-        | 'bossMaul'
         | 'bossRecover'
-        | 'bossVenomApplied'
+        | 'venomSpray'
+        | 'burrow'
+        | 'wait'
+        | 'emerge'
         | 'bossGazeWarning'
-        | 'bossGaze'
-        | 'bossGazeExpired'
         | 'bossStitchPrep'
         | 'bossStitchInterrupted'
         | 'bossBreakChains';
     }
   | {
+      kind: 'bossVenomApplied';
+      target: import('./acid').AcidTarget;
+      stacks: number;
+    }
+  | {
+      kind: 'impale';
+      roll: PoolRoll;
+      tier: number;
+      consumed: number;
+      damage: number;
+      absorbed: number;
+      deferred: boolean;
+    }
+  | {
       kind: 'bossVenomTick';
+      target: import('./acid').AcidTarget;
+      fallen?: number;
       priestProtection?: boolean;
       damage: number;
       absorbed: number;
@@ -293,7 +346,18 @@ export type BattleClassAction = { currentResources: number; maxResources: number
       maxHp: number;
     }
 );
-export type EncounterChild = 'Sly' | 'Mok' | 'Spirit I' | 'Spirit II';
+export type EncounterChild =
+  | 'Left Arm'
+  | 'Right Arm'
+  | 'Thug I'
+  | 'Thug II'
+  | 'Thug'
+  | 'Enforcer'
+  | 'Raider'
+  | 'Sly'
+  | 'Mok'
+  | 'Spirit I'
+  | 'Spirit II';
 export type BattleMonster = MonsterVariant & {
   kind?: 'monster';
   child?: EncounterChild;
@@ -301,7 +365,7 @@ export type BattleMonster = MonsterVariant & {
   stats: MonsterStats;
   affixTier: 1 | 2 | 3;
 };
-export type BattleBoss = { kind: 'boss'; bossId: BossId; stats: MonsterStats };
+export type BattleBoss = { kind: 'boss'; bossId: BossId; tier?: number; stats: MonsterStats };
 export type BattleEnemy = (BattleMonster | BattleBoss) & { row?: import('./formation').Row };
 type MonsterBattleEffects = {
   guarded: boolean;
@@ -314,6 +378,7 @@ export type BattleState = {
   baseCharacter: CharacterData;
   items: ConsumableState;
   consumed: ConsumableId[];
+  stolen?: ConsumableId[];
   heroPending: boolean;
   offense: OffensiveAction;
   meleeWeapon: boolean;

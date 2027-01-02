@@ -1,4 +1,4 @@
-import { readCheckpoint } from './helpers';
+import { readCheckpoint, seedWithFixedLoot } from './helpers';
 import { sampleSkills } from '../tests/skill-fixtures';
 import { test, expect } from '@playwright/test';
 import { attack, checkpoint, seed, steps, walkToEncounter, worldWithSpecies } from './helpers';
@@ -133,14 +133,11 @@ test('two open tabs cannot spend the same point twice', async ({ page, context }
 });
 
 test('Retry save commits two pending victories and their loot exactly once', async ({ page }) => {
-  await page.addInitScript(() => {
-    Math.random = () => 0;
-  });
   const world = {
     ...checkpoint.world,
     encounters: checkpoint.world.encounters.map((s, index) => ({ ...s, position: { x: index + 4, y: 3 } })),
   };
-  await seed(page, {
+  await seedWithFixedLoot(page, {
     ...checkpoint,
     world: worldWithSpecies(world, ['thug', 'warg', 'slime']),
     wave: 3,

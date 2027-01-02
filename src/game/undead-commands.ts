@@ -1,5 +1,6 @@
 import {
   isNecromancer,
+  clearVacantConditions,
   isUndead,
   UNDEAD,
   living,
@@ -57,6 +58,7 @@ export function commandHost(action: Necromancer, command: HostCommand, type: Und
 
   unit.hp = 0;
   unit.corpse = true;
+  clearVacantConditions(group);
   const gain = sacrificeGain(action, type, action.currentResources, action.concentration);
   action.currentResources += gain.mana;
   action.concentration += gain.focus;

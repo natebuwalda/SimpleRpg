@@ -1,3 +1,5 @@
+import { banditFormation } from './opponents';
+import type { WaveRules } from './waves';
 import { createSquire } from './companions';
 import { wizardLoadout } from './wizard';
 import type { Army } from './undead';
@@ -94,6 +96,8 @@ function createClassAction(
 type EncounterEnemy = (Pick<BattleMonster, 'species' | 'stats'> & Partial<BattleMonster>) | BattleBoss;
 
 interface BattleSetup {
+  wave?: number;
+  waveRules?: WaveRules;
   level?: number;
   heroHp: number;
   baseCharacter: CharacterData;
@@ -110,7 +114,19 @@ interface BattleSetup {
 }
 
 export function createBattle({ rng = Math.random, ...setup }: BattleSetup): BattleState {
-  return new BattleFactory(rng).create(setup);
+  const state = new BattleFactory(rng).create(setup);
+  const encounter =
+    state.enemy.kind === 'boss' && state.enemy.bossId === 'bandit-lord' && setup.wave !== undefined
+      ? banditFormation(state, setup.wave, setup.waveRules ?? 'rarity', rng)
+      : state;
+  // Resolve opening Rogue bonuses once against the initial target, after deploying guards.
+  const action = encounter.classAction;
+  if (action.kind === 'exploit') {
+    if (action.path === 'assassin') action.stealthed = encounter.turnOrder[0].combatant === 'hero';
+    if (action.reconnaissance !== undefined && action.reconnaissance > encounter.initiative.enemy.successes)
+      action.stacks = 1n;
+  }
+  return encounter;
 }
 
 class BattleFactory {
@@ -179,7 +195,6 @@ class BattleFactory {
       }
     }
     if (classAction.kind === 'exploit' && classAction.path === 'assassin') {
-      classAction.stealthed = turnOrder[0].combatant === 'hero';
       classAction.toxinTier = Math.ceil(level / 4);
       classAction.swarm = { tier: weapon.tier ?? 1, blades: 0, envenomed: 0 };
     }
@@ -189,7 +204,6 @@ class BattleFactory {
         character.attributes.cunning + character.skills.detection + wildSenses(character),
         this.rng,
       ).successes;
-      if (classAction.reconnaissance > enemyOrder.successes) classAction.stacks = 1n;
     }
     return {
       baseCharacter,

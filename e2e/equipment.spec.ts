@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { attack, checkpoint, readCheckpoint, seed, steps } from './helpers';
+import { attack, checkpoint, readCheckpoint, seed, seedWithFixedLoot, steps } from './helpers';
 
 const sheet = (page: Page) => page.getByText('Character', { exact: true });
 const weapon = (page: Page) => page.getByRole('combobox', { name: 'Weapon setup', exact: true });
@@ -31,10 +31,7 @@ test('a narrow equipment preview shows the full selected Epic and both affixes',
 test('victory reports loot, keeps it through a failed save, and applies owned gear on a phone', async ({
   page,
 }) => {
-  await page.addInitScript(() => {
-    Math.random = () => 0;
-  });
-  await seed(page, hero);
+  await seedWithFixedLoot(page, hero);
   await steps(page, 'right');
   await page.evaluate(() => {
     const write = Storage.prototype.setItem;

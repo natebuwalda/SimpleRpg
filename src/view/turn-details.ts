@@ -10,8 +10,8 @@ import { AFFIX_LABELS } from '../game/affixes';
 import { CLASS_ACTION_DEFINITIONS } from '../game/combat-actions';
 import type { PoolRoll } from '../game/dice';
 import {
-  GAZE_PENALTY,
-  MAUL_DICE,
+  PETRIFIED,
+  FURY_DICE,
   MURK_PENALTY,
   OGRE_ATTACK_BONUS,
   OGRE_DEFENSE_PENALTY,
@@ -23,6 +23,7 @@ function diceText(label: string, roll: PoolRoll): string {
   return `<p aria-label="${label}"><strong>${label}</strong><br>Original: ${roll.original.join(', ')}. Bonus: ${roll.bonus.join(', ') || 'none'}. Successes: ${roll.successes}.</p>`;
 }
 function attackEffects({
+  insideMelee,
   attacker,
   resourceGain,
   stacksAdded,
@@ -31,6 +32,7 @@ function attackEffects({
   priestProtection,
 }: Extract<TurnRolls[number], { kind: 'attack' }>): string {
   return [
+    insideMelee ? 'Inside Iron Maw · Automatic hit, no Defense.' : '',
     roll.extraAttack
       ? `Missile rolled ${roll.extraAttack.successes} ${roll.extraAttack.successes === 1 ? 'success' : 'successes'}.`
       : '',
@@ -71,6 +73,9 @@ class TurnFormat {
   }
 }
 
+function targetName(target: Entries['acidHarm']['target']) {
+  return target === 'hero' ? 'You' : target === 'squire' ? 'Squire' : UNDEAD[target].name;
+}
 function describeSpell(entry: Entries['nuke'], { health, enemyName }: TurnFormat) {
   return `${CLASS_ACTION_DEFINITIONS[entry.kind].label}: ${health('player-damage', entry.damage, `${entry.damage} damage`)}. ${enemyName} blocked ${Math.min(entry.baseDamage, entry.defense.successes)} of ${entry.baseDamage} with Defense.`;
 }
@@ -79,12 +84,16 @@ function spellRoll(entry: Entries['nuke'], context: TurnFormat) {
     diceText(context.enemyName + ' defense dice', entry.defense) + '<p>' + context.describe(entry) + '</p>'
   );
 }
+function heroAttackLabel(opponent: string | undefined, compact: boolean) {
+  if (!opponent || opponent === 'Slymok' || (compact && opponent === 'Flesh Golem')) return 'You';
+  return 'You → ' + opponent;
+}
 const descriptions: TurnVisitor = {
   split() {
     return 'Slymok splits! Mok can heal Sly once.';
   },
   slumber() {
-    return 'Ancestral Slumber · Intercept the spirits before they heal Cave Bear, or finish the bear.';
+    return 'Ancestral Slumber · Intercept the spirits before they heal and empower Cave Bear, or finish the bear.';
   },
   wake() {
     return 'Cave Bear wakes. Maul is next.';
@@ -92,7 +101,12 @@ const descriptions: TurnVisitor = {
   spiritStep(entry) {
     return entry.remaining
       ? entry.opponent + ' approaches · ' + entry.remaining + ' left.'
-      : entry.opponent + ' reaches Cave Bear · ' + entry.healed + ' Health restored.';
+      : entry.opponent +
+          ' reaches Cave Bear · ' +
+          entry.healed +
+          ' Health restored. Ancestral Fury +' +
+          FURY_DICE +
+          ' Maul dice.';
   },
   mendSly() {
     return 'Mok heals Sly for 1 Health.';
@@ -432,8 +446,63 @@ const descriptions: TurnVisitor = {
   bossWindUp(_entry, { enemyName }) {
     return `${enemyName} paws the ground. Charge is next.`;
   },
+  bossGore(entry) {
+    return 'Gore · The boar sweeps its tusks through ' + (entry.rear ? 'both rows.' : 'the exposed target.');
+  },
+  knightInterpose() {
+    return 'Interpose · Death Knight takes the attack for the Necromancer.';
+  },
+  airborne(entry) {
+    return (
+      targetName(entry.target) +
+      ' · Airborne! ' +
+      (entry.automatic ? 'Charge guaranteed the launch. ' : '') +
+      'Lose the next action.'
+    );
+  },
+  landing(entry) {
+    return (
+      targetName(entry.target) +
+      ' · Landed for ' +
+      entry.damage +
+      ' damage. Action lost.' +
+      (entry.fallen
+        ? entry.target === 'squire'
+          ? ' Squire incapacitated.'
+          : ' Death Knight destroyed.'
+        : '')
+    );
+  },
   bossCharge(entry, { enemyName }) {
     return `${enemyName} Charges with +${entry.bonus} attack dice.`;
+  },
+  corrosion(entry) {
+    return (
+      targetName(entry.target) +
+      ' · −' +
+      entry.lost +
+      ' Defense for this fight.' +
+      (entry.harm ? ' Harm ' + entry.harm + ' for two turns.' : '')
+    );
+  },
+  acidHarm(entry) {
+    const fallen = entry.fallen
+      ? entry.target === 'squire'
+        ? ' Squire incapacitated.'
+        : ' ' + entry.fallen + ' destroyed.'
+      : '';
+    return (
+      targetName(entry.target) +
+      ' · Harm dealt ' +
+      entry.damage +
+      ' damage. ' +
+      entry.remaining +
+      (entry.remaining === 1 ? ' tick left.' : ' ticks left.') +
+      fallen
+    );
+  },
+  bossAcidBreath() {
+    return 'Acid Breath hits both rows. Each target defends separately.';
   },
   bossMurk(_entry, { enemyName }) {
     return `${enemyName} creates fog. Your next basic attack loses ${MURK_PENALTY} dice.`;
@@ -447,28 +516,100 @@ const descriptions: TurnVisitor = {
   bossCounter(_entry, { enemyName }) {
     return `${enemyName} counters your basic attack.`;
   },
-  bossMaul(_entry, { enemyName }) {
-    return `${enemyName} uses Maul with +${MAUL_DICE} attack dice.`;
+  bossMaul({ bonus }, { enemyName }) {
+    return `${enemyName} uses Maul with +${bonus} attack dice.`;
   },
   bossRecover(_entry, { enemyName }) {
     return `${enemyName} recovers and skips its attack.`;
   },
-  bossVenomApplied(_entry, { enemyName }) {
-    return `${enemyName} applies Venom for your next two turns.`;
+  venomSpray() {
+    return 'Venom Spray · All allies defend separately.';
+  },
+  burrow() {
+    return 'Toxic Scorpion burrows out of reach.';
+  },
+  emerge() {
+    return 'Toxic Scorpion emerges beneath you.';
+  },
+  wait() {
+    return 'You wait for the Scorpion to emerge.';
+  },
+  impale({ roll, tier, consumed, damage, absorbed, deferred }, { health }) {
+    const save = 'Impale · ' + roll.successes + ' vs ' + tier + ' · ';
+    if (roll.successes >= tier) return save + 'Dodged!';
+    return (
+      save +
+      health('monster-damage', damage, damage + (deferred ? ' Debt' : ' damage')) +
+      '. Consumed ' +
+      consumed +
+      ' Venom.' +
+      (absorbed ? ' Absorbed ' + absorbed + '.' : '')
+    );
+  },
+  bossVenomApplied({ target, stacks }) {
+    return targetName(target) + ' · Venom ×' + stacks + ' for three turns.';
   },
   bossVenomTick(entry, { health }) {
-    return `Venom: ${health('monster-damage', entry.damage, `${entry.damage} damage`)}. ${entry.remaining} ticks left.${entry.absorbed && !entry.priestProtection ? ' Shield absorbed the tick.' : ''}${entry.resourceGain ? ' Gained 1 Stamina.' : ''}`;
+    const fallen = entry.fallen
+      ? entry.target === 'squire'
+        ? ' Squire incapacitated.'
+        : ' ' + entry.fallen + ' destroyed.'
+      : '';
+    return (
+      targetName(entry.target) +
+      ' · Venom · ' +
+      health('monster-damage', entry.damage, entry.damage + ' damage') +
+      '. ' +
+      entry.remaining +
+      ' ticks left.' +
+      (entry.absorbed && !entry.priestProtection ? ' Shield absorbed ' + entry.absorbed + '.' : '') +
+      (entry.resourceGain ? ' Gained 1 Stamina.' : '') +
+      fallen
+    );
   },
   bossGazeWarning(_entry, { enemyName }) {
     return `${enemyName} fixes its gaze on you. Petrifying Gaze is next.`;
   },
-  bossGaze() {
-    return `Petrifying Gaze lowers your initiative successes by ${GAZE_PENALTY} next round.`;
+  bossGaze({ roll, tier, added, stacks }) {
+    const result =
+      stacks === PETRIFIED
+        ? 'Turned to stone!'
+        : added
+          ? '+' + added + ' Petrification · −' + stacks * 20 + '% Attack, Defense and Initiative.'
+          : 'Resisted.';
+    return (
+      'Petrifying Gaze · Resistance + Willpower ' +
+      roll.successes +
+      ' / ' +
+      tier +
+      ' · ' +
+      result +
+      ' (' +
+      stacks +
+      '/5)'
+    );
   },
-  bossGazeExpired() {
-    return 'Petrifying Gaze expired.';
+  avertEyes({ removed, stacks }) {
+    return (
+      'Avert Eyes · Gaze avoided.' +
+      (removed ? ' Removed one stack of Petrification (' + stacks + '/5).' : '')
+    );
   },
-  bossStitchPrep(_entry, { enemyName }) {
+  detach(_entry, { compact }) {
+    if (compact) return 'Left Arm detached.';
+    return 'Dismemberment · Left Arm detaches and attacks independently.';
+  },
+  fallApart() {
+    return 'Falling Apart · The Golem sheds its remaining arms and starts headbutting.';
+  },
+  reattach() {
+    return 'Stitch Flesh reattaches the Left Arm for extra healing.';
+  },
+  headbutt() {
+    return 'Headbutt · The armless Golem lunges at you.';
+  },
+  bossStitchPrep(_entry, { enemyName, compact }) {
+    if (compact) return 'Stitch Flesh · Deal ' + STITCH_INTERRUPT + ' to torso to interrupt.';
     return `${enemyName} prepares Stitch Flesh. Deal ${STITCH_INTERRUPT} Health damage to interrupt it.`;
   },
   bossStitchHeal(entry, { health, format }) {
@@ -478,6 +619,75 @@ const descriptions: TurnVisitor = {
   },
   bossStitchInterrupted() {
     return 'Stitch Flesh interrupted. The Flesh Golem attacks instead.';
+  },
+  mawExposed() {
+    return 'Stealth ends. The Ogre knows exactly where you are.';
+  },
+  openWide() {
+    return 'Open Wide · The Ogre Hulk opens its jaws. Iron Maw is next.';
+  },
+  pickpocket({ roll, tier, item }) {
+    return (
+      'Pickpocket · Cunning + Detection ' +
+      roll.successes +
+      ' / ' +
+      tier +
+      '. ' +
+      (item
+        ? 'Bandit Lord stole ' + consumableLabel(item) + '. Defeat him before he uses it to get it back.'
+        : roll.successes >= tier
+          ? 'Theft prevented.'
+          : 'Nothing to steal.')
+    );
+  },
+  banditUse({ item, amount }) {
+    const potion = readConsumable(item)!;
+    const effect =
+      potion.kind === 'health-potion'
+        ? amount + ' Health restored'
+        : potion.kind === 'resource-potion'
+          ? 'Two attacks'
+          : '+' +
+            amount +
+            ' ' +
+            { prowess: 'Attack dice', resistance: 'Defense dice', cunning: 'initiative successes' }[
+              potion.attribute
+            ] +
+            ' for this fight';
+    return 'Bandit Lord used ' + consumableLabel(item) + ' · ' + effect + '.';
+  },
+  banditRecovery({ item }) {
+    return 'Recovered ' + consumableLabel(item) + '.';
+  },
+  guardsFlee() {
+    return 'The surviving guards flee.';
+  },
+  ironMaw(entry) {
+    return (
+      'Iron Maw · Prowess + Speed ' +
+      entry.roll.successes +
+      '/' +
+      entry.tier +
+      ' · ' +
+      (entry.resisted
+        ? 'You escape its grasp!'
+        : 'Swallowed! Deal ' + entry.tier * 2 + ' damage from inside to escape.')
+    );
+  },
+  digest(entry) {
+    return (
+      'Digestion · ' +
+      (entry.amount - entry.absorbed) +
+      (entry.deferred ? ' Debt' : ' damage') +
+      (entry.absorbed ? ' · ' + entry.absorbed + ' absorbed' : '') +
+      '.'
+    );
+  },
+  regurgitate() {
+    return 'The Ogre Hulk spits you out!';
+  },
+  insideVictory() {
+    return 'You slew the Ogre Hulk from within. You are going to need a bath.';
   },
   bossBreakChains() {
     return `Break Chains: +${OGRE_ATTACK_BONUS} attack and −${OGRE_DEFENSE_PENALTY} Defense dice for the encounter.`;
@@ -584,12 +794,7 @@ const descriptions: TurnVisitor = {
   attack(entry, { health, compact, enemyName }) {
     const { attacker, roll, absorbed = 0 } = entry;
     const effects = attackEffects(entry);
-    const name =
-      attacker === 'hero'
-        ? entry.opponent && entry.opponent !== 'Slymok'
-          ? 'You → ' + entry.opponent
-          : 'You'
-        : enemyName;
+    const name = attacker === 'hero' ? heroAttackLabel(entry.opponent, compact) : enemyName;
     const damage = roll.damage - absorbed;
     const applied = health(
       attacker === 'hero' ? 'player-damage' : 'monster-damage',
@@ -608,6 +813,18 @@ const descriptions: TurnVisitor = {
 
 // Entries without a dedicated dice rendering use their description and the no-roll label.
 const rolls: Partial<TurnVisitor> = {
+  pickpocket(entry, context) {
+    return diceText('Cunning + Detection', entry.roll) + '<p>' + context.describe(entry) + '</p>';
+  },
+  impale(entry, context) {
+    return diceText('Cunning + Evasion', entry.roll) + '<p>' + context.describe(entry) + '</p>';
+  },
+  bossGaze(entry, context) {
+    return diceText('Resistance + Willpower', entry.roll) + '<p>' + context.describe(entry) + '</p>';
+  },
+  ironMaw(entry, context) {
+    return diceText('Prowess + Speed', entry.roll) + '<p>' + context.describe(entry) + '</p>';
+  },
   squireAttack({ roll, bravery }) {
     return diceText(bravery ? 'Squire · Bravery' : 'Squire', roll.attack) + diceText('Defense', roll.defense);
   },

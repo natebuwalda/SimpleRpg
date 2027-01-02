@@ -1,6 +1,8 @@
+import { Wave, type WaveRules } from './waves';
+import { BESTIARY } from './monsters';
 import { commonMonster } from './monster-rarity';
 import type { BattleState, BattleEnemy, BattleEffects, InitiativeResult, BattleClassAction } from './types';
-import { freshBossEffects } from './boss-combat';
+import { freshBossEffects, FURY_DICE } from './boss-combat';
 import { rankRound } from './battle-rules';
 import { heroPosition, reachableTargets } from './formation';
 import { MAX_COMBAT_POOL, rollPool, type RandomSource } from './dice';
@@ -66,7 +68,7 @@ export function targetAction(action: BattleClassAction, foe: Opponent): BattleCl
   return action.kind === 'exploit' ? { ...action, stacks: foe.stacks, pinned: foe.pinned } : action;
 }
 
-function focus(state: BattleState, foes: Opponent[], target: Opponent): BattleState {
+export function focus(state: BattleState, foes: Opponent[], target: Opponent): BattleState {
   const { aid, growth } = state.effects;
   const initiative = { hero: state.initiative.hero, enemy: target.initiative };
   const hero = state.turnOrder.find((actor) => actor.combatant === 'hero') ?? initiative.hero;
@@ -99,7 +101,7 @@ export function withEnemies(
   const foes = enemies.map((enemy, id) => createOpponent(enemy, id, rng));
   return focus(state, foes, foes.find((o) => o.row === 'front') ?? foes.at(0)!);
 }
-function createOpponent(enemy: BattleEnemy, id: number, rng: RandomSource): Opponent {
+export function createOpponent(enemy: BattleEnemy, id: number, rng: RandomSource): Opponent {
   const affixes = enemy.kind === 'boss' ? [] : enemy.affixes;
   const speed = enemy.stats.initiative * (affixes.includes('swift') ? 2 : 1);
   return {
@@ -133,6 +135,29 @@ export function selectTarget(state: BattleState, id: number) {
   return target ? focus(state, foes, target) : state;
 }
 
+export function banditFormation(state: BattleState, waveNumber: number, rules: WaveRules, rng: RandomSource) {
+  const wave = new Wave(waveNumber);
+  const pair = wave.banditGuards;
+  const guards = pair.map((species, index) => {
+    const child = pair[0] === pair[1] ? (index ? 'Thug II' : 'Thug I') : BESTIARY[species].name;
+    return createOpponent(
+      {
+        ...commonMonster(species),
+        child,
+        affixTier: 1,
+        row: 'front',
+        stats: { ...wave.monsterStats(species, rules), xp: 0 },
+      },
+      index + 1,
+      rng,
+    );
+  });
+  const lord = opponents(state).at(0)!;
+  lord.enemy = { ...lord.enemy, row: 'back' };
+  lord.row = 'back';
+  const first = guards.at(0)!;
+  return focus(state, [lord, ...guards], first);
+}
 export function splitSlymok(state: BattleState, rng: RandomSource) {
   const base = { ...commonMonster('slime'), affixTier: 1 as const };
   return withEnemies(
@@ -212,11 +237,14 @@ export function slumberRound(state: BattleState, rng: RandomSource): BattleState
     state.result !== 'active' ||
     state.enemy.kind !== 'boss' ||
     state.enemy.bossId !== 'cave-bear' ||
-    state.bossTurns !== 2 ||
-    !state.lastTurn?.some((r) => r.kind === 'bossRecover')
+    state.bossEffects.nextSlumber === null ||
+    state.enemyHp * 100 > state.enemy.stats.maxHp * state.bossEffects.nextSlumber
   )
     return state;
   const bear = opponents(state).at(0)!;
+  bear.bossEffects.nextSlumber = state.bossEffects.nextSlumber === 50 ? 25 : null;
+  // Slumber replaces any pending recovery so the bear always wakes into Maul.
+  bear.bossTurns += bear.bossTurns % 2;
   bear.blocking = false;
   const spirits = (['Spirit I', 'Spirit II'] as const).map((child, index) =>
     createOpponent(
@@ -246,6 +274,9 @@ export function approachBear(spirit: Opponent, bear: Opponent) {
     ? 0
     : Math.min(bear.enemy.stats.maxHp - bear.hp, spiritHealing(bear.enemy.stats.maxHp));
   bear.hp += healed;
-  if (!remaining) spirit.hp = 0;
+  if (!remaining) {
+    spirit.hp = 0;
+    bear.bossEffects.ancestralFury += FURY_DICE;
+  }
   return { kind: 'spiritStep' as const, remaining, healed };
 }

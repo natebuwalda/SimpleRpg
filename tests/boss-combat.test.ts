@@ -78,7 +78,7 @@ test('the Flesh Golem delays a threshold crossed by Harm and counts Harm toward 
   expect(ready.bossEffects.stitchDamage).toBe(0);
   const attempt = { ...ready, effects: { harm: { tier: 2, remaining: 1 } } };
   const blocked = new Battle(attempt).resolveTurn('melee', { rng: () => 0 });
-  expect(blocked.enemyHp).toBe(8);
+  expect(blocked.enemyHp).toBe(13);
   expect(nextBossAction(blocked)).toBe('attack');
   const interrupted = new Battle({
     ...attempt,
@@ -166,7 +166,7 @@ test('Parry spends its window and only a surviving Bandit Lord counters a basic 
   ).toMatchObject({ roll: { damage: 1 }, absorbed: 1 });
 });
 
-test('Venom applies once on Health damage, forecasts Aid and Shield, and can stop a consumable', () => {
+test('Venom applies on Health damage, forecasts Aid and Shield, and can stop a consumable', () => {
   const battle = against('toxic-scorpion');
   const start = { ...battle, turnOrder: [battle.initiative.hero, battle.initiative.enemy] as const };
   const hits = (() => {
@@ -174,19 +174,15 @@ test('Venom applies once on Health damage, forecasts Aid and Shield, and can sto
     return () => (i++ === start.heroPools.attack + start.enemy.stats.defense ? 0.8 : 0);
   })();
   const poisoned = new Battle(start).resolveTurn('melee', { rng: hits });
-  expect(poisoned.bossEffects).toMatchObject({ venomApplied: true, venomTicks: 2 });
+  expect(poisoned.bossEffects).toMatchObject({ venom: { stacks: 1, remaining: 3 } });
   const aided = { ...poisoned, effects: { aid: { tier: 2, remaining: 1 } } };
   expect(new Battle(aided).heroStart.hp).toBe(4);
   const ticked = new Battle(aided).resolveTurn('melee', { rng: miss });
-  expect(ticked.bossEffects.venomTicks).toBe(1);
-  const expired = new Battle(ticked).resolveTurn('melee', { rng: miss });
-  expect(expired.bossEffects.venomTicks).toBe(0);
-  let die = 0;
-  const hitAgain = new Battle(expired).resolveTurn('melee', {
-    rng: () => (die++ === start.heroPools.attack + start.enemy.stats.defense ? 0.8 : 0),
-  });
-  expect(hitAgain.bossEffects).toMatchObject({ venomApplied: true, venomTicks: 0 });
-  expect(hitAgain.heroHp).toBe(expired.heroHp - 1);
+  expect(ticked.bossEffects.venom?.remaining).toBe(2);
+  const hidden = new Battle(ticked).resolveTurn('melee', { rng: miss });
+  expect(hidden.bossEffects.venom?.remaining).toBe(1);
+  const expired = new Battle(hidden).resolveTurn('wait', { rng: () => 0.9 });
+  expect(expired.bossEffects.venom).toBeUndefined();
   const health = 'health-potion:common:1';
   const lethal = new Battle({
     ...poisoned,
@@ -228,10 +224,14 @@ test('an enemy-first Venom tick that fills Resources only resolves once when the
     heroPending: true,
     heroHp: 3,
     consumed: [],
-    bossEffects: { venomTicks: 1 },
+    bossEffects: { venom: { stacks: 1, remaining: 2 } },
   });
   const finished = new Battle(pending).resolveTurn('melee', { rng: miss });
-  expect(finished).toMatchObject({ heroPending: false, heroHp: 3, bossEffects: { venomTicks: 1 } });
+  expect(finished).toMatchObject({
+    heroPending: false,
+    heroHp: 3,
+    bossEffects: { venom: { stacks: 1, remaining: 2 } },
+  });
   expect(finished.lastTurn?.filter((entry) => entry.kind === 'bossVenomTick')).toHaveLength(1);
 });
 
@@ -257,7 +257,7 @@ test('running from Venom preserves the damage and feedback on the map', () => {
   );
 });
 
-test('Petrifying Gaze and Bind combine for one round without editing stored successes', () => {
+test('Petrification persists after Bind expires without editing stored successes', () => {
   const start = against('stone-basilisk');
   if (start.classAction.kind !== 'momentum') throw Error('Expected Warrior');
   const ready = {
@@ -271,13 +271,13 @@ test('Petrifying Gaze and Bind combine for one round without editing stored succ
     },
   };
   const affected = new Battle(ready).resolveTurn('bind', { rng: miss, amount: 2 });
-  expect(new Battle(ready).previewBind(2)).toEqual(affected.turnOrder);
-  expect(affected.turnOrder.map((entry) => entry.successes)).toEqual([1, 1]);
+  expect(new Battle(ready).previewBind(2)?.map((a) => a.successes)).toEqual([3, 1]);
+  expect(affected.turnOrder.map((entry) => entry.successes)).toEqual([2, 1]);
   expect(affected.turnOrder[0].combatant).toBe('hero');
   expect(affected.initiative).toEqual(ready.initiative);
   expect(
     new Battle(affected).resolveTurn('melee', { rng: miss }).turnOrder.map((entry) => entry.successes),
-  ).toEqual([3, 3]);
+  ).toEqual([3, 2]);
 });
 
 test('Ogre Hulk changes both pools once at exactly half Health', () => {
@@ -312,7 +312,7 @@ test('the Dire Boar attacks, telegraphs on a free turn, then Charges with four e
   expect(
     charged.lastTurn?.find((entry) => entry.kind === 'attack' && entry.attacker === 'enemy'),
   ).toMatchObject({ roll: { attack: { original: Array(11).fill(1) } } });
-  expect(nextBossAction(charged)).toBe('attack');
+  expect(nextBossAction(charged)).toBe('gore');
 });
 
 test('Stealth pauses the Dire Boar wind-up until its next actual action', () => {
@@ -352,15 +352,50 @@ test('an enemy-first Charge is not repeated when incoming damage makes a potion 
   expect(
     resolved.lastTurn?.filter((entry) => entry.kind === 'attack' && entry.attacker === 'enemy'),
   ).toHaveLength(1);
-  expect(nextBossAction(resolved)).toBe('attack');
+  expect(nextBossAction(resolved)).toBe('gore');
 });
 
 function sleepingBear() {
   const bear = { ...against('cave-bear'), enemyHp: 5 };
-  const maul = new Battle(bear).resolveTurn('melee', { rng: miss });
-  return new Battle(maul).resolveTurn('melee', { rng: miss });
+  return new Battle(bear).resolveTurn('melee', { rng: miss });
 }
-test('Cave Bear sleeps on first recovery only and spirits arrive after two and three actions', () => {
+test('Cave Bear sleeps once per threshold and each arrival strengthens all subsequent Mauls', () => {
+  const start = against('cave-bear');
+  const step = (s: typeof start) => new Battle(s).resolveTurn('melee', { rng: miss });
+  let s = step(step({ ...start, enemyHp: 9 }));
+  expect(s.formation).toBeUndefined();
+  for (const [threshold, bonus] of [
+    [8, 7],
+    [4, 11],
+  ] as const) {
+    s = step({ ...s, enemyHp: threshold });
+    expect(opponents(s).map((o) => o.hp)).toEqual([threshold, 3, 3]);
+    s = step(step(step(s)));
+    expect(s.formation).toBeUndefined();
+    expect(s.bossEffects.ancestralFury).toBe(bonus - 3);
+    expect(nextBossAction(s)).toBe('maul');
+    s = step(s);
+    expect(s.lastTurn).toContainEqual(expect.objectContaining({ kind: 'bossMaul', bonus }));
+    expect(s.lastTurn?.find((e) => e.kind === 'attack' && e.attacker === 'enemy')).toMatchObject({
+      roll: { attack: { original: Array(6 + bonus).fill(1) } },
+    });
+    s = step({ ...s, enemyHp: threshold });
+    expect(s.formation).toBeUndefined();
+  }
+  expect(start.bossEffects.ancestralFury).toBe(0);
+});
+test('spirits grant Fury even at full Health and while targeting another spirit', () => {
+  const sleep = sleepingBear();
+  const selected = selectTarget({ ...sleep, enemyHp: 17 }, 2);
+  const step = (s: typeof selected) => new Battle(s).resolveTurn('melee', { rng: miss });
+  const arrived = step(step(selected));
+  expect(arrived.lastTurn).toContainEqual(
+    expect.objectContaining({ kind: 'spiritStep', remaining: 0, healed: 0 }),
+  );
+  expect(selectTarget(arrived, 0).bossEffects.ancestralFury).toBe(2);
+  expect(step(arrived).bossEffects.ancestralFury).toBe(4);
+});
+test('Cave Bear sleeps at half Health and spirits arrive after two and three actions', () => {
   const sleep = sleepingBear();
   expect(opponents(sleep).map((o) => o.hp)).toEqual([5, 3, 3]);
   const step = (s: typeof sleep) => new Battle(s).resolveTurn('melee', { rng: miss });
@@ -382,6 +417,7 @@ test('melee intercepts both spirits without any healing and returns to the wound
   }
   expect(sleep.formation).toBeUndefined();
   expect(sleep.enemyHp).toBe(5);
+  expect(sleep.bossEffects.ancestralFury).toBe(0);
   expect(sleep.result).toBe('active');
 });
 test('lethal Harm on the sleeping bear ends combat even while targeting a spirit', () => {

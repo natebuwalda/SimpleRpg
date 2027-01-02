@@ -205,6 +205,7 @@ test('a Combat-zero adventure retains damage through victory and Restarts the sa
   await page.reload();
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
   await expect(page.getByLabel('Hero health')).toHaveText('2 / 3 Health');
+  await expect(page.locator('#canvas')).toHaveAttribute('data-stage', 'world');
   await steps(page, 'down');
   await attack(page, [10, 10, 1, 1, 1, 1, 1, 1, 1, 1, 1]);
   await attack(page, [10, 8, 1, 1, 1, 1]);

@@ -1,8 +1,10 @@
+import { consumableLabel } from './items';
+import { opponents } from '../game/opponents';
 import { spellPower } from '../game/class-combat';
 import { projectHeroStart } from '../game/battle-rules';
 import { resourceName } from '../game/combat-actions';
 import {
-  GAZE_PENALTY,
+  maulBonus,
   MURK_PENALTY,
   OGRE_ATTACK_BONUS,
   OGRE_DEFENSE_PENALTY,
@@ -274,13 +276,84 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
     }
   };
   addMonsterAffixes();
+  function addBanditEffects() {
+    const loot = opponents(battle).find((o) => o.bossEffects.loot)?.bossEffects.loot;
+    if (loot)
+      add(
+        hero,
+        'stolen',
+        'Stolen · ' + consumableLabel(loot),
+        'Defeat the Bandit Lord before he uses it. Escape or defeat forfeits the item.',
+        'negative',
+      );
+    if (boss.banditAttack)
+      add(
+        enemy,
+        'plunder-attack',
+        'Attack +' + boss.banditAttack,
+        'Stolen elixir lasts until combat ends.',
+        'positive',
+      );
+    if (boss.banditDefense)
+      add(
+        enemy,
+        'plunder-defense',
+        'Defense +' + boss.banditDefense,
+        'Stolen elixir lasts until combat ends.',
+        'positive',
+      );
+  }
+  addBanditEffects();
+  if (boss.ancestralFury)
+    add(
+      enemy,
+      'ancestral-fury',
+      'Ancestral Fury +' + boss.ancestralFury,
+      'Adds ' +
+        boss.ancestralFury +
+        ' attack dice to every Maul for the rest of combat. Total Maul bonus +' +
+        maulBonus(boss) +
+        ' dice.',
+      'positive',
+    );
   const addBossEffects = () => {
-    if (boss.venomTicks)
+    if (boss.swallowed)
+      add(
+        hero,
+        'swallowed',
+        'Swallowed · ' + boss.swallowed.progress + '/' + boss.swallowed.threshold,
+        'Deal ' +
+          (boss.swallowed.threshold - boss.swallowed.progress) +
+          ' more damage from inside to escape. Melee always hits. You cannot hide or run.',
+        'negative',
+      );
+    if (boss.airborne)
+      add(hero, 'airborne', 'Airborne', 'Lose your next action and take landing damage.', 'negative');
+    if (boss.acid) {
+      add(
+        hero,
+        'corrosion',
+        'Corrosion −' + boss.acid.penalty,
+        'Reduces Defense dice until combat ends. Defense can fall to zero.',
+        'negative',
+      );
+      if (boss.acid.harm)
+        add(
+          hero,
+          'acid-harm',
+          'Harm · ' + ticks(boss.acid.harm.remaining),
+          'Deals ' +
+            boss.acid.harm.tier +
+            ' damage at the start of your turn after Aid. Shield can block it.',
+          'negative',
+        );
+    }
+    if (boss.venom)
       add(
         hero,
         'venom',
-        `Venom · ${ticks(boss.venomTicks)}`,
-        'Deals 1 damage at the start of your turn after Aid. Shield can block it.',
+        `Venom ×${boss.venom.stacks} · ${ticks(boss.venom.remaining)}`,
+        'Deals 1 damage per stack at the start of your turn after Aid. Shield can block it.',
         'negative',
       );
     if (boss.fog)
@@ -291,12 +364,12 @@ export function combatStatusChits(battle: BattleState): Record<StatusSide, Statu
         `Reduces your next basic attack pool by ${MURK_PENALTY} dice. Clears after your next action.`,
         'negative',
       );
-    if (boss.gazeActive)
+    if (boss.petrification)
       add(
         hero,
-        'gaze',
-        'Gaze · this round',
-        `Petrifying Gaze reduces your initiative successes by ${GAZE_PENALTY} this round.`,
+        'petrification',
+        'Petrification −' + boss.petrification * 20 + '%',
+        'Reduces Attack, Defense and Initiative. Avert Eyes on the Gaze turn to prevent new stacks and remove one. Five stacks cause defeat.',
         'negative',
       );
     if (boss.parry)
