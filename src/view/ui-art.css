@@ -995,6 +995,9 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
       width: min(100%, 35svh);
       justify-self: center;
     }
+    &:has([data-action='pinningShot']) .world-frame {
+      width: min(100%, 33svh);
+    }
     .squire-panel {
       font-size: 0.75rem;
     }
