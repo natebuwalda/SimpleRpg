@@ -1,4 +1,5 @@
 import { Character } from '../src/game/character';
+import { emptyVault, possessions } from '../src/game/vault';
 import {
   createSharedCharacter,
   projectAdventure,
@@ -91,7 +92,13 @@ export function currentRosterFixture(input: {
   }>;
 }): RosterSave {
   return {
-    version: 29,
+    version: 30,
+    vault: input.slots.length
+      ? possessions({
+          ...createSharedCharacter(input.slots[0]!.checkpoint.character),
+          ...input.slots[0]!.checkpoint,
+        })
+      : emptyVault(),
     slots: input.slots.map(({ id, revision, status, checkpoint, needsSkillRespec }) =>
       withAdventure(
         {

@@ -7,7 +7,7 @@ import { MAX_COMBAT_POOL } from '../src/game/dice';
 import { restartCheckpoint } from '../src/game/world';
 import { makeCheckpoint, worldWithSpecies } from './fixtures';
 
-const key = 'game.save.v29';
+const key = 'game.save.v30';
 const id = '00000000-0000-4000-8000-000000000001';
 
 test('current saves require a known class and Restart preserves it', () => {

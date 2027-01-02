@@ -1,3 +1,33 @@
+.roster-vault {
+  margin-block: 8px;
+  border: 1px solid #987745;
+  border-radius: 6px;
+  background: #101b30;
+  overflow-wrap: anywhere;
+}
+.roster-vault summary {
+  cursor: pointer;
+  padding: 12px;
+  min-height: 48px;
+  color: #ffdc91;
+  font: bold 18px/1.35 var(--ui-heading-font);
+}
+.roster-vault summary span {
+  float: right;
+  max-width: 62%;
+  font:
+    600 16px/1.5 system-ui,
+    sans-serif;
+}
+.roster-vault > p {
+  margin: 0 12px 10px;
+  color: var(--ui-muted);
+}
+.roster-vault .character-panel {
+  padding: 0 8px 8px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+}
+
 .action-art-icon {
   flex: none;
   vertical-align: -0.35em;

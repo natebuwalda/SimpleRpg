@@ -40,8 +40,8 @@ test('v24 keeps a late wave and only its previously pending Skill respecs', () =
     ],
   });
   const storage = { getItem: (key: string) => (key === 'test.save.v24' ? bytes : null) };
-  const loaded = loadRoster(storage, 'test.save.v29');
-  expect(loaded).toMatchObject({ status: 'ready', source: 24, roster: { version: 29 } });
+  const loaded = loadRoster(storage, 'test.save.v30');
+  expect(loaded).toMatchObject({ status: 'ready', source: 24, roster: { version: 30 } });
   const [active, defeated] = loaded.roster!.slots;
   expect(active.needsSkillRespec).toBeUndefined();
   expect(defeated.needsSkillRespec).toBe(true);
@@ -128,7 +128,7 @@ test('an Epic award saves exactly once and rejects missing, downgraded or oversi
       })),
     },
   };
-  const key = 'test.save.v29';
+  const key = 'test.save.v30';
   const original = JSON.stringify(
     currentRosterFixture({ version: 26, slots: [{ id, revision: 1, status: 'active', checkpoint }] }),
   );

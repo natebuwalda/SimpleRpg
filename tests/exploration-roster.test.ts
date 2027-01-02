@@ -3,7 +3,7 @@ import { Progression } from '../src/game/progression';
 import { expect, test } from 'vitest';
 import { makeCheckpoint, makeWorld } from './fixtures';
 
-const key = 'test.save.v29';
+const key = 'test.save.v30';
 const oldKey = 'test.save.v26';
 const id = '00000000-0000-4000-8000-000000000001';
 const locks = { request: async <T>(_key: string, work: () => T | Promise<T>) => work() };
@@ -63,7 +63,8 @@ test('migrates v26 to a shared character without changing the saved Adventure or
   });
   expect(result.kind).toBe('saved');
   const saved = JSON.parse(values.get(key)!);
-  expect(saved.version).toBe(29);
+  expect(saved.version).toBe(30);
+  expect(saved.vault).toMatchObject({ gold: '17', inventory: checkpoint.inventory, ownedKitTiers: [1] });
   expect(saved.slots[0]).toMatchObject({
     id,
     revision: 5,
@@ -71,9 +72,6 @@ test('migrates v26 to a shared character without changing the saved Adventure or
     shared: {
       character: { skills: { ...base, navigation: 0 } },
       progression: { investments: { skills: { ...investments, navigation: 0 } } },
-      gold: '17',
-      inventory: checkpoint.inventory,
-      ownedKitTiers: [1],
       equippedKitTier: 1,
     },
     adventure: { status: 'active', checkpoint: { hp: 3, position: { x: 4, y: 3 } } },
@@ -91,16 +89,18 @@ test('a new character can exist without Adventure and acquire its first checkpoi
     id,
     adventure: null,
     expedition: null,
-    shared: { ownedKitTiers: [1], gold: '0' },
+    shared: { equippedKitTier: 1 },
   });
-  saved.slots[0].shared.gold = '42';
-  saved.slots[0].shared.consumables = {};
+  expect(saved.vault).toMatchObject({ ownedKitTiers: [1], gold: '0' });
+  saved.vault.gold = '42';
+  saved.vault.consumables = {};
   saved.slots[0].shared.equipment.armor = 'armor:resistance:4';
   values.set(key, JSON.stringify(saved));
   expect((await store.transact({ type: 'newAdventure', id, expectedRevision: 1 })).kind).toBe('saved');
   expect(JSON.parse(values.get(key)!).slots[0]).toMatchObject({
     adventure: { status: 'active', checkpoint: { wave: 1, hp: 15 } },
-    shared: { gold: '42', consumables: {}, equipment: { armor: 'armor:resistance:4' } },
+    shared: { equipment: { armor: 'armor:resistance:4' } },
   });
+  expect(JSON.parse(values.get(key)!).vault).toMatchObject({ gold: '42', consumables: {} });
   expect((await store.transact({ type: 'newAdventure', id, expectedRevision: 2 })).kind).toBe('invalid');
 });

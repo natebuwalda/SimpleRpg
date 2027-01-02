@@ -10,13 +10,13 @@ async function failWrites(page: Page) {
     const original = Storage.prototype.setItem;
     window.__failWrites = true;
     Storage.prototype.setItem = function (key, value) {
-      if (window.__failWrites && key.endsWith('.save.v29')) throw Error('quota');
+      if (window.__failWrites && key.endsWith('.save.v30')) throw Error('quota');
       return original.call(this, key, value);
     };
   });
 }
 async function read(page: Page) {
-  return page.evaluate(() => localStorage.getItem('simple-rpg.save.v29'));
+  return page.evaluate(() => localStorage.getItem('simple-rpg.save.v30'));
 }
 test('failed creation preserves draft and retries without a ghost slot', async ({ page }) => {
   await page.goto('./');
@@ -116,7 +116,7 @@ test('corrupt current roster ignores older data and reset needs durable confirma
   await page.goto('./');
   await page.evaluate((cp) => {
     localStorage.setItem('simple-rpg.save.v5', JSON.stringify(cp));
-    localStorage.setItem('simple-rpg.save.v29', 'bad');
+    localStorage.setItem('simple-rpg.save.v30', 'bad');
   }, checkpoint);
   await page.reload();
   await failWrites(page);
@@ -160,12 +160,12 @@ test('changed unreadable raw renews reset confirmation before anything is remove
   context,
 }) => {
   await page.goto('./');
-  await page.evaluate(() => localStorage.setItem('simple-rpg.save.v29', 'first bad'));
+  await page.evaluate(() => localStorage.setItem('simple-rpg.save.v30', 'first bad'));
   await page.reload();
   await page.getByRole('button', { name: 'Reset roster', exact: true }).click();
   const second = await context.newPage();
   await second.goto('./');
-  await second.evaluate(() => localStorage.setItem('simple-rpg.save.v29', 'second bad'));
+  await second.evaluate(() => localStorage.setItem('simple-rpg.save.v30', 'second bad'));
   await page.bringToFront();
   await page.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(page.getByRole('status', { name: 'Confirmation status' })).toContainText('Saved data changed');

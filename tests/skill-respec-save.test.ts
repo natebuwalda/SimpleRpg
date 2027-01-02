@@ -7,7 +7,7 @@ import { World, createCheckpoint, generateWorld, placeMonsters } from '../src/ga
 import { legacyWorld, sampleSkills } from './skill-fixtures';
 
 const oldKey = 'test.save.v23';
-const key = 'test.save.v29';
+const key = 'test.save.v30';
 const id = '00000000-0000-4000-8000-000000000001';
 const wizardId = '00000000-0000-4000-8000-000000000002';
 const hiddenId = '00000000-0000-4000-8000-000000000003';
@@ -122,11 +122,11 @@ test('respec converts saved gear and preserves each adventure across retries and
   expect(new Progression(projectAdventure(active!)!.progression).availablePoints).toBe(8n);
   expect(projectAdventure(active!)!).toMatchObject({
     hp: 3,
-    gold: '30',
+    gold: '90',
     position: wave.position,
     initialChestOpened: true,
     character: { skills },
-    inventory: { 'weapon:melee:cunning:2:rare:aid': 2 },
+    inventory: { 'weapon:melee:cunning:2:rare:aid': 4 },
     mapFeatures: { trapDetected: true, checkedPairs: [{ cunning: 3, detection: 2 }] },
   });
   expect(adventureSnapshot(defeated)).toMatchObject({

@@ -23,7 +23,7 @@ test('Guardian brings a Squire into battle', async ({ page }, info) => {
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto(server.resolvedUrls!.local[0]!);
     await page.evaluate(
-      (value) => localStorage.setItem('simple-rpg.acceptance.save.v29', JSON.stringify(value)),
+      (value) => localStorage.setItem('simple-rpg.acceptance.save.v30', JSON.stringify(value)),
       save,
     );
     await page.reload();

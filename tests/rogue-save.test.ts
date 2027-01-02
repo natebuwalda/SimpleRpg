@@ -3,7 +3,7 @@ import { projectAdventure } from '../src/game/roster';
 import { expect, test } from 'vitest';
 import { makeCheckpoint, makeWorld } from './fixtures';
 
-const current = 'game.save.v29';
+const current = 'game.save.v30';
 const firstId = '00000000-0000-4000-8000-000000000001';
 const locks = { request: async <T>(_name: string, run: () => Promise<T> | T) => run() };
 

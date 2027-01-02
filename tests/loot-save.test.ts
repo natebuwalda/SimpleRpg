@@ -11,7 +11,7 @@ import type { Checkpoint } from '../src/game/types';
 import { makeCheckpoint } from './fixtures';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v29';
+const key = 'game.save.v30';
 const locks = { request: async <T>(_name: string, run: () => T | Promise<T>) => run() };
 const gear = 'weapon:melee:resistance:3:epic:aid,harm';
 const other = 'weapon:melee:resistance:3:epic:aid,bind';
@@ -179,7 +179,7 @@ test('v19 migrates Canonical Common equipment, empty slots, exact gold and bag q
     position: { x: 5, y: 5 },
   };
   const source = 'game.save.v19',
-    target = 'game.save.v29';
+    target = 'game.save.v30';
   const envelope = (checkpoint: unknown) =>
     JSON.stringify({ version: 19, slots: [{ id, revision: 1, status: 'active', checkpoint }] });
   const before = envelope(legacy);

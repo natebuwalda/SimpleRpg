@@ -18,7 +18,7 @@ import { makeCheckpoint } from './fixtures';
 import type { Checkpoint } from '../src/game/types';
 
 const id = '00000000-0000-4000-8000-000000000001';
-const key = 'game.save.v29';
+const key = 'game.save.v30';
 const open = { type: 'openChest', id, expectedRevision: 1 } as const;
 const locks = { request: async <T>(_key: string, run: () => T | Promise<T>) => run() };
 
@@ -147,7 +147,7 @@ test('Iteration 25 progress migrates without adding features to its saved map', 
   const { store } = fixture(cp, 'game.save.v22', 22);
   expect(adventureSnapshot(store.read())).toMatchObject({
     source: 22,
-    roster: { version: 29, slots: [{ checkpoint: { ...base, hp: cp.hp, consumables: cp.consumables } }] },
+    roster: { version: 30, slots: [{ checkpoint: { ...base, hp: cp.hp, consumables: cp.consumables } }] },
   });
 });
 

@@ -14,6 +14,12 @@ A small browser RPG. Create a character, explore eight biomes, collect gear, and
 2. Tap the movement controls or use arrows/WASD. Step onto a monster to fight it. The first map is a Forest tutorial with three Slimes and an optional boss.
 3. Use **Character** to equip gear or spend Skill points. Check side paths for treasure and visit shops to buy supplies or sell spare gear.
 
+### Iteration 43 · Vault
+
+Open **Your adventures → Vault** to see the gold, spare gear, consumables, materials and kit unlocks shared by this browser's roster. Equip gear through a character's usual equipment controls. A worn item stays with that character across modes and returns to the Vault when unequipped or when the character is deleted. Each hero selects their own unlocked kit. Each new character contributes two starter Health Potions.
+
+The first successful write saves the pooled roster under v30 and leaves the previous save untouched. Legacy names beginning with `Test ` are excluded during migration. New console copies have private supplies and never contribute items to the Vault. If another tab spends or earns shared items, reload a stale session before continuing.
+
 ### Iteration 42 solo playtest
 
 Toxic Scorpion cycles through Attack, Venom Spray, Burrow and Impale. Attack adds Venom on Health damage. Spray rolls half Attack (rounded up) against each ally’s full Defense, once per undead group. Any Spray success adds Venom even if blocked. Each stack deals one damage per turn, refreshing all stacks to three turns. Damage spills within the affected group. While the Scorpion is underground, use support actions or Wait. Impale targets the hero. Roll Cunning + Evasion against the wave’s gear tier. Dodge and keep your Venom, or take tier damage plus one per consumed stack, ignoring Defense.
@@ -77,7 +83,7 @@ At level 10 or later, open **Your adventures → View → Choose Wizard path**. 
   - **Command** takes one combat turn. Empower costs 2 free Mana and gives each living servant of one type 50% more dice (rounded up) on its next two attacks. Recasting refreshes the duration. Sacrifice consumes the group's lowest-Health servant and restores up to its Mana cost within unreserved capacity plus 25 percentage points of Concentration. The corpse can fuel a Lich. Raise Dead can refill the vacancy. Empower expires at encounter end.
   - Adventure and Explore each keep survivors, injuries, vacancies and group reservations on victory or escape. Rest stays prepared between fights. Defeat, restart and switching away from Necromancer clear the corresponding armies. If Mana or Preparation shrinks, earlier groups take priority. Excess servants are temporarily suppressed. They cannot act or be targeted and reserve no Mana. Their Health and vacancies survive combat and Study. Restore capacity to bring them back on the map or in the next encounter. Dismissing a group permanently removes even suppressed members and refunds only the active reservation.
 
-Open **Your adventures → View → Choose Warrior path** at level 10 or later. Cancel to keep playing as a Warrior. Use **Switch Warrior path** from the same screen to compare builds between fights. The choice applies to Adventure and Explore. Look for the new portrait, walking frames and battle stance after choosing or switching paths. Existing characters start undecided. The test uses an optional field in the shared character record and keeps the v29 save key.
+Open **Your adventures → View → Choose Warrior path** at level 10 or later. Cancel to keep playing as a Warrior. Use **Switch Warrior path** from the same screen to compare builds between fights. The choice applies to Adventure and Explore. Look for the new portrait, walking frames and battle stance after choosing or switching paths. Existing characters start undecided. The test uses an optional field in the shared character record.
 
 All three Warrior paths gain Stamina on Strike and when taking damage. They keep the Momentum action. These values are provisional.
 

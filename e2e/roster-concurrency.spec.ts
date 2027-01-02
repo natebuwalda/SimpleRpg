@@ -1,10 +1,11 @@
 import { test, expect, type Page } from '@playwright/test';
 import { checkpoint, wrapCheckpoint, createCharacter, steps } from './helpers';
 type LockWindow = typeof window & { __releaseRoster: () => void; __lockHeld: boolean };
-const key = 'simple-rpg.save.v29';
+const key = 'simple-rpg.save.v30';
 const id = (i: number) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
 const makeRoster = (n: number) => ({
-  version: 29,
+  version: 30,
+  vault: wrapCheckpoint().vault,
   slots: Array.from({ length: n }, (_, i) => ({
     ...wrapCheckpoint({ ...checkpoint, character: { ...checkpoint.character, name: 'Hero ' + i } }).slots[0],
     id: id(i),

@@ -22,7 +22,7 @@ test('Wizard playtest saves each path and offers only its spells on phone and de
     await server.listen();
     await page.goto(server.resolvedUrls!.local[0]!);
     await page.evaluate(
-      (value) => localStorage.setItem('simple-rpg.acceptance.save.v29', JSON.stringify(value)),
+      (value) => localStorage.setItem('simple-rpg.acceptance.save.v30', JSON.stringify(value)),
       save,
     );
     for (const [path, spells] of [

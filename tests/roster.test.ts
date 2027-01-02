@@ -86,6 +86,7 @@ describe('combined roster', () => {
     const storage = { getItem: vi.fn((_key: string): string | null => null) };
     expect(loadRoster(storage).status).toBe('empty');
     expect(storage.getItem.mock.calls).toEqual([
+      ['simple-rpg.save.v30'],
       ['simple-rpg.save.v29'],
       ['simple-rpg.save.v28'],
       ['simple-rpg.save.v27'],
@@ -109,8 +110,8 @@ describe('combined roster', () => {
     expect(loadRoster(storage).status).toBe('unavailable');
   });
   it('writes validated combined data only and isolates acceptance', () => {
-    expect(getSaveKeys('/SimpleRpg/').current).toBe('simple-rpg.save.v29');
-    expect(getSaveKeys('/SimpleRpg/acceptance/').current).toBe('simple-rpg.acceptance.save.v29');
+    expect(getSaveKeys('/SimpleRpg/').current).toBe('simple-rpg.save.v30');
+    expect(getSaveKeys('/SimpleRpg/acceptance/').current).toBe('simple-rpg.acceptance.save.v30');
     const storage = { setItem: vi.fn() };
     expect(writeRoster(storage, roster())).toBe(true);
     expect(storage.setItem).toHaveBeenCalledTimes(1);

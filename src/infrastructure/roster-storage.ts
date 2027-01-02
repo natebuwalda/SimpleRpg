@@ -1,5 +1,6 @@
 import type { RosterSave, RosterObservation } from '../game/roster';
-import { CURRENT_ROSTER_VERSION, getSaveKeys, previousSaveKeys } from '../game/save-keys';
+import { getSaveKeys, previousSaveKeys } from '../game/save-keys';
+import { emptyRoster, storedRoster } from '../game/vault';
 import { parseRoster, parseVersionedRoster } from '../game/save';
 
 export const ROSTER_KEY = getSaveKeys(import.meta.env.BASE_URL).current;
@@ -17,16 +18,16 @@ export function loadRoster(storage: Pick<Storage, 'getItem'>, key = ROSTER_KEY):
         return { status: roster ? 'ready' : 'invalid', raw: previous, source: version, roster };
       }
     }
-    return { status: 'empty', raw, roster: { version: CURRENT_ROSTER_VERSION, slots: [] } };
+    return { status: 'empty', raw, roster: emptyRoster() };
   } catch {
     return { status: 'unavailable', raw: null, roster: null };
   }
 }
 export function writeRoster(storage: Pick<Storage, 'setItem'>, save: RosterSave, key = ROSTER_KEY): boolean {
   try {
-    const canonical = parseRoster(JSON.stringify(save));
+    const canonical = parseRoster(JSON.stringify(storedRoster(save)));
     if (!canonical) return false;
-    storage.setItem(key, JSON.stringify(canonical));
+    storage.setItem(key, JSON.stringify(storedRoster(canonical)));
     return true;
   } catch {
     return false;

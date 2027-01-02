@@ -23,7 +23,7 @@ import {
 test('opens and resumes a Fernwood route through the character mode menu', async ({ page }) => {
   await page.goto('./');
   await page.evaluate(
-    (save) => localStorage.setItem('simple-rpg.save.v29', JSON.stringify(save)),
+    (save) => localStorage.setItem('simple-rpg.save.v30', JSON.stringify(save)),
     wrapCheckpoint(),
   );
   await page.reload();
@@ -64,8 +64,8 @@ async function fixture(page: Page, ownedKitTiers: KitTier[] = [1]) {
     equipment: { weapon: 'weapon:melee:prowess:3', armor: 'armor:resistance:2' },
     progression: { ...checkpoint.progression, xp: 3 },
   });
-  save.slots[0].shared.ownedKitTiers = ownedKitTiers;
-  await page.evaluate((save) => localStorage.setItem('simple-rpg.save.v29', JSON.stringify(save)), save);
+  save.vault.ownedKitTiers = ownedKitTiers;
+  await page.evaluate((save) => localStorage.setItem('simple-rpg.save.v30', JSON.stringify(save)), save);
   await page.reload();
   await openExploration(page);
 }

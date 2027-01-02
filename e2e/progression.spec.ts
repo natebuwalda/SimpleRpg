@@ -85,12 +85,12 @@ test('failed wave generation and spending preserve the durable checkpoint', asyn
     completedEncounterIds: checkpoint.world.encounters.map((s) => s.id),
     progression: { ...checkpoint.progression, level: 2 },
   });
-  const read = () => page.evaluate(() => localStorage.getItem('simple-rpg.save.v29'));
+  const read = () => page.evaluate(() => localStorage.getItem('simple-rpg.save.v30'));
   const before = await read();
   await page.evaluate(() => {
     const original = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
-      if (key === 'simple-rpg.save.v29') throw Error('quota');
+      if (key === 'simple-rpg.save.v30') throw Error('quota');
       original.call(this, key, value);
     };
   });
@@ -150,7 +150,7 @@ test('Retry save commits two pending victories and their loot exactly once', asy
       Storage.prototype.setItem = original;
     };
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.v29')) throw Error('quota');
+      if (key.endsWith('.v30')) throw Error('quota');
       original.call(this, key, value);
     };
   });

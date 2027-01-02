@@ -6,7 +6,7 @@ test('a phone player can cancel, retry and persist a one-time Skill respec', asy
   await page.setViewportSize({ width: 320, height: 568 });
   await page.goto('./');
   const oldKey = 'simple-rpg.save.v23';
-  const currentKey = 'simple-rpg.save.v29';
+  const currentKey = 'simple-rpg.save.v30';
   const old = JSON.stringify({
     version: 23,
     slots: [

@@ -1,15 +1,15 @@
 import { expect, test } from '@playwright/test';
 import { createServer } from 'vite';
-import { checkpoint, wrapCheckpoint } from './helpers';
+import { checkpoint, wrapCheckpoint, readRoster } from './helpers';
 
 test('Playtest console creates a separate Warrior ready to specialize and resume at the chosen wave', async ({
   page,
 }) => {
   const button = (name: string) => page.getByRole('button', { name, exact: true });
   const save = wrapCheckpoint(checkpoint);
-  const key = 'simple-rpg.acceptance.save.v29';
+  const key = 'simple-rpg.acceptance.save.v30';
   await page.goto('./');
-  await page.evaluate((value) => localStorage.setItem('simple-rpg.save.v29', JSON.stringify(value)), save);
+  await page.evaluate((value) => localStorage.setItem('simple-rpg.save.v30', JSON.stringify(value)), save);
   await page.reload();
   await button('View').click();
   await expect(button('Playtest console')).toHaveCount(0);
@@ -64,15 +64,17 @@ test('Playtest console creates a separate Warrior ready to specialize and resume
     await button('Choose Berserker').click();
     await expect(page.getByLabel('Character class')).toHaveText('Berserker');
     await page.reload();
-    const data = await page.evaluate((key) => JSON.parse(localStorage.getItem(key)!), key);
+    const data = await readRoster(page, key);
     expect(data.slots).toHaveLength(2);
+    expect(data.vault).toEqual(save.vault);
+    expect(data.slots[1]!.playtest).toBe(true);
     expect(data.slots[0]).toEqual(save.slots[0]);
-    expect(data.slots[1].shared.consumables).toMatchObject({
+    expect(data.slots[1]!.shared.consumables).toMatchObject({
       'health-potion:epic:5': 5,
       'resource-potion:epic:5': 3,
       'cunning-elixir:epic:5': 1,
     });
-    expect(data.slots[1].shared.equipment).toEqual({
+    expect(data.slots[1]!.shared.equipment).toEqual({
       weapon: 'weapon:melee:prowess-resistance:5',
       armor: 'armor:resistance:5',
     });

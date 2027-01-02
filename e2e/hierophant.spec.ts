@@ -47,7 +47,7 @@ async function clericPath(
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto(server.resolvedUrls!.local[0]!);
     await page.evaluate(
-      (v) => localStorage.setItem('simple-rpg.acceptance.save.v29', JSON.stringify(v)),
+      (v) => localStorage.setItem('simple-rpg.acceptance.save.v30', JSON.stringify(v)),
       save,
     );
     await page.reload();

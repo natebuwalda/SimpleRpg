@@ -120,7 +120,7 @@ test('a shop buy and sale persist and a failed write leaves gold, bag, and stock
   await page.evaluate(() => {
     const original = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v29')) {
+      if (key.endsWith('.save.v30')) {
         Storage.prototype.setItem = original;
         throw Error('Quota');
       }

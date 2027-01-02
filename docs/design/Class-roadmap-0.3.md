@@ -33,7 +33,7 @@ Use small, independently tested changes within each iteration. During developmen
 | 40 · Guardian (moved from 42) | First preserve existing duels with ordered actor turns. Then add an AI Squire and Guardian interception, defensive stacks and retaliation. | Test independent initiative, enemy targeting, redirection, incapacitation, return next encounter, interrupted item use and boss scripts. No friendly loot or extra turns after victory or hero defeat. |
 | 41 · [Combat formations](Boss-playtest-41.md) | Derive solo rows from weapons, then add multiple enemies, target selection, Slymok’s split and Cave Bear’s Ancestral Slumber. | Check reach, independent conditions and Initiative, companion targets, solo fallback and one reward per encounter. |
 | 42 · Boss evolution | Add area attacks for bosses and heroes. Revisit the other seven bosses, including Acid Breath, Goring Tusks and Iron Maw. | Compare warning responses and outcomes with the pre-change simulations. |
-| 43 · Party combat | Plan four heroes, two per row, with friendly targeting, healing, protection and companions. | Verify solo play remains viable and companions do not occupy hero slots. |
+| 43 · Vault and party combat | Start with the shared Vault, then party saves, multi-hero battles, monster actions and friendly targeting. | Verify solo play remains viable and companions do not occupy hero slots. |
 | 44 · Equipment and crafting | Close build gaps found during earlier iterations. Add targeted material exchanges or recipes where current gear cannot support a second approach. | Demonstrate two meaningfully different builds for each path at comparable investment. Test material access, atomic crafting, save recovery and weapon availability in both modes. |
 | 45 · Release review | Run the complete choice flow and solo balance matrix. Update player documentation and assess readiness for 0.3. | Migrate representative old rosters, verify all sixteen paths on mobile and desktop, run `npm run verify` and review playtester feedback. Make a separate release decision. |
 
@@ -45,6 +45,14 @@ Use small, independently tested changes within each iteration. During developmen
 4. **Resolve actions in one place.** Use the same domain rule for command validation, previews, character details and battle buttons. Reject unavailable actions before rolling dice or spending a turn. Keep creation previews unchanged. Add a comparison screen showing retained, lost and gained actions with confirmation and a way back.
 5. **Build the two alternatives separately.** First test Champion tens on hero attack and defense only, including all-tens termination, then Rally. Next change Berserker stack bonuses and test decay against a defensive or healing interruption. Keep Resource gain separate from stack gain. Verify a Momentum turn can actually build stacks.
 6. **Play the same encounter three ways.** Compare the unadvanced Warrior, Champion and Berserker using identical starting gear and enemy sets. Review whether saving for Execute, sacrificing stacks for Rally or sustaining pressure changes decisions. Revisit tuning before extending the pattern to another class.
+
+## Iteration 43 sequence
+
+- **43a · Vault.** Share gold, spare equipment, consumables, materials and unlocked kits across the local roster. Each character keeps their equipped gear and selected kit across solo runs and parties. Test migration, stale writes, failed rewards and playtest isolation.
+- **43b · Party roster.** Choose one to four heroes, up to two in each row. Each party owns separate Adventure and Exploration saves. Show the chosen leader and one marker per enemy encounter on the map.
+- **43c · Party combat.** Let the player control every hero on their own turn. Keep companions outside the four hero slots. Budget roughly four times the solo wave threat even for undersized parties. Fill encounters with up to four monsters near the intended rating and test the distribution at early and late waves.
+- **43d · Monster pass.** Give monsters Melee, Magic and Ranged attacks and a choice of actions based on their row. Test targeting, front-row collapse, exposed back rows, and fallback actions when no normal target is reachable.
+- **43e · Support and progression.** Add friendly targeting, revival, player area attacks and party class interactions. Award gold and gear directly to the Vault and XP per character. Test low-level heroes with inherited gear, undersized parties and solo balance before settling XP distribution and revival costs.
 
 ## Questions to settle when they matter
 

@@ -132,9 +132,9 @@ test('an unfinished battle leaves the last safe checkpoint available to a new se
 
 async function advanceOtherSession(repository: MemoryRepository) {
   const other = createGame(repository);
-  await other.execute({ type: 'resumeSlot', id });
+  const before = await other.execute({ type: 'resumeSlot', id });
   const moved = await other.execute({ type: 'move', direction: 'right' });
-  expect(moved.snapshot.selected?.revision).toBe(2);
+  expect(moved.snapshot.selected?.revision).toBe(before.snapshot.selected!.revision + 1);
 }
 
 const preview = { type: 'expedition', command: 'preview', difficulty: 'easy' } as const;

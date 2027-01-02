@@ -36,7 +36,7 @@ test.each([
       writeRoster(
         {
           setItem(key, raw) {
-            expect(key).toBe('simple-rpg.save.v29');
+            expect(key).toBe('simple-rpg.save.v30');
             value = raw;
           },
         },

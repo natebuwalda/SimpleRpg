@@ -8,7 +8,7 @@ import { transition } from '../src/game/session';
 import { createCheckpoint, restartCheckpoint } from '../src/game/world';
 import { makeCheckpoint, makeWorld } from './fixtures';
 
-const current = 'game.save.v29';
+const current = 'game.save.v30';
 const locks = { request: async <T>(_name: string, run: () => Promise<T> | T) => run() };
 const miss = () => 0;
 const right = { type: 'move', direction: 'right' } as const;

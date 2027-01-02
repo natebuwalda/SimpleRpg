@@ -34,7 +34,7 @@ test('level 10 Warriors can defer, choose, reload and switch paths in Acceptance
     await page.reload();
     await button('View').click();
   };
-  await load('./', 'simple-rpg.save.v29');
+  await load('./', 'simple-rpg.save.v30');
   await expect(button('Choose Warrior path')).toHaveCount(0);
   const server = await createServer({
     configFile: false,
@@ -45,7 +45,7 @@ test('level 10 Warriors can defer, choose, reload and switch paths in Acceptance
   try {
     await server.listen();
     await page.setViewportSize({ width: 320, height: 568 });
-    await load(server.resolvedUrls!.local[0]!, 'simple-rpg.acceptance.save.v29');
+    await load(server.resolvedUrls!.local[0]!, 'simple-rpg.acceptance.save.v30');
     await button('Choose Warrior path').click();
     await button('Cancel').click();
     await expect(page.getByLabel('Character class')).toHaveText('Warrior');
@@ -122,7 +122,7 @@ test('level 10 Warriors can defer, choose, reload and switch paths in Acceptance
   }
 });
 test('Spellsword carries only unspent starting Momentum through escape and reload', async ({ page }) => {
-  const key = 'simple-rpg.acceptance.save.v29';
+  const key = 'simple-rpg.acceptance.save.v30';
   const save = wrapCheckpoint({
     ...checkpoint,
     progression: { ...checkpoint.progression, level: 10 },
@@ -206,7 +206,7 @@ test('Spellsword carries only unspent starting Momentum through escape and reloa
 });
 
 test('Rage gives one recovery turn before victory or Death by Victory', async ({ page }) => {
-  const key = 'simple-rpg.acceptance.save.v29';
+  const key = 'simple-rpg.acceptance.save.v30';
   const save = wrapCheckpoint({
     ...checkpoint,
     hp: 3,

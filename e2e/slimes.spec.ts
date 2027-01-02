@@ -156,7 +156,7 @@ test('Restart restores the same three after partial progress and defeat', async 
 
 test('invalid v16 never resurrects valid older saves in the browser', async ({ page }) => {
   await page.addInitScript(() => {
-    localStorage.setItem('simple-rpg.save.v29', '{broken');
+    localStorage.setItem('simple-rpg.save.v30', '{broken');
     localStorage.setItem(
       'simple-rpg.save.v2',
       JSON.stringify({

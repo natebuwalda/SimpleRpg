@@ -74,7 +74,7 @@ test('keeping an unsaved victory preserves the open combat history', async ({ pa
   await page.evaluate(() => {
     const write = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v29')) throw Error('Quota');
+      if (key.endsWith('.save.v30')) throw Error('Quota');
       write.call(this, key, value);
     };
   });
@@ -97,7 +97,7 @@ test('a stale victory directs the player back to characters without an unavailab
   await seed(page, { ...checkpoint, position: { x: 14, y: 15 } });
   await steps(page, 'right');
   await page.evaluate(() => {
-    const key = 'simple-rpg.save.v29';
+    const key = 'simple-rpg.save.v30';
     const roster = JSON.parse(localStorage.getItem(key)!);
     roster.slots[0].revision++;
     localStorage.setItem(key, JSON.stringify(roster));

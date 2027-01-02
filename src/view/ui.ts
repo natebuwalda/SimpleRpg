@@ -16,7 +16,7 @@ import { uiArtIcon } from './ui-art';
 import { saveRecovery } from './save-recovery';
 import { renderExpeditionPanel } from './expedition';
 import { projectAdventure } from '../game/roster';
-import { CURRENT_ROSTER_VERSION } from '../game/save-keys';
+import { emptyRoster } from '../game/vault';
 import { GameStateKind, type UiAction, type CharacterData, type GameState } from '../game/types';
 import { SHOP_LABELS } from '../game/shops';
 import type { GameViewModel, ExpeditionPanel, ExpeditionMapDisplay } from '../presentation/game-view-model';
@@ -72,7 +72,7 @@ export interface Ui {
 export function mountUi(root: HTMLElement, acceptance = false, testing = acceptance): Ui {
   root.innerHTML = `
     <main class="game-shell" data-mode="title">
-      <header><span class="wordmark">SIMPLE RPG</span><span class="map-mode-title"></span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 42</span></header>
+      <header><span class="wordmark">SIMPLE RPG</span><span class="map-mode-title"></span><span class="wave-indicator" aria-label="Current wave" hidden></span><span class="edition">ITERATION 43</span></header>
       <p id="combat-announcement" class="sr-only" role="status" aria-label="Combat result" aria-atomic="true"></p>
       <section class="play-area">
         <div class="world-frame scene-region"><p class="map-scene-caption" aria-hidden="true"></p><div id="canvas" role="img" aria-label="Forest overworld"></div></div>
@@ -92,7 +92,7 @@ export function mountUi(root: HTMLElement, acceptance = false, testing = accepta
   let observation: RosterObservation = {
       status: 'empty',
       raw: null,
-      roster: { version: CURRENT_ROSTER_VERSION, slots: [] },
+      roster: emptyRoster(),
     },
     canMutate = false;
   let roster: ReturnType<typeof mountRoster> | null = null;

@@ -5,7 +5,7 @@ import { adventureCharacter } from '../game/consumable-effects';
 import { Equipment, equippedCharacter } from '../game/gear';
 import { isMaterialId, materialLabel } from '../game/materials';
 import { Progression, xpForLevel } from '../game/progression';
-import { projectAdventure, type RosterSlot } from '../game/roster';
+import { projectAdventure, type RosterSlot, type Vault, type KitTier } from '../game/roster';
 import { SKILL_DESCRIPTIONS, SKILL_GROUPS, UNUSED_SKILLS } from '../game/skills';
 import { classActionDetails } from './class-action';
 import { gearDetail, initiativeText, ownedGear } from './equipment';
@@ -26,7 +26,7 @@ const rows = (values: ReadonlyArray<readonly [string, string | number]>) =>
     .map(([label, value]) => `<div><dt>${label}</dt><dd>${value}</dd></div>`)
     .join('')}</dl>`;
 
-function inventoryContent({ shared }: RosterSlot): string {
+function inventoryContent(shared: Vault, equippedKitTier?: KitTier): string {
   const consumables = ownedConsumables(shared.consumables).map(
     (id) => `<li>${consumableDetail(id)} <span>× ${shared.consumables[id]}</span></li>`,
   );
@@ -38,12 +38,10 @@ function inventoryContent({ shared }: RosterSlot): string {
     .sort((a, b) => a - b)
     .map(
       (tier) =>
-        `<li>${uiArtIcon('exploration-kit')}Kit (Tier ${tier})${tier === shared.equippedKitTier ? ' · Equipped' : ''}</li>`,
+        `<li>${uiArtIcon('exploration-kit')}Kit (Tier ${tier})${tier === equippedKitTier ? ' · Equipped' : ''}</li>`,
     );
   return `<section class="character-card"><h2>Items</h2>${
-    consumables.length
-      ? `<ul class="character-items">${consumables.join('')}</ul>`
-      : '<p>No consumables in your bag.</p>'
+    consumables.length ? `<ul class="character-items">${consumables.join('')}</ul>` : '<p>No consumables.</p>'
   }</section>
     <section class="character-card" aria-label="Materials"><h2>Materials</h2>${
       materials.length
@@ -60,14 +58,25 @@ function equippedContent({ weapon, armor }: RosterSlot['shared']['equipment']): 
   </div>`;
 }
 
-function equipmentContent(slot: RosterSlot): string {
-  const gear = ownedGear(slot.shared.inventory).map(
-    ({ id }) => `<li>${gearDetail(id)} <span>× ${slot.shared.inventory[id]}</span></li>`,
+function spareGear({ inventory }: Vault, heading: string): string {
+  const gear = ownedGear(inventory).map(
+    ({ id }) => `<li>${gearDetail(id)} <span>× ${inventory[id]}</span></li>`,
   );
+  return `<section class="character-card"><h2>${heading}</h2>${
+    gear.length ? `<ul class="character-items">${gear.join('')}</ul>` : '<p>No spare gear.</p>'
+  }</section>`;
+}
+
+export function vaultPanel(vault: Vault): string {
+  return `<details class="roster-vault"><summary data-focus="vault">Vault <span>${itemArtIcon('gold')}${vault.gold} Gold</span></summary>
+    <p>Shared by your characters on this device. Equipped gear stays with its wearer. Test copies use private supplies.</p>
+    <div class="character-panel">${spareGear(vault, 'Spare gear')}${inventoryContent(vault)}</div>
+  </details>`;
+}
+
+function equipmentContent(slot: RosterSlot): string {
   return `<section class="character-card"><h2>Equipped</h2>${equippedContent(slot.shared.equipment)}</section>
-    <section class="character-card"><h2>Gear in your bag</h2>${
-      gear.length ? `<ul class="character-items">${gear.join('')}</ul>` : '<p>No spare gear in your bag.</p>'
-    }</section>`;
+    ${spareGear(slot.shared, slot.playtest ? 'Private gear' : 'Vault gear')}`;
 }
 
 function skillsContent(slot: RosterSlot, character: ReturnType<typeof equippedCharacter>): string {
@@ -134,12 +143,12 @@ export function characterManagement(slot: RosterSlot, section: CharacterSection,
     section === 'overview'
       ? overview
       : section === 'inventory'
-        ? inventoryContent(slot)
+        ? inventoryContent(slot.shared, slot.shared.equippedKitTier)
         : section === 'equipment'
           ? equipmentContent(slot)
           : skillsContent(slot, character);
   return `<div class="character-management" data-character-section="${section}">
-    <p class="character-page-title">Character</p>
+    <p class="character-page-title">${slot.playtest ? 'Test copy · Private supplies' : section === 'inventory' ? 'Shared Vault' : 'Character'}</p>
     <div class="character-tabs" role="tablist" aria-label="Character views">${Object.entries(
       CHARACTER_SECTIONS,
     )

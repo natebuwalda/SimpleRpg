@@ -25,7 +25,7 @@ test('Necromancer prepares and raises four groups, keeps them after escape and r
     await page.setViewportSize({ width: 320, height: 568 });
     await page.goto(server.resolvedUrls!.local[0]!);
     await page.evaluate(
-      (value) => localStorage.setItem('simple-rpg.acceptance.save.v29', JSON.stringify(value)),
+      (value) => localStorage.setItem('simple-rpg.acceptance.save.v30', JSON.stringify(value)),
       save,
     );
     await page.reload();

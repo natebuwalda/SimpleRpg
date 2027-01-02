@@ -12,7 +12,7 @@ import { isWalkable, STEP_OFFSETS } from '../src/game/terrain';
 import type { Direction, Position } from '../src/game/types';
 import { makeWorld } from './fixtures';
 
-const key = 'fernwood.save.v29';
+const key = 'fernwood.save.v30';
 const id = '00000000-0000-4000-8000-000000000001';
 const runId = '00000000-0000-4000-8000-000000000002';
 const locks = { request: async <T>(_key: string, work: () => T | Promise<T>) => work() };
@@ -439,7 +439,7 @@ test('v27 offers, pending fights, and completed routes retain their original rew
     });
     const storage = new Map([[legacyKey, raw]]);
     const loaded = loadRoster({ getItem: (key) => storage.get(key) ?? null }, key);
-    expect(loaded).toMatchObject({ status: 'ready', source: 27, roster: { version: 29 } });
+    expect(loaded).toMatchObject({ status: 'ready', source: 27, roster: { version: 30 } });
     expect(storage.get(legacyKey)).toBe(raw);
     expect(storage.has(key)).toBe(false);
     const migrated = loaded.roster!.slots[0];
@@ -615,7 +615,7 @@ test('a v28 saved preview keeps its material when moved into the Easy cache', as
     status: 'ready',
     source: 28,
     raw,
-    roster: { version: 29, slots: [{ ...slot, expedition: null, expeditionOffers }] },
+    roster: { version: 30, slots: [{ ...slot, expedition: null, expeditionOffers }] },
   });
 });
 

@@ -4,7 +4,9 @@ import { assert, it, expect, vi } from 'vitest';
 import type { SaveLocks } from '../src/infrastructure/save-coordinator';
 import { characterId, currentRosterFixture, makeCheckpoint, makeWorld } from './fixtures';
 import { playtestGearOptions } from '../src/game/playtest-gear';
-import { projectAdventure, type RosterSave } from '../src/game/roster';
+import { projectAdventure } from '../src/game/roster';
+import { parseRoster } from '../src/game/save';
+import { emptyRoster } from '../src/game/vault';
 
 function setup(count = 0, checkpoint = makeCheckpoint()) {
   let raw = JSON.stringify(
@@ -41,7 +43,7 @@ function setup(count = 0, checkpoint = makeCheckpoint()) {
     locks,
     newId,
     newWorld,
-    read: () => JSON.parse(raw) as RosterSave,
+    read: () => parseRoster(raw)!,
     store: (allowPathTesting = false) =>
       localRoster({
         storage,
@@ -190,7 +192,11 @@ it('restart preserves identity/order/world/build and XP and resets only target',
     gold: '1',
     waveRules: 'rarity',
   });
-  expect(f.read().slots[1]).toEqual(before.slots[1]);
+  expect(f.read().slots[1]).toEqual({
+    ...before.slots[1],
+    revision: 2,
+    shared: { ...before.slots[1]!.shared, gold: '1' },
+  });
 });
 it('does not accept editing character or map through autosave', async () => {
   const f = setup(1),
@@ -254,8 +260,8 @@ it('reset only replaces confirmed invalid raw and handles failure or change', as
   });
   expect((await s.transact({ type: 'reset', expectedRaw: 'bad' })).kind).toBe('write-failed');
   expect((await s.transact({ type: 'reset', expectedRaw: 'bad' })).kind).toBe('saved');
-  expect(f.read()).toEqual({ version: 29, slots: [] });
-  expect((await s.transact({ type: 'reset', expectedRaw: JSON.stringify(f.read()) })).kind).toBe('invalid');
+  expect(f.read()).toEqual(emptyRoster());
+  expect((await s.transact({ type: 'reset', expectedRaw: s.read().raw! })).kind).toBe('invalid');
 });
 it('rejects revisions that cannot increment', async () => {
   const f = setup(1),

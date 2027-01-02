@@ -109,13 +109,13 @@ test('acceptance reads and retains its Iteration 19 roster until a successful ne
     progression: { ...checkpoint.progression, level: 2, xp: 3 },
   });
   const { store, data, raw, block } = storageFixture(cleared);
-  expect(keys.current).toBe('simple-rpg.acceptance.save.v29');
+  expect(keys.current).toBe('simple-rpg.acceptance.save.v30');
   expect(source).toBe('simple-rpg.acceptance.save.v16');
   expect(adventureSnapshot(store.read())).toMatchObject({
     status: 'ready',
     source: 16,
     roster: {
-      version: 29,
+      version: 30,
       slots: [
         { checkpoint: { ...cleared, consumables: {} } },
         { status: 'defeated', revision: 8, checkpoint: { currentResources: 2 } },
@@ -130,7 +130,10 @@ test('acceptance reads and retains its Iteration 19 roster until a successful ne
   } as const;
   block(true);
   expect((await store.transact(respec)).kind).toBe('write-failed');
-  expect(projectAdventure(store.read().roster!.slots[0])!).toEqual({ ...cleared, consumables: {} });
+  expect(projectAdventure(store.read().roster!.slots[0])!).toEqual({
+    ...cleared,
+    consumables: { 'health-potion:common:1': 2 },
+  });
   expect(data.get(source)).toBe(raw);
   expect(data.has(keys.current)).toBe(false);
   block(false);

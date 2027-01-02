@@ -60,12 +60,12 @@ test('Heal stops at zero and a failed Smite victory save retries Health, XP and 
   await expect(command(page, 'Heal')).toBeDisabled();
   await expect(command(page, 'Heal')).toHaveAccessibleDescription('Heal requires at least one Devotion.');
   await expect(command(page, 'Strike')).toBeFocused();
-  const before = await page.evaluate(() => localStorage.getItem('simple-rpg.save.v29'));
+  const before = await page.evaluate(() => localStorage.getItem('simple-rpg.save.v30'));
   await page.evaluate(() => {
     const setItem = Storage.prototype.setItem;
     let failOnce = true;
     Storage.prototype.setItem = function (key, value) {
-      if (key.endsWith('.save.v29') && failOnce) {
+      if (key.endsWith('.save.v30') && failOnce) {
         failOnce = false;
         throw Error('quota');
       }
@@ -76,7 +76,7 @@ test('Heal stops at zero and a failed Smite victory save retries Health, XP and 
   await command(page, 'Smite').tap();
   await expect(command(page, 'Retry save')).toBeVisible();
   await expect(balance(page)).toHaveText('1 / 5 Devotion');
-  expect(await page.evaluate(() => localStorage.getItem('simple-rpg.save.v29'))).toBe(before);
+  expect(await page.evaluate(() => localStorage.getItem('simple-rpg.save.v30'))).toBe(before);
   await command(page, 'Retry save').tap();
   await expect(command(page, 'Retry save')).toHaveCount(0);
   await page.reload();

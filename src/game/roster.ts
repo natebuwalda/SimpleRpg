@@ -28,6 +28,7 @@ export type AdventureStatus = 'active' | 'defeated';
 type AdventureSave = { status: AdventureStatus; checkpoint: Omit<Checkpoint, keyof SharedFields> };
 export type CharacterId = ReturnType<typeof crypto.randomUUID>;
 export type RosterSlot = {
+  playtest?: true;
   id: CharacterId;
   revision: number;
   shared: SharedCharacterState;
@@ -36,7 +37,11 @@ export type RosterSlot = {
   expeditionOffers: ExpeditionOffers;
   needsSkillRespec?: true;
 };
-export type RosterSave = { version: typeof CURRENT_ROSTER_VERSION; slots: RosterSlot[] };
+export type Vault = Pick<
+  SharedCharacterState,
+  'gold' | 'inventory' | 'consumables' | 'materials' | 'ownedKitTiers'
+>;
+export type RosterSave = { version: typeof CURRENT_ROSTER_VERSION; slots: RosterSlot[]; vault: Vault };
 export type RosterObservation = {
   status: 'ready' | 'empty' | 'invalid' | 'unavailable';
   raw: string | null;

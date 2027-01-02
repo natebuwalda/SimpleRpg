@@ -74,14 +74,14 @@ test('real New Game saves generated dimensions and placements through reload', a
     expect(size).toBeGreaterThanOrEqual(20);
     expect(size).toBeLessThanOrEqual(40);
   }
-  const saved = await page.evaluate(() => localStorage.getItem('simple-rpg.save.v29'));
+  const saved = await page.evaluate(() => localStorage.getItem('simple-rpg.save.v30'));
   await page.reload();
   await page.getByRole('button', { name: 'New Character', exact: true }).click();
   await page.getByRole('button', { name: 'Cancel', exact: true }).tap();
-  expect(await page.evaluate(() => localStorage.getItem('simple-rpg.save.v29'))).toBe(saved);
+  expect(await page.evaluate(() => localStorage.getItem('simple-rpg.save.v30'))).toBe(saved);
   await page.getByRole('button', { name: 'Resume', exact: true }).tap();
   await expect(page.getByLabel('Position')).toHaveText(`${initial.world.spawn.x}, ${initial.world.spawn.y}`);
-  expect(await page.evaluate(() => localStorage.getItem('simple-rpg.save.v29'))).toBe(saved);
+  expect(await page.evaluate(() => localStorage.getItem('simple-rpg.save.v30'))).toBe(saved);
   await page.reload();
   await startAdventure(page);
   const fresh = await readCheckpoint(page, undefined, 1);

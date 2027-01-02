@@ -4,7 +4,7 @@ import { checkpoint, seed, wrapCheckpoint } from './helpers';
 test('defeated roster slots offer Restart and keep deletion behind Manage character', async ({ page }) => {
   await seed(page);
   await page.evaluate(() => {
-    const key = 'simple-rpg.save.v29';
+    const key = 'simple-rpg.save.v30';
     const roster = JSON.parse(localStorage.getItem(key)!);
     const original = roster.slots[0];
     roster.slots.push({
@@ -43,7 +43,7 @@ test('focus refresh does not replace a focused character detail action', async (
   const element = await resume.elementHandle();
   await page.evaluate(() => {
     window.dispatchEvent(new Event('focus'));
-    window.dispatchEvent(new StorageEvent('storage', { key: 'simple-rpg.save.v29' }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'simple-rpg.save.v30' }));
   });
   expect(await element!.evaluate((node) => node.isConnected)).toBe(true);
   await expect(resume).toBeFocused();
@@ -105,10 +105,10 @@ for (const viewport of [
         .slots[0],
       id: '00000000-0000-4000-8000-' + String(i).padStart(12, '0'),
     }));
-    await page.evaluate(
-      (slots) => localStorage.setItem('simple-rpg.save.v29', JSON.stringify({ version: 29, slots })),
-      saves,
-    );
+    await page.evaluate((save) => localStorage.setItem('simple-rpg.save.v30', JSON.stringify(save)), {
+      ...wrapCheckpoint(),
+      slots: saves,
+    });
     await page.reload();
     await page.addStyleTag({ content: '.description,.roster-slot p {font-size:20px;font-family:monospace}' });
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

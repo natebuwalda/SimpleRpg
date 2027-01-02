@@ -1,4 +1,5 @@
 import { validSlots } from './preparation';
+import { applyVault, poolVault } from './vault';
 import { validArmy } from './undead';
 import { parseMaterialInventory } from './materials';
 import { parseExpedition, parseExpeditionOffers, parseExpeditionPreview } from './expedition-save';
@@ -23,6 +24,7 @@ import {
   withAdventure,
   isKitTier,
   type RosterSave,
+  type Vault,
   type SharedCharacterState,
 } from './roster';
 import { Progression, parseProgression } from './progression';
@@ -408,42 +410,51 @@ function addNavigation(value: unknown, key: string): unknown {
   return { ...value, [key]: { ...value[key], navigation: 0 } };
 }
 
-function parseShared(value: unknown, legacyMaterials: boolean): SharedCharacterState | null {
+function parseVault(value: unknown, legacyMaterials = false): Vault | null {
   if (!isRecord(value)) return null;
-  const { character, gold, ownedKitTiers, equippedKitTier } = value;
-  if (!isValidCharacter(character) || typeof gold !== 'string' || !/^(?:0|[1-9][0-9]*)$/.test(gold))
-    return null;
-  const progression = parseProgression(value.progression);
-  const equipment = parseGearLoadout(value.equipment);
+  const { gold, ownedKitTiers } = value;
   const inventory = parseGearInventory(value.inventory);
   const consumables = parseConsumableInventory(value.consumables);
   const materials = legacyMaterials ? {} : parseMaterialInventory(value.materials);
   if (
-    !progression ||
-    (character.specialization && !canChoosePath(character.classId, progression.level)) ||
-    Object.values(progression.investments.attributes).some(Boolean) ||
-    !new Character(new Progression(progression).applyTo(character)).hasSupportedCombatPools ||
-    !equipment ||
+    typeof gold !== 'string' ||
+    !/^(?:0|[1-9][0-9]*)$/.test(gold) ||
     !inventory ||
     !consumables ||
     !materials ||
     !Array.isArray(ownedKitTiers) ||
     !ownedKitTiers.every(isKitTier) ||
     new Set(ownedKitTiers).size !== ownedKitTiers.length ||
+    !ownedKitTiers.length
+  )
+    return null;
+  return { gold, inventory, consumables, ownedKitTiers: [...ownedKitTiers], materials };
+}
+
+function parseShared(value: unknown, legacyMaterials: boolean, vault?: Vault): SharedCharacterState | null {
+  if (!isRecord(value)) return null;
+  const { character, equippedKitTier } = value;
+  const belongings = vault ?? parseVault(value, legacyMaterials);
+  const progression = parseProgression(value.progression);
+  const equipment = parseGearLoadout(value.equipment);
+  if (
+    !isValidCharacter(character) ||
+    !belongings ||
+    !progression ||
+    (character.specialization && !canChoosePath(character.classId, progression.level)) ||
+    Object.values(progression.investments.attributes).some(Boolean) ||
+    !new Character(new Progression(progression).applyTo(character)).hasSupportedCombatPools ||
+    !equipment ||
     !isKitTier(equippedKitTier) ||
-    !ownedKitTiers.includes(equippedKitTier)
+    !belongings.ownedKitTiers.includes(equippedKitTier)
   )
     return null;
   return {
     character,
     progression,
-    gold,
+    ...belongings,
     equipment,
-    inventory,
-    consumables,
-    ownedKitTiers: [...ownedKitTiers],
     equippedKitTier,
-    materials,
   };
 }
 
@@ -478,6 +489,7 @@ function parseSlot(
   item: RawSave,
   version: SaveVersion,
   identity: SlotIdentity,
+  vault?: Vault,
 ): RosterSave['slots'][number] | null {
   const pending = identity.needsSkillRespec === true;
   if (version < 27) {
@@ -497,7 +509,7 @@ function parseSlot(
     );
   }
   const legacyMaterials = version === 27;
-  const shared = parseShared(item.shared, legacyMaterials);
+  const shared = parseShared(item.shared, legacyMaterials, vault);
   if (!shared) return null;
   const state = parseSlotExpedition(item, version, shared);
   if (!state) return null;
@@ -525,6 +537,20 @@ function parseSlot(
   return withAdventure(slot, checkpoint, item.adventure.status);
 }
 
+function readSlotIdentity(item: RawSave, version: SaveVersion): SlotIdentity | null {
+  if (
+    !isCharacterId(item.id) ||
+    typeof item.revision !== 'number' ||
+    !Number.isSafeInteger(item.revision) ||
+    item.revision < 1 ||
+    (version >= 24 && item.needsSkillRespec !== undefined && item.needsSkillRespec !== true) ||
+    (version >= 30 && item.playtest !== undefined && item.playtest !== true)
+  )
+    return null;
+  const pending = version < 24 || item.needsSkillRespec === true;
+  return { id: item.id, revision: item.revision, ...(pending ? { needsSkillRespec: true } : {}) };
+}
+
 export function parseVersionedRoster(
   raw: string | null,
   version: typeof CURRENT_ROSTER_VERSION | PreviousRosterVersion,
@@ -537,31 +563,25 @@ export function parseVersionedRoster(
     value.slots.length > MAX_CHARACTERS
   )
     return null;
+  const vault = version >= 30 ? parseVault(value.vault) : undefined;
+  if (vault === null) return null;
   const ids = new Set<string>(),
     slots: RosterSave['slots'] = [];
   for (const item of value.slots) {
-    if (
-      !isRecord(item) ||
-      !isCharacterId(item.id) ||
-      ids.has(item.id) ||
-      typeof item.revision !== 'number' ||
-      !Number.isSafeInteger(item.revision) ||
-      item.revision < 1 ||
-      (version >= 24 && item.needsSkillRespec !== undefined && item.needsSkillRespec !== true)
-    )
-      return null;
-    const pending = version < 24 || item.needsSkillRespec === true;
-    const identity = {
-      id: item.id,
-      revision: item.revision,
-      ...(pending ? { needsSkillRespec: true as const } : {}),
-    };
-    ids.add(item.id);
-    const slot = parseSlot(item, version, identity);
+    if (!isRecord(item)) return null;
+    const identity = readSlotIdentity(item, version);
+    if (!identity || ids.has(identity.id)) return null;
+    ids.add(identity.id);
+    const playtest = vault && item.playtest === true;
+    const slot = parseSlot(item, version, identity, playtest ? undefined : vault);
     if (!slot) return null;
+    if (!vault && slot.shared.character.name.startsWith('Test ')) continue;
+    if (playtest) slot.playtest = true;
     slots.push(slot);
   }
-  return { version: CURRENT_ROSTER_VERSION, slots };
+  if (vault) return { version: CURRENT_ROSTER_VERSION, slots, vault };
+  const pooled = poolVault(slots.map((s) => s.shared));
+  return pooled && applyVault({ version: CURRENT_ROSTER_VERSION, slots, vault: pooled }, pooled);
 }
 
 function isCharacterId(value: unknown): value is SlotIdentity['id'] {

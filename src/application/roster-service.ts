@@ -10,7 +10,8 @@ import { validateSettlements } from '../game/consumable-save';
 import { ExplorationItems, clampConsumableCaps, type EncounterSettlement } from '../game/consumable-effects';
 import type { ConsumableId } from '../game/consumables';
 import { applyShopTrade, type ShopTrade } from '../game/shop-transactions';
-import { CURRENT_ROSTER_VERSION, type PreviousRosterVersion } from '../game/save-keys';
+import type { PreviousRosterVersion } from '../game/save-keys';
+import { applyVault, emptyRoster, poolVault, possessions, returnEquipment } from '../game/vault';
 import {
   SaveResultKind,
   type RosterRepository,
@@ -26,6 +27,7 @@ import {
   withAdventure,
   type CharacterId,
   type RosterSlot,
+  type Vault,
   type SharedCharacterState,
 } from '../game/roster';
 import type { CharacterData, Checkpoint, WorldDefinition, TestCharacterCommand } from '../game/types';
@@ -151,16 +153,31 @@ export class RosterService {
         if (observation.status !== 'invalid') return fail(SaveResultKind.Invalid);
         return {
           kind: SaveResultKind.Saved,
-          roster: { version: CURRENT_ROSTER_VERSION, slots: [] },
+          roster: emptyRoster(),
           slot: null,
         };
       }
       if (!roster) return fail(SaveResultKind.Invalid);
+      const saveSlots = (
+        slots: RosterSlot[],
+        vault: Vault | null,
+        changed?: RosterSlot,
+        featureOutcome?: MapFeatureOutcome,
+      ): RosterResult => {
+        const next = vault && applyVault({ ...roster, slots }, vault, changed?.id);
+        if (!next) return fail(SaveResultKind.Invalid);
+        return {
+          kind: SaveResultKind.Saved,
+          roster: next,
+          slot: changed ? (next.slots.find((s) => s.id === changed.id) ?? null) : null,
+          ...(featureOutcome ? { featureOutcome } : {}),
+        };
+      };
       if (command.type === 'create' || command.type === 'createCharacter') {
         if (roster.slots.length >= MAX_CHARACTERS) return fail(SaveResultKind.Full);
         const slot = this.createSlot(command);
         if (!slot) return fail(SaveResultKind.Invalid);
-        return { kind: SaveResultKind.Saved, roster: { ...roster, slots: [...roster.slots, slot] }, slot };
+        return saveSlots([...roster.slots, slot], poolVault([roster.vault, slot.shared]), slot);
       }
 
       // Every change to an existing slot must match the revision read under the repository lock.
@@ -169,7 +186,6 @@ export class RosterService {
       if (!previous) return fail(SaveResultKind.Missing);
       if (previous.revision !== command.expectedRevision) return fail(SaveResultKind.Stale);
       if (command.type === 'createTestCharacter') {
-        if (!this.options.allowPathTesting || previous.needsSkillRespec) return fail(SaveResultKind.Invalid);
         if (roster.slots.length >= MAX_CHARACTERS) return fail(SaveResultKind.Full);
         const slot = this.testCopy(previous, command);
         if (!slot) return fail(SaveResultKind.Invalid);
@@ -177,23 +193,20 @@ export class RosterService {
       }
       if (command.type === 'delete') {
         const slots = roster.slots.filter((slot) => slot.id !== command.id);
-        return { kind: SaveResultKind.Saved, roster: { ...roster, slots }, slot: null };
+        const vault = previous.playtest ? roster.vault : returnEquipment(roster.vault, previous);
+        return saveSlots(slots, vault);
       }
       const update = this.updateSlot(previous, command);
       if (!update) return fail(SaveResultKind.Invalid);
       const slots = roster.slots.slice();
       slots[index] = update.slot;
-      return {
-        kind: SaveResultKind.Saved,
-        roster: { ...roster, slots },
-        slot: update.slot,
-        ...(update.featureOutcome ? { featureOutcome: update.featureOutcome } : {}),
-      };
+      const vault = previous.playtest ? roster.vault : possessions(update.slot.shared);
+      return saveSlots(slots, vault, update.slot, update.featureOutcome);
     });
   }
 
   private testCopy(source: RosterSlot, { level, wave, equipment, supplies = 'keep' }: TestCharacterCommand) {
-    if (!isWave(wave)) return null;
+    if (!this.options.allowPathTesting || source.needsSkillRespec || !isWave(wave)) return null;
     const progression = parseProgression({ ...createProgression(source.shared.progression.curve), level });
     if (!progression) return null;
     const { specialization: _path, ...base } = source.shared.character;
@@ -211,6 +224,7 @@ export class RosterService {
     const checkpoint = startAtTestWave(initial, wave, this.options.newWaveRandom);
     return withAdventure(
       {
+        playtest: true,
         id: this.options.newId?.() ?? crypto.randomUUID(),
         revision: 1,
         shared,

@@ -1,6 +1,7 @@
 import { currentRosterFixture } from '../tests/fixtures';
+import { parseRoster } from '../src/game/save';
 import type { Checkpoint } from '../src/game/types';
-import { projectAdventure, type RosterSave } from '../src/game/roster';
+import { projectAdventure } from '../src/game/roster';
 import type { WorldDefinition } from '../src/game/types';
 import type { ConsumableState } from '../src/game/consumable-effects';
 import type { BiomeRotation } from '../src/game/biome-rotation';
@@ -174,7 +175,7 @@ export async function startAdventure(page: Page, build = checkpoint.character) {
 export async function seed(page: Page, value: BrowserCheckpoint | Checkpoint = checkpoint) {
   await page.goto('./');
   await page.evaluate(
-    (value) => localStorage.setItem('simple-rpg.save.v29', JSON.stringify(value)),
+    (value) => localStorage.setItem('simple-rpg.save.v30', JSON.stringify(value)),
     wrapCheckpoint(value),
   );
   await page.reload();
@@ -217,8 +218,8 @@ export async function steps(page: Page, direction: string, count = 1, initiative
     await random.dispose();
   }
 }
-export const readRoster = (page: Page, key = 'simple-rpg.save.v29') =>
-  page.evaluate((key) => JSON.parse(localStorage.getItem(key)!) as RosterSave, key);
+export const readRoster = async (page: Page, key = 'simple-rpg.save.v30') =>
+  parseRoster(await page.evaluate((key) => localStorage.getItem(key), key))!;
 
 export async function readCheckpoint(page: Page, key?: string, index = 0) {
   return projectAdventure((await readRoster(page, key)).slots[index])!;
@@ -306,7 +307,7 @@ export function failNextSave(page: Page) {
     const write = Storage.prototype.setItem;
     Storage.prototype.setItem = function (key, value) {
       Storage.prototype.setItem = write;
-      if (key.endsWith('.save.v29')) throw Error('quota');
+      if (key.endsWith('.save.v30')) throw Error('quota');
       write.call(this, key, value);
     };
   });

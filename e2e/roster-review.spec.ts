@@ -11,11 +11,11 @@ async function failures(page: Page) {
     const get = Storage.prototype.getItem,
       set = Storage.prototype.setItem;
     Storage.prototype.getItem = function (key) {
-      if (window.__reviewFailReads && key.endsWith('.save.v29')) throw Error('temporary read');
+      if (window.__reviewFailReads && key.endsWith('.save.v30')) throw Error('temporary read');
       return get.call(this, key);
     };
     Storage.prototype.setItem = function (key, value) {
-      if (window.__reviewFailWrites && key.endsWith('.save.v29')) throw Error('temporary write');
+      if (window.__reviewFailWrites && key.endsWith('.save.v30')) throw Error('temporary write');
       return set.call(this, key, value);
     };
   });
@@ -23,7 +23,7 @@ async function failures(page: Page) {
 test('discard confirmation blocks movement and saves until it closes', async ({ page }) => {
   await seed(page);
   await failures(page);
-  const before = await page.evaluate(() => localStorage.getItem('simple-rpg.save.v29'));
+  const before = await page.evaluate(() => localStorage.getItem('simple-rpg.save.v30'));
   await page.evaluate(() => (window.__reviewFailWrites = true));
   await steps(page, 'right');
   await page.getByRole('button', { name: 'Return to characters', exact: true }).click();
@@ -32,7 +32,7 @@ test('discard confirmation blocks movement and saves until it closes', async ({ 
   await page.keyboard.press('ArrowDown');
   await page.keyboard.press('d');
   await expect(page.locator('#screen')).toHaveAttribute('aria-busy', 'false');
-  expect(await page.evaluate(() => localStorage.getItem('simple-rpg.save.v29'))).toBe(before);
+  expect(await page.evaluate(() => localStorage.getItem('simple-rpg.save.v30'))).toBe(before);
   await page.getByRole('button', { name: 'Discard unsaved progress', exact: true }).click();
   await page.getByRole('button', { name: 'Resume', exact: true }).click();
   await expect(page.getByLabel('Position')).toHaveText('3, 3');
@@ -59,7 +59,7 @@ test('failed durable Restart retries Restart rather than pretending the checkpoi
   await expect(page.locator('#screen')).toHaveAttribute('aria-busy', 'false');
   expect(
     await page.evaluate(
-      () => JSON.parse(localStorage.getItem('simple-rpg.save.v29')!).slots[0].adventure.status,
+      () => JSON.parse(localStorage.getItem('simple-rpg.save.v30')!).slots[0].adventure.status,
     ),
   ).toBe('defeated');
   await failures(page);

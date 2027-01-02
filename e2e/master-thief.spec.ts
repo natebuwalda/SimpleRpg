@@ -8,7 +8,7 @@ async function withRogue(
   path: 'Master Thief' | 'Archer' | 'Assassin' | 'Scout',
   play: (button: (name: string) => import('@playwright/test').Locator, key: string) => Promise<void>,
 ) {
-  const key = 'simple-rpg.acceptance.save.v29';
+  const key = 'simple-rpg.acceptance.save.v30';
   const save = wrapCheckpoint({
     ...checkpoint,
     position: { x: 14, y: 15 },

@@ -2,7 +2,7 @@
   "e2e/biome-maps.spec.ts": 8,
   "e2e/boss-room.spec.ts": 12,
   "e2e/class-sprites.spec.ts": 5,
-  "e2e/expedition.spec.ts": 33,
+  "e2e/expedition.spec.ts": 32,
   "e2e/exploration-roster.spec.ts": 1,
   "e2e/forest-maps.spec.ts": 4,
   "e2e/helpers.ts": 2,

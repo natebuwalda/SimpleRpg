@@ -83,7 +83,7 @@ test('names render as text, preserve Unicode and do not trigger game shortcuts',
   await input.press('Enter');
   await expect(input).toHaveValue('WASD 葉 ');
   await expect(input).toBeFocused();
-  expect(await page.evaluate(() => localStorage.getItem('simple-rpg.save.v29'))).toBeNull();
+  expect(await page.evaluate(() => localStorage.getItem('simple-rpg.save.v30'))).toBeNull();
   await expect(input).toHaveAttribute('maxlength', '24');
   await createCharacter(page, { ...checkpoint.character, name: 'Moss & <b>Fern</b>' });
   await expect(page.getByRole('heading', { name: 'Moss & <b>Fern</b>', exact: true })).toBeVisible();
@@ -102,7 +102,7 @@ test('focus/storage refresh retains typed input, selection and the mounted form'
   const element = await input.elementHandle();
   await page.evaluate(() => {
     window.dispatchEvent(new Event('focus'));
-    window.dispatchEvent(new StorageEvent('storage', { key: 'simple-rpg.save.v29' }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'simple-rpg.save.v30' }));
   });
   expect(await element!.evaluate((node) => node.isConnected)).toBe(true);
   await expect(input).toBeFocused();
@@ -119,7 +119,7 @@ test('repeated Begin creates only one checkpoint', async ({ page }) => {
     const original = Storage.prototype.setItem;
     Object.defineProperty(window, '__creationWrites', { get: () => count });
     Storage.prototype.setItem = function (key, value) {
-      if (key === 'simple-rpg.save.v29') count++;
+      if (key === 'simple-rpg.save.v30') count++;
       return original.call(this, key, value);
     };
     const button = document.querySelector<HTMLButtonElement>('[data-creation-action="begin"]')!;
