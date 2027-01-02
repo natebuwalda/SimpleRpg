@@ -1,6 +1,7 @@
+import { stitchAmount } from '../game/golem';
 import { undergroundOnHeroTurn, type VenomTarget } from '../game/scorpion';
 import { getBattlePools } from '../game/battle-rules';
-import { FURY_DICE, nextBossAction, petrifiedPool } from '../game/boss-combat';
+import { STITCH_INTERRUPT, FURY_DICE, nextBossAction, petrifiedPool } from '../game/boss-combat';
 import { bossCues } from './enemy-details';
 import type { Corrodible } from '../game/acid';
 import { motionControl } from './motion-settings';
@@ -35,8 +36,47 @@ import { heroPosition, reachableTargets } from '../game/formation';
 import { battleEnemyName, enemyDetails } from './enemy-details';
 import { turnResult } from './turn-details';
 
+function golemPicker(battle: BattleViewModel['state']) {
+  const foes = opponents(battle).filter((o) => o.hp);
+  const body = foes.at(0)!;
+  const action = nextBossAction({ ...body, enemyHp: body.hp });
+  const progress = body.bossEffects.stitchDamage;
+  const next =
+    action === 'stitchHeal'
+      ? 'Heal +' + stitchAmount(body, foes) + ' · ' + progress + '/' + STITCH_INTERRUPT
+      : action === 'stitchPrep'
+        ? 'Stitch Flesh'
+        : body.bossEffects.golemPhase === 'armless'
+          ? 'Headbutt'
+          : 'Attack';
+  return (
+    '<div role="group" aria-label="Choose target" class="boss-notice battle-targets golem-targets">' +
+    foes
+      .map((o) => {
+        const detail =
+          o.id === 0
+            ? '<small aria-label="Next boss action">' + next + '</small>'
+            : '<small>' + o.hp + ' HP</small>';
+        const name = o.id === 0 ? 'Torso · ' + o.hp + ' HP' : battleEnemyName(o);
+        return (
+          '<button data-combat-command data-action="selectTarget" data-target="' +
+          o.id +
+          '" aria-pressed="' +
+          (o.id === battle.formation?.selected) +
+          '">' +
+          name +
+          detail +
+          '</button>'
+        );
+      })
+      .join('') +
+    '</div>'
+  );
+}
 function targetPicker(battle: BattleViewModel['state']) {
   if (!battle.formation) return '';
+  if (battle.formation.encounter.kind === 'boss' && battle.formation.encounter.bossId === 'flesh-golem')
+    return golemPicker(battle);
   const living = opponents(battle).filter((o) => o.hp);
   const sleeping = isSleeping(battle);
   const heal = spiritHealing(battle.formation.encounter.stats.maxHp);
@@ -119,6 +159,8 @@ function formationOrder(battle: BattleViewModel['state'], heroPortrait: string) 
 function enemyPortrait(enemy: BattleViewModel['state']['enemy']) {
   const base = `${import.meta.env.BASE_URL}sprites/`;
   if (enemy.kind === 'boss') return base + `bosses/${enemy.bossId}-map.png`;
+  if (enemy.child === 'Left Arm') return base + 'bosses/flesh-golem-left-arm-battle.png';
+  if (enemy.child === 'Right Arm') return base + 'bosses/flesh-golem-right-arm-battle.png';
   if (enemy.child === 'Sly' || enemy.child === 'Mok')
     return base + `bosses/${enemy.child.toLowerCase()}-battle.png`;
   return base + `monsters/${enemy.species}-map.png`;

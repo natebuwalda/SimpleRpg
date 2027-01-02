@@ -84,6 +84,10 @@ function spellRoll(entry: Entries['nuke'], context: TurnFormat) {
     diceText(context.enemyName + ' defense dice', entry.defense) + '<p>' + context.describe(entry) + '</p>'
   );
 }
+function heroAttackLabel(opponent: string | undefined, compact: boolean) {
+  if (!opponent || opponent === 'Slymok' || (compact && opponent === 'Flesh Golem')) return 'You';
+  return 'You → ' + opponent;
+}
 const descriptions: TurnVisitor = {
   split() {
     return 'Slymok splits! Mok can heal Sly once.';
@@ -591,7 +595,21 @@ const descriptions: TurnVisitor = {
       (removed ? ' Removed one stack of Petrification (' + stacks + '/5).' : '')
     );
   },
-  bossStitchPrep(_entry, { enemyName }) {
+  detach(_entry, { compact }) {
+    if (compact) return 'Left Arm detached.';
+    return 'Dismemberment · Left Arm detaches and attacks independently.';
+  },
+  fallApart() {
+    return 'Falling Apart · The Golem sheds its remaining arms and starts headbutting.';
+  },
+  reattach() {
+    return 'Stitch Flesh reattaches the Left Arm for extra healing.';
+  },
+  headbutt() {
+    return 'Headbutt · The armless Golem lunges at you.';
+  },
+  bossStitchPrep(_entry, { enemyName, compact }) {
+    if (compact) return 'Stitch Flesh · Deal ' + STITCH_INTERRUPT + ' to torso to interrupt.';
     return `${enemyName} prepares Stitch Flesh. Deal ${STITCH_INTERRUPT} Health damage to interrupt it.`;
   },
   bossStitchHeal(entry, { health, format }) {
@@ -776,12 +794,7 @@ const descriptions: TurnVisitor = {
   attack(entry, { health, compact, enemyName }) {
     const { attacker, roll, absorbed = 0 } = entry;
     const effects = attackEffects(entry);
-    const name =
-      attacker === 'hero'
-        ? entry.opponent && entry.opponent !== 'Slymok'
-          ? 'You → ' + entry.opponent
-          : 'You'
-        : enemyName;
+    const name = attacker === 'hero' ? heroAttackLabel(entry.opponent, compact) : enemyName;
     const damage = roll.damage - absorbed;
     const applied = health(
       attacker === 'hero' ? 'player-damage' : 'monster-damage',

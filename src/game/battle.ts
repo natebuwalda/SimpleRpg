@@ -1,3 +1,4 @@
+import { golemRound, stitchAmount } from './golem';
 import { applyVenom, tickVenom, type VenomTarget } from './scorpion';
 import { pickpocket, usePlunder } from './bandits';
 import { corrodedDefense, corrode, tickAcid, type AcidTarget, type Corrodible } from './acid';
@@ -57,7 +58,6 @@ import {
   MAX_GAZE_STACKS,
   maulBonus,
   SLYMOK_DEFENSE_SWING,
-  STITCH_HEAL,
   STITCH_INTERRUPT,
   bossCombatPools,
   freshBossEffects,
@@ -251,6 +251,7 @@ function armInterpose(state: BattleState): BattleState {
   return { ...state, classAction: { ...a, stacks: a.stacks - 1n, squire: { ...a.squire, interpose: true } } };
 }
 function bossLogName(id: string) {
+  if (id === 'flesh-golem') return 'Flesh Golem';
   if (id === 'slymok') return 'Slymok';
   if (id === 'cave-bear') return 'Cave Bear';
   if (id === 'bandit-lord') return 'Bandit Lord';
@@ -1134,6 +1135,20 @@ function playRound(
     heroHp = 0;
     return 'defeat';
   }
+  function stitchFlesh() {
+    foe.bossEffects.stitchDamage = null;
+    const amount = stitchAmount(foe, foes);
+    const arm = foes.find((o) => o.id === 1 && o.hp);
+    if (arm && foe.bossEffects.golemPhase === 'severed') {
+      arm.hp = 0;
+      foe.bossEffects.golemPhase = 'stitched';
+      rolls.push({ kind: 'reattach' });
+      if (selected === arm) focusSurvivor();
+    }
+    const healed = Math.min(amount, foe.enemy.stats.maxHp - foe.hp);
+    foe.hp += healed;
+    rolls.push({ kind: 'bossStitchHeal', healed });
+  }
   function takeBossOrMonsterAction(hpBeforeTurn: number): BattleState['result'] {
     const bossAction = nextBossAction(
       { enemy: foe.enemy, enemyHp: foe.hp, bossTurns: foe.bossTurns, bossEffects: foe.bossEffects },
@@ -1200,13 +1215,9 @@ function playRound(
         foe.bossEffects.stitchDamage = 0;
         rolls.push({ kind: 'bossStitchPrep' });
         return 'active';
-      case 'stitchHeal': {
-        foe.bossEffects.stitchDamage = null;
-        const healed = Math.min(STITCH_HEAL, foe.enemy.stats.maxHp - foe.hp);
-        foe.hp += healed;
-        rolls.push({ kind: 'bossStitchHeal', healed });
+      case 'stitchHeal':
+        stitchFlesh();
         return 'active';
-      }
       case 'stitchInterrupted':
         foe.bossEffects.stitchDamage = null;
         rolls.push({ kind: 'bossStitchInterrupted' });
@@ -1222,6 +1233,7 @@ function playRound(
         enemyAttack(0, 'gore');
         return heroHp ? 'active' : 'defeat';
     }
+    if (foe.bossEffects.golemPhase === 'armless') rolls.push({ kind: 'headbutt' });
     enemyAttack(bonus, bossAction && bossAction !== 'attack' ? 'scripted' : 'normal');
     return heroHp === 0 ? 'defeat' : 'active';
   }
@@ -1324,7 +1336,7 @@ function playRound(
       rolls.push({ kind: 'split' });
       return splitSlymok(finishRound('active'), rng);
     }
-    return checkFocus(slumberRound(finishRound(result), rng));
+    return checkFocus(golemRound(slumberRound(finishRound(result), rng), rng));
   }
 
   function labelRolls(start: number) {
@@ -1361,11 +1373,14 @@ function playRound(
   }
   function retarget() {
     if (foe === lord && !foe.hp) return routBandits();
-    if (isSleeping(state) && foe.enemy.kind === 'boss') {
+    if (foe.enemy.kind === 'boss' && (isSleeping(state) || foe.enemy.bossId === 'flesh-golem')) {
       selected = foe;
       return false;
     }
     if (selected.hp > 0) return true;
+    return focusSurvivor();
+  }
+  function focusSurvivor() {
     const next = foes.find((o) => o.hp > 0 && o.row === 'front') ?? foes.find((o) => o.hp > 0);
     if (!next) return false;
     selected = next;

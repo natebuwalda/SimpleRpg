@@ -68,7 +68,7 @@ export function targetAction(action: BattleClassAction, foe: Opponent): BattleCl
   return action.kind === 'exploit' ? { ...action, stacks: foe.stacks, pinned: foe.pinned } : action;
 }
 
-function focus(state: BattleState, foes: Opponent[], target: Opponent): BattleState {
+export function focus(state: BattleState, foes: Opponent[], target: Opponent): BattleState {
   const { aid, growth } = state.effects;
   const initiative = { hero: state.initiative.hero, enemy: target.initiative };
   const hero = state.turnOrder.find((actor) => actor.combatant === 'hero') ?? initiative.hero;
@@ -101,7 +101,7 @@ export function withEnemies(
   const foes = enemies.map((enemy, id) => createOpponent(enemy, id, rng));
   return focus(state, foes, foes.find((o) => o.row === 'front') ?? foes.at(0)!);
 }
-function createOpponent(enemy: BattleEnemy, id: number, rng: RandomSource): Opponent {
+export function createOpponent(enemy: BattleEnemy, id: number, rng: RandomSource): Opponent {
   const affixes = enemy.kind === 'boss' ? [] : enemy.affixes;
   const speed = enemy.stats.initiative * (affixes.includes('swift') ? 2 : 1);
   return {

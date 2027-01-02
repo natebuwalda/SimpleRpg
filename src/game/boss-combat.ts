@@ -62,6 +62,7 @@ export function freshBossEffects() {
     venom: undefined as Venom | undefined,
     burrowed: false,
     petrification: 0,
+    golemPhase: 'whole' as 'whole' | 'severed' | 'stitched' | 'armless',
     stitchUsed: false,
     stitchDamage: null as number | null,
     chainsBroken: false,
@@ -138,11 +139,18 @@ export function canAvertEyes(state: BattleState) {
   return state.enemyHp > 0 && !state.heroPending && nextBossAction(state) === 'gaze';
 }
 
+function bodyAttack(attack: number, phase: BattleState['bossEffects']['golemPhase']) {
+  if (phase === 'armless') return Math.ceil(attack / 2);
+  if (phase === 'severed') return Math.ceil(attack * 0.75);
+  return attack;
+}
 export function bossCombatPools({ enemy, bossEffects }: Pick<BattleState, 'enemy' | 'bossEffects'>) {
   return {
     attack: Math.min(
       MAX_COMBAT_POOL,
-      enemy.stats.attack + bossEffects.banditAttack + (bossEffects.chainsBroken ? OGRE_ATTACK_BONUS : 0),
+      bodyAttack(enemy.stats.attack, bossEffects.golemPhase) +
+        bossEffects.banditAttack +
+        (bossEffects.chainsBroken ? OGRE_ATTACK_BONUS : 0),
     ),
     defense: Math.min(
       MAX_COMBAT_POOL,

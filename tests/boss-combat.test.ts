@@ -78,7 +78,7 @@ test('the Flesh Golem delays a threshold crossed by Harm and counts Harm toward 
   expect(ready.bossEffects.stitchDamage).toBe(0);
   const attempt = { ...ready, effects: { harm: { tier: 2, remaining: 1 } } };
   const blocked = new Battle(attempt).resolveTurn('melee', { rng: () => 0 });
-  expect(blocked.enemyHp).toBe(8);
+  expect(blocked.enemyHp).toBe(13);
   expect(nextBossAction(blocked)).toBe('attack');
   const interrupted = new Battle({
     ...attempt,

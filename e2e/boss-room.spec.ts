@@ -73,7 +73,7 @@ async function bossSpriteOrigin(page: Page, bossId: BossId) {
   return { x: tile.x, y: tile.y - lift };
 }
 
-async function expectBattleSprite(page: Page, bossId: string, size: number, feet: number) {
+async function expectBattleSprite(page: Page, bossId: string, size: number, feet: number, dx = 0, dy = 0) {
   const sprite = `./sprites/bosses/${bossId}-battle.png`;
   const dimensions = await page.evaluate(async (src) => {
     const image = new Image();
@@ -83,11 +83,13 @@ async function expectBattleSprite(page: Page, bossId: string, size: number, feet
   }, sprite);
   expect(dimensions).toEqual([size, size]);
   const origin = battleSpritePixelOrigin(page, 'enemy', size, feet);
+  origin.x += dx;
+  origin.y += dy;
   if (bossId === 'bandit-lord') {
     origin.x += 32;
     origin.y -= 8;
   }
-  expect(await spritePixelMismatches(page, sprite, origin)).toBeLessThanOrEqual(1);
+  await expect.poll(() => spritePixelMismatches(page, sprite, origin)).toBeLessThanOrEqual(1);
 }
 
 async function expectBackdrop(page: Page, biome: string) {
@@ -395,9 +397,9 @@ test('Wave 16 Flesh Golem keeps Stitch Flesh, the current turn, and Strike visib
   const current = page.getByRole('region', { name: 'Current turn' });
   const warning = page.getByLabel('Next boss action');
   const melee = page.getByRole('button', { name: 'Strike', exact: true });
-  await expect(current).toContainText('Deal 3 Health damage to interrupt it.');
+  await expect(current).toContainText('Stitch Flesh · Deal 3 to torso to interrupt.');
   await expect(current).toContainText('12 damage');
-  await expect(warning).toContainText('Heals up to 5 Health');
+  await expect(warning).toContainText('Heal +11 · 0/3');
   await expect(page.getByRole('button', { name: 'Stitch Flesh · 0/3' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Momentum ×1' })).toBeVisible();
   await expect(melee).toBeEnabled();
@@ -618,7 +620,10 @@ for (const biome of BIOME_IDS) {
     if (biome === 'crypt') {
       const begin = await readCheckpoint(page);
       await attack(page, [...Array(9).fill(8), ...Array(45).fill(1)]);
-      await expect(cue).toContainText('Heals up to 5 Health');
+      await expect(cue).toContainText('Heal +10 · 0/3');
+      await expectBattleSprite(page, 'flesh-golem-one-arm', 128, 124, 28);
+      await expectBattleSprite(page, 'flesh-golem-left-arm', 80, 75, -70, 12);
+      await page.screenshot({ path: test.info().outputPath('one-arm.png') });
       await expect(page.getByLabel('Boss mechanics')).toContainText('0/3 Health damage');
       await expect(
         page
@@ -630,14 +635,27 @@ for (const biome of BIOME_IDS) {
         'Stitch Flesh interrupted',
       );
       await expect(page.getByLabel('Enemy health')).toHaveText('5 / 17 Health');
-      await expect(cue).toContainText('Attack');
+      await attack(page, [8, ...Array(60).fill(1)]);
+      const targets = page.getByRole('group', { name: 'Choose target' });
+      await expect(targets.getByRole('button')).toHaveCount(3);
+      await expect(cue).toContainText('Headbutt');
+      await targets.getByRole('button', { name: /Right Arm/ }).tap();
+      await expect(page.getByRole('heading', { name: 'Right Arm' })).toBeVisible();
+      await expectBattleSprite(page, 'flesh-golem-armless', 128, 124, 28);
+      await expectBattleSprite(page, 'flesh-golem-right-arm', 80, 75, -58, -56);
+      await expectBattleSprite(page, 'flesh-golem-left-arm', 80, 75, -70, 12);
+      await page.screenshot({ path: test.info().outputPath('golem.png') });
+      await attack(page, [...Array(4).fill(8), ...Array(60).fill(1)]);
+      await expect(targets.getByRole('button')).toHaveCount(2);
+      await expect(cue).toContainText('Headbutt');
       await seed(page, { ...begin, position: origin });
       await steps(page, 'right', 3);
       await attack(page, [...Array(9).fill(8), ...Array(45).fill(1)]);
       await attack(page, Array(60).fill(1));
       await expect(
         page.locator('.combat-result').getByRole('listitem').locator('.monster-healing'),
-      ).toHaveText('5 Health restored');
+      ).toHaveText('9 Health restored');
+      await expectBattleSprite(page, 'flesh-golem', 128, 126);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   });

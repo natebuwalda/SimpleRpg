@@ -1801,9 +1801,11 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
 }
 
 @media (max-width: 480px) {
+  .golem-targets button:first-child,
   .bandit-targets button:first-child {
     flex: 1.6;
   }
+  .golem-targets button,
   .bandit-targets button,
   .slumber-targets button {
     font-size: 0.8rem;

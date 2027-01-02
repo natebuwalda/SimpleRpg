@@ -182,6 +182,7 @@ function unitAttack(type: UndeadKind): OffensiveAction {
 }
 function enemyActor(entry: Entry): Actor {
   return entry.opponent &&
+    entry.opponent !== 'Flesh Golem' &&
     entry.opponent !== 'Slymok' &&
     entry.opponent !== 'Cave Bear' &&
     entry.opponent !== 'Bandit Lord'

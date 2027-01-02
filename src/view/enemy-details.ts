@@ -79,6 +79,7 @@ function bearWarning(battle: BattleState, maul: boolean) {
 }
 function bossWarning(battle: BattleState) {
   const next = nextBossAction(battle) ?? 'attack';
+  if (next === 'attack' && battle.bossEffects.golemPhase === 'armless') return 'Headbutt · Half Attack.';
   if (next === 'maul' || next === 'recover') return bearWarning(battle, next === 'maul');
   if (next === 'impale' && battle.enemy.kind === 'boss') {
     const tier = battle.enemy.tier ?? 1;
@@ -168,6 +169,16 @@ function bossNotice(battle: BattleState) {
     '</div>'
   );
 }
+function golemDetails({ enemy, bossEffects }: BattleState) {
+  if (enemy.kind !== 'boss' || enemy.bossId !== 'flesh-golem') return [];
+  return [
+    'Arms detach at 75% and 25% Health. Destroyed arms stay gone. Defeat the torso to win.',
+    !bossEffects.stitchUsed &&
+      'Stitch Flesh · At half Health, heals up to 5 plus a quarter of maximum Health if the Left Arm reattaches. Falling Apart prevents reattachment.',
+    bossEffects.stitchDamage !== null &&
+      `Stitch Flesh interrupt · ${bossEffects.stitchDamage}/${STITCH_INTERRUPT} Health damage.`,
+  ];
+}
 export function enemyDetails(battle: BattleState): {
   classification: string;
   cue?: string;
@@ -175,10 +186,16 @@ export function enemyDetails(battle: BattleState): {
 } {
   const { enemy } = battle;
 
+  if (enemy.kind !== 'boss' && (enemy.child === 'Left Arm' || enemy.child === 'Right Arm'))
+    return {
+      classification: 'Detached arm',
+      mechanics:
+        '<p>Destroy this arm permanently or defeat the torso to end the fight. Only torso damage interrupts Stitch Flesh.</p>',
+    };
   if (enemy.kind !== 'boss' && enemy.child)
     return { classification: enemy.row === 'front' ? 'Front row' : 'Back row', mechanics: '' };
   if (enemy.kind === 'boss') {
-    const { venom, stitchDamage, stitchUsed, chainsBroken } = battle.bossEffects;
+    const { venom, chainsBroken } = battle.bossEffects;
     const pools = bossCombatPools(battle);
     const conditions = [
       ...acidDetails(battle),
@@ -194,8 +211,7 @@ export function enemyDetails(battle: BattleState): {
         !battle.heroPending &&
         `Forecast · ${new Battle(battle).heroStart.hp} Health after Aid, Shield, and the next Venom tick.`,
       enemy.bossId === 'stone-basilisk' && gazeDetails(enemy.tier),
-      enemy.bossId === 'flesh-golem' && !stitchUsed && 'Stitch Flesh · Triggers at half Health.',
-      stitchDamage !== null && `Stitch Flesh interrupt · ${stitchDamage}/${STITCH_INTERRUPT} Health damage.`,
+      ...golemDetails(battle),
       enemy.bossId === 'ogre-hulk' &&
         !chainsBroken &&
         `Break Chains at half Health · +${OGRE_ATTACK_BONUS} Attack / −${OGRE_DEFENSE_PENALTY} Defense.`,

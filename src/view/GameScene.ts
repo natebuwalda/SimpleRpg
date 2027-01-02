@@ -64,6 +64,11 @@ const BOSS_BATTLE_FEET = {
   'cave-bear': 122,
   'dire-boar': 106,
   'flesh-golem': 126,
+  // The detached forms have two extra transparent rows below the toes.
+  'flesh-golem-one-arm': 124,
+  'flesh-golem-armless': 124,
+  'flesh-golem-left-arm': 75,
+  'flesh-golem-right-arm': 75,
   'ogre-hulk': 122,
   slymok: 74,
   'stone-basilisk': 122,
@@ -71,7 +76,14 @@ const BOSS_BATTLE_FEET = {
   sly: 74,
   mok: 74,
   'cave-bear-spirit': 90, // Virtual ground, seven pixels below the wisp.
-} satisfies Record<BossId | 'sly' | 'mok' | 'cave-bear-spirit', number>;
+} satisfies Record<
+  | BossId
+  | 'sly'
+  | 'mok'
+  | 'cave-bear-spirit'
+  | `flesh-golem-${'one-arm' | 'armless' | 'left-arm' | 'right-arm'}`,
+  number
+>;
 const GLOW_PADDING = 2;
 
 function drawFallbackShop(g: Phaser.GameObjects.Graphics, kind: ShopKind, x: number, y: number) {
@@ -542,7 +554,14 @@ export class GameScene extends Phaser.Scene {
   }
 
   private drawOpponents(g: Graphics, state: BattleSceneState, ground: Position, canvas: HTMLElement | null) {
-    if (state.kind === 'battle' && state.battle.formation) this.drawFormation(g, state.battle, ground);
+    if (
+      state.kind === 'battle' &&
+      opponents(state.battle).some(
+        (o) => o.bossEffects.golemPhase === 'severed' || o.bossEffects.golemPhase === 'armless',
+      )
+    )
+      this.drawGolem(g, state.battle, ground);
+    else if (state.kind === 'battle' && state.battle.formation) this.drawFormation(g, state.battle, ground);
     else this.drawBattleEnemy(g, state, ground, canvas);
   }
   private drawSlumber(
@@ -573,6 +592,30 @@ export class GameScene extends Phaser.Scene {
         y - BOSS_BATTLE_FEET['cave-bear-spirit'] / 3 - padding,
       );
       sprite?.setScale(2 / 3);
+    }
+  }
+  private drawGolem(g: Graphics, battle: Extract<GameState, { kind: 'battle' }>['battle'], ground: Position) {
+    for (const { id, hp, bossEffects } of opponents(battle)) {
+      if (!hp) continue;
+      const body = id === 0;
+      const x = ground.x + (body ? (battle.formation ? 14 : 0) : id === 1 ? -35 : -29);
+      const y = ground.y + (body ? 0 : id === 1 ? 6 : -28);
+      const key = body
+        ? bossEffects.golemPhase === 'armless'
+          ? 'flesh-golem-armless'
+          : 'flesh-golem-one-arm'
+        : id === 1
+          ? 'flesh-golem-left-arm'
+          : 'flesh-golem-right-arm';
+      g.fillStyle(0x152c29, 0.55).fillEllipse(x, y - 2, body ? 46 : 24, 6);
+      this.showSprite(
+        body ? this.bossSprite : this.monsterSprites[id],
+        'boss-battle-' + key,
+        x - (body ? 32 : 20),
+        y - BOSS_BATTLE_FEET[key] / RENDER_SCALE,
+      );
+      if (id === battle.formation?.selected)
+        g.lineStyle(1, 0xffd579).strokeEllipse(x, y - 1, body ? 46 : 26, 6);
     }
   }
   private drawBandits(
