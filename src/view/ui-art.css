@@ -976,8 +976,21 @@ body:has(.game-shell[data-mode='title'] #screen[data-roster-welcome])::before {
   }
   /* Leave space for wrapped boss warnings and status effects above the first attack. */
   .game-shell[data-mode='battle'] .play-area:has(.hero-region > .boss-notice) .world-frame {
-    width: min(100%, 40svh);
+    width: min(100%, var(--boss-stage-width, 40svh));
     justify-self: center;
+  }
+  /* Leave room for wrapped Health labels, the arm loss log and the Burrow commands. */
+  .game-shell[data-mode='battle'] .play-area:has(.golem-targets, [data-action='wait']) {
+    --boss-stage-width: 35svh;
+    .combatant-health {
+      font-size: 0.8125rem;
+    }
+    .turn-order {
+      padding-block: 1px;
+    }
+  }
+  .game-shell[data-mode='battle'] .play-area:has(.golem-targets) .result-region {
+    max-height: 5rem;
   }
   .game-shell[data-mode='battle'] .result-region {
     max-height: 4rem;
